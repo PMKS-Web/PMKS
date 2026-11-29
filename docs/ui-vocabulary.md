@@ -29,6 +29,8 @@ a control name, and Title Case makes it absurd.
 
 **Use the Oxford comma** in lists of three or more (`position, velocity, and acceleration`; `2 joints, 1 link, and 1 force`).
 
+**Do not personify tools or mechanism parts, and cut flowery or vague words.** A calculator or readout `shows` a value — it never `says` it. Mechanism parts do not `wander`. Avoid `obvious` (write `most intuitive` or `most common today`), `very nearly`, and stilted phrasing like `such lines`.
+
 **End every tooltip with a period.** Tooltips are complete sentences. Natural contractions (`can't`, `isn't`, `aren't`) are fine anywhere conversational prose or guidance appears.
 
 **Use platform-aware modifier keys.** Never hardcode macOS keys like `Option` in tooltips or banners — read `Option` vs `Alt` from `KeyboardShortcutsService`.
@@ -287,37 +289,39 @@ not whether it may go or what may be built onto it.
 | **project** | the saved document | — |
 | **project link** | the shareable URL encoding the project | ~~project web address~~ |
 | **image** | a background reference image on the grid | ~~picture~~ |
-| **solve** | computing kinematics or forces (`Solving motion…`, `Only the first 4 mechanisms are solved.`) | ~~work out~~, ~~simulate~~ |
+| **solve** | calculating kinematics or forces (`Solving motion…`, `Only the first 4 mechanisms are solved.`) | ~~compute~~, ~~return~~, ~~work out~~, ~~simulate~~ |
 | **animation** | playing the mechanism | ~~simulation~~, ~~playback~~ (internal only) |
-| **input** | in controls and setup hints: the driven joint (`Ground a joint and set one joint as an input.`) | — |
+| **input** | in controls, setup hints, and prose: the driven joint or link (`Ground a joint and set one joint as an input.`, `make link AB the input`) | ~~drive~~ (as a verb) |
 | **driven** | in prose about the mechanism | ~~actuator~~ (internal only) |
+| **mechanism library** | the built-in catalog of example mechanisms | ~~whole library~~, bare ~~library~~ where context isn't clear |
 | **Synthesis / Edit / Kinematic / Force** | the four modes, capitalized as the tabs spell them | ~~Analyze~~ (it split into Kinematic and Force), ~~analysis mode~~ |
 
 `Share Project` and `New Project` are about the document, and stay.
 
 ### Parts
 
-| Use | For |
-| --- | --- |
-| **joint** | a pin, a slider, a tracer point — anything with an id letter |
-| **link** | a bar between joints |
-| **body** | a link carrying more than two joints — it is not a bar any more |
-| **compound** | several links welded into one rigid body |
-| **ground** | a joint fixed to the frame |
-| **slider** / **block** | a joint that slides, and the black block drawn on it |
-| **slot** | the channel a floating slider runs in |
-| **force** | an applied load |
+| Use | For | Not |
+| --- | --- | --- |
+| **joint** | a revolute joint, slider, or tracer point — anything with an id letter | ~~pin~~ (in general prose; `Pin-in-slot` stays the joint type name) |
+| **tracer point** | a traced point attached to a link | ~~point~~ (when referring to a tracer point) |
+| **link** | a bar between joints | — |
+| **body** | a link carrying more than two joints — it is not a bar any more | — |
+| **compound** | several links welded into one rigid body | — |
+| **ground** | a joint fixed to the frame | — |
+| **slider** / **block** | a joint that slides, and the black block drawn on it | — |
+| **slot** | the channel a floating slider runs in | — |
+| **force** | an applied load | — |
 
 ### Kinematic positions and singularities
 
-Use `toggle` only when pin-connected links actually align collinearly. Using it as a catch-all for
-any reversal, velocity spike, or unsolved force frame teaches the wrong kinematics.
+Use `toggle` only when links connected by revolute joints actually align collinearly. Using it as a
+catch-all for any reversal, velocity spike, or unsolved force frame teaches the wrong kinematics.
 
 | Use | For | Not |
 | --- | --- | --- |
-| **toggle position** | a pose where two pin-connected links align collinearly and output motion reverses (e.g., crank-rocker, slider-crank, toggle clamp) | ~~toggle~~ for any velocity spike, force gap, or slot-driven reversal |
-| **limit position** | a pose where output motion stops and reverses without collinear pin links (e.g., Scotch Yoke, Shaper Quick-Return) | ~~toggle position~~ (implies link collinearity) |
-| **branch point** | a pose where collinearity or slot tangency lets the mechanism switch assembly branches (e.g., Parallelogram) | — |
+| **toggle position** | a pose where two links connected by revolute joints align collinearly and output motion reverses (e.g., crank-rocker, slider-crank, toggle clamp) | ~~toggle~~ for any velocity spike, force gap, or slot-driven reversal |
+| **limit position** | a pose where output motion stops and reverses without collinear revolute links (e.g., Scotch Yoke, Shaper Quick-Return) | ~~toggle position~~ (implies link collinearity) |
+| **branch point** | a pose where collinearity or slot tangency lets the mechanism switch assembly branches (e.g., Parallelogram) | ~~change point~~ (use `toggle position` or `branch point`) |
 | **rapid motion** / **where motion changes rapidly** | cycles where the solver adds finer steps (`Rapid motion in cycle` in Setup, `where motion changes rapidly` in Export) | ~~passes through a toggle~~, ~~fold~~, ~~subdivision~~ (internal solver terms) |
 | **singular or indeterminate poses** | Force Analysis positions where forces cannot be solved and the chart leaves a gap | ~~toggle positions~~ (non-toggle singularities and indeterminate poses also leave gaps) |
 
