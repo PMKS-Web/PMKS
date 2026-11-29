@@ -1,0 +1,146 @@
+@let page = lessons.current();
+<section class="lessonCard" aria-labelledby="lesson-panel-title">
+  <header class="lessonHeader">
+    <div class="lessonHeaderTitle" id="lesson-panel-title">Tutorials</div>
+    <close-button label="Close tutorials" tooltip="Close" (pressed)="lessons.hide()"></close-button>
+  </header>
+
+  <div class="lessonBody" #body>
+    @switch (page.kind) {
+      @case ('catalog') {
+        <h2 #heading tabindex="-1">Learn PMKS</h2>
+        <p class="lessonLead">Start with a guided build or choose a mode to practice a skill.</p>
+        <button class="lessonChoice featured" type="button" (click)="openGuided()">
+          <mat-icon>school</mat-icon>
+          <span>
+            <strong>{{ guidedLabel }}</strong>
+            <span class="choiceDescription"
+              >A guided first build with live feedback on your drawing.</span
+            >
+          </span>
+          <mat-icon class="choiceArrow">arrow_forward</mat-icon>
+        </button>
+        <h3 class="listTitle">Lessons by mode</h3>
+        <div class="lessonChoices">
+          @for (mode of modes; track mode.id) {
+            <button class="lessonChoice" type="button" (click)="lessons.chooseMode(mode)">
+              <mat-icon>{{ mode.icon }}</mat-icon>
+              <span>
+                <strong>{{ mode.title }}</strong>
+                <span class="choiceDescription">{{ mode.description }}</span>
+              </span>
+              <mat-icon class="choiceArrow">chevron_right</mat-icon>
+            </button>
+          }
+        </div>
+      }
+      @case ('mode') {
+        <button-block inline icon="arrow_back" (pressed)="lessons.catalog()">
+          All modes
+        </button-block>
+        <h2 #heading tabindex="-1">{{ page.mode.title }}</h2>
+        <p class="lessonLead">{{ page.mode.description }}</p>
+        <div class="lessonChoices">
+          @for (lesson of page.mode.lessons; track lesson.id) {
+            <button
+              class="lessonChoice topic"
+              type="button"
+              (click)="startLesson(page.mode, lesson)"
+            >
+              <span>
+                <strong>{{ lesson.steps ? lesson.title : guidedLabel }}</strong>
+                <span class="choiceDescription">{{ lesson.description }}</span>
+                @if (lessons.completed(lesson.id)) {
+                  <chip-block kind="ok" size="small">Complete</chip-block>
+                }
+              </span>
+              <mat-icon class="choiceArrow">chevron_right</mat-icon>
+            </button>
+          }
+        </div>
+      }
+      @case ('lesson') {
+        @let step = page.lesson.steps[page.step];
+        <button-block inline icon="arrow_back" (pressed)="lessons.chooseMode(page.mode)">
+          {{ page.mode.title }} lessons
+        </button-block>
+        <p class="lessonName">{{ page.lesson.title }}</p>
+        <div class="lessonProgress">
+          <span>Step {{ page.step + 1 }} of {{ page.lesson.steps.length }}</span>
+          <progress
+            [value]="page.step + 1"
+            [max]="page.lesson.steps.length"
+            aria-label="Lesson progress"
+          ></progress>
+        </div>
+        <h2 #heading tabindex="-1">{{ step.title }}</h2>
+        <ol class="lessonTasks">
+          @for (task of step.tasks; track $index) {
+            <li>{{ task }}</li>
+          }
+        </ol>
+        <div class="checkpoint">
+          <mat-icon>check_circle_outline</mat-icon>
+          <div>
+            <strong>What to look for</strong>
+            <p>{{ step.checkpoint }}</p>
+          </div>
+        </div>
+        <div class="lessonTools">
+          @if (activeMode() !== page.mode.id) {
+            <button-block inline [icon]="page.mode.icon" (pressed)="lessons.requestMode(page.mode)">
+              Open {{ page.mode.title }}
+            </button-block>
+          }
+          @if (page.step === 0 && page.lesson.example; as example) {
+            <button-block inline icon="apps" (pressed)="openExample(example)">
+              Find {{ example }} in the Library
+            </button-block>
+          }
+        </div>
+        <p class="compactHint">
+          Close the tutorial to use the mode panel. Reopen it from the project menu to resume this
+          step.
+        </p>
+      }
+      @case ('complete') {
+        <h2 #heading tabindex="-1">Lesson complete</h2>
+        <p class="lessonLead">{{ page.lesson.title }}</p>
+        <h3 class="listTitle">Continue in {{ page.mode.title }}</h3>
+        <div class="lessonChoices">
+          @for (lesson of page.mode.lessons; track lesson.id) {
+            @if (lesson.id !== page.lesson.id) {
+              <button
+                class="lessonChoice topic"
+                type="button"
+                (click)="startLesson(page.mode, lesson)"
+              >
+                <span>
+                  <strong>{{ lesson.steps ? lesson.title : guidedLabel }}</strong>
+                  <span class="choiceDescription">{{ lesson.description }}</span>
+                </span>
+                <mat-icon class="choiceArrow">chevron_right</mat-icon>
+              </button>
+            }
+          }
+        </div>
+        <div class="lessonTools">
+          <button-block inline icon="arrow_back" (pressed)="lessons.catalog()"
+            >All modes</button-block
+          >
+        </div>
+      }
+    }
+  </div>
+
+  @if (page.kind === 'lesson') {
+    <footer class="lessonFooter">
+      <button-block inline [disabled]="page.step === 0" (pressed)="lessons.previous()">
+        Previous
+      </button-block>
+      <button-block inline filled (pressed)="lessons.next()">
+        {{ page.step + 1 < page.lesson.steps.length ? 'Next step' : 'Finish lesson' }}
+      </button-block>
+    </footer>
+  }
+</section>

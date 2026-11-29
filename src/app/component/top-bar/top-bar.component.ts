@@ -11,6 +11,7 @@ import {
   isDevMode,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
@@ -29,6 +30,7 @@ import { TemplatesComponent } from '../MODALS/templates/templates.component';
 import { NotificationService } from '../../services/notification.service';
 import { TutorialService } from '../../services/tutorial.service';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
+import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
 import { LOGO_URL } from '../../model/brand';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatIcon } from '@angular/material/icon';
@@ -174,6 +176,12 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   private notify = inject(NotificationService);
   private tutorial = inject(TutorialService);
   private tutorialEntry = inject(TutorialEntryService);
+
+  constructor() {
+    inject(TutorialLessonsService)
+      .modeRequested.pipe(takeUntilDestroyed())
+      .subscribe((tab) => this.select(tab));
+  }
 
   TabID = TabID;
   menuOpen = false;
@@ -856,15 +864,9 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     RightPanelComponent.tabClicked(3);
   }
 
-  /**
-   * The way back to the tutorial once its offer has been dismissed for good.
-   *
-   * A tutorial under way carries on; otherwise it starts on a bare grid,
-   * asking first when that would clear the drawing.
-   */
   openTutorial(): void {
     this.closeMenu();
-    this.tutorialEntry.open();
+    this.tutorialEntry.browse();
   }
 
   openDebug(): void {

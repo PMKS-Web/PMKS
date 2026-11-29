@@ -2833,6 +2833,10 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     this.tutorialEntry.open();
   }
 
+  browseTutorials(): void {
+    this.tutorialEntry.browse();
+  }
+
   /** Turn the offer down for good, and say where it went. */
   dismissTutorial(): void {
     this.tutorial.dismissOffer();

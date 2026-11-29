@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { TutorialService } from './tutorial.service';
+import { TutorialLessonsService } from './tutorial-lessons.service';
 // eslint-disable-next-line no-restricted-imports -- MatDialog.open needs the dialog's class
 import { TutorialClearComponent } from '../component/MODALS/tutorial-clear/tutorial-clear.component';
 
@@ -14,15 +15,28 @@ import { TutorialClearComponent } from '../component/MODALS/tutorial-clear/tutor
 @Injectable({ providedIn: 'root' })
 export class TutorialEntryService {
   private tutorial = inject(TutorialService);
+  private lessons = inject(TutorialLessonsService);
   private dialog = inject(MatDialog);
+
+  browse(): void {
+    if (this.tutorial.isRunning()) {
+      this.tutorial.exit();
+      this.lessons.catalog();
+    }
+    this.lessons.show();
+  }
 
   /** Carry on where the tutorial was, or start it on a bare grid, asking first if that clears anything. */
   open(): void {
-    if (!this.tutorial.startWouldDiscard()) {
+    const begin = () => {
+      this.lessons.hide();
       this.tutorial.start();
+    };
+    if (!this.tutorial.startWouldDiscard()) {
+      begin();
       return;
     }
-    this.confirmThen(() => this.tutorial.start(), this.tutorial.started);
+    this.confirmThen(begin, this.tutorial.started);
   }
 
   /** Start again from step one, asking first if that clears anything. */

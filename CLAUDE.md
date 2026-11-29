@@ -286,6 +286,10 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   every undo is worse than the wait.
 - Onboarding is the **tutorial**: `services/tutorial.service.ts` with `model/tutorial-steps.ts`, shown by `component/tutorial-panel/` as a card *pinned* in the right drawer above whatever page is open (it is not one of the numbered pages). Its step is derived from the drawing by `progressFor`, never counted, which is what lets it follow an undo backwards. **It always begins on a bare grid**: every way in goes through `TutorialEntryService`, which asks before clearing a drawing (`MODALS/tutorial-clear`), and the tutorial believes only the drawing it watched being built (`ownsDrawing`, keyed on `SaveHistoryService` entry ids), stepping aside when a template, a file or an undo past its start replaces it. It is offered from the Edit panel's empty state, reopened from the project menu, and remembers in `localStorage` (`tutorialSeen`) that it has been finished, dismissed or walked out of. The `intro.js` overlay tour it replaced is gone, dependency and all.
 - The tutorial card asks the drawing for its step from `ngDoCheck`, not a subscription: every edit ends in `updateMechanism`, which publishes on nothing that could be listened to — `onMechUpdateState` carries the *analysis* state, which is why caches elsewhere key on `poseRevision` instead.
+- The project menu's Tutorials item opens the lesson catalog in that same drawer. The catalog's
+  mode branches and exercises live in `model/tutorial-lessons/`. Exercises work alongside the
+  current drawing and keep their place when the drawer closes. Practice examples open a search
+  in the Mechanism Library, so choosing one uses the library's existing Open behavior.
 
 ### Editor interaction rules
 

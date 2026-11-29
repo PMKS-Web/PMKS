@@ -1,4 +1,6 @@
 import { RightPanelComponent } from '../right-panel/right-panel.component';
+import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
+import { TutorialService } from '../../services/tutorial.service';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -16,7 +18,6 @@ import { SelectedTabService, TabID } from 'src/app/selected-tab.service';
 import { SynthesisPanelComponent } from '../synthesis-panel/synthesis-panel.component';
 import { EditPanelComponent } from '../edit-panel/edit-panel.component';
 import { AnalysisPanelComponent } from '../analysis-panel/analysis-panel.component';
-import { TutorialService } from '../../services/tutorial.service';
 import { ViewportService } from '../../services/viewport.service';
 import { CHROME_MOVED } from '../../model/chrome-motion';
 
@@ -83,7 +84,8 @@ const SLIDE_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
 export class LeftTabsComponent implements AfterViewInit, OnDestroy {
   tabs = inject(SelectedTabService);
   viewport = inject(ViewportService);
-  private tutorial = inject(TutorialService);
+  private readonly tutorial = inject(TutorialService);
+  private readonly lessons = inject(TutorialLessonsService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   // `effect` is created in ngAfterViewInit, which is outside the injection
   // context it wants, so it is handed one.
@@ -243,6 +245,6 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
    * page open used to leave both cards showing on a narrow window.
    */
   get drawerOpen(): boolean {
-    return RightPanelComponent.isOpen || (this.tutorial.started && !this.tutorial.exited);
+    return RightPanelComponent.isOpen || this.tutorial.isRunning() || this.lessons.visible();
   }
 }

@@ -34,7 +34,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
-await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.goto(BASE, { waitUntil: 'domcontentloaded' });
 await waitForReady(page);
 
 // The overlay tour this replaced. It dimmed the whole app to name four regions
@@ -198,7 +198,7 @@ await page.screenshot({ path: `${OUT}/05-done.png` });
 
 // Running it again clears the grid. That is the one destructive thing the
 // tutorial does, so it is the one thing it stops to ask about.
-await page.locator('.quietButton').click();
+await page.getByRole('button', { name: 'Run Tutorial Again', exact: true }).click();
 await page.waitForTimeout(700);
 check('running again warns first', await page.getByText('Start the tutorial again?').isVisible());
 check(
@@ -266,7 +266,7 @@ await page.waitForTimeout(700);
 
 // ---- dismissed for good, and still reachable ----
 
-await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.goto(BASE, { waitUntil: 'domcontentloaded' });
 await waitForReady(page);
 check('a finished tutorial stops offering itself', (await page.locator('.offer').count()) === 0);
 
@@ -274,6 +274,10 @@ await page.locator('.brandCard .iconButton').click();
 await page.waitForTimeout(400);
 check('the project menu keeps a way back in', await page.locator('#tutorialButton').isVisible());
 await page.locator('#tutorialButton').click();
+await page
+  .locator('app-tutorial-lessons')
+  .getByRole('button', { name: /^Build a four-bar/ })
+  .click();
 await page.waitForTimeout(700);
 check('it reopens at step 1 on a bare grid', (await stepNow())?.step === 1);
 await page.screenshot({ path: `${OUT}/06-reopened.png` });
@@ -329,7 +333,7 @@ await page.screenshot({ path: `${OUT}/07-resume.png` });
 {
   const narrow = await browser.newContext({ viewport: { width: 800, height: 760 } });
   const small = await narrow.newPage();
-  await small.goto(BASE, { waitUntil: 'networkidle' });
+  await small.goto(BASE, { waitUntil: 'domcontentloaded' });
   await waitForReady(small);
   await small.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
   await small.waitForTimeout(600);
@@ -359,14 +363,14 @@ await page.screenshot({ path: `${OUT}/07-resume.png` });
 {
   const declining = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const shy = await declining.newPage();
-  await shy.goto(BASE, { waitUntil: 'networkidle' });
+  await shy.goto(BASE, { waitUntil: 'domcontentloaded' });
   await waitForReady(shy);
   check('it offers a choice', await shy.locator('.offer').isVisible());
   await shy.getByRole('button', { name: 'No thanks', exact: true }).click();
   await shy.waitForTimeout(700);
   check('closing it takes it away', (await shy.locator('.tutorialCard').count()) === 0);
   check('and does not leave the offer behind either', (await shy.locator('.offer').count()) === 0);
-  await shy.reload({ waitUntil: 'networkidle' });
+  await shy.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(shy);
   check('and it stays gone next time', (await shy.locator('.tutorialCard').count()) === 0);
   check('including the offer', (await shy.locator('.offer').count()) === 0);
@@ -384,7 +388,7 @@ await page.screenshot({ path: `${OUT}/07-resume.png` });
 {
   const visiting = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const guest = await visiting.newPage();
-  await guest.goto(`${BASE}/?${FOUR_BAR}`, { waitUntil: 'networkidle' });
+  await guest.goto(`${BASE}/?${FOUR_BAR}`, { waitUntil: 'domcontentloaded' });
   await waitForReady(guest);
   check('a shared link is not interrupted', (await guest.locator('.tutorialCard').count()) === 0);
   await visiting.close();

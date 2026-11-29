@@ -36,7 +36,7 @@ async function freshPage(query = '') {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`${BASE}/${query ? `?${query}` : ''}`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/${query ? `?${query}` : ''}`, { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   return page;
 }
@@ -66,6 +66,10 @@ async function menuTutorial(page) {
   await page.locator('.brandCard .iconButton').click();
   await page.waitForTimeout(350);
   await page.locator('#tutorialButton').click();
+  await page
+    .locator('app-tutorial-lessons')
+    .getByRole('button', { name: /^(Build a four-bar|Resume guided four-bar)/ })
+    .click();
   await page.waitForTimeout(700);
 }
 
@@ -460,7 +464,7 @@ const toKinematic = async (page) => {
   const page = await freshPage();
   await startFresh(page);
   await doIt(page, 2);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await page.waitForTimeout(800);
   check('after a reload the chain is back', (await jointCount(page)) === 4);
@@ -568,7 +572,7 @@ const toKinematic = async (page) => {
   });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await menuTutorial(page);
   await doIt(page, 2);

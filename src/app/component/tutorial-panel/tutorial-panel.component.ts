@@ -133,6 +133,10 @@ export class TutorialPanelComponent implements DoCheck {
     this.entry.restart();
   }
 
+  browseLessons(): void {
+    this.entry.browse();
+  }
+
   /**
    * The last step, on a mechanism that will not run, cannot be done for the
    * student: there is nothing to read. What can be done is to show them the

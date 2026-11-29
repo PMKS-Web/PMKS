@@ -502,6 +502,8 @@ Not suites — import them from one.
   the boot splash, and the loading cover for templates and `.pmks` files.
 - `tutorial.mjs` — the guided first build from a bare grid to a velocity, with the step read off
   the drawing.
+- `tutorial-lessons.mjs` — mode and lesson navigation, keyboard focus, completion, example
+  browsing, the Synthesis practice inputs, and resuming a lesson on a phone.
 - `tutorial-edge-cases.mjs` — the tutorial driven by a student who does not follow it: started
   over somebody else's mechanism (it asks to clear the grid), undone past its start, a template
   opened mid-way, loose bars, a chain of four, a ground in the middle, a mechanism that cannot run,

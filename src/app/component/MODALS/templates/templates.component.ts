@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
+  MAT_DIALOG_DATA,
   MatDialog,
   MatDialogRef,
   MatDialogClose,
@@ -118,13 +119,14 @@ export class TemplatesComponent {
    * form they step back to the library, and while a suggestion is on its way
    * out they do nothing at all.
    */
-  static openIn(dialog: MatDialog): MatDialogRef<TemplatesComponent> {
+  static openIn(dialog: MatDialog, search = ''): MatDialogRef<TemplatesComponent> {
     return dialog.open(TemplatesComponent, {
       height: '90%',
       width: '90%',
       autoFocus: false,
       disableClose: true,
       panelClass: 'libraryDialog',
+      data: search,
     });
   }
 
@@ -165,7 +167,7 @@ export class TemplatesComponent {
 
   /** Which chip is pressed. `all` shows every group at once. */
   category: TemplateCategoryID | 'all' = 'all';
-  query = '';
+  query = inject<string | null>(MAT_DIALOG_DATA, { optional: true }) ?? '';
 
   chips: CategoryChip[] = [];
   groups: TemplateGroup[] = [];
