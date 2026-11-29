@@ -184,6 +184,9 @@ words are fixed where a control or a label repeats:
   `Over-constrained, can't move` in its title, and the number goes in its summary.
 - **`Starts at a limit`** in a title; *dead position* and *dead-center* are fine in an explanation
   or a summary.
+- **`Rapid motion in cycle`** in a title when the solver adds finer steps for fast output motion —
+  never `Passes through a toggle`, since velocity spikes and poor transmission angles occur without
+  collinear links.
 - **A part named in a summary or a fix is a part link**, `part-link` in the gallery: `joint C`,
   `link DE`, `slider D`, `cylinder EF`, `barrel AC`. Lower case in a sentence, as the panel's
   title is in Title Case (`Edit Joint C`), and always with its noun. A sentence that opens on a
@@ -304,6 +307,23 @@ not whether it may go or what may be built onto it.
 | **slider** / **block** | a joint that slides, and the black block drawn on it |
 | **slot** | the channel a floating slider runs in |
 | **force** | an applied load |
+
+### Kinematic positions and singularities
+
+Use `toggle` only when pin-connected links actually align collinearly. Using it as a catch-all for
+any reversal, velocity spike, or unsolved force frame teaches the wrong kinematics.
+
+| Use | For | Not |
+| --- | --- | --- |
+| **toggle position** | a pose where two pin-connected links align collinearly and output motion reverses (e.g., crank-rocker, slider-crank, toggle clamp) | ~~toggle~~ for any velocity spike, force gap, or slot-driven reversal |
+| **limit position** | a pose where output motion stops and reverses without collinear pin links (e.g., Scotch Yoke, Shaper Quick-Return) | ~~toggle position~~ (implies link collinearity) |
+| **branch point** | a pose where collinearity or slot tangency lets the mechanism switch assembly branches (e.g., Parallelogram) | — |
+| **rapid motion** / **where motion changes rapidly** | cycles where the solver adds finer steps (`Rapid motion in cycle` in Setup, `where motion changes rapidly` in Export) | ~~passes through a toggle~~, ~~fold~~, ~~subdivision~~ (internal solver terms) |
+| **singular or indeterminate poses** | Force Analysis positions where forces cannot be solved and the chart leaves a gap | ~~toggle positions~~ (non-toggle singularities and indeterminate poses also leave gaps) |
+
+**`point of interest` is an internal term, not a user word** (same rule as `playback`, `actuator`,
+and `mount`). Markers on the scrub rail share one glyph and name the exact pose (`Toggle position`,
+`Limit position`, or `Branch point`) in their hover tooltip.
 
 ### Units and numbers
 
