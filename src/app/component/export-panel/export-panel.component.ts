@@ -371,6 +371,15 @@ export class ExportPanelComponent implements OnInit, OnDestroy {
     return true;
   }
 
+  get nextDisabledReason(): string {
+    if (this.working) return 'Writing the export file…';
+    if (this.canGoOn()) return '';
+    if (this.flow.step === 'parts') {
+      return 'Select at least one joint or link to export.';
+    }
+    return 'Select at least one quantity to export.';
+  }
+
   next(): void {
     if (!this.canGoOn()) return;
     const onward = this.flow.nextStep();

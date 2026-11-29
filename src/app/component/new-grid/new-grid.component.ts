@@ -12,14 +12,32 @@ import { PlacementTargetService } from '../../services/placement-target.service'
 import { placementBearing } from '../../model/placement-snap';
 import { LinkTraceService } from '../../services/link-trace.service';
 import { SvgGridService } from '../../services/svg-grid.service';
+import { heldBySentence, holdList, releaseLabel } from '../../model/link-holds';
 import {
-  heldBars,
-  heldBarsReaching,
-  heldBySentence,
-  holdList,
-  releaseLabel,
-} from '../../model/link-holds';
-import { holdChips } from '../../model/hold-chips';
+  ArmedCanvasTool,
+  buildHeldChips,
+  CanvasPill,
+  computeComMeasureCaps,
+  computeComMeasureLine,
+  computeCreationDimensionPill,
+  computeCylinderRange,
+  computeForceLabelAt,
+  computeHairlineReach,
+  computeHoldGuide,
+  computeLinkEditEndpoints,
+  computeSlotAngleGuide,
+  computeSlotDropPill,
+  handleArmedCanvasClick,
+  HeldChip,
+  LinkEditEndpoints,
+  resolveArmedCanvasTool,
+  snapComPointToJointLines,
+  svgAngleOverlayArc,
+  svgAngleOverlayLines,
+  svgAngleOverlayTextPos,
+  svgPerpendicularEndCap,
+  svgPrimaryAxisSegment,
+} from './canvas-affordances';
 import { overlayBarEnds } from '../../model/hover-dimension';
 import {
   OnDestroy,
@@ -117,9 +135,11 @@ import {
   endTicks,
 } from '../../model/joint-marks';
 import {
+  eligibleSlotCarriers,
   JointDropCandidate,
   MERGE_REFUSAL_MESSAGES,
   MergeRefusal,
+  refusePlaceInSlot,
   resolveDropCandidate,
   resolveSlotDropTarget,
   rideAlongSlot,
@@ -130,7 +150,7 @@ import { GhostBody } from '../../model/mechanism/anchor';
 import { ghostInkOf } from '../../model/ghost-paint';
 import { ghostArtwork } from '../../model/ghost-artwork';
 import { CylinderPreview, cylinderPreviewOf } from '../../model/cylinder-preview';
-import { Cylinder, cylinderSizeOf, cylinderSpanRange, cylinderJoints } from '../../model/cylinder';
+import { Cylinder, cylinderJoints } from '../../model/cylinder';
 import { accentOutlineClass, CylinderRole, hiddenByCylinder } from '../../model/cylinder-skin';
 import { memberIsFused, PaintStep } from '../../model/cylinder-paint-order';
 import { SnapGuide, SnapPoint, snapToAxes } from '../../model/axis-snap';
@@ -580,6 +600,7 @@ export class NewGridComponent implements OnDestroy {
       attachCylinder: () => this.startCreatingCylinder(),
       attachTracerPoint: () => this.addJoint(),
       attachForce: (onLink) => this.createForce(onLink),
+      placeInSlot: (joint) => this.beginPlaceInSlot(joint),
       backgroundImage: () => this.openBackgroundImage(),
       deletePosition: (id) => this.deleteSynthesisPosition(id),
       deleteAllPositions: () => this.deleteAllSynthesisPositions(),
@@ -1023,6 +1044,7 @@ export class NewGridComponent implements OnDestroy {
     this.cylinderCreateStart = undefined;
     this.cylinderCreateOn = undefined;
     this.cylinderCreateAt = undefined;
+    this.panelArmedTool = undefined;
     this.dragState.finishCreating();
     if (!start) return;
     const count = this.mechanismSrv.links.length;
@@ -1173,6 +1195,13 @@ export class NewGridComponent implements OnDestroy {
         console.error('Unknown object type clicked');
     }
     if (event && event.button !== 0) return;
+    if (
+      this.dragState.grid === gridStates.pickLinkStart ||
+      this.dragState.grid === gridStates.pickCylinderStart ||
+      this.dragState.grid === gridStates.placeInSlot
+    ) {
+      return;
+    }
     if (
       this.tabService.getCurrentTab() === TabID.EDIT &&
       // A force is selected through the part selection too, alone: see below.
@@ -2023,6 +2052,7 @@ export class NewGridComponent implements OnDestroy {
     this.dragState.finishCreating();
     this.linkCreateStart = undefined;
     this.linkCreateFrom = undefined;
+    this.panelArmedTool = undefined;
   }
 
   mouseMove($event: MouseEvent) {
@@ -2051,6 +2081,22 @@ export class NewGridComponent implements OnDestroy {
     this.svgGrid.cursorAt = mousePosInSvg;
 
     this.dragState.notePointerMoved();
+
+    if (this.dragState.grid === gridStates.placeInSlot && this.placeInSlotSource) {
+      this.slotCandidate = resolveSlotDropTarget(
+        this.placeInSlotSource,
+        mousePosInSvg.x,
+        mousePosInSvg.y,
+        eligibleSlotCarriers(
+          this.placeInSlotSource,
+          this.mechanismSrv.links,
+          this.mechanismSrv.sealedStructures()
+        ),
+        this.slotDropRadius() * 1.6,
+        this.mechanismSrv.sealedStructures()
+      );
+      return;
+    }
 
     // The picture is scenery, and its gesture owns the pointer outright: no
     // snapping, no drop candidates, no mechanism state to keep in step.
@@ -2437,37 +2483,14 @@ export class NewGridComponent implements OnDestroy {
    * far end that gets towed, the freedom is not a curve worth drawing.
    */
   private holdGuideFor(joint: RealJoint): NewGridComponent['holdGuide'] {
-    const links = this.mechanismSrv.links;
-    // From the solver's own bars rather than from the links: a cylinder's held
-    // pair is its two mounts, and neither of them is a joint of the link the
-    // hold is written on.
-    const cylinders = this.mechanismSrv.sealedStructures();
-    const bars = heldBars(links, cylinders);
-    const at = bars.filter((bar) => bar.a === joint.id || bar.b === joint.id);
-    if (heldBarsReaching(joint, links, cylinders).length !== 1 || at.length !== 1) return undefined;
-    const bar = at[0];
-    const other = this.mechanismSrv.joints.find(
-      (end) => end.id === (bar.a === joint.id ? bar.b : bar.a)
-    );
-    if (!(other instanceof RealJoint) || !this.gridUtils.isHoldAnchor(other)) return undefined;
-    if (bar.hold === 'length') {
-      return {
-        kind: 'arc',
-        cx: other.x,
-        cy: other.y,
-        r: Math.hypot(joint.x - other.x, joint.y - other.y),
-      };
-    }
-    const reach = 50 * this.settings.drawingScale;
-    const dx = Math.cos(bar.angle) * reach;
-    const dy = Math.sin(bar.angle) * reach;
-    return {
-      kind: 'line',
-      x1: other.x - dx,
-      y1: other.y - dy,
-      x2: other.x + dx,
-      y2: other.y + dy,
-    };
+    return computeHoldGuide({
+      joint,
+      links: this.mechanismSrv.links,
+      joints: this.mechanismSrv.joints,
+      cylinders: this.mechanismSrv.sealedStructures(),
+      isHoldAnchor: (end) => this.gridUtils.isHoldAnchor(end),
+      drawingScale: this.settings.drawingScale,
+    });
   }
 
   /** One refusal for a joint the holds will not let go where it was asked. */
@@ -2500,45 +2523,20 @@ export class NewGridComponent implements OnDestroy {
    * angle's wedge for an angle. Sized in screen pixels, so it reads the same
    * at any zoom.
    */
-  heldChips(): { id: string; hold: string; x: number; y: number; text: string; w: number }[] {
-    const chips: { id: string; hold: string; x: number; y: number; text: string; w: number }[] = [];
-    // What reads as held, which is not what the solver is fed: a member's
-    // fixed length is honored by the layout rather than by the solver, and a
-    // list taken from the solver's bars left the reader's own padlock
-    // undrawn (`model/hold-chips.ts`).
-    for (const { id, link, hold, a, b } of holdChips(
-      this.mechanismSrv.links,
-      this.mechanismSrv.sealedStructures()
-    )) {
-      if (this.mechanismSrv.isLockedTarget(link) || !this.holdChipShown(link)) continue;
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const text =
-        hold === 'length'
-          ? this.nup.formatModelLength(Math.hypot(dx, dy) || 1, this.settings.lengthUnit.getValue())
-          : // The same reading as the panel's field and the hover pill: atan2's,
-            // signed, so a bar pointing down reads -37 deg on all three.
-            this.nup.formatValueAndUnit(
-              this.nup.convertAngle(
-                (Math.atan2(dy, dx) * 180) / Math.PI,
-                AngleUnit.DEGREE,
-                this.settings.angleUnit.getValue()
-              ),
-              this.settings.angleUnit.getValue()
-            );
-      const w = this.pillWidth(text, true);
-      // Where the hover dimension labels that value, so hovering the field
-      // adds the hairline and nothing else: the chip is the label. A length's
-      // chip then moves along the bar, away from the name, so the center is
-      // left to the center-of-mass mark.
-      const at =
-        hold === 'length'
-          ? this.lengthLabelAt(a.x, a.y, b.x, b.y)
-          : this.angleLabelAt(a.x, a.y, b.x, b.y);
-      const { x, y } = (hold === 'length' && this.lengthChipPlace(link, w)) || at;
-      chips.push({ id, hold, x, y, text, w });
-    }
-    return chips;
+  heldChips(): HeldChip[] {
+    return buildHeldChips({
+      links: this.mechanismSrv.links,
+      cylinders: this.mechanismSrv.sealedStructures(),
+      isLocked: (link) => this.mechanismSrv.isLockedTarget(link),
+      isChipShown: (link) => this.holdChipShown(link),
+      lengthUnit: this.settings.lengthUnit.getValue(),
+      angleUnit: this.settings.angleUnit.getValue(),
+      nup: this.nup,
+      pillWidth: (text, locked) => this.pillWidth(text, locked),
+      lengthLabelAt: (x1, y1, x2, y2) => this.lengthLabelAt(x1, y1, x2, y2),
+      angleLabelAt: (x1, y1, x2, y2) => this.angleLabelAt(x1, y1, x2, y2),
+      lengthChipPlace: (link, w) => this.lengthChipPlace(link, w),
+    });
   }
 
   /**
@@ -2586,27 +2584,7 @@ export class NewGridComponent implements OnDestroy {
    * name is above the arrow whichever way the arrow points.
    */
   forceLabelAt(force: Force): { x: number; y: number } {
-    const mx = (force.startCoord.x + force.endCoord.x) / 2;
-    const my = (force.startCoord.y + force.endCoord.y) / 2;
-    const dx = force.endCoord.x - force.startCoord.x;
-    const dy = force.endCoord.y - force.startCoord.y;
-    const span = Math.hypot(dx, dy);
-    // A normal for a zero-length arrow is any direction; straight up will do.
-    let nx = span > 1e-9 ? -dy / span : 0;
-    let ny = span > 1e-9 ? dx / span : 1;
-    // The model is y-up. Keep the name on the side with the larger y, and on
-    // a level arrow on the left, so two forces on one body do not swap sides
-    // as one of them turns through horizontal.
-    if (ny < 0 || (Math.abs(ny) < 1e-9 && nx > 0)) {
-      nx = -nx;
-      ny = -ny;
-    }
-    // A distance in the drawing's own units, like the joint labels' offset,
-    // so the name is planted beside the arrow and stays there through a zoom.
-    // Measured in screen pixels it walked along the normal as the zoom
-    // changed, which read as the label drifting away from its arrow.
-    const clear = 0.45 * this.settings.forceScale;
-    return { x: mx + nx * clear, y: my + ny * clear };
+    return computeForceLabelAt(force.startCoord, force.endCoord, this.settings.forceScale);
   }
 
   /** Where a length's label goes: the middle of the bar. */
@@ -3414,8 +3392,13 @@ export class NewGridComponent implements OnDestroy {
     this.pendingPartReplacement = undefined;
     this.selectionTogglePress = false;
     this.cylinderCreateStart = undefined;
+    this.cylinderCreateOn = undefined;
+    this.cylinderCreateAt = undefined;
     this.linkCreateStart = undefined;
     this.linkCreateFrom = undefined;
+    this.placeInSlotSource = undefined;
+    this.panelArmedTool = undefined;
+    this.slotCandidate = undefined;
     if (this.showSynthesis()) this.synthCanvas.release();
   }
 
@@ -3902,6 +3885,135 @@ export class NewGridComponent implements OnDestroy {
     return this.synthCanvas.dragging || this.selectionGesture !== undefined;
   }
 
+  private placeInSlotSource?: RealJoint;
+  private panelArmedTool?: ArmedCanvasTool;
+
+  /** True while a panel or menu canvas tool is waiting for a click on the grid. */
+  isCanvasToolArmed(): boolean {
+    return this.dragState.isPlacingTool;
+  }
+
+  armedCanvasTool(): ArmedCanvasTool | undefined {
+    return resolveArmedCanvasTool(
+      this.dragState.grid,
+      this.dragState.isCreatingLink,
+      this.panelArmedTool
+    );
+  }
+
+  cancelCanvasTool(): void {
+    this.abandonGesture();
+  }
+
+  beginAddLink(): void {
+    if (!this.permission.may('create')) return;
+    this.letGoOfEverything(true);
+    this.fitObjectScaleToFirstPart();
+    this.panelArmedTool = 'addLink';
+    this.dragState.beginPickingLinkStart();
+  }
+
+  beginAddCylinder(): void {
+    if (!this.permission.may('create')) return;
+    this.letGoOfEverything(true);
+    this.fitObjectScaleToFirstPart();
+    this.panelArmedTool = 'addCylinder';
+    this.dragState.beginPickingCylinderStart();
+  }
+
+  beginAttachLink(joint: RealJoint): void {
+    if (!this.permission.may('create')) return;
+    const closed = this.mechanismSrv.attachRefusal(joint);
+    if (closed) {
+      this.notify.refusal(closed.code, closed.long);
+      return;
+    }
+    this.letGoOfEverything(true);
+    this.fitObjectScaleToFirstPart();
+    this.activeObjService.updateSelectedObj(joint);
+    this.linkCreateStart = new Coord(joint.x, joint.y);
+    this.linkCreateFrom = joint;
+    this.panelArmedTool = 'attachLink';
+    this.dragState.beginCreatingLinkFromJoint();
+  }
+
+  beginAttachCylinder(joint: RealJoint): void {
+    if (!this.permission.may('create')) return;
+    const closed = this.mechanismSrv.attachRefusal(joint);
+    if (closed) {
+      this.notify.refusal(closed.code, closed.long);
+      return;
+    }
+    this.letGoOfEverything(true);
+    this.fitObjectScaleToFirstPart();
+    this.activeObjService.updateSelectedObj(joint);
+    this.cylinderCreateOn = undefined;
+    this.cylinderCreateAt = joint;
+    this.cylinderCreateStart = new Coord(joint.x, joint.y);
+    this.panelArmedTool = 'attachCylinder';
+    this.dragState.beginCreatingCylinder();
+  }
+
+  beginPlaceInSlot(joint: RealJoint): void {
+    if (!this.permission.may('structure')) return;
+    const refusal = refusePlaceInSlot(
+      joint,
+      this.mechanismSrv.links,
+      this.mechanismSrv.sealedStructures(),
+      this.mechanismSrv.isLockedTarget(joint)
+    );
+    if (refusal) {
+      this.notify.refusal('slot.place', refusal.long);
+      return;
+    }
+    this.letGoOfEverything(true);
+    this.activeObjService.updateSelectedObj(joint);
+    this.placeInSlotSource = joint;
+    this.panelArmedTool = 'placeInSlot';
+    this.dragState.beginPlacingInSlot();
+  }
+
+  get creationDimensionPill(): CanvasPill | undefined {
+    const from = this.dragState.isCreatingLink
+      ? this.linkCreateStart
+      : this.dragState.grid === gridStates.createCylinder
+        ? this.cylinderCreateStart
+        : undefined;
+    return computeCreationDimensionPill(from, this.creationLanding(), {
+      angleUnit: this.settings.angleUnit.getValue(),
+      lengthUnit: this.settings.lengthUnit.getValue(),
+      drawingScale: this.settings.drawingScale,
+      zoomOffset: this.svgGrid.scaleWithZoom(18),
+      nup: this.nup,
+    });
+  }
+
+  get slotDropPill(): CanvasPill | undefined {
+    const slot = this.slotCandidate;
+    return computeSlotDropPill(
+      slot,
+      this.dragState.grid === gridStates.placeInSlot,
+      this.dragState.joint === jointStates.dragging,
+      slot ? this.mechanismSrv.visibleBodyName(slot.carrier) : '',
+      this.svgGrid.scaleWithZoom(28)
+    );
+  }
+
+  get linkEditEndpoints(): LinkEditEndpoints | undefined {
+    const link = this.activeObjService.selectedLink;
+    return computeLinkEditEndpoints({
+      activeType: this.activeObjService.objType,
+      showLinkAngleOverlay: this.showLinkAngleOverlay,
+      showLinkLengthOverlay: this.showLinkLengthOverlay,
+      overlayValueLocked: (which) => this.overlayValueLocked(which),
+      selectedLink: link,
+      isCylinder: link instanceof RealLink && !!this.mechanismSrv.cylinderOfBar(link),
+      frozenIds: this.gridUtils.frozenJointIds(),
+      drawingScale: this.settings.drawingScale,
+      pillOffset: this.svgGrid.scaleWithZoom(22),
+    });
+  }
+
   // --- Synthesis on the canvas -------------------------------------------
   //
   // Thin plumbing only: every handler turns a screen point into a model point
@@ -4007,8 +4119,7 @@ export class NewGridComponent implements OnDestroy {
     // are branches of one gesture and it is the gesture that captures a pose.
     // Force attachments map directly back through the existing body's transform.
     if (
-      this.dragState.grid !== gridStates.waiting &&
-      this.dragState.grid !== gridStates.createForce &&
+      (this.dragState.isCreatingLink || this.dragState.grid === gridStates.createCylinder) &&
       !this.mechanismSrv.isAtStartPose()
     ) {
       // A link drawn between two machines fuses them, and mid-cycle the two
@@ -4021,7 +4132,7 @@ export class NewGridComponent implements OnDestroy {
         this.dragState.cancel();
         this.linkCreateStart = undefined;
         this.linkCreateFrom = undefined;
-        this.linkCreateFrom = undefined;
+        this.panelArmedTool = undefined;
         return;
       }
       this.mechanismSrv.capturingPose(this.creationAnchorPart(), () => this.mouseDownNow($event));
@@ -4157,6 +4268,64 @@ export class NewGridComponent implements OnDestroy {
 
     switch ($event.button) {
       case 0: // Handle Left-Click on canvas
+        if (
+          handleArmedCanvasClick(
+            {
+              gridState: this.dragState.grid,
+              lastLeftClick: this.lastLeftClick,
+              placeInSlotSource: this.placeInSlotSource,
+              slotCandidate: this.slotCandidate,
+              slotDropRadius: () => this.slotDropRadius(),
+              isCylinderMemberLink: (link) => this.isCylinderMemberLink(link),
+              snapToGrid: (pos, bypass) => this.svgGrid.snapToGrid(pos, bypass),
+              attachRefusal: (joint) => this.mechanismSrv.attachRefusal(joint),
+              refuse: (code, msg) => this.notify.refusal(code, msg),
+              selectObj: (obj) => this.activeObjService.updateSelectedObj(obj),
+              startLinkFromJoint: (joint) => {
+                this.linkCreateStart = new Coord(joint.x, joint.y);
+                this.linkCreateFrom = joint;
+                this.dragState.beginCreatingLinkFromJoint();
+              },
+              startLinkFromLink: (link, at) => {
+                this.linkCreateStart = at;
+                this.linkCreateFrom = link;
+                this.dragState.beginCreatingLinkFromLink();
+              },
+              startLinkFromGrid: (at) => {
+                this.linkCreateStart = at;
+                this.linkCreateFrom = undefined;
+                this.dragState.beginCreatingLinkFromGrid();
+              },
+              startCylinderAt: (start, atJoint, onLink) => {
+                this.cylinderCreateOn = onLink;
+                this.cylinderCreateAt = atJoint;
+                this.cylinderCreateStart = start;
+                this.dragState.beginCreatingCylinder();
+              },
+              keepCreatingThroughRelease: () => this.dragState.keepCreatingThroughRelease(),
+              commitSlotPlacement: (source, slot) => {
+                const id = source.id;
+                this.placeInSlotSource = undefined;
+                this.slotCandidate = undefined;
+                this.panelArmedTool = undefined;
+                this.dragState.finishCreating();
+                if (this.mechanismSrv.cutSlotOn(source, slot)) {
+                  this.mechanismSrv.finishStructuralEdit(true);
+                  const updated = this.mechanismSrv.joints.find(
+                    (c): c is RealJoint => c instanceof RealJoint && c.id === id
+                  );
+                  if (updated) this.activeObjService.updateSelectedObj(updated);
+                  this.popJoint(id);
+                }
+              },
+              mechanismSrv: this.mechanismSrv,
+            },
+            mousePosInSvg,
+            $event.altKey
+          )
+        ) {
+          break;
+        }
         // The second click of the two-point cylinder gesture commits wherever
         // it lands — over grid, joint or link alike — with the cursor as the
         // rod's end, exactly where the ghost has been standing.
@@ -4212,25 +4381,30 @@ export class NewGridComponent implements OnDestroy {
                 this.mechanismSrv.finishStructuralEdit(true);
                 this.endLinkCreation();
                 break;
-              case gridStates.createJointFromJoint:
+              case gridStates.createJointFromJoint: {
+                const startJoint =
+                  this.linkCreateFrom instanceof RealJoint
+                    ? this.linkCreateFrom
+                    : this.activeObjService.prevSelectedJoint;
                 joint2 = this.mechanismSrv.createRevJoint(
                   this.creationLanding().x.toString(),
                   this.creationLanding().y.toString()
                 );
-                this.activeObjService.prevSelectedJoint.connectedJoints.push(joint2);
-                joint2.connectedJoints.push(this.activeObjService.prevSelectedJoint);
+                startJoint.connectedJoints.push(joint2);
+                joint2.connectedJoints.push(startJoint);
 
-                link = this.gridUtils.createRealLink(
-                  this.activeObjService.prevSelectedJoint.id + joint2.id,
-                  [this.activeObjService.prevSelectedJoint, joint2]
-                );
-                this.activeObjService.prevSelectedJoint.links.push(link);
+                link = this.gridUtils.createRealLink(startJoint.id + joint2.id, [
+                  startJoint,
+                  joint2,
+                ]);
+                startJoint.links.push(link);
                 joint2.links.push(link);
                 this.mechanismSrv.mergeToJoints([joint2]);
                 this.mechanismSrv.mergeToLinks([link]);
                 this.mechanismSrv.finishStructuralEdit(true);
                 this.endLinkCreation();
                 break;
+              }
               case gridStates.createJointFromLink:
                 //This is werid bug, ensures that when you use a context menu it always counts as a real click instead of a mis-drag
                 this.startY = 9999999;
@@ -4320,14 +4494,12 @@ export class NewGridComponent implements OnDestroy {
                 // PositionSolver.setUpSolvingForces(link.forces); // needed to determine force location when dragging a joint
                 this.endLinkCreation();
                 break;
-              case gridStates.createJointFromJoint:
-                // joint2 = this.createRevJoint(
-                //   this.jointTempHolderSVG.children[0].getAttribute('x2')!,
-                //   this.jointTempHolderSVG.children[0].getAttribute('y2')!,
-                // );
-
+              case gridStates.createJointFromJoint: {
                 joint2 = this.activeObjService.selectedJoint;
-                const from = this.activeObjService.prevSelectedJoint;
+                const from =
+                  this.linkCreateFrom instanceof RealJoint
+                    ? this.linkCreateFrom
+                    : this.activeObjService.prevSelectedJoint;
                 // Clicking the start joint again is a miss, not a cancel: the
                 // gesture stays open from that joint, so the click the notice
                 // asks for is the one that finishes the link. Checked before
@@ -4350,20 +4522,18 @@ export class NewGridComponent implements OnDestroy {
                   );
                   return;
                 }
-                this.activeObjService.prevSelectedJoint.connectedJoints.push(joint2);
-                joint2.connectedJoints.push(this.activeObjService.prevSelectedJoint);
+                from.connectedJoints.push(joint2);
+                joint2.connectedJoints.push(from);
 
-                link = this.gridUtils.createRealLink(
-                  this.activeObjService.prevSelectedJoint.id + joint2.id,
-                  [this.activeObjService.prevSelectedJoint, joint2]
-                );
-                this.activeObjService.prevSelectedJoint.links.push(link);
+                link = this.gridUtils.createRealLink(from.id + joint2.id, [from, joint2]);
+                from.links.push(link);
                 joint2.links.push(link);
                 this.mechanismSrv.mergeToLinks([link]);
                 this.mechanismSrv.finishStructuralEdit(true);
                 this.popJoint(joint2.id);
                 this.endLinkCreation();
                 break;
+              }
               case gridStates.createJointFromLink:
                 // TODO: set context Link as a part of joint 1 or joint 2
                 joint1 = this.mechanismSrv.createRevJoint(
@@ -4935,52 +5105,17 @@ export class NewGridComponent implements OnDestroy {
    * of the link. Alt suspends it, like every other snap on the canvas.
    */
   private snapComToJointLines(link: RealLink, pos: Coord): { x: number; y: number } {
-    const joints = link.joints;
-    let best: { x: number; y: number } | undefined;
-    let bestDist = this.svgGrid.scaleWithZoom(12);
-    // The centroid outranks the lines: it is the point the whole feature is
-    // an offset from, and a pointer near it means it exactly.
-    const centroid = derivedCenterOfMass(link);
-    if (Math.hypot(pos.x - centroid.x, pos.y - centroid.y) < bestDist) {
-      return centroid;
-    }
-    for (let i = 0; i < joints.length; i++) {
-      for (let j = i + 1; j < joints.length; j++) {
-        const a = joints[i];
-        const b = joints[j];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const lengthSq = dx * dx + dy * dy;
-        if (!(lengthSq > 0)) continue;
-        const t = Math.max(0, Math.min(1, ((pos.x - a.x) * dx + (pos.y - a.y) * dy) / lengthSq));
-        const proj = { x: a.x + t * dx, y: a.y + t * dy };
-        const dist = Math.hypot(pos.x - proj.x, pos.y - proj.y);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = proj;
-        }
-      }
-    }
-    return best ?? pos;
+    return snapComPointToJointLines(link, pos, this.svgGrid.scaleWithZoom(12));
   }
 
   /** The measured stretch: the frame's zero to the CoM's coordinate on one axis. */
   comMeasureLine(m: NonNullable<NewGridComponent['comMeasure']>) {
-    if (m.mode === 'axis') {
-      const to = m.axis === 'x' ? { x: 0, y: m.com.y } : { x: m.com.x, y: 0 };
-      return { from: { x: m.com.x, y: m.com.y }, to };
-    }
-    const to = m.axis === 'x' ? { x: m.com.x, y: m.origin.y } : { x: m.origin.x, y: m.com.y };
-    return { from: m.origin, to };
+    return computeComMeasureLine(m);
   }
 
   /** End caps like the length overlay's: short bars across the line. */
   comMeasureCaps(m: NonNullable<NewGridComponent['comMeasure']>): string {
-    const { from, to } = this.comMeasureLine(m);
-    const t = this.settings.drawingScale / 7;
-    return m.axis === 'x'
-      ? `M${from.x} ${from.y - t} L${from.x} ${from.y + t} M${to.x} ${to.y - t} L${to.x} ${to.y + t}`
-      : `M${from.x - t} ${from.y} L${from.x + t} ${from.y} M${to.x - t} ${to.y} L${to.x + t} ${to.y}`;
+    return computeComMeasureCaps(m, this.settings.drawingScale);
   }
 
   /** A dashed run from the line's end to the mark it measures to. */
@@ -5025,30 +5160,11 @@ export class NewGridComponent implements OnDestroy {
    */
   get cylinderRange(): { from: Coord; to: Coord; at: Coord; label: string } | undefined {
     if (!this.startsAtOverlay) return undefined;
-    // From whichever the reader picked: the field is the slide's own now (D9).
     const picked = this.activeObjService;
     const sealed =
       this.mechanismSrv.cylinderAt(picked.objType === 'Joint' ? picked.selectedJoint : undefined) ??
       this.mechanismSrv.cylinderOfBar(picked.selectedLink);
-    if (!sealed) return undefined;
-    const r = 0.15 * SettingsService.cylinderObjectScale;
-    const size = cylinderSizeOf(sealed, r);
-    if (!(size.stroke > 0)) return undefined;
-
-    const { mountA, mountB } = sealed;
-    const span = Math.hypot(mountB.x - mountA.x, mountB.y - mountA.y);
-    if (!(span > 1e-9)) return undefined;
-    const ux = (mountB.x - mountA.x) / span;
-    const uy = (mountB.y - mountA.y) / span;
-    const at = (along: number) => new Coord(mountA.x + along * ux, mountA.y + along * uy);
-
-    const ends = cylinderSpanRange({ barrel: size.barrelLength, rod: size.rodLength }, r);
-    return {
-      from: at(ends.retracted),
-      to: at(ends.extended),
-      at: at(span),
-      label: `${Math.round(size.start * 1000) / 10}%`,
-    };
+    return computeCylinderRange(sealed, SettingsService.cylinderObjectScale);
   }
 
   /** Whether the slot-angle field is being pointed at. */
@@ -5060,66 +5176,17 @@ export class NewGridComponent implements OnDestroy {
 
   /**
    * What a grounded slot's angle is measured from, drawn where the slot is.
-   *
-   * The panel used to say "Slot angle measured from the +x axis" underneath the
-   * field, which is a sentence explaining a picture. This is the picture: a ray
-   * out along +x from the block, the slot's own direction, and the arc between
-   * them carrying the number. Nothing has to be read to know which way a bigger
-   * number turns the slot, because the arc is already going that way.
    */
   get slotAngleGuide():
     | { at: Coord; axis: Coord; along: Coord; arc: string; label: string; labelAt: Coord }
     | undefined {
     if (!this.slotAngleOverlay) return undefined;
-    const slider = this.mechanismSrv.sliderFor(this.activeObjService.selectedJoint);
-    if (!slider || !slider.ground) return undefined;
-
-    // Clear of the block, which is itself about 0.58 object scales across the
-    // joint: drawn any smaller the whole guide hides underneath the part it is
-    // describing, which is how the first cut of it looked.
-    const radius = 1.8 * this.settings.drawingScale;
-    const angle = slider.slotAngle;
-    const at = new Coord(slider.x, slider.y);
-    const axis = new Coord(at.x + radius, at.y);
-    const along = new Coord(at.x + radius * Math.cos(angle), at.y + radius * Math.sin(angle));
-
-    // Swept from +x to the slot, the short way round, so the arc reads as the
-    // angle the number names rather than as its reflex twin.
-    const swept = Math.atan2(Math.sin(angle), Math.cos(angle));
-    const arcRadius = radius * 0.62;
-    const arcEnd = new Coord(
-      at.x + arcRadius * Math.cos(swept),
-      at.y + arcRadius * Math.sin(swept)
+    return computeSlotAngleGuide(
+      this.mechanismSrv.sliderFor(this.activeObjService.selectedJoint),
+      this.settings.drawingScale,
+      this.settings.angleUnit.getValue(),
+      this.nup
     );
-    const sweepFlag = swept >= 0 ? 1 : 0;
-    const arc =
-      `M ${at.x + arcRadius} ${at.y} ` +
-      `A ${arcRadius} ${arcRadius} 0 0 ${sweepFlag} ${arcEnd.x} ${arcEnd.y}`;
-
-    const halfway = swept / 2;
-    const labelRadius = arcRadius + 0.16 * this.settings.drawingScale;
-    return {
-      at,
-      axis,
-      along,
-      arc,
-      // The same words every other angle on this canvas is written in. It
-      // used to spell its own degree sign and its own degrees, so it read
-      // "45°" beside the length dimension's "45 deg" -- and it went on saying
-      // degrees to a reader who had asked for radians.
-      label: this.nup.formatValueAndUnit(
-        this.nup.convertAngle(
-          (swept * 180) / Math.PI,
-          AngleUnit.DEGREE,
-          this.settings.angleUnit.getValue()
-        ),
-        this.settings.angleUnit.getValue()
-      ),
-      labelAt: new Coord(
-        at.x + labelRadius * Math.cos(halfway),
-        at.y + labelRadius * Math.sin(halfway)
-      ),
-    };
   }
 
   /** End ticks across the travel line, so its two ends read as limits. */
@@ -5679,18 +5746,7 @@ export class NewGridComponent implements OnDestroy {
    * joint: up to the gap the pill sits in, and from that gap to the far end.
    */
   private hairlineReach(): { toGap: number; fromGap: number; length: number } {
-    const { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-    const length = Math.hypot(x2 - x1, y2 - y1);
-    const onBar = this.lengthDimensionOnBar();
-    if (!onBar || length < 1e-9) {
-      return { toGap: length / 3, fromGap: (2 * length) / 3, length };
-    }
-    const along = ((onBar.center.x - x1) * (x2 - x1) + (onBar.center.y - y1) * (y2 - y1)) / length;
-    return {
-      toGap: Math.max(0, along - onBar.halfGap),
-      fromGap: Math.min(length, along + onBar.halfGap),
-      length,
-    };
+    return computeHairlineReach(this.findStartAndEndPoints(), this.lengthDimensionOnBar());
   }
 
   /** The slot this bar carries, if it is a plain bar carrying one. */
@@ -6138,10 +6194,15 @@ export class NewGridComponent implements OnDestroy {
       this.dragState.isCreatingLink ||
       this.dragState.grid === gridStates.createCylinder ||
       this.dragState.grid === gridStates.createForce ||
-      this.dragState.isDragging;
+      this.dragState.isPlacingTool ||
+      this.dragState.isDragging ||
+      this.panelArmedTool !== undefined ||
+      this.slotCandidate !== undefined;
     if (!armed) return;
-    this.letGoOfEverything(true);
-    this.mechanismSrv.onMechUpdateState.next(3);
+    this.zone.run(() => {
+      this.letGoOfEverything(true);
+      this.mechanismSrv.onMechUpdateState.next(3);
+    });
   }
 
   /** Answer the shortcuts whose action is the canvas's own. */
@@ -6351,177 +6412,40 @@ export class NewGridComponent implements OnDestroy {
   }
 
   getSVGPerpendicularLine1() {
-    //Return the SVG path of the line that is perpendicular to the first line and intersects the first line at the first joint
-    //The line will be 1 unit long and will be centered at the first joint
-    //It will act was an end cap for the line to represnet the lenght of the line
-    let length = this.settings.drawingScale / 7;
-
-    let { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-
-    //Find the slope of the original line
-    let m1 = (y2 - y1) / (x2 - x1);
-
-    //Find the slope of the perpendicular line
-    let m2 = -1 / m1;
-
-    //Find the angle of the perpendicular line
-    let angle = Math.atan(m2);
-
-    //Find the endpoints of the perpendicular line
-    let x3 = x1 + length * Math.cos(angle);
-    let y3 = y1 + length * Math.sin(angle);
-    let x4 = x1 - length * Math.cos(angle);
-    let y4 = y1 - length * Math.sin(angle);
-
-    //Return the SVG path of the perpendicular line
-    return 'M' + x3 + ' ' + y3 + ' L' + x4 + ' ' + y4;
+    return svgPerpendicularEndCap(this.findStartAndEndPoints(), 1, this.settings.drawingScale);
   }
 
   getSVGPerpendicularLine2() {
-    //Same as getSVGPerpendicularLine1 but for the second joint
-    let length = this.settings.drawingScale / 7;
-    let { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-
-    let m1 = (y2 - y1) / (x2 - x1);
-    let m2 = -1 / m1;
-    let angle = Math.atan(m2);
-
-    let x3 = x2 + length * Math.cos(angle);
-    let y3 = y2 + length * Math.sin(angle);
-    let x4 = x2 - length * Math.cos(angle);
-    let y4 = y2 - length * Math.sin(angle);
-
-    return 'M' + x3 + ' ' + y3 + ' L' + x4 + ' ' + y4;
+    return svgPerpendicularEndCap(this.findStartAndEndPoints(), 2, this.settings.drawingScale);
   }
 
   getSVGPrimaryAxisLine1() {
-    // From the first joint up to the gap the pill sits in. The gap was the
-    // middle third; on a bar it is wherever the chip is, so the line stops
-    // short of the chip on its side.
-    const { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-    const { toGap, length } = this.hairlineReach();
-    if (length < 1e-9) return '';
-    const ux = (x2 - x1) / length;
-    const uy = (y2 - y1) / length;
-    return 'M' + x1 + ' ' + y1 + ' L' + (x1 + ux * toGap) + ' ' + (y1 + uy * toGap);
+    return svgPrimaryAxisSegment(this.findStartAndEndPoints(), this.hairlineReach(), 1);
   }
 
   getSVGPrimaryAxisLine2() {
-    // From the far side of the gap to the second joint.
-    const { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-    const { fromGap, length } = this.hairlineReach();
-    if (length < 1e-9) return '';
-    const ux = (x2 - x1) / length;
-    const uy = (y2 - y1) / length;
-    return 'M' + (x1 + ux * fromGap) + ' ' + (y1 + uy * fromGap) + ' L' + x2 + ' ' + y2;
+    return svgPrimaryAxisSegment(this.findStartAndEndPoints(), this.hairlineReach(), 2);
   }
 
   getSVGAngleOverlayLines() {
-    //This function returns the SVG path of the angle overlay
-    //Is has one line that goes along the primary axis of the link starting at the first joint
-    //The 2nd line starts at the first joint and is parallel to the x axis
-    //The third arc connects the endpoint of the first line to the endpoint of the second line
-    const lengthOfIndicator = this.settings.drawingScale * 2;
-    let { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-
-    //Find the slope and the angle of the original line
-    let angle = Math.atan2(y2 - y1, x2 - x1);
-    let length = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
-
-    //Find the coordinates of the endpoints of the two lines that form the angle with the original line
-    let x3 = x1 + length * Math.cos(angle);
-    let y3 = y1 + length * Math.sin(angle);
-    let x4 = x1 + lengthOfIndicator;
-    let y4 = y1;
-
-    //Return the SVG paths of the angle overlay without the arrow
-    let line1 = 'M' + x3 + ' ' + y3 + ' L' + x1 + ' ' + y1;
-    let line2 = ' M' + x1 + ' ' + y1 + ' L' + x4 + ' ' + y4;
-
-    //Return the SVG path of the angle overlay with the arrow
-    return line1 + line2;
+    return svgAngleOverlayLines(this.findStartAndEndPoints(), this.settings.drawingScale);
   }
 
   getSVGAngleOverlayArc() {
-    //This function returns the SVG path of the angle overlay
-    //Is has one line that goes along the primary axis of the link starting at the first joint
-    //The 2nd line starts at the first joint and is parallel to the x axis
-    //The third arc connects the endpoint of the first line to the endpoint of the second line
-    const lengthOfIndicator = this.settings.drawingScale * 1.8;
-    let { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-
-    //Find the slope and the angle of the original line
-    let angle = Math.atan2(y2 - y1, x2 - x1);
-
-    //Find the coordinates of the endpoints of the two lines that form the angle with the original line
-    let x3 = x1 + lengthOfIndicator * Math.cos(angle);
-    let y3 = y1 + lengthOfIndicator * Math.sin(angle);
-    let x4 = x1 + lengthOfIndicator;
-    let y4 = y1;
-
-    //Find the direction and flags for drawing the arc
-    //Assume that we want to draw a quarter circle with radius equal to lengthOfIndicator
-    let sweepFlag = angle > 0 ? 1 : 0;
-
-    //Return the SVG paths of the angle overlay without the arrow
-    let arc =
-      ' M' +
-      x4 +
-      ' ' +
-      y4 +
-      ' A' +
-      lengthOfIndicator +
-      ' ' +
-      lengthOfIndicator +
-      ' ' +
-      '90' +
-      ' ' +
-      0 +
-      ' ' +
-      sweepFlag +
-      ' ' +
-      x3 +
-      ' ' +
-      y3;
-
-    //Return the SVG path of the angle overlay with the arrow
-    return arc;
+    return svgAngleOverlayArc(this.findStartAndEndPoints(), this.settings.drawingScale);
   }
 
   protected readonly AngleUnit = AngleUnit;
 
   getSVGLengthOverlayTextPos() {
-    // On a bar, exactly where its length chip sits; otherwise the midpoint.
     const onBar = this.lengthDimensionOnBar();
     if (onBar) return onBar.center;
-    let { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-    let x = (x1 + x2) / 2;
-    let y = (y1 + y2) / 2;
-    return { x, y };
+    const { x1, y1, x2, y2 } = this.findStartAndEndPoints();
+    return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
   }
 
   getSVGAngleOverlayTextPos() {
-    //Get the positon to put the angle label
-    //It needs to be at the midpoint of the arc which goes from x axis to the primary axis
-    //But with an offset so it's farther from the radius
-    //Make sure to use atan2
-    const offSetRadius = this.settings.drawingScale * 2;
-    let { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-
-    //Calculate the angle between the x-axis and the primary axis
-    let angle = Math.atan2(y2 - y1, x2 - x1);
-
-    //Calculate the midpoint of the arc
-    let midAngle = angle / 2;
-    let midX = offSetRadius * Math.cos(midAngle);
-    let midY = offSetRadius * Math.sin(midAngle);
-
-    //Add the offset to the midpoint
-    let labelX = midX + x1;
-    let labelY = midY + y1;
-
-    //Return an object with x and y properties
-    return { x: labelX, y: labelY };
+    return svgAngleOverlayTextPos(this.findStartAndEndPoints(), this.settings.drawingScale);
   }
 
   protected readonly RealJoint = RealJoint;

@@ -13,6 +13,7 @@ import { MechanismReadiness } from '../../model/mechanism/readiness';
 import { SetupIssue } from '../../model/mechanism/setup-issue';
 import { IssueComponent } from '../BLOCKS/issue/issue.component';
 import { MatIcon } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
 import { ScrollShadowDirective } from '../../scroll-shadow.directive';
 import { NotificationService } from '../../services/notification.service';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -71,6 +72,7 @@ export const POINT_MASS_NOTE =
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatIcon,
+    MatTooltip,
     ScrollShadowDirective,
     ReactiveFormsModule,
     InputComponent,

@@ -84,6 +84,8 @@ export class EditableTitleComponent {
    * this row has no space for a third one beside Rename and Lock.
    */
   readonly deleteHint = input<string>();
+  /** Why Delete is disabled, shown on hover and focus when `deleteDisabled()` is true. */
+  readonly deleteReason = input<string>();
 
   /**
    * A lock that is not one object's — a group's, where some members may be held

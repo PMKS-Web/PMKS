@@ -307,8 +307,18 @@
       color: var(--text-secondary);
       border-bottom: none;
 
-      .resetAll {
+      .resetAllWrap {
         margin-left: auto;
+        display: inline-flex;
+        border-radius: 3px;
+
+        &:focus-visible {
+          outline: 2px solid var(--brand-mid);
+          outline-offset: 2px;
+        }
+      }
+
+      .resetAll {
         border: none;
         background: none;
         color: var(--brand);
@@ -320,6 +330,7 @@
         &:disabled {
           color: var(--text-disabled);
           cursor: default;
+          pointer-events: none;
         }
       }
     }

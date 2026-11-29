@@ -52,6 +52,7 @@ import { EditRefusal } from '../../model/edit-permission';
 import { GridUtilsService } from '../../services/grid-utils.service';
 import { Link, RealLink } from '../../model/link';
 import { canvasHandle } from '../../services/canvas-handle';
+import { refusePlaceInSlot } from '../../model/drop-target';
 import { registerEditPanel } from '../../services/edit-panel-handle';
 import { MODEL_SCALE } from '../../model/render-scale';
 import { EditBannerComponent } from '../BLOCKS/banner/edit-banner.component';
@@ -302,6 +303,135 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   /** A force's size and Flip Force are the load, the same at every pose. */
   forceLoadRefused(): boolean {
     return !this.permission.may('load');
+  }
+
+  /** Why the selected joint's Delete button is disabled, if it is. */
+  jointDeleteReason(): string | undefined {
+    const joint = this.activeSrv.selectedJoint;
+    return joint ? this.permission.deleteJointRefusal(joint)?.long : undefined;
+  }
+
+  /** Why the selected force's Delete button is disabled, if it is. */
+  forceDeleteReason(): string | undefined {
+    return this.permission.menuRefusal('annotation')?.long;
+  }
+
+  /** Why creating a new link or cylinder is currently unavailable, if it is. */
+  createRefusal(): string | undefined {
+    return this.permission.refusal('create')?.long;
+  }
+
+  /** Whether the canvas currently has the given placement or picking tool armed. */
+  isArmedTool(
+    tool: 'addLink' | 'addCylinder' | 'attachLink' | 'attachCylinder' | 'placeInSlot'
+  ): boolean {
+    return canvasHandle()?.armedCanvasTool() === tool;
+  }
+
+  toggleAddLink = (): void => {
+    if (this.isArmedTool('addLink')) canvasHandle()?.cancelCanvasTool();
+    else canvasHandle()?.beginAddLink();
+  };
+
+  toggleAddCylinder = (): void => {
+    if (this.isArmedTool('addCylinder')) canvasHandle()?.cancelCanvasTool();
+    else canvasHandle()?.beginAddCylinder();
+  };
+
+  toggleAttachLink = (): void => {
+    const joint = this.activeSrv.selectedJoint;
+    if (!joint) return;
+    if (this.isArmedTool('attachLink')) canvasHandle()?.cancelCanvasTool();
+    else canvasHandle()?.beginAttachLink(joint);
+  };
+
+  toggleAttachCylinder = (): void => {
+    const joint = this.activeSrv.selectedJoint;
+    if (!joint) return;
+    if (this.isArmedTool('attachCylinder')) canvasHandle()?.cancelCanvasTool();
+    else canvasHandle()?.beginAttachCylinder(joint);
+  };
+
+  attachDisabled(): boolean {
+    const joint = this.activeSrv.selectedJoint;
+    return !this.permission.may('create') || !joint || !!this.mechanismService.attachRefusal(joint);
+  }
+
+  attachTooltip(kind: 'link' | 'cylinder'): string {
+    const createWhy = this.permission.refusal('create')?.long;
+    if (createWhy) return createWhy;
+    const joint = this.activeSrv.selectedJoint;
+    const attachWhy = joint ? this.mechanismService.attachRefusal(joint)?.long : undefined;
+    if (attachWhy) return attachWhy;
+    const armed = this.isArmedTool(kind === 'link' ? 'attachLink' : 'attachCylinder');
+    if (armed) return 'Click where the far end goes, or press again to cancel.';
+    return kind === 'link'
+      ? 'Draw a new link starting at this joint.'
+      : 'Draw a new cylinder starting at this joint.';
+  }
+
+  private placeInSlotRefusal(): { short: string; long: string } | undefined {
+    if (!this.permission.may('structure')) {
+      return {
+        short: 'unavailable',
+        long: this.structureReason() ?? 'Cannot place in a slot right now.',
+      };
+    }
+    const joint = this.activeSrv.selectedJoint;
+    if (!joint) return undefined;
+    return refusePlaceInSlot(
+      joint,
+      this.mechanismService.links,
+      this.mechanismService.sealedStructures(),
+      this.mechanismService.isLockedTarget(joint)
+    );
+  }
+
+  placeInSlotDisabled(): boolean {
+    return !!this.placeInSlotRefusal();
+  }
+
+  placeInSlotTooltip(): string {
+    const refusal = this.placeInSlotRefusal();
+    if (refusal) return refusal.long;
+    if (this.isArmedTool('placeInSlot')) {
+      return 'Click a link on the grid to place this joint in a slot, or press again to cancel.';
+    }
+    return 'Choose a link on the grid to cut a slot for this joint.';
+  }
+
+  togglePlaceInSlot(): void {
+    const joint = this.activeSrv.selectedJoint;
+    if (!joint) return;
+    if (this.isArmedTool('placeInSlot')) canvasHandle()?.cancelCanvasTool();
+    else canvasHandle()?.beginPlaceInSlot(joint);
+  }
+
+  inputDirectionTooltip(): string {
+    if (this.driveIsFrozen()) {
+      return (
+        this.permission.refusal('drive')?.long ??
+        'Return to the start pose to change the input direction.'
+      );
+    }
+    if (this.cylinderDirectionForced) {
+      return 'This cylinder is at its travel stop, so it can only move in one direction.';
+    }
+    return 'Reverse the input direction.';
+  }
+
+  flipForceTooltip(): string {
+    if (this.activeSrv.selectedForce?.locked) {
+      return 'Unlock this force first to flip it.';
+    }
+    if (this.forceLoadRefused()) {
+      return this.permission.refusal('load')?.long ?? 'Cannot flip this force right now.';
+    }
+    return 'Reverse the force at the same endpoints, keeping its application point in place.';
+  }
+
+  comFrameDisabledReason(): string | undefined {
+    return this.permission.refusal('properties')?.long;
   }
 
   /**
@@ -1294,15 +1424,24 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   /** What the Length row's help says on a member, where "two joints" names one nobody sees. */
   get memberLengthHelp(): string | undefined {
     const sealed = this.selectedCylinder;
-    if (!sealed) return undefined;
-    return this.activeSrv.selectedLink === sealed.barrel
-      ? 'How long the barrel is. The stroke, and where the rod starts in it, follow.'
-      : 'How long the rod is. The joint at its far end moves.';
+    if (sealed) {
+      return this.activeSrv.selectedLink === sealed.barrel
+        ? 'How long the barrel is. The stroke, and where the rod starts in it, follow.'
+        : 'How long the rod is. The joint at its far end moves.';
+    }
+    if (this.activeSrv.selectedLink?.joints.length === 2) {
+      return 'Distance between this link’s two joints. Lock a joint to keep that end fixed while the other end moves.';
+    }
+    return undefined;
   }
 
   /** And the Angle row's: one bearing for the whole part, not this member's own (D10). */
   get memberAngleHelp(): string | undefined {
-    return this.selectedCylinder ? 'The direction the cylinder points, joint to joint.' : undefined;
+    if (this.selectedCylinder) return 'The direction the cylinder points, joint to joint.';
+    if (this.activeSrv.selectedLink?.joints.length === 2) {
+      return 'Angle of this link from horizontal. Lock a joint to keep that end fixed while the other end moves.';
+    }
+    return undefined;
   }
 
   onChanges(): void {

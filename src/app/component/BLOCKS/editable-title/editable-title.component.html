@@ -84,22 +84,33 @@
     <!-- Icon only where three labels no longer fit the row: a red trash can
          beside Rename and Lock says everything the word did. Named where there
          is room, so it is not a lone square beside a stretched button. -->
-    <button
-      class="mini-buttons red"
-      [class.iconOnly]="!deleteLabel()"
-      [disabled]="deleteDisabled()"
-      mat-stroked-button
-      color="warn"
-      [attr.aria-label]="deleteHint() ?? deleteLabel() ?? 'Delete'"
-      [matTooltip]="deleteHint() ?? deleteLabel() ?? 'Delete'"
-      matTooltipShowDelay="600"
-      (click)="deleteAction()()"
+    <span
+      class="deleteTipWrap"
+      [class.iconOnlyWrap]="!deleteLabel()"
+      [attr.tabindex]="deleteDisabled() ? 0 : null"
+      [matTooltip]="
+        deleteDisabled()
+          ? (deleteReason() ?? deleteHint() ?? 'Cannot delete right now.')
+          : (deleteHint() ?? deleteLabel() ?? 'Delete')
+      "
+      [matTooltipShowDelay]="deleteDisabled() ? 400 : 600"
     >
-      <mat-icon svgIcon="remove"></mat-icon>
-      @if (deleteLabel(); as label) {
-        <span>{{ label }}</span>
-      }
-    </button>
+      <button
+        class="mini-buttons red"
+        [class.iconOnly]="!deleteLabel()"
+        [disabled]="deleteDisabled()"
+        mat-stroked-button
+        color="warn"
+        [attr.aria-label]="deleteHint() ?? deleteLabel() ?? 'Delete'"
+        [attr.aria-description]="deleteDisabled() ? (deleteReason() ?? undefined) : undefined"
+        (click)="deleteAction()()"
+      >
+        <mat-icon svgIcon="remove"></mat-icon>
+        @if (deleteLabel(); as label) {
+          <span>{{ label }}</span>
+        }
+      </button>
+    </span>
   </div>
 </div>
 

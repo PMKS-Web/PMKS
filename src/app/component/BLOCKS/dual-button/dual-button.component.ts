@@ -15,6 +15,7 @@ export class DualButtonComponent {
   readonly but1Icon = input<string>();
   readonly but1Action = input.required<() => void>();
   readonly btn1Disabled = input<boolean>(false);
+  readonly btn1Active = input<boolean>(false);
   readonly btn1Tooltip = input<string | undefined>();
   /** Longest label this half may show, so state changes do not reflow the row. */
   readonly but1WidthText = input<string | undefined>();
@@ -23,5 +24,6 @@ export class DualButtonComponent {
   readonly but2Icon = input<string>();
   readonly but2Action = input<(() => void) | undefined>(undefined);
   readonly btn2Disabled = input<boolean>(false);
+  readonly btn2Active = input<boolean>(false);
   readonly btn2Tooltip = input<string | undefined>();
 }

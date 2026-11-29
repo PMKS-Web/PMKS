@@ -41,6 +41,16 @@ export interface CanvasHandle {
   /** -1 for the selected link, an index into `others` for one of the selected joint's neighbors, -2 for none. */
   setLinkLengthOverlay(index: number, others: readonly RealJoint[]): void;
   setLinkAngleOverlay(index: number, others: readonly RealJoint[]): void;
+
+  /* Panel-triggered canvas placement and target-picking modes. */
+  beginAddLink(): void;
+  beginAddCylinder(): void;
+  beginAttachLink(joint: RealJoint): void;
+  beginAttachCylinder(joint: RealJoint): void;
+  beginPlaceInSlot(joint: RealJoint): void;
+  cancelCanvasTool(): void;
+  armedCanvasTool():
+    'addLink' | 'addCylinder' | 'attachLink' | 'attachCylinder' | 'placeInSlot' | undefined;
 }
 
 let canvas: CanvasHandle | undefined;

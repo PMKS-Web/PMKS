@@ -514,6 +514,14 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
     this.active.clearPartSelection();
   }
 
+  get structureFreezeReason(): string | undefined {
+    return this.structureIsFrozen() ? this.permission.menuRefusal('design')?.long : undefined;
+  }
+
+  get duplicateTooltip(): string {
+    return this.structureFreezeReason ?? 'Copies the selected parts one grid step away.';
+  }
+
   private refuseStructuralAction(): boolean {
     const refusal = this.permission.menuRefusal('design');
     if (!refusal) return false;

@@ -7,6 +7,7 @@ import { ActiveObjService } from '../../services/active-obj.service';
 import { MechanismOverviewService } from '../../services/mechanism-overview.service';
 import { MechanismPanelStateService } from '../../services/mechanism-panel-state.service';
 import { MechanismService } from '../../services/mechanism.service';
+import { EditPermissionService } from '../../services/edit-permission.service';
 import { ViewportService } from '../../services/viewport.service';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
 import { EditableTitleComponent } from '../BLOCKS/editable-title/editable-title.component';
@@ -38,6 +39,7 @@ import { RightPanelComponent } from '../right-panel/right-panel.component';
 export class MechanismPanelComponent {
   protected overview = inject(MechanismOverviewService);
   protected mechanism = inject(MechanismService);
+  private permission = inject(EditPermissionService);
   private activeObj = inject(ActiveObjService);
   private tabs = inject(SelectedTabService);
   protected viewport = inject(ViewportService);
@@ -54,6 +56,10 @@ export class MechanismPanelComponent {
   readonly frozen = input(false);
   /** Delete is structure: it waits for the start where Rename does not. */
   readonly structureFrozen = input(false);
+
+  protected get structureFreezeReason(): string | undefined {
+    return this.structureFrozen() ? this.permission.menuRefusal('design')?.long : undefined;
+  }
 
   protected readonly mostMachines = MOST_MACHINES;
 

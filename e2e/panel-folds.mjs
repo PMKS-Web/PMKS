@@ -73,8 +73,8 @@ await page.waitForTimeout(300);
 
 await tab('Kinematic');
 await page.waitForTimeout(800);
-const graphStartsOpen = await graphOpen('Position');
-await graphToggle('Position').click();
+const graphStartsOpen = await graphOpen('Velocity');
+await graphToggle('Velocity').click();
 await page.waitForTimeout(300);
 
 await tab('Edit');
@@ -88,10 +88,10 @@ const basicOnB = await sectionOpen('Basic Settings');
 
 await tab('Kinematic');
 await page.waitForTimeout(800);
-const graphAfterTrip = await graphOpen('Position');
+const graphAfterTrip = await graphOpen('Velocity');
 
 const results = [
-  ['Basic Settings starts open, and the Position graph too', startOpen && graphStartsOpen],
+  ['Basic Settings starts open, and the Velocity graph too', startOpen && graphStartsOpen],
   ['a folded Edit section stays folded after Kinematic Analysis', basicAfterTrip === false],
   ['a section opened that starts closed stays open', visualAfterTrip === true],
   ['another joint keeps the same folds', basicOnB === false],

@@ -15,15 +15,23 @@
          stands for, so a student who wants to re-read step two presses step
          two rather than the back arrow twice. -->
     <div class="stepBars">
-      <button
-        class="stepArrow"
-        (click)="tutorial.goBack()"
-        [disabled]="!tutorial.canGoBack()"
-        aria-label="Previous step"
-        title="Previous step"
+      <span
+        class="stepArrowWrap"
+        [attr.tabindex]="!tutorial.canGoBack() ? 0 : null"
+        [matTooltip]="tutorial.canGoBack() ? 'Previous step' : 'Already on the first step.'"
+        matTooltipPosition="above"
+        [matTooltipShowDelay]="300"
       >
-        <mat-icon>chevron_left</mat-icon>
-      </button>
+        <button
+          class="stepArrow"
+          (click)="tutorial.goBack()"
+          [disabled]="!tutorial.canGoBack()"
+          aria-label="Previous step"
+          [attr.aria-description]="!tutorial.canGoBack() ? 'Already on the first step.' : null"
+        >
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+      </span>
       @for (bar of bars; track $index) {
         <button
           class="stepBar"
@@ -34,15 +42,29 @@
           [attr.aria-label]="'Step ' + ($index + 1)"
         ></button>
       }
-      <button
-        class="stepArrow"
-        (click)="tutorial.goForward()"
-        [disabled]="!tutorial.canGoForward()"
-        aria-label="Next step"
-        title="Next step"
+      <span
+        class="stepArrowWrap"
+        [attr.tabindex]="!tutorial.canGoForward() ? 0 : null"
+        [matTooltip]="
+          tutorial.canGoForward()
+            ? 'Next step'
+            : 'Complete the current step to unlock the next one.'
+        "
+        matTooltipPosition="above"
+        [matTooltipShowDelay]="300"
       >
-        <mat-icon>chevron_right</mat-icon>
-      </button>
+        <button
+          class="stepArrow"
+          (click)="tutorial.goForward()"
+          [disabled]="!tutorial.canGoForward()"
+          aria-label="Next step"
+          [attr.aria-description]="
+            !tutorial.canGoForward() ? 'Complete the current step to unlock the next one.' : null
+          "
+        >
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </span>
     </div>
 
     <!-- Keyed on the step, so moving between them is a movement rather than a

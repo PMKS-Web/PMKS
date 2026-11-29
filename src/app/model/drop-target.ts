@@ -367,6 +367,54 @@ export function slotWouldFoldACylinder(
   return farEnds.some((id) => members.has(id));
 }
 
+/** The links on which `source` may have a slot cut. */
+export function eligibleSlotCarriers(
+  source: Joint,
+  links: readonly Link[],
+  cylinders: readonly Cylinder[] = []
+): RealLink[] {
+  const memberIds = new Set<string>();
+  for (const cyl of cylinders) {
+    memberIds.add(cyl.barrel.id);
+    memberIds.add(cyl.rod.id);
+  }
+  return links.filter(
+    (link): link is RealLink =>
+      link instanceof RealLink &&
+      !memberIds.has(link.id) &&
+      !link.joints.some((joint) => joint.id === source.id) &&
+      !slotWouldFoldACylinder(source, link, cylinders as Cylinder[])
+  );
+}
+
+/** Why `source` cannot be placed into a slot on another link right now, if refused. */
+export function refusePlaceInSlot(
+  source: Joint,
+  links: readonly Link[],
+  cylinders: readonly Cylinder[],
+  locked: boolean
+): { short: string; long: string } | undefined {
+  if (locked) {
+    return {
+      short: 'locked',
+      long: 'Unlock this joint first to place it in a slot.',
+    };
+  }
+  if (cylinders.some((cyl) => isInsideCylinder(cyl, source))) {
+    return {
+      short: 'inside cylinder',
+      long: 'This joint is inside a cylinder and cannot slide in another slot.',
+    };
+  }
+  if (eligibleSlotCarriers(source, links, cylinders).length === 0) {
+    return {
+      short: 'no other link',
+      long: 'Draw another link first, then place this joint in a slot on it.',
+    };
+  }
+  return undefined;
+}
+
 /**
  * The joint pairs a carrier may hang a slot between, grouped by rigid body.
  *

@@ -127,6 +127,22 @@
       }
     }
 
+    .deleteTipWrap {
+      display: inline-flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      border-radius: 4px;
+
+      &.iconOnlyWrap {
+        flex: 0 0 auto;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+    }
+
     // The trash can carries Delete alone, so it stays a compact square
     // instead of stretching with the labeled two.
     .mini-buttons.iconOnly {
@@ -137,6 +153,10 @@
       .mat-icon {
         margin: 0;
       }
+    }
+
+    .mini-buttons.red:disabled {
+      pointer-events: none;
     }
   }
 }

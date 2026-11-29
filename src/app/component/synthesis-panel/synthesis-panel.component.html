@@ -447,14 +447,22 @@
               </div>
 
               <div class="row">
-                <button
-                  type="button"
-                  class="row__label row__label--btn"
-                  [disabled]="!!driverRefusal"
-                  (click)="toggleDriver()"
+                <span
+                  class="row__labelWrap"
+                  [matTooltip]="driverRefusal ?? ''"
+                  [matTooltipDisabled]="!driverRefusal"
+                  [matTooltipShowDelay]="200"
+                  matTooltipPosition="above"
                 >
-                  Add Input Link (Six-Bar)
-                </button>
+                  <button
+                    type="button"
+                    class="row__label row__label--btn"
+                    [disabled]="!!driverRefusal"
+                    (click)="toggleDriver()"
+                  >
+                    Add Input Link (Six-Bar)
+                  </button>
+                </span>
                 <mat-icon class="label-help" [matTooltip]="help.driver" [matTooltipShowDelay]="400">
                   help_outline
                 </mat-icon>
@@ -465,6 +473,7 @@
                      `button-block` uses for the same reason. -->
                 <span
                   class="row__switch"
+                  [attr.tabindex]="driverRefusal ? 0 : null"
                   [matTooltip]="driverRefusal ?? ''"
                   [matTooltipDisabled]="!driverRefusal"
                   [matTooltipShowDelay]="200"
@@ -563,16 +572,26 @@
           </div>
         }
         <div class="foot__buttons">
-          <button
-            type="button"
-            class="cta cta--insert"
-            [class.cta--busy]="solution.generating"
-            [disabled]="primaryDisabled"
-            (click)="primaryAction()"
+          <span
+            class="ctaWrap"
+            [attr.tabindex]="primaryDisabled ? 0 : null"
+            [matTooltip]="primaryDisabledReason"
+            [matTooltipDisabled]="!primaryDisabledReason"
+            matTooltipPosition="above"
+            [matTooltipShowDelay]="300"
           >
-            <mat-icon>{{ primaryIcon }}</mat-icon>
-            {{ primaryLabel }}
-          </button>
+            <button
+              type="button"
+              class="cta cta--insert"
+              [class.cta--busy]="solution.generating"
+              [disabled]="primaryDisabled"
+              [attr.aria-description]="primaryDisabledReason || null"
+              (click)="primaryAction()"
+            >
+              <mat-icon>{{ primaryIcon }}</mat-icon>
+              {{ primaryLabel }}
+            </button>
+          </span>
           <button type="button" class="danger" (click)="deleteAll()">
             <mat-icon>delete_outline</mat-icon>Delete All Positions
           </button>

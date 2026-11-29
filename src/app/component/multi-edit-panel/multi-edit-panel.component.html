@@ -10,6 +10,7 @@
     [toggleLockAction]="toggleLock.bind(this)"
     [deleteAction]="delete.bind(this)"
     [deleteDisabled]="structureIsFrozen()"
+    [deleteReason]="structureFreezeReason"
     deleteLabel="Delete"
   ></editable-title-block>
   <app-edit-banner panelAttached />
@@ -203,7 +204,7 @@
       dataAction="duplicate"
       [click]="duplicate.bind(this)"
       [disabled]="structureIsFrozen()"
-      tooltip="Copies the selected parts one grid step away."
+      [tooltip]="duplicateTooltip"
     >
       Duplicate Selected
     </button-block>

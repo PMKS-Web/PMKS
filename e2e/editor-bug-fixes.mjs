@@ -191,8 +191,11 @@ try {
   await page.waitForTimeout(400);
   await page.getByRole('button', { name: /Kinematic Analysis/ }).click();
   check(
-    'the first link graph starts expanded',
-    (await page.locator('.graphHeader').first().getAttribute('aria-expanded')) === 'true'
+    'the primary link graph starts expanded',
+    (await page
+      .locator('.graphHeader', { hasText: 'Angular Velocity' })
+      .first()
+      .getAttribute('aria-expanded')) === 'true'
   );
   await page.getByRole('tab', { name: 'Center of Mass', exact: true }).click();
   await page.locator('app-view-button[data-switch="traces"] button').click();

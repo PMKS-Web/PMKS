@@ -1,6 +1,7 @@
 <div class="row dual-button">
   <div
     class="button-seat"
+    [attr.tabindex]="btn1Disabled() && btn1Tooltip() ? 0 : null"
     [matTooltip]="btn1Tooltip() ?? ''"
     [matTooltipDisabled]="!btn1Tooltip()"
     [matTooltipShowDelay]="btn1Disabled() ? 400 : 1000"
@@ -11,6 +12,8 @@
       (click)="but1Action()()"
       [disabled]="btn1Disabled()"
       [class.buttonDisabled]="btn1Disabled()"
+      [class.buttonActive]="btn1Active()"
+      [attr.aria-pressed]="btn1Active() ? true : null"
       [attr.aria-label]="but1Text()"
       [attr.aria-description]="btn1Tooltip()"
     >
@@ -26,6 +29,7 @@
   @if (but2Text()) {
     <div
       class="button-seat"
+      [attr.tabindex]="btn2Disabled() && btn2Tooltip() ? 0 : null"
       [matTooltip]="btn2Tooltip() ?? ''"
       [matTooltipDisabled]="!btn2Tooltip()"
       [matTooltipShowDelay]="btn2Disabled() ? 400 : 1000"
@@ -36,6 +40,8 @@
         (click)="but2Action()?.()"
         [disabled]="btn2Disabled()"
         [class.buttonDisabled]="btn2Disabled()"
+        [class.buttonActive]="btn2Active()"
+        [attr.aria-pressed]="btn2Active() ? true : null"
         [attr.aria-label]="but2Text()"
         [attr.aria-description]="btn2Tooltip()"
       >

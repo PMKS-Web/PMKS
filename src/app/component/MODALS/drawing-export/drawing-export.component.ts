@@ -441,6 +441,11 @@ export class DrawingExportComponent {
       : `Export ${this.formatWord} + ${this.options.dataFile.toUpperCase()}`;
   }
 
+  get exportDisabledReason(): string {
+    if (this.isEmpty) return 'Draw a mechanism before exporting a drawing.';
+    return this.pinDiameterError;
+  }
+
   download(): void {
     if (this.isEmpty || this.pinDiameterError) return;
     const file = this.exportService.create(this.options);

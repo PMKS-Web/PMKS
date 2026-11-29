@@ -24,6 +24,7 @@ import { labelForBody } from '../model/body-label';
 import { describeActuatorRefusal } from '../model/actuator';
 import { issueText } from '../model/mechanism/setup-issue';
 import { OperationRefusal, refuseAttach } from '../model/joint-operation-permission';
+import { refusePlaceInSlot } from '../model/drop-target';
 import { MechanismService } from './mechanism.service';
 import { GridUtilsService } from './grid-utils.service';
 import { SettingsService } from './settings.service';
@@ -45,6 +46,7 @@ export interface MenuHandlers {
   attachCylinder(): void;
   attachTracerPoint(): void;
   attachForce(onLink: RealLink): void;
+  placeInSlot?(joint: RealJoint): void;
   backgroundImage(): void;
   deletePosition(id: number): void;
   deleteAllPositions(): void;
@@ -440,6 +442,7 @@ export class ContextMenuBuilderService {
         {
           label: 'Actions',
           rows: [
+            this.placeInSlotRow(joint, handlers),
             this.splitJointRow(joint),
             this.deleteJointRow(joint, sealed),
             this.deleteMechanismRow(joint),
@@ -770,6 +773,23 @@ export class ContextMenuBuilderService {
       destructive: true,
       shortcut: this.keys.keysFor('edit.delete'),
       action: () => this.mechanism.deleteJoint(),
+    });
+  }
+
+  private placeInSlotRow(joint: RealJoint, handlers: MenuHandlers): MenuRow {
+    const refusal = refusePlaceInSlot(
+      joint,
+      this.mechanism.links,
+      this.mechanism.sealedStructures(),
+      this.mechanism.isLockedTarget(joint)
+    );
+    return new MenuRow({
+      label: 'Place in Slot',
+      icon: 'joint_pin_in_slot',
+      posePolicy: 'design',
+      hint: refusal?.short,
+      refusal,
+      action: () => handlers.placeInSlot?.(joint),
     });
   }
 

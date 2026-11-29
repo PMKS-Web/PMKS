@@ -584,6 +584,16 @@
       }
     }
 
+    .nextButtonWrap {
+      display: inline-flex;
+      border-radius: 4px;
+
+      &:focus-visible {
+        outline: 2px solid var(--brand-mid);
+        outline-offset: 2px;
+      }
+    }
+
     .nextButton {
       display: flex;
       align-items: center;
@@ -603,6 +613,7 @@
         background: var(--surface-disabled);
         color: var(--text-muted);
         cursor: default;
+        pointer-events: none;
       }
     }
 

@@ -101,6 +101,17 @@
     margin: 10px 0 14px;
   }
 
+  .stepArrowWrap {
+    display: inline-flex;
+    flex: 0 0 auto;
+    border-radius: 50%;
+
+    &:focus-visible {
+      outline: 2px solid var(--brand-mid);
+      outline-offset: 2px;
+    }
+  }
+
   .stepArrow {
     display: flex;
     flex: 0 0 auto;
@@ -122,6 +133,7 @@
     &:disabled {
       color: rgba(0, 0, 0, 0.18);
       cursor: default;
+      pointer-events: none;
     }
 
     mat-icon {

@@ -425,6 +425,19 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     return this.permission.transportHint();
   }
 
+  get transportDisabledTip(): string {
+    return (
+      this.hint ??
+      this.permission.refusal('transport')?.long ??
+      'Add a valid mechanism with an input to animate.'
+    );
+  }
+
+  get stopDisabledTip(): string {
+    if (!this.canPlay) return this.transportDisabledTip;
+    return 'Already at the start pose.';
+  }
+
   /**
    * The rows this screen shows.
    *
@@ -1058,7 +1071,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    */
   selectMechanism(row: PlaybackRow, event?: Event): void {
     const from = event?.target as HTMLElement | null;
-    if (from?.closest?.('button, a, input, select, app-view-controls')) return;
+    if (from?.closest?.('button, a, input, select, app-view-controls, .transportTipWrap')) return;
     if (row.index >= 0) {
       this.activeObj.selectMechanism(row.index);
     }

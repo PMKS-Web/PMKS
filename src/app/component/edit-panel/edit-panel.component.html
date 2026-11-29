@@ -53,6 +53,32 @@
     }
 
     <ng-template #buildHints>
+      <div class="createActions">
+        <dual-button
+          but1Icon="new_link"
+          but1Text="Add Link"
+          [btn1Active]="isArmedTool('addLink')"
+          [btn1Disabled]="!permission.may('create')"
+          [btn1Tooltip]="
+            createRefusal() ??
+            (isArmedTool('addLink')
+              ? 'Click two points on the grid to draw a link, or press again to cancel.'
+              : 'Click two points on the grid to draw a link.')
+          "
+          [but1Action]="toggleAddLink"
+          but2Icon="add_cylinder"
+          but2Text="Add Cylinder"
+          [btn2Active]="isArmedTool('addCylinder')"
+          [btn2Disabled]="!permission.may('create')"
+          [btn2Tooltip]="
+            createRefusal() ??
+            (isArmedTool('addCylinder')
+              ? 'Click two points on the grid to place a cylinder, or press again to cancel.'
+              : 'Click two points on the grid to place a cylinder.')
+          "
+          [but2Action]="toggleAddCylinder"
+        ></dual-button>
+      </div>
       <div class="helpRule"></div>
       <div class="helpHints">
         @if (!gridIsEmpty()) {
@@ -184,6 +210,7 @@
         <editable-title-block
           [deleteAction]="deleteJoint.bind(this)"
           [deleteDisabled]="jointDeleteRefused()"
+          [deleteReason]="jointDeleteReason()"
         >
           Edit Joint
         </editable-title-block>
@@ -238,9 +265,21 @@
             } @else if (choice.invalid) {
               <div class="nowhereToSlide" role="status">
                 <mat-icon>error_outline</mat-icon>
-                <span
-                  ><b>{{ nowhereToSlide.lead }}</b> {{ nowhereToSlide.sentence }}</span
-                >
+                <div class="nowhereToSlideBody">
+                  <span
+                    ><b>{{ nowhereToSlide.lead }}</b> {{ nowhereToSlide.sentence }}</span
+                  >
+                  <button-block
+                    inline
+                    customIcon="joint_pin_in_slot"
+                    [filled]="isArmedTool('placeInSlot')"
+                    [disabled]="placeInSlotDisabled()"
+                    [tooltip]="placeInSlotTooltip()"
+                    (pressed)="togglePlaceInSlot()"
+                  >
+                    {{ isArmedTool('placeInSlot') ? 'Cancel Slot Pick' : 'Place in Slot' }}
+                  </button-block>
+                </div>
               </div>
             }
           }
@@ -314,6 +353,31 @@
             [btn2Tooltip]="structureReason() ?? splitJoints.choiceFor(activeSrv.selectedJoint).long"
             [but2Action]="splitJoints.split.bind(splitJoints, activeSrv.selectedJoint)"
           ></dual-button>
+          <dual-button
+            but1Icon="new_link"
+            but1Text="Attach Link"
+            [btn1Active]="isArmedTool('attachLink')"
+            [btn1Disabled]="attachDisabled()"
+            [btn1Tooltip]="attachTooltip('link')"
+            [but1Action]="toggleAttachLink"
+            but2Icon="add_cylinder"
+            but2Text="Attach Cylinder"
+            [btn2Active]="isArmedTool('attachCylinder')"
+            [btn2Disabled]="attachDisabled()"
+            [btn2Tooltip]="attachTooltip('cylinder')"
+            [but2Action]="toggleAttachCylinder"
+          ></dual-button>
+          @if (!(jointTypeChoice?.invalid && !jointIsOrphaned())) {
+            <button-block
+              customIcon="joint_pin_in_slot"
+              [filled]="isArmedTool('placeInSlot')"
+              [disabled]="placeInSlotDisabled()"
+              [tooltip]="placeInSlotTooltip()"
+              (pressed)="togglePlaceInSlot()"
+            >
+              {{ isArmedTool('placeInSlot') ? 'Cancel Slot Pick' : 'Place in Slot' }}
+            </button-block>
+          }
         </collapsible-subsection>
         @if (gridUtils.isVisuallyInput(activeSrv.selectedJoint)) {
           <div class="inputSettings">
@@ -336,6 +400,7 @@
               <button-block
                 [icon]="inputDirectionIcon"
                 [disabled]="cylinderDirectionForced || driveIsFrozen()"
+                [tooltip]="inputDirectionTooltip()"
                 [click]="flipInputDirection.bind(this)"
                 >{{ inputDirectionLabel }}
               </button-block>
@@ -466,6 +531,7 @@
         <editable-title-block
           [deleteAction]="deleteLink.bind(this)"
           [deleteDisabled]="structureRefused()"
+          [deleteReason]="structureReason()"
           [displayName]="bodyName"
           [deleteHint]="selectedCylinder ? 'Delete Cylinder' : undefined"
         >
@@ -494,6 +560,12 @@
             (lengthEntry)="setShowLinkLengthOverlay($event)"
             (angleEntry)="setShowLinkAngleOverlay($event)"
           ></hold-field-block>
+          @if (!selectedCylinder && activeSrv.selectedLink.joints.length > 2) {
+            <p class="multiJointNote">
+              Links with three or more joints are sized from their joints. Move a joint or edit its
+              coordinates to resize.
+            </p>
+          }
           @if (!selectedCylinder) {
             @let attachmentRefusal = permission.linkAttachmentRefusal(activeSrv.selectedLink);
             <dual-button
@@ -547,6 +619,7 @@
                the wrapper, because a disabled control gets no hover. -->
           <div
             class="shapeToggle"
+            [attr.tabindex]="!canDrawAsDisc() ? 0 : null"
             [matTooltip]="whyNotCircular()"
             [matTooltipDisabled]="canDrawAsDisc()"
             [matTooltipShowDelay]="400"
@@ -610,16 +683,30 @@
                filled one was set by hand and carries a ✕ to hand it back. -->
               <div class="dotLegend">
                 <span class="dot"></span> from shape <span class="dot filled"></span> set by you
-                <button
-                  type="button"
-                  class="resetAll"
-                  [disabled]="
+                <span
+                  class="resetAllWrap"
+                  [attr.tabindex]="
                     !activeSrv.selectedLink.moiIsCustom && !activeSrv.selectedLink.comIsCustom
+                      ? 0
+                      : null
                   "
-                  (click)="useUniformBody()"
+                  matTooltip="All mass properties already follow the link shape."
+                  [matTooltipDisabled]="
+                    activeSrv.selectedLink.moiIsCustom || activeSrv.selectedLink.comIsCustom
+                  "
+                  [matTooltipShowDelay]="400"
                 >
-                  Reset All
-                </button>
+                  <button
+                    type="button"
+                    class="resetAll"
+                    [disabled]="
+                      !activeSrv.selectedLink.moiIsCustom && !activeSrv.selectedLink.comIsCustom
+                    "
+                    (click)="useUniformBody()"
+                  >
+                    Reset All
+                  </button>
+                </span>
               </div>
               <!-- "Measured from", because "Center of mass: Centroid" read as
                where the point is rather than what X and Y count from. The
@@ -651,30 +738,40 @@
                      the frame decides what the two numbers below mean, and
                      picking one at a displaced pose captures an offset from the
                      pose on screen rather than from the design. -->
-                <select
-                  class="comFrameSelect"
-                  [disabled]="!permission.may('properties')"
-                  (change)="setComFrame($any($event.target).value)"
-                  aria-labelledby="comFrameLabel"
+                <div
+                  class="selectTipWrap"
+                  [attr.tabindex]="!permission.may('properties') ? 0 : null"
+                  [matTooltip]="comFrameDisabledReason() ?? ''"
+                  [matTooltipDisabled]="permission.may('properties') || !comFrameDisabledReason()"
+                  [matTooltipShowDelay]="400"
                 >
-                  <option value="centroid" [selected]="comFrame === 'centroid'">
-                    Shape's centroid
-                  </option>
-                  <!-- The joints a reader can point at. A cylinder's buried
-                       inner end is not one of them (D14, S11), and a body
-                       welded to a barrel mount holds it: it offered "Joint A1"
-                       as something to anchor a center of mass to, over a canvas
-                       that draws no such joint. -->
-                  @for (joint of comFrameJoints; track joint.id) {
-                    <option
-                      [value]="'joint:' + joint.id"
-                      [selected]="comFrame === 'joint:' + joint.id"
-                    >
-                      Joint {{ joint.name || joint.id }}
+                  <select
+                    class="comFrameSelect"
+                    [disabled]="!permission.may('properties')"
+                    (change)="setComFrame($any($event.target).value)"
+                    aria-labelledby="comFrameLabel"
+                  >
+                    <option value="centroid" [selected]="comFrame === 'centroid'">
+                      Shape's centroid
                     </option>
-                  }
-                  <option value="grid" [selected]="comFrame === 'grid'">Grid origin (0, 0)</option>
-                </select>
+                    <!-- The joints a reader can point at. A cylinder's buried
+                         inner end is not one of them (D14, S11), and a body
+                         welded to a barrel mount holds it: it offered "Joint A1"
+                         as something to anchor a center of mass to, over a canvas
+                         that draws no such joint. -->
+                    @for (joint of comFrameJoints; track joint.id) {
+                      <option
+                        [value]="'joint:' + joint.id"
+                        [selected]="comFrame === 'joint:' + joint.id"
+                      >
+                        Joint {{ joint.name || joint.id }}
+                      </option>
+                    }
+                    <option value="grid" [selected]="comFrame === 'grid'">
+                      Grid origin (0, 0)
+                    </option>
+                  </select>
+                </div>
               </div>
               <!-- Each field wears the pair's state, as the mock draws it. -->
               <div class="comPairRow" [class.derived]="!activeSrv.selectedLink.comIsCustom">
@@ -743,6 +840,7 @@
         <editable-title-block
           [deleteAction]="deleteForce.bind(this)"
           [deleteDisabled]="forceDeleteRefused()"
+          [deleteReason]="forceDeleteReason()"
           >Edit Force</editable-title-block
         >
         <app-edit-banner panelAttached />
@@ -768,7 +866,7 @@
             customIcon="switch_force_dir"
             [disabled]="activeSrv.selectedForce.locked || forceLoadRefused()"
             (pressed)="flipForce()"
-            tooltip="Reverse the force at the same endpoints, keeping its application point in place."
+            [tooltip]="flipForceTooltip()"
             >Flip Force</button-block
           >
           <radio-block

@@ -895,6 +895,15 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
     return this.solution.generating || !this.design.isFullyDefined();
   }
 
+  get primaryDisabledReason(): string {
+    if (!this.primaryDisabled) return '';
+    if (this.primaryIsGenerate) {
+      if (this.solution.generating) return 'Searching for solutions…';
+      return 'Place all target positions first.';
+    }
+    return 'Generate and choose a solution to insert.';
+  }
+
   primaryAction(): void {
     if (this.primaryIsGenerate) this.generate();
     else this.insert();

@@ -181,7 +181,7 @@
                     mechProp="Joint Forces"
                     mechPart="{{ row.jointId }}"
                     [reactionLinkId]="row.linkId"
-                    [expanded]="isExpanded('JForce_' + row.linkId, $first)"
+                    [expanded]="isExpanded('JForce_' + row.linkId, $first && !shownJoint.input)"
                     (expandedChange)="setExpanded('JForce_' + row.linkId, $event)"
                   ></app-analysis-graph-section>
                 }
@@ -193,7 +193,7 @@
                     [analysisType]="forceAnalysisMode()"
                     mechProp="Input Effort"
                     mechPart="{{ shownJoint.id }}"
-                    [expanded]="isExpanded('JInputForce', jointForceRows().length === 0)"
+                    [expanded]="isExpanded('JInputForce', true)"
                     (expandedChange)="setExpanded('JInputForce', $event)"
                   ></app-analysis-graph-section>
                 }
@@ -209,7 +209,7 @@
                     mechProp="Joint Forces"
                     mechPart="{{ row.jointId }}"
                     [reactionLinkId]="row.linkId"
-                    [expanded]="isExpanded('LForce_' + row.jointId, $first)"
+                    [expanded]="isExpanded('LForce_' + row.jointId, $first && !inputEffortJoint())"
                     (expandedChange)="setExpanded('LForce_' + row.jointId, $event)"
                   ></app-analysis-graph-section>
                 }
@@ -225,7 +225,7 @@
                     [analysisType]="forceAnalysisMode()"
                     mechProp="Input Effort"
                     mechPart="{{ driven.id }}"
-                    [expanded]="isExpanded('LInputForce', linkForceRows().length === 0)"
+                    [expanded]="isExpanded('LInputForce', true)"
                     (expandedChange)="setExpanded('LInputForce', $event)"
                   ></app-analysis-graph-section>
                 }
@@ -250,7 +250,7 @@
             analysisType="loop"
             mechProp="Linear Joint Pos"
             mechPart="{{ shownJoint.id }}"
-            [expanded]="isExpanded('JPos', true)"
+            [expanded]="isExpanded('JPos')"
             (expandedChange)="setExpanded('JPos', $event)"
           ></app-analysis-graph-section>
           <app-analysis-graph-section
@@ -260,7 +260,7 @@
             analysisType="loop"
             mechProp="Linear Joint Vel"
             mechPart="{{ shownJoint.id }}"
-            [expanded]="isExpanded('JVel')"
+            [expanded]="isExpanded('JVel', true)"
             (expandedChange)="setExpanded('JVel', $event)"
           ></app-analysis-graph-section>
           <app-analysis-graph-section
@@ -302,7 +302,7 @@
                 analysisType="loop"
                 mechProp="Angular Link Pos"
                 mechPart="{{ shownLink.id }}"
-                [expanded]="isExpanded('LAng', true)"
+                [expanded]="isExpanded('LAng')"
                 (expandedChange)="setExpanded('LAng', $event)"
               ></app-analysis-graph-section>
               <app-analysis-graph-section
@@ -312,7 +312,7 @@
                 analysisType="loop"
                 mechProp="Angular Link Vel"
                 mechPart="{{ shownLink.id }}"
-                [expanded]="isExpanded('LAngVel')"
+                [expanded]="isExpanded('LAngVel', true)"
                 (expandedChange)="setExpanded('LAngVel', $event)"
               ></app-analysis-graph-section>
               <app-analysis-graph-section
@@ -345,7 +345,7 @@
                 analysisType="loop"
                 mechProp="Linear Link's CoM Pos"
                 mechPart="{{ shownLink.id }}"
-                [expanded]="isExpanded('LPos', true)"
+                [expanded]="isExpanded('LPos')"
                 (expandedChange)="setExpanded('LPos', $event)"
               ></app-analysis-graph-section>
               <app-analysis-graph-section
@@ -356,7 +356,7 @@
                 analysisType="loop"
                 mechProp="Linear Link's CoM Vel"
                 mechPart="{{ shownLink.id }}"
-                [expanded]="isExpanded('LVel')"
+                [expanded]="isExpanded('LVel', true)"
                 (expandedChange)="setExpanded('LVel', $event)"
               ></app-analysis-graph-section>
               <app-analysis-graph-section

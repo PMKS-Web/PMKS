@@ -1228,4 +1228,44 @@ describe('the right-click menu, on a cylinder', () => {
       expect((sealed.inner as RealJoint).locked).toBe(true);
     });
   });
+
+  describe('Place in Slot menu row', () => {
+    it('is offered on a joint when another eligible link exists and invokes the handler', () => {
+      const parts = fourBar(harness.mechanism);
+      const placeInSlot = vi.fn();
+      const model = harness.builder.build(parts.a, { ...noHandlers, placeInSlot });
+      const item = row(model, 'Place in Slot');
+
+      expect(item).toBeDefined();
+      expect(item!.refusal).toBeUndefined();
+      item!.action();
+      expect(placeInSlot).toHaveBeenCalledWith(parts.a);
+    });
+
+    it('is refused with a clear reason when no other eligible link exists or the joint is locked', () => {
+      const a = new RevJoint('A', 0, 0);
+      const b = new RevJoint('B', 2 * S, 0);
+      const ab = new RealLink('AB', [a, b], 1, 1);
+      harness.mechanism.joints = [a, b];
+      harness.mechanism.links = [ab];
+      harness.mechanism.forces = [];
+      wireGraph(harness.mechanism);
+
+      const noOther = row(harness.builder.build(a, noHandlers), 'Place in Slot')!;
+      expect(noOther.refusal?.short).toBe('no other link');
+      expect(noOther.refusal?.long).toContain('Draw another link first');
+
+      const c = new RevJoint('C', 0, 2 * S);
+      const d = new RevJoint('D', 2 * S, 2 * S);
+      const cd = new RealLink('CD', [c, d], 1, 1);
+      harness.mechanism.joints.push(c, d);
+      harness.mechanism.links.push(cd);
+      wireGraph(harness.mechanism);
+      a.locked = true;
+
+      const lockedRow = row(harness.builder.build(a, noHandlers), 'Place in Slot')!;
+      expect(lockedRow.refusal?.short).toBe('locked');
+      expect(lockedRow.refusal?.long).toContain('Unlock this joint first');
+    });
+  });
 });

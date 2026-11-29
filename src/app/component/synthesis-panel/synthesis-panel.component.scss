@@ -764,6 +764,27 @@ $red: var(--danger);
 
     /* --- generating ---------------------------------------------------------- */
 
+    .row__labelWrap {
+      display: inline-flex;
+      min-width: 0;
+
+      > button:disabled {
+        pointer-events: none;
+      }
+    }
+
+    .ctaWrap {
+      display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      border-radius: 4px;
+
+      &:focus-visible {
+        outline: 2px solid var(--brand-mid);
+        outline-offset: 2px;
+      }
+    }
+
     .cta {
       display: flex;
       align-items: center;
@@ -783,6 +804,7 @@ $red: var(--danger);
         background: var(--surface-disabled);
         color: var(--text-tertiary);
         cursor: default;
+        pointer-events: none;
       }
 
       &--busy:disabled {
@@ -792,6 +814,7 @@ $red: var(--danger);
 
       &--insert {
         flex: 1 1 auto;
+        width: 100%;
         height: 36px;
       }
     }
