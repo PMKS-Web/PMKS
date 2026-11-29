@@ -43,7 +43,45 @@ async function openTemplate(name) {
   if (!payload) throw new Error(`Missing template payload: ${name}`);
   await page.goto(`${BASE}/?${payload}`, { waitUntil: 'domcontentloaded' });
   await waitForReady(page);
-  await page.waitForTimeout(300);
+  await page.locator('app-playback-bar .scrubCard').waitFor({ state: 'visible', timeout: 5000 });
+}
+
+async function hoverTooltip(locator) {
+  await locator.hover();
+  const tip = page.locator('.mat-mdc-tooltip').first();
+  await tip.waitFor({ state: 'visible', timeout: 5000 });
+  return ((await tip.textContent()) ?? '').trim();
+}
+
+async function dismissTooltip() {
+  await page.mouse.move(10, 10);
+  await page
+    .locator('.mat-mdc-tooltip')
+    .first()
+    .waitFor({ state: 'hidden', timeout: 3000 })
+    .catch(() => {});
+}
+
+async function switchTab(name) {
+  const target = tab(name);
+  await target.click();
+  await page
+    .waitForFunction(
+      (label) => {
+        const buttons = [...document.querySelectorAll('.tabButton')];
+        const active = buttons.find((b) => b.textContent?.includes(label));
+        return (
+          !!active &&
+          (active.classList.contains('selected') ||
+            active.classList.contains('active') ||
+            active.getAttribute('aria-selected') === 'true')
+        );
+      },
+      name,
+      { timeout: 5000 }
+    )
+    .catch(() => {});
+  await page.locator('app-playback-bar .scrubCard').waitFor({ state: 'visible', timeout: 5000 });
 }
 
 async function playbackClip() {
@@ -64,11 +102,14 @@ async function shotBar(filename) {
 
 // --- 1. 4-Bar: 2 toggles visible across Edit, Kinematic, and Force -----------
 await openTemplate('4-Bar');
+await page.waitForFunction(
+  () => document.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length === 2,
+  null,
+  { timeout: 5000 }
+);
 const fourBarEditToggles = await page.locator('.poiMarker[data-poi-kind="toggle"]').count();
 record('4-Bar in Edit shows 2 toggle markers', fourBarEditToggles === 2, { fourBarEditToggles });
-await page.locator('.poiMarker[data-poi-kind="toggle"]').first().hover();
-await page.waitForTimeout(450);
-const fourBarTip = (await page.locator('.mat-mdc-tooltip').first().textContent())?.trim() ?? '';
+const fourBarTip = await hoverTooltip(page.locator('.poiMarker[data-poi-kind="toggle"]').first());
 record(
   '4-Bar toggle tooltip explains link alignment and reversal',
   /^Toggle position at .+, where links align and output motion reverses\. Click to jump here\.$/.test(
@@ -77,11 +118,14 @@ record(
   { fourBarTip }
 );
 await shotBar('01-four-bar-edit-tooltip.png');
-await page.mouse.move(10, 10);
-await page.waitForTimeout(200);
+await dismissTooltip();
 
-await tab('Kinematic').click();
-await page.waitForTimeout(500);
+await switchTab('Kinematic');
+await page.waitForFunction(
+  () => document.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length === 2,
+  null,
+  { timeout: 5000 }
+);
 const fourBarKinToggles = await page.locator('.poiMarker[data-poi-kind="toggle"]').count();
 record('4-Bar in Kinematic Analysis shows 2 toggle markers', fourBarKinToggles === 2, {
   fourBarKinToggles,
@@ -89,15 +133,20 @@ record('4-Bar in Kinematic Analysis shows 2 toggle markers', fourBarKinToggles =
 
 // --- 2. Scotch Yoke: slot-driven limit markers (not toggles) -----------------
 await openTemplate('Scotch_Yoke');
+await page.waitForFunction(
+  () => document.querySelectorAll('.poiMarker[data-poi-kind="limit"]').length === 2,
+  null,
+  { timeout: 5000 }
+);
 const yokeLimits = await page.locator('.poiMarker[data-poi-kind="limit"]').count();
 const yokeToggles = await page.locator('.poiMarker[data-poi-kind="toggle"]').count();
 record('Scotch Yoke marks 2 limit positions and 0 toggles', yokeLimits === 2 && yokeToggles === 0, {
   yokeLimits,
   yokeToggles,
 });
-await page.locator('.poiMarker[data-poi-kind="limit"]:not(.covered)').first().hover();
-await page.waitForTimeout(450);
-const yokeTooltip = (await page.locator('.mat-mdc-tooltip').first().textContent())?.trim() ?? '';
+const yokeTooltip = await hoverTooltip(
+  page.locator('.poiMarker[data-poi-kind="limit"]:not(.covered)').first()
+);
 record(
   'Scotch Yoke limit tooltip avoids claiming link collinearity',
   /^Limit position at .+, where output motion stops and reverses\. Click to jump here\.$/.test(
@@ -106,18 +155,20 @@ record(
   { yokeTooltip }
 );
 await shotBar('02-scotch-yoke-limit-tooltip.png');
-await page.mouse.move(10, 10);
-await page.waitForTimeout(200);
+await dismissTooltip();
 
 // --- 3. Parallelogram: branch markers and tooltip ----------------------------
 await openTemplate('Parallelogram');
+await page.waitForFunction(
+  () => document.querySelectorAll('.poiMarker[data-poi-kind="branch"]').length === 2,
+  null,
+  { timeout: 5000 }
+);
 const paraBranches = await page.locator('.poiMarker[data-poi-kind="branch"]').count();
 record('Parallelogram shows 2 branch markers in Edit mode', paraBranches === 2, {
   paraBranches,
 });
-await page.locator('.poiMarker[data-poi-kind="branch"]').first().hover();
-await page.waitForTimeout(450);
-const paraTooltip = (await page.locator('.mat-mdc-tooltip').first().textContent())?.trim() ?? '';
+const paraTooltip = await hoverTooltip(page.locator('.poiMarker[data-poi-kind="branch"]').first());
 record(
   'Parallelogram marker tooltip describes a branch point in complete sentences',
   /^Branch point at .+, where the mechanism can switch assembly branches\. Click to jump here\.$/.test(
@@ -126,11 +177,15 @@ record(
   { paraTooltip }
 );
 await shotBar('02b-parallelogram-branch-tooltip.png');
-await page.mouse.move(10, 10);
-await page.waitForTimeout(200);
+await dismissTooltip();
 
 // --- 4. Punch Press: 2 toggles only (no max-effort) across all modes ---------
 await openTemplate('Punch_Press');
+await page.waitForFunction(
+  () => document.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length === 2,
+  null,
+  { timeout: 5000 }
+);
 const ppEditToggles = await page.locator('.poiMarker[data-poi-kind="toggle"]').count();
 const ppEditTotal = await page.locator('.poiMarker').count();
 record(
@@ -139,8 +194,12 @@ record(
   { ppEditToggles, ppEditTotal }
 );
 
-await tab('Kinematic').click();
-await page.waitForTimeout(600);
+await switchTab('Kinematic');
+await page.waitForFunction(
+  () => document.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length === 2,
+  null,
+  { timeout: 5000 }
+);
 const ppKinToggles = await page.locator('.poiMarker[data-poi-kind="toggle"]').count();
 const ppKinTotal = await page.locator('.poiMarker').count();
 record(
@@ -149,8 +208,12 @@ record(
   { ppKinToggles, ppKinTotal }
 );
 
-await tab('Force').click();
-await page.waitForTimeout(700);
+await switchTab('Force');
+await page.waitForFunction(
+  () => document.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length === 2,
+  null,
+  { timeout: 5000 }
+);
 const ppForceToggles = await page.locator('.poiMarker[data-poi-kind="toggle"]').count();
 const ppForceTotal = await page.locator('.poiMarker').count();
 record(
@@ -181,7 +244,11 @@ await shotBar('03-punch-press-force.png');
 
 // --- 5. Clicking a marker while playing jumps straight there and pauses ------
 await page.locator('.playButton').click();
-await page.waitForTimeout(450);
+await page.waitForFunction(
+  () => ng.getComponent(document.querySelector('app-playback-bar'))?.rows[0]?.playing === true,
+  null,
+  { timeout: 5000 }
+);
 const playingBeforeClick = await page.evaluate(
   () => ng.getComponent(document.querySelector('app-playback-bar')).rows[0]?.playing ?? false
 );
@@ -194,7 +261,15 @@ const clip = await playbackClip();
 const film = filmstrip(page, `${OUT}/jump-filmstrip`, clip);
 await film.shot('before-click');
 await film.during(45, 6, 'click-jump', () => targetMarker.click());
-await page.waitForTimeout(150);
+await page.waitForFunction(
+  (pct) => {
+    const bar = ng.getComponent(document.querySelector('app-playback-bar'));
+    const row = bar?.rows[0];
+    return !!row && !row.playing && Math.abs(row.scrub / 10 - pct) < 2.5;
+  },
+  targetLeftPct,
+  { timeout: 5000 }
+);
 await film.shot('settled');
 await contactSheet(`${OUT}/jump-filmstrip/*.png`, `${OUT}/04-jump-filmstrip-sheet.png`, 4, 1);
 
@@ -223,7 +298,15 @@ const toggleLeftPct = await firstToggle.evaluate((el) =>
 );
 await firstToggle.focus();
 await page.keyboard.press('Enter');
-await page.waitForTimeout(250);
+await page.waitForFunction(
+  (pct) => {
+    const bar = ng.getComponent(document.querySelector('app-playback-bar'));
+    const row = bar?.rows[0];
+    return !!row && !row.playing && Math.abs(row.scrub / 10 - pct) < 2.5;
+  },
+  toggleLeftPct,
+  { timeout: 5000 }
+);
 const afterKey = await page.evaluate(() => {
   const bar = ng.getComponent(document.querySelector('app-playback-bar'));
   return { scrub: bar.rows[0]?.scrub ?? -1, playing: bar.rows[0]?.playing ?? false };
@@ -236,12 +319,22 @@ record(
 
 // --- 7. Toggle Clamp ---------------------------------------------------------
 await openTemplate('Toggle_Clamp');
+await page.waitForFunction(
+  () => document.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length === 2,
+  null,
+  { timeout: 5000 }
+);
 const tcToggles = await page.locator('.poiMarker[data-poi-kind="toggle"]').count();
 record('Toggle Clamp shows 2 toggles in Edit mode', tcToggles === 2, { tcToggles });
 await shotBar('05-toggle-clamp-edit.png');
 
 // --- 8. Offset Load Rocker (non-Grashof): 1 interior toggle, 0 at ends -------
 await openTemplate('Offset_Load_Rocker');
+await page.waitForFunction(
+  () => document.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length === 1,
+  null,
+  { timeout: 5000 }
+);
 const rockerToggles = await page
   .locator('.poiMarker[data-poi-kind="toggle"]')
   .evaluateAll((els) => els.map((el) => parseFloat(el.style.getPropertyValue('--at'))));
@@ -258,14 +351,27 @@ const syncButton = page.locator('.syncToggle');
 const isSynced = await syncButton.evaluate((el) => el.classList.contains('on'));
 if (!isSynced) {
   await syncButton.click();
-  await page.waitForTimeout(300);
+  await page.waitForFunction(
+    () => document.querySelector('.syncToggle')?.classList.contains('on') === true,
+    null,
+    { timeout: 5000 }
+  );
 }
+await page.waitForFunction(() => document.querySelectorAll('.poiMarker').length === 0, null, {
+  timeout: 5000,
+});
 const syncedPois = await page.locator('.poiMarker').count();
 record('Synced "All" row hides POI markers', syncedPois === 0, { syncedPois });
 await shotBar('07-inversions-synced.png');
 
 await syncButton.click();
-await page.waitForTimeout(400);
+await page.waitForFunction(
+  () =>
+    document.querySelectorAll('.mechRow').length === 4 &&
+    document.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length === 5,
+  null,
+  { timeout: 5000 }
+);
 const unsyncedCounts = await page
   .locator('.mechRow')
   .evaluateAll((rows) =>

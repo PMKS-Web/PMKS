@@ -47,8 +47,13 @@ export interface PlaybackPoint {
 }
 
 const TRACK_UNITS = 1000;
-/** Track distance (0..1000) within which two markers merge. */
-const MERGE_DISTANCE = 20;
+/**
+ * Track distance (0..1000) within which two detections represent the same pose
+ * (~2 deg of a full turn: covers adjacent-sample discretization across detectors
+ * and forward/return passes of a reciprocating cycle without dropping distinct
+ * nearby poses such as dual slider-cranks offset by 5 deg).
+ */
+const MERGE_DISTANCE = 6;
 /** Margin at each end of a reciprocating track reserved for the travel stops. */
 const ENDPOINT_MARGIN = 0.005;
 /** Minimum angular sweep (rad) for a grounded body to count as moving. */
@@ -164,6 +169,18 @@ function inputEndpointMask(profile: DriveProfile, dirs: number[]): boolean[] {
   return masked;
 }
 
+/** True when the final solved frame returns to the starting pose. */
+function isClosedCycle(frames: Joint[][], span: number): boolean {
+  const first = frames[0];
+  const end = frames[frames.length - 1];
+  if (!first || !end || first.length !== end.length) return false;
+  const tol = Math.max(span * 1e-3, 1e-4);
+  for (let i = 0; i < first.length; i++) {
+    if (Math.hypot(end[i].x - first[i].x, end[i].y - first[i].y) > tol) return false;
+  }
+  return true;
+}
+
 function detectKinematicPoints(mechanism: Mechanism, profile: DriveProfile): PlaybackPoint[] {
   const joints0 = mechanism.joints[0];
   const links0 = mechanism.links[0];
@@ -172,13 +189,21 @@ function detectKinematicPoints(mechanism: Mechanism, profile: DriveProfile): Pla
   const dirs = stepDirections(mechanism, profile);
   const endpoints = inputEndpointMask(profile, dirs);
   const assignment = assignBodies(joints0, links0);
+  const span = mechanismSpan(joints0);
+  const closed = isClosedCycle(mechanism.joints, span);
 
   const candidates: KinematicCandidate[] = [
-    ...detectBranchCrossings(mechanism, profile, dirs, endpoints, assignment),
-    ...detectOutputLimits(mechanism, profile, dirs, endpoints, assignment),
+    ...detectBranchCrossings(mechanism, profile, dirs, endpoints, assignment, closed),
+    ...detectOutputLimits(mechanism, profile, dirs, endpoints, assignment, closed),
   ];
 
-  const merged = mergeKinematicCandidates(candidates, profile.continuous);
+  const merged = mergeKinematicCandidates(
+    candidates,
+    profile.continuous,
+    dirs,
+    mechanism.joints,
+    span
+  );
   return merged.map((item, idx) => ({
     id: `${item.kind}-${idx}-${item.sample}`,
     kind: item.kind,
@@ -452,7 +477,8 @@ function detectOutputLimits(
   profile: DriveProfile,
   dirs: number[],
   endpoints: boolean[],
-  assignment: BodyAssignment
+  assignment: BodyAssignment,
+  closed: boolean
 ): KinematicCandidate[] {
   const joints0 = mechanism.joints[0];
   const links0 = mechanism.links[0];
@@ -466,7 +492,7 @@ function detectOutputLimits(
   const out: KinematicCandidate[] = [];
   const classify = (sample: number, targetBodies: readonly string[]): 'toggle' | 'limit' => {
     const relevant = relevantBodiesFor(targetBodies, drivenBody, adj);
-    return hasCollinearPinLinksAt(frames, sample, pinTriples, relevant, profile.continuous)
+    return hasCollinearPinLinksAt(frames, sample, pinTriples, relevant, closed)
       ? 'toggle'
       : 'limit';
   };
@@ -504,7 +530,7 @@ function detectOutputLimits(
       mechanism.timeNum,
       dirs,
       endpoints,
-      profile.continuous,
+      closed,
       Math.max(MIN_REVERSAL_EXCURSION, sweep * 0.002)
     );
     for (const vertex of vertices) {
@@ -548,7 +574,7 @@ function detectOutputLimits(
       mechanism.timeNum,
       dirs,
       endpoints,
-      profile.continuous,
+      closed,
       stroke * 0.002
     );
     for (const vertex of vertices) {
@@ -576,7 +602,8 @@ function detectBranchCrossings(
   profile: DriveProfile,
   dirs: number[],
   endpoints: boolean[],
-  assignment: BodyAssignment
+  assignment: BodyAssignment,
+  closed: boolean
 ): KinematicCandidate[] {
   const joints0 = mechanism.joints[0];
   const links0 = mechanism.links[0];
@@ -640,13 +667,7 @@ function detectBranchCrossings(
           return denom > 1e-9 ? (ax * gy - ay * gx) / denom : 0;
         });
 
-        const crossings = findZeroCrossings(
-          cross,
-          dirs,
-          endpoints,
-          profile.continuous,
-          MIN_BRANCH_EXCURSION
-        );
+        const crossings = findZeroCrossings(cross, dirs, endpoints, closed, MIN_BRANCH_EXCURSION);
         for (const sample of crossings) {
           out.push({
             sample,
@@ -695,13 +716,7 @@ function detectBranchCrossings(
         const len = Math.hypot(dx, dy);
         return len > 1e-9 ? (dx * ux + dy * uy) / len : 0;
       });
-      const crossings = findZeroCrossings(
-        dot,
-        dirs,
-        endpoints,
-        profile.continuous,
-        MIN_BRANCH_EXCURSION
-      );
+      const crossings = findZeroCrossings(dot, dirs, endpoints, closed, MIN_BRANCH_EXCURSION);
       for (const sample of crossings) {
         out.push({
           sample,
@@ -756,24 +771,72 @@ function trackDistance(a: number, b: number, continuous: boolean): number {
   return continuous ? Math.min(raw, TRACK_UNITS - raw) : raw;
 }
 
+/**
+ * Max track gap allowed when matching the return pass of an identical physical
+ * pose on a reciprocating cycle (`driveProfileOf`'s integrated `along` can
+ * shift by a couple of solver steps between forward and return legs).
+ */
+const RETURN_PASS_MAX_TRACK_GAP = 40;
+
+function sampleDir(dirs: number[], sample: number): number {
+  return sample > 0 ? (dirs[sample] ?? 0) : (dirs[1] ?? 0);
+}
+
+function maxJointDistance(a: Joint[], b: Joint[]): number {
+  let max = 0;
+  for (let i = 0; i < a.length; i++) {
+    const d = Math.hypot(a[i].x - b[i].x, a[i].y - b[i].y);
+    if (d > max) max = d;
+  }
+  return max;
+}
+
+function localStepDistance(frames: Joint[][], sample: number): number {
+  const prev = sample > 0 ? maxJointDistance(frames[sample], frames[sample - 1]) : 0;
+  const next =
+    sample + 1 < frames.length ? maxJointDistance(frames[sample], frames[sample + 1]) : 0;
+  return Math.max(prev, next);
+}
+
+function sameReciprocatingPose(frames: Joint[][], a: number, b: number, span: number): boolean {
+  const tol = Math.max(
+    1.5 * Math.max(localStepDistance(frames, a), localStepDistance(frames, b)),
+    span * 1e-4
+  );
+  return maxJointDistance(frames[a], frames[b]) <= tol;
+}
+
 function mergeKinematicCandidates(
   candidates: KinematicCandidate[],
-  continuous: boolean
+  continuous: boolean,
+  dirs: number[],
+  frames: Joint[][],
+  span: number
 ): KinematicCandidate[] {
   if (candidates.length === 0) return [];
-  // Prefer higher priority (branch > toggle > limit), then higher strength, then
-  // earlier sample (forward leg on reciprocating cycles).
+  // Prefer higher priority (branch > toggle > limit), then meaningfully higher
+  // strength, then earlier sample (forward leg on reciprocating cycles).
   const ordered = [...candidates].sort(
     (a, b) =>
       KINEMATIC_PRIORITY[b.kind] - KINEMATIC_PRIORITY[a.kind] ||
-      b.strength - a.strength ||
+      (Math.abs(b.strength - a.strength) > 1e-6 ? b.strength - a.strength : 0) ||
       a.sample - b.sample
   );
   const kept: KinematicCandidate[] = [];
   for (const candidate of ordered) {
-    const duplicate = kept.some(
-      (existing) => trackDistance(existing.at, candidate.at, continuous) <= MERGE_DISTANCE
-    );
+    const candDir = sampleDir(dirs, candidate.sample);
+    const duplicate = kept.some((existing) => {
+      const dist = trackDistance(existing.at, candidate.at, continuous);
+      if (dist <= MERGE_DISTANCE) return true;
+      if (continuous || dist > RETURN_PASS_MAX_TRACK_GAP) return false;
+      const existDir = sampleDir(dirs, existing.sample);
+      return (
+        existDir !== 0 &&
+        candDir !== 0 &&
+        existDir !== candDir &&
+        sameReciprocatingPose(frames, existing.sample, candidate.sample, span)
+      );
+    });
     if (!duplicate) kept.push(candidate);
   }
   return kept.sort((a, b) => a.at - b.at);

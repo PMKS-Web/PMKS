@@ -669,7 +669,7 @@
     position: absolute;
     left: calc(12px + (100% - 24px) * var(--at, 0) / 100);
     top: 50%;
-    width: 16px;
+    width: var(--hit-w, 16px);
     height: 16px;
     padding: 0;
     border: none;
@@ -680,6 +680,11 @@
     transform: translate(-50%, -50%);
     cursor: pointer;
     z-index: 2;
+
+    &:hover,
+    &:focus-visible {
+      z-index: 3;
+    }
 
     &:hover .poiGlyph,
     &:focus-visible .poiGlyph {
@@ -700,6 +705,7 @@
 
   .poiGlyph {
     display: block;
+    flex: 0 0 auto;
     box-sizing: border-box;
     width: 9px;
     height: 9px;

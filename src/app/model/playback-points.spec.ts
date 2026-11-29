@@ -6,6 +6,7 @@ import { MechanismBuilder } from '../services/transcoding/mechanism-builder';
 import { StringTranscoder } from '../services/transcoding/string-transcoder';
 import { driveProfileOf } from './mechanism/drive-profile';
 import { Mechanism } from './mechanism/mechanism';
+import { findSmoothExtrema } from './playback-point-signals';
 import { playbackPointsOf, PlaybackPoint } from './playback-points';
 
 /**
@@ -208,10 +209,41 @@ describe('playbackPointsOf — toggle, limit, and branch positions across Grasho
     const harness = solveUrl(TOGGLE_SIX_BAR);
     const mechanism = harness.service.mechanisms[0];
     expect(mechanism.hasAddedSamples).toBe(true);
+    expect(mechanism.addedSamples.filter(Boolean).length).toBeGreaterThan(0);
+
     const pts = pointsForService(harness, 0);
-    expect(pts.every((p) => p.kind === 'toggle' || p.kind === 'limit' || p.kind === 'branch')).toBe(
-      true
-    );
+    // Exactly the three real kinematic alignments (two branch crossings and one
+    // collinear toggle); solver subdivision around the fast fold adds no extra markers.
+    expect(pts.map((p) => p.kind)).toEqual(['branch', 'toggle', 'branch']);
+
+    // Independent geometric check: at every emitted marker, a structural
+    // pin-connected link pair in TOGGLE_SIX_BAR aligns nearly collinearly.
+    const triples: [string, string, string][] = [
+      ['O', 'A', 'B'],
+      ['A', 'B', 'G'],
+      ['O', 'A', 'D'],
+      ['A', 'D', 'G'],
+      ['G', 'C', 'E'],
+      ['C', 'E', 'D'],
+      ['E', 'D', 'G'],
+    ];
+    for (const pt of pts) {
+      const frame = mechanism.joints[pt.sample];
+      const byId = new Map(frame.map((j) => [j.id, j]));
+      const minSin = Math.min(
+        ...triples.map(([id1, pivotId, id2]) => {
+          const p1 = byId.get(id1)!;
+          const pv = byId.get(pivotId)!;
+          const p2 = byId.get(id2)!;
+          const ux = p1.x - pv.x;
+          const uy = p1.y - pv.y;
+          const vx = p2.x - pv.x;
+          const vy = p2.y - pv.y;
+          return Math.abs(ux * vy - uy * vx) / (Math.hypot(ux, uy) * Math.hypot(vx, vy));
+        })
+      );
+      expect(minSin).toBeLessThan(0.12);
+    }
   });
 
   it('marks interior toggles on Toggle Clamp & Offset-Load Rocker while keeping Locking Pliers ends clear', () => {
@@ -282,5 +314,96 @@ describe('playbackPointsOf — toggle, limit, and branch positions across Grasho
         expect(matching!.timeSeconds).toBeCloseTo(mechanism.cyclePeriod - fwd.timeSeconds, 4);
       }
     }
+  });
+
+  it('still detects an interior toggle when a closed reciprocating cycle starts directly on it', () => {
+    // Non-Grashof single-toggle four-bar (L1=4, L2=2.5, L3=2.2, L4=3.5) started
+    // directly at its extended L2+L3 collinear toggle pose so sample 0 sits on the toggle.
+    const L1 = 4;
+    const L2 = 2.5;
+    const L3 = 2.2;
+    const L4 = 3.5;
+    const toggleAngle = Math.acos(
+      (L1 * L1 + (L2 + L3) * (L2 + L3) - L4 * L4) / (2 * L1 * (L2 + L3))
+    );
+    const { mechanism, points } = pointsForFixture(fourBarByLengths(L1, L2, L3, L4, toggleAngle));
+    const profile = driveProfileOf(mechanism)!;
+    expect(profile.continuous).toBe(false);
+
+    const toggles = points.filter((p) => p.kind === 'toggle');
+    expect(toggles).toHaveLength(1);
+    expect(toggles[0].at).toBeGreaterThan(20);
+    expect(toggles[0].at).toBeLessThan(980);
+  });
+
+  it('keeps distinct nearby toggles separate on a dual slider-crank offset by 5 degrees', () => {
+    // One continuous crank AB (L=1) driving two grounded sliders whose rails
+    // pass through A at 0 deg and 5 deg (connecting rods BC and BD of length 3).
+    // Dead centers occur at 0/5 deg (~14 track units apart) and 180/185 deg.
+    const startAngle = Math.PI / 3;
+    const bx = Math.cos(startAngle);
+    const by = Math.sin(startAngle);
+    const rod = 3;
+    const cx = bx + Math.sqrt(rod * rod - by * by);
+    const alpha = (5 * Math.PI) / 180;
+    const ux = Math.cos(alpha);
+    const uy = Math.sin(alpha);
+    const proj = bx * ux + by * uy;
+    const perp = -bx * uy + by * ux;
+    const s = proj + Math.sqrt(rod * rod - perp * perp);
+    const dx = s * ux;
+    const dy = s * uy;
+
+    const fixture: MechanismFixture = {
+      joints: [
+        { id: 'A', x: 0, y: 0, ground: true, input: true },
+        { id: 'B', x: bx, y: by },
+        { id: 'C', x: cx, y: 0, ground: true },
+        { id: 'D', x: dx, y: dy, ground: true },
+      ],
+      links: [
+        { joints: 'AB', mass: 1, moi: 0.1 },
+        { joints: 'BC', mass: 1, moi: 0.1 },
+        { joints: 'BD', mass: 1, moi: 0.1 },
+      ],
+      sliders: [
+        { at: 'C', angleRad: 0 },
+        { at: 'D', angleRad: alpha },
+      ],
+      inputAngVel: 1,
+    };
+
+    const { points } = pointsForFixture(fixture);
+    const toggles = points.filter((p) => p.kind === 'toggle');
+    expect(toggles).toHaveLength(4);
+    const gaps = [toggles[1].at - toggles[0].at, toggles[3].at - toggles[2].at];
+    for (const gap of gaps) {
+      expect(gap).toBeGreaterThanOrEqual(10);
+      expect(gap).toBeLessThanOrEqual(18);
+    }
+  });
+
+  it('detects a reversal across a closed seam even when step 1 is flat', () => {
+    // Peak plateau straddles sample 0: [1, 1, 0, -1, 0, 1] has rate[1] === 0.
+    const extrema = findSmoothExtrema(
+      [1, 1, 0, -1, 0, 1],
+      [0, 1, 2, 3, 4, 5],
+      [0, 1, 1, 1, 1, 1],
+      [false, false, false, false, false, false],
+      true,
+      0.1
+    );
+    expect(extrema.map((e) => e.sample).sort((a, b) => a - b)).toEqual([0, 3]);
+
+    // Multi-step flat plateau straddling sample 0: [1, 1, 1, 0, -1, 0, 1, 1].
+    const multiFlat = findSmoothExtrema(
+      [1, 1, 1, 0, -1, 0, 1, 1],
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [0, 1, 1, 1, 1, 1, 1, 1],
+      [false, false, false, false, false, false, false, false],
+      true,
+      0.1
+    );
+    expect(multiFlat.map((e) => e.sample).sort((a, b) => a - b)).toEqual([0, 4]);
   });
 });

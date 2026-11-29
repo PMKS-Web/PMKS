@@ -47,7 +47,11 @@ import { StartMoveRefusal } from '../../model/start-move-refusal';
 import { snapsToStart } from '../../model/scrub-snap';
 import { Mechanism } from '../../model/mechanism/mechanism';
 import { PlaybackPoint, playbackPointsOf } from '../../model/playback-points';
-import { PlaybackRailMarker, projectPlaybackMarkers } from './playback-markers';
+import {
+  DEFAULT_RAIL_WIDTH_PX,
+  PlaybackRailMarker,
+  projectPlaybackMarkers,
+} from './playback-markers';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 
 /** What the stylesheet is asked for, and what to assume if it has not loaded. */
@@ -283,8 +287,19 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   private heightWatch?: ResizeObserver;
   private lastClearance = -1;
+  private railWidthPx = DEFAULT_RAIL_WIDTH_PX;
+
+  private measureRailWidth(): void {
+    const well = this.host.nativeElement.querySelector('.trackWell') as HTMLElement | null;
+    const width = Math.round(well?.getBoundingClientRect().width ?? 0);
+    if (width > 0 && width !== this.railWidthPx) {
+      this.railWidthPx = width;
+      this.changeDetector.detectChanges();
+    }
+  }
 
   private publishHeight(row: HTMLElement): void {
+    this.measureRailWidth();
     // The card's own height, the gap it floats above the status strip, and one
     // more gap between it and whatever stops above it. Both gaps are asked of
     // the stylesheet that sets them rather than restated here: a constant left
@@ -373,6 +388,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   ngAfterViewChecked(): void {
     this.fitNotes();
+    this.measureRailWidth();
   }
 
   ngOnDestroy(): void {
@@ -494,7 +510,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   /** Project a row's points of interest into positioned, tooltip-ready rail markers. */
   markersFor(row: PlaybackRow): PlaybackRailMarker[] {
-    return projectPlaybackMarkers(row.points, row.scrub, this.nup);
+    return projectPlaybackMarkers(row.points, row.scrub, this.nup, this.railWidthPx);
   }
 
   /** Jump straight to a point of interest on this machine's rail and pause there. */

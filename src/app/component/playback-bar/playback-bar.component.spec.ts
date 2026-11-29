@@ -5,10 +5,13 @@ import { MechanismBuilder } from '../../services/transcoding/mechanism-builder';
 import { StringTranscoder } from '../../services/transcoding/string-transcoder';
 import { TEMPLATE_LINKAGES, TemplateID } from '../MODALS/templates/template-linkages';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
+import { PlaybackPoint } from '../../model/playback-points';
 import { ActiveObjService } from '../../services/active-obj.service';
 import { MechanismService } from '../../services/mechanism.service';
+import { NumberUnitParserService } from '../../services/number-unit-parser.service';
 import { SettingsService } from '../../services/settings.service';
 import { PlaybackBarComponent, PlaybackRow } from './playback-bar.component';
+import { projectPlaybackMarkers } from './playback-markers';
 
 /** The transport over a template, with the real mechanism behind it. */
 async function createBar(template: TemplateID, synced = true, initialTab: TabID = TabID.EDIT) {
@@ -261,5 +264,46 @@ describe('PlaybackBarComponent points of interest', () => {
 
     expect(service.isMechanismPlaying(row.index)).toBe(false);
     expect(service.secondsOf(row.index)).toBeCloseTo(target.point.timeSeconds, 3);
+  });
+});
+
+describe('projectPlaybackMarkers layout geometry', () => {
+  const nupStub = {
+    formatValueAndUnit: (value: number) => `${value.toFixed(2)} s`,
+  } as unknown as NumberUnitParserService;
+
+  const pointAt = (at: number, id = `toggle-${at}`): PlaybackPoint => ({
+    id,
+    kind: 'toggle',
+    sample: Math.round(at / 3),
+    at,
+    timeSeconds: at / 100,
+  });
+
+  it('scales thumb coverage to actual pixel overlap on narrow vs. wide rails', () => {
+    const pts = [pointAt(500)];
+
+    // On a narrow 300px rail (276px thumb travel), 50 track units is 13.8px (< 20px overlap).
+    expect(projectPlaybackMarkers(pts, 550, nupStub, 300)[0].covered).toBe(true);
+    expect(projectPlaybackMarkers(pts, 580, nupStub, 300)[0].covered).toBe(false);
+
+    // On a wide 800px rail (776px thumb travel), 35 track units is 27.2px (> 20px overlap).
+    expect(projectPlaybackMarkers(pts, 535, nupStub, 800)[0].covered).toBe(false);
+    expect(projectPlaybackMarkers(pts, 520, nupStub, 800)[0].covered).toBe(true);
+  });
+
+  it('shrinks hitWidthPx for closely spaced neighbors without shrinking widely spaced markers', () => {
+    const close = [pointAt(500, 'a'), pointAt(521, 'b')];
+
+    // On a 300px rail (276px travel), 21 track units is ~5.8px: each hit box shrinks to 5px
+    // so neither button overlaps its neighbor's center.
+    const narrow = projectPlaybackMarkers(close, 0, nupStub, 300);
+    expect(narrow[0].hitWidthPx).toBe(5);
+    expect(narrow[1].hitWidthPx).toBe(5);
+
+    // On a 900px rail (876px travel), 21 track units is ~18.4px: full 16px hit boxes fit.
+    const wide = projectPlaybackMarkers(close, 0, nupStub, 900);
+    expect(wide[0].hitWidthPx).toBe(16);
+    expect(wide[1].hitWidthPx).toBe(16);
   });
 });

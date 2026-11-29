@@ -41,7 +41,7 @@ export function findSmoothExtrema(
   times: number[],
   dirs: number[],
   endpoints: boolean[],
-  continuous: boolean,
+  wrapSeam: boolean,
   minExcursion: number
 ): { sample: number; excursion: number }[] {
   const last = values.length - 1;
@@ -58,12 +58,20 @@ export function findSmoothExtrema(
   if (!(maxRate > 0)) return [];
   const rateFloor = maxRate * 1e-5;
 
-  // Walk steps 1..last (and wrap last -> 1 on a continuous cycle).
+  // Walk steps 1..last; on a closed cycle continue across the seam past any
+  // flat steps until the first usable rate (or an input direction change) so a
+  // plateau straddling sample 0 still detects a reversal there.
   const stepOrder: number[] = [];
   for (let i = 1; i <= last; i++) stepOrder.push(i);
-  if (continuous) stepOrder.push(1);
+  if (wrapSeam) {
+    for (let i = 1; i <= last; i++) {
+      stepOrder.push(i);
+      if (dirs[i] !== dirs[last] || Math.abs(rates[i]) > rateFloor) break;
+    }
+  }
 
   const out: { sample: number; excursion: number }[] = [];
+  const seen = new Set<number>();
   let prevSign = 0;
   let prevStep = -1;
   let prevDir = 0;
@@ -93,9 +101,10 @@ export function findSmoothExtrema(
       // `values` itself peaked (max) or bottomed out (min).
       const isMax = prevSign * (dir || 1) > 0;
       const vertex = pickExtremumVertex(values, prevStep, step, last, isMax);
-      if (!endpoints[vertex]) {
-        const excursion = monotonicExcursion(values, vertex, last, continuous, dirs, isMax);
+      if (!endpoints[vertex] && !seen.has(vertex)) {
+        const excursion = monotonicExcursion(values, vertex, last, wrapSeam, dirs, isMax);
         if (excursion >= minExcursion) {
+          seen.add(vertex);
           out.push({ sample: vertex, excursion });
         }
       }
@@ -128,12 +137,14 @@ function pickExtremumVertex(
     candidates.push(0);
     for (let s = 1; s < toStep; s++) candidates.push(s);
   }
-  let best = candidates[0];
+  let bestVal = values[candidates[0]];
   for (const idx of candidates) {
-    if (isMax ? values[idx] > values[best] : values[idx] < values[best]) {
-      best = idx;
+    if (isMax ? values[idx] > bestVal : values[idx] < bestVal) {
+      bestVal = values[idx];
     }
   }
+  const tied = candidates.filter((idx) => Math.abs(values[idx] - bestVal) <= 1e-12);
+  const best = tied[Math.floor((tied.length - 1) / 2)];
   return best === last ? 0 : best;
 }
 
@@ -147,11 +158,11 @@ function monotonicExcursion(
   values: number[],
   vertex: number,
   last: number,
-  continuous: boolean,
+  wrapSeam: boolean,
   dirs: number[],
   isMax: boolean
 ): number {
-  const maxSteps = Math.floor(last / 2);
+  const maxSteps = last - 1;
   const v0 = values[vertex];
   const eps = 1e-9;
 
@@ -167,7 +178,7 @@ function monotonicExcursion(
       if (raw >= 0 && raw <= last) {
         idx = raw === last ? 0 : raw;
         stepDir = step < 0 ? dirs[raw + 1] : dirs[raw];
-      } else if (continuous) {
+      } else if (wrapSeam) {
         idx = raw < 0 ? raw + last : raw - last;
         stepDir = step < 0 ? dirs[idx === last - 1 ? last : idx + 1] : dirs[idx];
       } else {
@@ -195,7 +206,7 @@ export function findZeroCrossings(
   series: number[],
   dirs: number[],
   endpoints: boolean[],
-  continuous: boolean,
+  wrapSeam: boolean,
   minExcursion: number
 ): number[] {
   const last = series.length - 1;
@@ -206,7 +217,7 @@ export function findZeroCrossings(
 
   const samples: number[] = [];
   for (let i = 0; i < last; i++) samples.push(i);
-  if (continuous) {
+  if (wrapSeam) {
     // Scan past sample 0 through the first nonzero sample so a crossing landing
     // directly on sample 0 (where series[0] is within zeroFloor) still compares
     // the nonzero signs immediately before and after the seam.
@@ -240,8 +251,8 @@ export function findZeroCrossings(
     if (prevSign !== 0 && sign !== prevSign) {
       const crossing = pickZeroSample(series, prevIdx, idx, last);
       if (!endpoints[crossing] && !seen.has(crossing)) {
-        const beforePeak = peakMagnitude(series, crossing, -1, last, continuous, dirs);
-        const afterPeak = peakMagnitude(series, crossing, 1, last, continuous, dirs);
+        const beforePeak = peakMagnitude(series, crossing, -1, last, wrapSeam, dirs);
+        const afterPeak = peakMagnitude(series, crossing, 1, last, wrapSeam, dirs);
         if (Math.min(beforePeak, afterPeak) >= minExcursion) {
           seen.add(crossing);
           out.push(crossing);
@@ -275,23 +286,27 @@ function peakMagnitude(
   center: number,
   step: -1 | 1,
   last: number,
-  continuous: boolean,
+  wrapSeam: boolean,
   dirs: number[]
 ): number {
   const window = Math.min(12, Math.floor(last / 4));
   let peak = 0;
-  const baseDir = dirs[center === 0 ? 1 : center];
+  const baseDir =
+    dirs[step < 0 ? (center === 0 ? last : center) : center + 1 <= last ? center + 1 : 1];
   for (let k = 1; k <= window; k++) {
     const raw = center + step * k;
     let idx: number;
+    let stepDir: number;
     if (raw >= 0 && raw < last) {
       idx = raw;
-      if (dirs[idx === 0 ? 1 : idx] !== baseDir) break;
-    } else if (continuous) {
+      stepDir = step < 0 ? dirs[idx + 1] : dirs[idx === 0 ? last : idx];
+    } else if (wrapSeam) {
       idx = ((raw % last) + last) % last;
+      stepDir = step < 0 ? dirs[idx + 1] : dirs[idx === 0 ? last : idx];
     } else {
       break;
     }
+    if (stepDir !== baseDir) break;
     peak = Math.max(peak, Math.abs(series[idx]));
   }
   return peak;
