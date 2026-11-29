@@ -144,6 +144,7 @@ try {
       .isVisible()
   );
 
+  await page.close();
   const practice = await desktop.newPage();
   watch(practice);
   await practice.goto(base, { waitUntil: 'domcontentloaded' });
@@ -155,7 +156,7 @@ try {
   await practicePanel.getByRole('button', { name: 'Open Synthesis' }).click();
   await practice.getByRole('button', { name: /Motion.*3 Positions/ }).click();
   const length = practice.getByRole('textbox', { name: 'End-effector Link length' });
-  await length.fill('4');
+  await length.fill('5');
   await length.press('Tab');
   await practice
     .locator('#synthesisPanel')
@@ -178,8 +179,13 @@ try {
   }
   await practicePanel.getByRole('button', { name: 'Next step' }).click();
   await practice.getByRole('button', { name: 'Generate Solutions' }).click();
-  await practice.getByRole('button', { name: 'Play Preview' }).waitFor();
+  await practice.waitForFunction(() => {
+    const panel = ng.getComponent(document.querySelector('app-synthesis-panel'));
+    return panel.solution.generated && !panel.solution.generating;
+  });
+  await practice.getByRole('button', { name: /^(Play|Pause) Preview$/ }).waitFor({ timeout: 5000 });
   check('the Synthesis example in the lesson generates a previewable solution', true);
+  await desktop.close();
 
   const mobile = await browser.newContext({
     viewport: { width: 390, height: 650 },
@@ -206,9 +212,11 @@ try {
   await phonePanel.getByRole('button', { name: 'Close tutorials' }).tap();
   await phonePanel.waitFor({ state: 'hidden' });
   await (await openMenu(phone)).tap();
+  const resumedStep = phonePanel.getByRole('heading', { name: 'Enter three targets' });
+  await resumedStep.waitFor();
   check(
     'reopening Tutorials on the phone resumes the same step',
-    (await phonePanel.locator('.lessonProgress span').innerText()).startsWith('Step 2')
+    (await phonePanel.locator('progress').getAttribute('value')) === '2'
   );
   check('the pages reported no uncaught errors', errors.length === 0);
   await contactSheet(`${out}/*-open.png`, `${out}/drawer-filmstrip.png`, 4, 0.7);

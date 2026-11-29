@@ -10,7 +10,7 @@ export const SYNTHESIS_LESSONS: readonly TutorialLesson[] = [
         title: 'Set up the end-effector link',
         tasks: [
           'Open Synthesis and choose Motion — 3 Positions.',
-          'In End-effector Link, enter 4 for Length and select Center as the Fixed Reference. Use the same length unit for all coordinates in this exercise.',
+          'In End-effector Link, enter 5 for Length and select Center as the Fixed Reference. Use the same length unit for all coordinates in this exercise.',
         ],
         checkpoint:
           'Each X and Y pair will locate the center of the same rigid link. Its angle can change at each location.',
@@ -37,7 +37,7 @@ export const SYNTHESIS_LESSONS: readonly TutorialLesson[] = [
       {
         title: 'Preview the motion',
         tasks: [
-          'Press Play Preview or use Scrub Preview. Pause near each target mark.',
+          'Watch the preview, pausing near each target mark. Use Scrub Preview to inspect a target one pose at a time.',
           'Compare the moving end-effector link with the target outlines. Look at its path between the positions as well.',
         ],
         checkpoint:
@@ -54,6 +54,7 @@ export const SYNTHESIS_LESSONS: readonly TutorialLesson[] = [
         title: 'Compare candidates on the grid',
         tasks: [
           'Use the positions and solutions from Synthesize from three positions.',
+          'If there is only one candidate, turn off Coupler pinned at the link’s ends in Requirements and generate solutions again.',
           'Browse the candidates and preview two of them. Compare the grounded pins and open Link Lengths to compare the moving members.',
         ],
         checkpoint:
