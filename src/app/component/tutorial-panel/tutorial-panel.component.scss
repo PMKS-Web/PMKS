@@ -77,8 +77,33 @@
     right: 8px;
   }
 
+  .stepHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-right: 34px;
+  }
+
+  .buildsLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--brand-dark);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .buildsLink:hover {
+    text-decoration: underline;
+  }
+
   .cardTitle {
-    padding-right: 40px;
     font-size: 20px;
     font-weight: 500;
     line-height: 32px;

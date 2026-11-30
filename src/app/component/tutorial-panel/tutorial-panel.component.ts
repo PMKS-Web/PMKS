@@ -48,7 +48,7 @@ export class TutorialPanelComponent implements DoCheck {
   private notify = inject(NotificationService);
   private exportFlow = inject(ExportFlowService);
   private dialog = inject(MatDialog);
-  private entry = inject(TutorialEntryService);
+  protected readonly entry = inject(TutorialEntryService);
 
   /**
    * Ask the drawing whether the step has changed, once per cycle.

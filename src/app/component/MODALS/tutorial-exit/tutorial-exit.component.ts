@@ -5,8 +5,10 @@ import {
   MatDialogActions,
   MatDialogClose,
   MatDialogContent,
+  MatDialogRef,
   MatDialogTitle,
 } from '@angular/material/dialog';
+import { CloseButtonComponent } from '../../BLOCKS/close-button/close-button.component';
 import { DialogButtonComponent } from '../../BLOCKS/dialog-button/dialog-button.component';
 
 export type TutorialExitChoice = 'original' | 'practice';
@@ -19,9 +21,28 @@ export type TutorialExitChoice = 'original' | 'practice';
     MatDialogActions,
     MatDialogClose,
     DialogButtonComponent,
+    CloseButtonComponent,
+  ],
+  styles: [
+    `
+      .exitHeader {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-right: 16px;
+      }
+    `,
   ],
   template: `
-    <h2 mat-dialog-title>Leave the tutorial?</h2>
+    <div class="exitHeader">
+      <h2 mat-dialog-title>Leave the tutorial?</h2>
+      <close-button
+        label="Keep practicing"
+        tooltip="Keep practicing"
+        (pressed)="dialogRef.close()"
+      />
+    </div>
     <div mat-dialog-content>
       @if (hasWork) {
         <p>Choose which drawing to open when you leave the practice workspace.</p>
@@ -30,7 +51,6 @@ export type TutorialExitChoice = 'original' | 'practice';
       }
     </div>
     <div mat-dialog-actions align="end">
-      <button dialogButton [mat-dialog-close]="undefined">Keep Practicing</button>
       @if (hasWork) {
         <button dialogButton="outlined" mat-dialog-close="practice">Use Tutorial Drawing</button>
       }
@@ -39,6 +59,7 @@ export type TutorialExitChoice = 'original' | 'practice';
   `,
 })
 export class TutorialExitComponent {
+  protected readonly dialogRef = inject(MatDialogRef<TutorialExitComponent, TutorialExitChoice>);
   protected readonly hasWork = inject<boolean>(MAT_DIALOG_DATA);
 
   static openIn(dialog: MatDialog, hasWork: boolean) {

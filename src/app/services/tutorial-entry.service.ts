@@ -34,30 +34,19 @@ export class TutorialEntryService {
     this.lessons.show();
   }
 
-  /** Carry on where the tutorial was, or start it on a bare grid, asking first if that clears anything. */
+  /** Catalog navigation stays inside the practice workspace until the user chooses to leave. */
   open(build: TutorialBuild | null = this.tutorial.build ?? null): void {
-    if (this.loading.busy()) return;
-    const begin = () => {
-      const resume =
-        this.workspace.active() &&
-        this.tutorial.build?.id === build?.id &&
-        this.tutorial.canResume();
-      if (!resume) {
-        this.tutorial.endPractice();
-        if (this.workspace.active()) this.workspace.clearPractice();
-        else this.workspace.begin();
-        this.tutorial.build = build ?? undefined;
-      }
-      this.lessons.hide();
-      this.tutorial.start();
-    };
-    if (
-      this.workspace.active() &&
-      this.workspace.hasPracticeWork &&
-      (this.tutorial.build?.id !== build?.id || !this.tutorial.canResume())
-    ) {
-      this.confirmThen(begin, this.tutorial.started);
-    } else void this.loading.during('Opening practice workspace', begin);
+    if (this.loading.busy() || this.leaving) return;
+    const resume =
+      this.workspace.active() && this.tutorial.build?.id === build?.id && this.tutorial.canResume();
+    if (!resume) {
+      this.tutorial.endPractice();
+      if (this.workspace.active()) this.workspace.clearPractice();
+      else this.workspace.begin();
+      this.tutorial.build = build ?? undefined;
+    }
+    this.lessons.hide();
+    this.tutorial.start();
   }
 
   chooseBuild(build: TutorialBuild): void {
@@ -88,14 +77,10 @@ export class TutorialEntryService {
       this.tutorial.restart();
       return;
     }
-    this.confirmThen(() => this.tutorial.restart(), true);
-  }
-
-  private confirmThen(begin: () => void, again: boolean): void {
-    TutorialClearComponent.openIn(this.dialog, again)
+    TutorialClearComponent.openIn(this.dialog, true)
       .afterClosed()
       .subscribe((clear) => {
-        if (clear) begin();
+        if (clear) this.tutorial.restart();
       });
   }
 }

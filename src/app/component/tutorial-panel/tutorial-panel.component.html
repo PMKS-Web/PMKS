@@ -8,7 +8,12 @@
       tooltip="Close"
       (pressed)="close()"
     ></close-button>
-    <div class="cardTitle">Tutorial</div>
+    <div class="stepHead">
+      <div class="cardTitle">Tutorial</div>
+      <button type="button" class="buildsLink" (click)="entry.browse()">
+        <mat-icon aria-hidden="true">arrow_back</mat-icon>Guided builds
+      </button>
+    </div>
     <p class="cardLead">{{ lead }}</p>
 
     <!-- The measure, and the way back through it. Each segment is the step it
@@ -138,7 +143,10 @@
   <div class="tutorialCard doneCard">
     <div class="doneHead">
       <mat-icon class="doneMark">check_circle</mat-icon>
-      <span class="doneTitle">Tutorial complete</span>
+      <span class="doneTitle">Tutorial complete</span
+      ><button type="button" class="buildsLink" (click)="entry.browse()">
+        <mat-icon aria-hidden="true">arrow_back</mat-icon>Guided builds
+      </button>
     </div>
 
     @if (tutorial.reading; as reading) {

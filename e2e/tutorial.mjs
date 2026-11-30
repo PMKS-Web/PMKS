@@ -289,9 +289,15 @@ await page.locator('[id^="joint_"]').first().waitFor();
 await page.locator('.closeCard').click();
 const exitTitle = page.getByText('Leave the tutorial?', { exact: true });
 check('leaving asks which drawing to use', await exitTitle.isVisible());
-await page.getByRole('button', { name: 'Keep Practicing' }).click();
+await page
+  .getByRole('dialog')
+  .getByRole('button', { name: 'Keep practicing', exact: true })
+  .click();
 await exitTitle.waitFor({ state: 'hidden' });
-check('Keep Practicing leaves the guide open', await page.locator('.tutorialCard').isVisible());
+check(
+  'the exit dialog close icon leaves the guide open',
+  await page.locator('.tutorialCard').isVisible()
+);
 await page.locator('.closeCard').click();
 await page.getByRole('button', { name: 'Use Tutorial Drawing' }).click();
 await page.locator('.tutorialCard').waitFor({ state: 'hidden' });

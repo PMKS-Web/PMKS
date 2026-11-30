@@ -86,9 +86,27 @@ try {
   await guided.getByRole('button', { name: 'Do This Step For Me' }).click();
   await waitForReady(page);
   check('the practice build draws its first link', (await drawing()).length === 2);
+  await guided.getByRole('button', { name: 'Guided builds' }).click();
+  await choose('Resume guided four-bar');
+  check('returning through Guided builds resumes the drawing', (await drawing()).length === 2);
   await guided.getByRole('button', { name: 'Close tutorial' }).click();
-  await page.getByRole('button', { name: 'Keep Practicing' }).click();
+  check(
+    'the exit dialog offers two drawing choices',
+    (await page.locator('app-tutorial-exit [mat-dialog-actions] button').count()) === 2
+  );
+  await page.screenshot({ path: out + '/exit-dialog.png', animations: 'disabled' });
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Keep practicing', exact: true })
+    .click();
   check('canceling exit keeps the practice work', (await drawing()).length === 2);
+  await guided.getByRole('button', { name: 'Guided builds' }).click();
+  await choose('Build a slider-crank');
+  await guided.getByText(/Step 1 of .*Build a slider-crank/).waitFor();
+  check(
+    'switching from an unfinished build enters the new build directly',
+    (await page.getByRole('dialog').count()) === 0 && (await drawing()).length === 0
+  );
   await guided.getByRole('button', { name: 'Close tutorial' }).click();
   await page.getByRole('button', { name: 'Restore Original Drawing' }).click();
   await guided.waitFor({ state: 'hidden' });
@@ -159,12 +177,21 @@ try {
       );
       await page.screenshot({ path: out + '/crosshead-complete.png' });
     }
+    if (!title.includes('pin-in-slot')) {
+      await guided.getByRole('button', { name: 'Guided builds' }).click();
+      await panel.getByRole('heading', { name: 'Guided builds' }).waitFor();
+      continue;
+    }
     await guided.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Restore Original Drawing' }).click();
     await guided.waitFor({ state: 'hidden' });
     await waitForReady(page);
     await (await openMenu(page)).click();
   }
+  check(
+    'leaving after switching builds restores the pre-tutorial drawing',
+    JSON.stringify(await drawing()) === JSON.stringify(before)
+  );
   check('the builds reported no browser errors', errors.length === 0);
 } finally {
   await browser.close();
