@@ -469,7 +469,7 @@ const toKinematic = async (page) => {
   await menuTutorial(page);
   await doIt(page, 5);
   check('it finishes on a cleared grid', await page.locator('.doneCard').isVisible());
-  await page.locator('.doneCard').getByRole('button', { name: 'Leave Tutorial' }).click();
+  await page.locator('.doneCard').getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Restore Original Drawing' }).click();
   await page.locator('.doneCard').waitFor({ state: 'hidden' });
   await waitForReady(page);

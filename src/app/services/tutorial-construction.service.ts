@@ -4,6 +4,7 @@ import { PrisJoint, RealJoint } from '../model/joint';
 import { BuildStep, TutorialBuild } from '../model/tutorial-lessons/builds';
 import { ActiveObjService } from './active-obj.service';
 import { MechanismService } from './mechanism.service';
+import { GridUtilsService } from './grid-utils.service';
 import { SvgGridService } from './svg-grid.service';
 import { freeCanvasRect } from './view-framing';
 
@@ -11,6 +12,7 @@ import { freeCanvasRect } from './view-framing';
 export class TutorialConstructionService {
   private readonly mechanism = inject(MechanismService);
   private readonly selection = inject(ActiveObjService);
+  private readonly gridUtils = inject(GridUtilsService);
   private readonly grid = inject(SvgGridService);
 
   joint(id: string) {
@@ -40,14 +42,21 @@ export class TutorialConstructionService {
         return !!joint?.input;
       case 'slider':
         return joint instanceof PrisJoint && joint.rotates && joint.ground;
-      case 'point':
-        return !!link?.joints.some((pin) => pin.id === step.point);
+      case 'point': {
+        const tip = this.joint(step.to!);
+        const pin = this.joint(step.point!);
+        if (!joint || !tip || !pin || !link?.joints.includes(pin)) return false;
+        // The two ends of the platen straddle its mount. Allow hand placement
+        // within a quarter of its half-length as the learner drags the tracer.
+        const error = Math.hypot(pin.x + tip.x - 2 * joint.x, pin.y + tip.y - 2 * joint.y);
+        return error <= 0.25 * Math.hypot(tip.x - joint.x, tip.y - joint.y);
+      }
       case 'weld':
         return !!joint?.isWelded;
       case 'cylinder':
         return this.mechanism
           .sealedStructures()
-          .some((c) => c.mountB === joint && c.mountA.id === 'C');
+          .some((c) => c.mountB === joint && c.mountA.id === (step.to ?? 'C'));
       case 'slot':
         return (
           joint instanceof PrisJoint &&
@@ -61,6 +70,11 @@ export class TutorialConstructionService {
   }
 
   conflict(step: BuildStep): string | undefined {
+    if (
+      step.action === 'point' &&
+      this.link(step.at, step.to)?.joints.some((pin) => pin.id === step.point)
+    )
+      return undefined;
     const pin =
       step.action === 'point'
         ? step.point
@@ -111,7 +125,7 @@ export class TutorialConstructionService {
   target(build: TutorialBuild, step: BuildStep): Coord | undefined {
     const joint = this.joint(step.at);
     if (step.action === 'bar' && !joint) return this.point(build, step.at);
-    if (step.action === 'cylinder') return this.point(build, 'C');
+    if (step.action === 'cylinder') return this.point(build, step.to ?? 'C');
     if (step.action === 'point' || step.action === 'load') {
       const end = this.joint(step.to!);
       if (end && joint) return new Coord((end.x + joint.x) / 2, (end.y + joint.y) / 2);
@@ -154,14 +168,20 @@ export class TutorialConstructionService {
         const link = this.link(step.at, step.to);
         if (!link) return;
         this.selection.updateSelectedObj(link);
-        if (step.action === 'point') this.mechanism.addJointAt(this.point(build, step.point!));
-        else this.mechanism.createForceAtCOM();
+        if (step.action === 'point') {
+          const target = this.point(build, step.point!);
+          const pin = this.joint(step.point!);
+          if (pin) {
+            this.gridUtils.dragJoint(pin, target);
+            this.mechanism.updateMechanism(true);
+          } else this.mechanism.addJointAt(target);
+        } else this.mechanism.createForceAtCOM();
         break;
       }
       case 'cylinder':
         if (joint)
           this.mechanism.createCylinderFrom(
-            this.point(build, 'C'),
+            this.point(build, step.to ?? 'C'),
             joint,
             undefined,
             undefined,

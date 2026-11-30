@@ -16,16 +16,12 @@
   box-shadow: var(--card-shadow);
 }
 
-.lessonHeader,
-.lessonFooter {
+.lessonHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-}
-
-.lessonHeader {
   border-bottom: 1px solid var(--border-rule);
 }
 
@@ -33,10 +29,6 @@
   font-size: 16px;
   font-weight: 500;
   color: var(--text-strong);
-}
-
-.lessonFooter {
-  border-top: 1px solid var(--border-rule);
 }
 
 .lessonBody {
@@ -60,26 +52,9 @@ h2:focus {
   outline: none;
 }
 
-.lessonBody > button-block + h2 {
-  margin-top: 12px;
-}
-
 .lessonLead {
   margin: 6px 0 14px;
   color: var(--text-secondary);
-}
-
-.listTitle {
-  margin: 17px 0 6px;
-  color: var(--text-strong);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.lessonChoices,
-.lessonTools {
-  display: grid;
-  gap: 8px;
 }
 
 .lessonChoice {
@@ -97,28 +72,6 @@ h2:focus {
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.lessonChoice mat-icon,
-.checkpoint mat-icon {
-  width: 20px;
-  height: 20px;
-  color: var(--brand);
-  font-size: 20px;
-}
-
-.lessonChoice .choiceArrow {
-  color: var(--text-secondary);
-}
-
-.lessonChoice.topic {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.lessonChoice.featured {
-  border-color: var(--brand-pale);
-  background: var(--brand-wash);
-  color: var(--brand-dark);
 }
 
 .lessonChoice:hover {
@@ -141,89 +94,6 @@ chip-block {
   margin-top: 5px;
 }
 
-.lessonName {
-  margin: 13px 0 4px;
-  font-weight: 500;
-  color: var(--brand-dark);
-}
-
-.lessonProgress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-progress {
-  flex: 1;
-  height: 7px;
-  accent-color: var(--brand);
-}
-
-.lessonTasks {
-  display: grid;
-  gap: 8px;
-  margin: 12px 0;
-  padding-inline-start: 22px;
-}
-
-.checkpoint {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 9px 10px;
-  border-radius: var(--border-radius);
-  background: var(--brand-wash);
-}
-
-.checkpoint p {
-  margin: 2px 0 0;
-}
-
-.checkpoint mat-icon {
-  flex: 0 0 20px;
-}
-
-.lessonTools {
-  margin-top: 12px;
-  justify-items: start;
-}
-
-.lessonTools:empty,
-.compactHint,
-.hideGuide {
-  display: none;
-}
-
-.exampleLabel {
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-@media (max-width: 900px) {
-  .compactHint {
-    display: block;
-    margin: 10px 0 0;
-    color: var(--text-secondary);
-    font-size: 12px;
-  }
-
-  .hideGuide {
-    display: inline-block;
-    min-height: 32px;
-    padding: 3px;
-    border: 0;
-    background: transparent;
-    color: var(--brand-dark);
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-}
-
 @media (max-width: nav.$phone-max-width) {
   .lessonCard {
     max-height: 55dvh;
@@ -241,35 +111,4 @@ progress {
 .buildChoice img {
   width: 100%;
   border-radius: 4px;
-}
-.buildReference {
-  display: block;
-  width: 100%;
-  max-height: 105px;
-  margin-bottom: 12px;
-}
-.topicPreview {
-  float: right;
-  width: 64px;
-  margin-inline-start: 6px;
-}
-
-.tourAreas {
-  display: flex;
-  gap: 4px;
-  margin-top: 10px;
-}
-.tourAreas button {
-  font: inherit;
-  border: 1px solid var(--border-divider);
-  border-radius: var(--border-radius);
-  background: var(--card-surface);
-  color: var(--text-primary);
-  padding: 4px 10px;
-  cursor: pointer;
-}
-.tourAreas button[aria-pressed='true'] {
-  background: var(--brand-wash);
-  color: var(--brand-dark);
-  border-color: var(--brand);
 }

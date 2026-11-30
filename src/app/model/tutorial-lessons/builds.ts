@@ -1,4 +1,4 @@
-﻿export type BuildId = 'four-bar' | 'welded' | 'slider' | 'cylinder' | 'slot';
+﻿export type BuildId = 'four-bar' | 'crosshead' | 'slider' | 'cylinder' | 'slot';
 export type BuildAction =
   | 'bar'
   | 'attach'
@@ -19,6 +19,33 @@ export interface BuildStep {
   title: string;
   instruction: string;
 }
+export function achievedBuildStep(step: BuildStep): string {
+  const pair = step.at + (step.to ?? '');
+  switch (step.action) {
+    case 'attach':
+    case 'connect':
+      return 'Link ' + pair + ' attached';
+    case 'bar':
+      return 'Link ' + pair + ' drawn';
+    case 'ground':
+      return 'Joint ' + step.at + ' grounded';
+    case 'input':
+      return step.at === 'seal' ? 'Cylinder input set' : 'Joint ' + step.at + ' is the input';
+    case 'slider':
+      return 'Slider guide set';
+    case 'point':
+      return 'Platen ends placed';
+    case 'weld':
+      return 'Joint ' + step.at + ' welded';
+    case 'cylinder':
+      return 'Cylinder rod attached';
+    case 'slot':
+      return 'Pin riding in the slot';
+    case 'load':
+      return 'Load applied';
+  }
+}
+
 export interface TutorialBuild {
   id: BuildId;
   title: string;
@@ -84,61 +111,59 @@ export const BUILDS: Record<BuildId, TutorialBuild> = {
       input('A'),
     ],
   },
-  welded: {
-    id: 'welded',
-    title: 'Build a welded linkage',
-    description: 'Weld a bent crank and close a second loop between two ternary links.',
-    points: {
-      ...fourPoints,
-      C: [-1.45, 0.85],
-      D: [1, 2],
-      E: [2, 0],
-      F: [2.3, 1.6],
-      G: [-0.55, 2.1],
-      H: [0.9, 3.45],
-    },
+  crosshead: {
+    id: 'crosshead',
+    title: 'Build a hydraulic crosshead',
+    description: 'Weld a press head to a cylinder rod and drive it along a fixed frame.',
+    points: { A: [1.8, 1], B: [1.8, 2.2], C: [1.8, -0.2], D: [-2.2, 1], F: [-2.2, -0.33] },
     steps: [
-      first,
-      attach('B', 'C', 'a short distance to the right and slightly lower'),
+      {
+        ...first,
+        title: 'Draw the upper half of the press head',
+        instruction:
+          'Open the empty grid menu, choose Add Link and place B directly above A. A will be the center of the press head.',
+      },
+      {
+        action: 'point',
+        at: 'A',
+        to: 'B',
+        point: 'C',
+        title: 'Extend the press head below A',
+        instruction:
+          'Open the menu on AB and add a Tracer Point. Drag C below A, the same distance as B is above it. B, A and C form one rigid platen.',
+      },
+      {
+        action: 'cylinder',
+        at: 'A',
+        to: 'D',
+        title: 'Pin the cylinder rod to the platen',
+        instruction:
+          'Open the empty grid menu to the left of A, about three platen half-lengths away. Choose Cylinder and place the rod end on A. D is the barrel mount.',
+      },
       {
         action: 'weld',
-        at: 'B',
-        title: 'Weld the crank at B',
+        at: 'A',
+        title: 'Weld the platen to the rod',
         instruction:
-          'Select B and change Joint Type to Welded. AB and BC now turn together as one bent crank.',
+          'Select A and change Joint Type to Welded. The platen now stays square to the rod throughout the stroke.',
       },
-      attach('C', 'D', 'above and well to the right'),
-      attach('D', 'E', 'below and to the right'),
+      attach('D', 'F', 'directly below the barrel mount'),
       {
-        action: 'point',
+        action: 'weld',
         at: 'D',
-        to: 'E',
-        point: 'F',
-        title: 'Give the rocker a third pin',
+        title: 'Weld the barrel to its frame',
         instruction:
-          'Open the menu on DE and add a Tracer Point. Drag F to the right of DE to form the first triangular plate.',
+          'Select D and change Joint Type to Welded. The barrel and frame leg DF now share one orientation.',
       },
+      ground('D'),
+      ground('F'),
       {
-        action: 'point',
-        at: 'C',
-        to: 'D',
-        point: 'G',
-        title: 'Give the coupler a third pin',
+        action: 'input',
+        at: 'seal',
+        title: 'Drive the seal',
         instruction:
-          'Add a Tracer Point on CD and drag G above CD. These two extra pins will carry a second loop.',
+          'Select the slider mark on the cylinder head and add an input. The barrel stays on the frame while the rod carries the platen.',
       },
-      attach('G', 'H', 'above the plates, between G and F'),
-      {
-        action: 'connect',
-        at: 'H',
-        to: 'F',
-        title: 'Close the second loop',
-        instruction:
-          'From H choose Attach Link and place its far end directly on F. Each plate now connects to three other bodies. These are the two ternary links.',
-      },
-      ground('A'),
-      ground('E'),
-      input('A'),
     ],
   },
   slider: {

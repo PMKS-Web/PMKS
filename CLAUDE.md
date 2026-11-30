@@ -290,8 +290,7 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   workspace with its own Undo and Redo. `TutorialWorkspaceService` holds the original drawing,
   backdrop, mode, and paused pose. Reload recovery keeps the original encoded drawing while
   practice is active. On exit, the reader can restore the original or use the practice drawing
-  as one undoable project change. Mode lessons in `model/tutorial-lessons/` declare their live
-  control and canvas cues, and begin on a bare practice grid. The catalog previews five builds. Construction steps in `model/tutorial-lessons/builds.ts` test the actual drawing, so manual edits, step assistance and Undo follow the same path. Analysis lessons continue on the mechanism the reader just built.
+  as one undoable project change. The catalog previews five guided builds. Each uses the original four-bar step card, review controls, and velocity reading. The hydraulic crosshead welds the barrel to a fixed frame and the platen to the rod. Other build steps live in `model/tutorial-lessons/builds.ts`.
 
 ### Editor interaction rules
 

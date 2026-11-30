@@ -502,8 +502,7 @@ Not suites — import them from one.
   the boot splash, and the loading cover for templates and `.pmks` files.
 - `tutorial.mjs` — the guided first build from a bare grid to a velocity, with the step read off
   the drawing, and the option to keep the practice build on exit.
-- `tutorial-lessons.mjs` — the five illustrated builds, the two working ternary plates, live mode tours and canvas demonstrations,
-  restoring the original or keeping the practice drawing, and showing or hiding help on a phone.
+- `tutorial-lessons.mjs` — the guided-build catalog, shared step navigation and velocity readings, the hydraulic crosshead welds, and restoring the original drawing.
 - `tutorial-edge-cases.mjs` — isolated practice history, reload recovery, a template opened
   mid-way, loose bars, a chain of four, a ground in the middle, a mechanism that cannot run, the
   wrong mode, a finished tutorial started again (#375), a tracer point, two templates and one undo,

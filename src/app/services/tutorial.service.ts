@@ -1,3 +1,5 @@
+import { TutorialBuild, achievedBuildStep } from '../model/tutorial-lessons/builds';
+import { TutorialConstructionService } from './tutorial-construction.service';
 import { AnalyticsService } from './analytics.service';
 import { Injectable, inject } from '@angular/core';
 import { Joint, RealJoint } from '../model/joint';
@@ -64,6 +66,12 @@ const IN_PROGRESS_KEY = 'tutorialInProgress';
  */
 @Injectable({ providedIn: 'root' })
 export class TutorialService {
+  build?: TutorialBuild;
+  private construction = inject(TutorialConstructionService);
+  get mechanismName(): string {
+    return this.build?.title.replace(/^Build /, '') ?? 'a four-bar';
+  }
+
   private viewport = inject(ViewportService);
   private mechanism = inject(MechanismService);
   private activeObj = inject(ActiveObjService);
@@ -119,7 +127,7 @@ export class TutorialService {
    * on. It falls behind twice: while a finished step is being left up to read,
    * and while the student is paging back through steps they have done.
    */
-  viewedStep: TutorialStepId = 1;
+  viewedStep = 1;
 
   /**
    * A step has just been satisfied and its card is being held up to be read.
@@ -134,7 +142,7 @@ export class TutorialService {
   private static readonly SETTLE_MS = 2600;
 
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
-  private knownStep: TutorialStepId = 1;
+  private knownStep = 1;
 
   constructor() {
     // `animating` also turns on for a scrubbed pose, so it is a cue to look,
@@ -187,7 +195,7 @@ export class TutorialService {
     this.started = true;
     this.exited = kept.exited === true;
     this.baseline = this.history.currentEntry();
-    this.knownStep = stepOf(this.mechanism.joints, this.mechanism.links);
+    this.knownStep = this.step();
     this.landOn(this.knownStep);
     if (!this.exited) this.showLetters();
   }
@@ -236,7 +244,7 @@ export class TutorialService {
    * elsewhere in the app key on `poseRevision` instead.
    */
   noticeStep(): void {
-    const now = stepOf(this.mechanism.joints, this.mechanism.links);
+    const now = this.step();
     if (now === this.knownStep) return;
     const wasOn = this.knownStep;
     this.knownStep = now;
@@ -244,7 +252,7 @@ export class TutorialService {
     // the chain, and build it again, and the last step must ask for Play
     // again -- otherwise clicking a joint at the start pose finishes the
     // tutorial on a velocity that has never been anything but the start.
-    if (now < 5) this.hasPlayed = false;
+    if (now < this.stepCount()) this.hasPlayed = false;
 
     if (!this.isRunning() || this.done) {
       this.landOn(now);
@@ -263,7 +271,7 @@ export class TutorialService {
     this.settleTimer = setTimeout(() => this.landOn(this.knownStep), TutorialService.SETTLE_MS);
   }
 
-  private landOn(step: TutorialStepId): void {
+  private landOn(step: number): void {
     this.clearSettle();
     this.settling = false;
     this.viewedStep = step;
@@ -281,23 +289,45 @@ export class TutorialService {
   }
 
   step(): number {
-    return this.progress().step;
+    if (this.build) {
+      const missing = this.build.steps.findIndex((step) => !this.construction.satisfied(step));
+      return missing < 0 ? this.stepCount() : missing + 1;
+    }
+    return stepOf(this.mechanism.joints, this.mechanism.links);
   }
 
   stepCount(): number {
-    return TUTORIAL_STEP_COUNT;
+    return this.build ? this.build.steps.length + 1 : TUTORIAL_STEP_COUNT;
   }
 
   /** What the card is showing, which may be a step the drawing is past. */
-  viewedProgress(): TutorialProgress {
-    return progressAt(this.mechanism.joints, this.mechanism.links, this.viewedStep);
+  viewedProgress(): Omit<TutorialProgress, 'step'> {
+    if (this.build) {
+      const step = this.build.steps[this.viewedStep - 1];
+      const previous = this.build.steps[this.viewedStep - 2];
+      return {
+        achieved: previous ? achievedBuildStep(previous) : undefined,
+        offScript: step && this.construction.conflict(step),
+        target: step && this.construction.joint(step.at),
+      };
+    }
+    return progressAt(
+      this.mechanism.joints,
+      this.mechanism.links,
+      this.viewedStep as TutorialStepId
+    );
   }
 
   copy(): TutorialCopy {
-    return copyFor(this.viewedProgress(), {
-      touch: this.viewport.isTouch(),
-      sheetPanel: this.viewport.isPhone(),
-    });
+    const step = this.build?.steps[this.viewedStep - 1];
+    if (step) return { title: step.title, body: step.instruction };
+    return copyFor(
+      { ...this.viewedProgress(), step: this.build ? 5 : (this.viewedStep as TutorialStepId) },
+      {
+        touch: this.viewport.isTouch(),
+        sheetPanel: this.viewport.isPhone(),
+      }
+    );
   }
 
   /** Whether the step on the card is one the student has already satisfied. */
@@ -315,16 +345,16 @@ export class TutorialService {
   }
 
   goBack(): void {
-    if (this.canGoBack()) this.landOn((this.viewedStep - 1) as TutorialStepId);
+    if (this.canGoBack()) this.landOn(this.viewedStep - 1);
   }
 
   goForward(): void {
-    if (this.canGoForward()) this.landOn((this.viewedStep + 1) as TutorialStepId);
+    if (this.canGoForward()) this.landOn(this.viewedStep + 1);
   }
 
   /** Jump straight to a step from the progress bar. */
   goToStep(step: number): void {
-    const wanted = Math.min(Math.max(step, 1), this.step()) as TutorialStepId;
+    const wanted = Math.min(Math.max(step, 1), this.step());
     this.landOn(wanted);
   }
 
@@ -338,7 +368,7 @@ export class TutorialService {
    * drawer cannot disagree about what is wrong.
    */
   stuckReason(): string | undefined {
-    if (this.done || this.step() !== 5) return undefined;
+    if (this.done || this.step() !== this.stepCount()) return undefined;
     const input = this.chainInput();
     if (!input) return undefined;
     const machine = this.mechanism.mechanismContaining(input);
@@ -355,6 +385,15 @@ export class TutorialService {
 
   /** The moving joints of that chain: the ones whose velocity is the lesson. */
   private chainMovers(): RealJoint[] {
+    if (this.build) {
+      const input = this.chainInput();
+      const machine = input && this.mechanism.mechanismContaining(input);
+      return machine
+        ? this.mechanism
+            .visibleJoints()
+            .filter((j) => !j.ground && this.mechanism.mechanismContaining(j) === machine)
+        : [];
+    }
     const joints = new Set<RealJoint>();
     for (const link of this.chain() ?? []) {
       for (const joint of real(link.joints)) if (!joint.ground) joints.add(joint);
@@ -374,6 +413,11 @@ export class TutorialService {
 
   /** The input on the chain the tutorial is reading, if one is set. */
   private chainInput(): RealJoint | undefined {
+    if (this.build) {
+      const drive = this.build.steps.find((step) => step.action === 'input');
+      const joint = drive && this.construction.joint(drive.at);
+      return joint?.input ? joint : undefined;
+    }
     const chain = this.chain();
     if (!chain) return undefined;
     for (const link of chain) {
@@ -394,8 +438,9 @@ export class TutorialService {
   wrongMode(): boolean {
     if (!this.isRunning() || this.done) return false;
     const step = this.viewedStep;
-    if (this.viewingCompleted() || step === 5) return false;
+    if (this.viewingCompleted() || step === this.stepCount()) return false;
     const tab = this.tabs.getCurrentTab();
+    if (this.build) return tab !== TabID.EDIT;
     return tab === TabID.SYNTHESIZE || (step <= 2 && tab !== TabID.EDIT);
   }
 
@@ -468,7 +513,7 @@ export class TutorialService {
   }
 
   resumeLabel(): string {
-    return `Resume Tutorial, step ${this.step()} of ${TUTORIAL_STEP_COUNT}`;
+    return `Resume Tutorial, step ${this.step()} of ${this.stepCount()}`;
   }
 
   // ---------- entering and leaving ----------
@@ -491,15 +536,15 @@ export class TutorialService {
 
   private resume(): void {
     this.exited = false;
-    this.knownStep = stepOf(this.mechanism.joints, this.mechanism.links);
+    this.knownStep = this.step();
     // An undo while the card was away may have taken the input back off. The
     // play that came before it was of a machine that is no longer there.
-    if (this.knownStep < 5) this.hasPlayed = false;
+    if (this.knownStep < this.stepCount()) this.hasPlayed = false;
     this.landOn(this.knownStep);
     // Steps one to four are made from the Edit menus. Adding a link is offered
     // nowhere else, so a resume from an analysis mode would otherwise send the
     // student to a right-click that does not have the item it names.
-    if (this.knownStep < 5) this.tabs.setTab(TabID.EDIT);
+    if (this.knownStep < this.stepCount()) this.tabs.setTab(TabID.EDIT);
     this.showLetters();
   }
 
@@ -525,6 +570,7 @@ export class TutorialService {
     if (!this.started) return;
     this.exit();
     this.started = false;
+    this.build = undefined;
     this.clearSettle();
   }
 
@@ -587,7 +633,7 @@ export class TutorialService {
   private checkForFinish(): void {
     if (this.done || !this.isRunning()) return;
     if (this.tabs.getCurrentTab() !== TabID.ANALYZE) return;
-    if (!this.hasPlayed || this.progress().step !== 5) return;
+    if (!this.hasPlayed || this.step() !== this.stepCount()) return;
     const joint = this.activeObj.selectedJoint;
     if (!joint || this.activeObj.objType !== 'Joint' || joint.ground) return;
     // A joint of the four-bar the student built. A bar of its own elsewhere,
@@ -671,7 +717,7 @@ export class TutorialService {
     // move that is actually outstanding, even if the card has been turned back
     // to re-read something finished.
     const before = this.step();
-    if (before < 5) {
+    if (before < this.stepCount()) {
       // Made where the student would make it, and on a still drawing: the
       // edits below are the Edit menus' own, and a structural edit mid-play is
       // one the app refuses everywhere else.
@@ -683,8 +729,12 @@ export class TutorialService {
       // and the caller opens the setup that lists the fix.
       return false;
     }
-    this.makeStep(before);
-    if (before < 5 && this.step() === before) {
+    const action = this.build?.steps[before - 1];
+    if (action && this.build) {
+      if (!this.construction.conflict(action)) this.construction.assist(this.build, action);
+    } else if (this.build) this.playAndRead();
+    else this.makeStep(before);
+    if (before < this.stepCount() && this.step() === before) {
       this.notify.news(
         'tutorial.cannot-do',
         'This step can’t be done for you on this drawing. Follow the card by hand, or choose Start Over to clear the grid.'

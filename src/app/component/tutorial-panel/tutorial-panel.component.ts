@@ -77,7 +77,7 @@ export class TutorialPanelComponent implements DoCheck {
   }
 
   get lead(): string {
-    return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}. Build a four-bar and read a velocity.`;
+    return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}. Build ${this.tutorial.mechanismName} and read a velocity.`;
   }
 
   /**
@@ -105,7 +105,7 @@ export class TutorialPanelComponent implements DoCheck {
 
   /** Step four is the one lesson about the app rather than about linkages. */
   get showsChipHint(): boolean {
-    return this.tutorial.viewedStep === 4;
+    return this.tutorial.viewedStep === this.tutorial.stepCount() - 1;
   }
 
   close(): void {
@@ -120,10 +120,6 @@ export class TutorialPanelComponent implements DoCheck {
    */
   restart(): void {
     this.entry.restart();
-  }
-
-  browseLessons(): void {
-    this.entry.browse();
   }
 
   /**

@@ -1,12 +1,8 @@
-@let page = lessons.current();
 <section class="lessonCard" aria-labelledby="lesson-panel-title">
   <header class="lessonHeader">
     <div class="lessonHeaderTitle" id="lesson-panel-title">Tutorials</div>
     @if (entry.workspace.active()) {
       <chip-block size="small" kind="on">Practice workspace</chip-block>
-    }
-    @if (page.kind === 'lesson' || page.kind === 'build' || page.kind === 'mode') {
-      <button class="hideGuide" type="button" (click)="lessons.hide()">Hide Guide</button>
     }
     <close-button
       [label]="entry.workspace.active() ? 'Leave tutorial' : 'Close tutorials'"
@@ -16,240 +12,25 @@
   </header>
 
   <div class="lessonBody" #body>
-    @switch (page.kind) {
-      @case ('catalog') {
-        <h2 #heading tabindex="-1">Learn PMKS</h2>
-        <p class="lessonLead">Start with a guided build or choose a mode to practice a skill.</p>
-        <h3 class="listTitle">Guided builds</h3>
-        <div class="buildChoices">
-          @for (build of builds; track build.id) {
-            <button class="lessonChoice buildChoice" type="button" (click)="openBuild(build)">
-              <img [src]="'assets/tutorial/' + build.id + '.svg'" alt="" />
-              <span
-                ><strong>{{ build.id === 'four-bar' ? guidedLabel : build.title }}</strong>
-                <span class="choiceDescription">{{ build.description }}</span></span
-              >
-            </button>
-          }
-        </div>
-        <h3 class="listTitle">Lessons by mode</h3>
-        <div class="lessonChoices">
-          @for (mode of modes; track mode.id) {
-            <button class="lessonChoice" type="button" (click)="entry.chooseMode(mode)">
-              <mat-icon>{{ mode.icon }}</mat-icon>
-              <span>
-                <strong>{{ mode.title }}</strong>
-                <span class="choiceDescription">{{ mode.description }}</span>
-              </span>
-              <mat-icon class="choiceArrow">chevron_right</mat-icon>
-            </button>
-          }
-        </div>
-      }
-      @case ('mode') {
-        <button-block inline icon="arrow_back" (pressed)="lessons.catalog()">
-          All modes
-        </button-block>
-        <h2 #heading tabindex="-1">{{ page.mode.title }}</h2>
-        <div class="tourAreas" role="group" aria-label="Explore the interface">
-          <button
-            type="button"
-            [attr.aria-pressed]="page.area === 'panel'"
-            (click)="lessons.tourArea('panel')"
+    <h2 #heading tabindex="-1">Guided builds</h2>
+    <p class="lessonLead">Choose a mechanism to build on the practice grid.</p>
+    <div class="buildChoices">
+      @for (build of builds; track build.id) {
+        <button class="lessonChoice buildChoice" type="button" (click)="openBuild(build)">
+          <img
+            [src]="
+              build.id === 'crosshead'
+                ? 'assets/gifs/hydraulic-crosshead.png'
+                : 'assets/tutorial/' + build.id + '.svg'
+            "
+            alt=""
+          />
+          <span
+            ><strong>{{ label(build) }}</strong>
+            <span class="choiceDescription">{{ build.description }}</span></span
           >
-            Mode panel
-          </button>
-          <button
-            type="button"
-            [attr.aria-pressed]="page.area === 'grid'"
-            (click)="lessons.tourArea('grid')"
-          >
-            Canvas
-          </button>
-        </div>
-        <p class="lessonLead" aria-live="polite">
-          {{ page.area === 'panel' ? page.mode.description : page.mode.gridHint }}
-        </p>
-        <h3 class="listTitle">Lessons</h3>
-        <div class="lessonChoices">
-          @for (lesson of page.mode.lessons; track lesson.id) {
-            <button
-              class="lessonChoice topic"
-              type="button"
-              (click)="startLesson(page.mode, lesson)"
-            >
-              <span>
-                <strong>{{ lesson.steps ? lesson.title : guidedLabel }}</strong>
-                <img
-                  class="topicPreview"
-                  [src]="
-                    'assets/tutorial/' +
-                    (lesson.steps && lesson.example === 'Slider-Crank' ? 'slider' : 'four-bar') +
-                    '.svg'
-                  "
-                  alt=""
-                />
-                <span class="choiceDescription">{{ lesson.description }}</span>
-                @if (lessons.completed(lesson.id)) {
-                  <chip-block kind="ok" size="small">Complete</chip-block>
-                }
-              </span>
-              <mat-icon class="choiceArrow">chevron_right</mat-icon>
-            </button>
-          }
-        </div>
+        </button>
       }
-      @case ('build') {
-        @let index = buildStep(page.build);
-        <p class="lessonName">{{ page.build.title }}</p>
-        <img
-          class="buildReference"
-          [src]="'assets/tutorial/' + page.build.id + '.svg'"
-          [alt]="page.build.description"
-        />
-        @if (index >= 0) {
-          @let step = page.build.steps[index];
-          <div class="lessonProgress">
-            <span>Step {{ index + 1 }} of {{ page.build.steps.length }}</span
-            ><progress
-              [value]="index"
-              [max]="page.build.steps.length"
-              aria-label="Build progress"
-            ></progress>
-          </div>
-          <h2 #heading tabindex="-1" aria-live="polite">{{ step.title }}</h2>
-          <p>{{ step.instruction }}</p>
-          @if (construction.conflict(step); as issue) {
-            <p role="status">{{ issue }}</p>
-          }
-          <button-block
-            inline
-            filled
-            [disabled]="!!construction.conflict(step)"
-            (pressed)="construction.assist(page.build, step)"
-            >Do This Step For Me</button-block
-          >
-          <p class="choiceDescription">
-            The guide follows your drawing. Use Undo to revisit a step.
-          </p>
-        } @else if (construction.runIssue(page.build); as issue) {
-          <h2 #heading tabindex="-1">Check the motion</h2>
-          <p>
-            {{ issue }} Open the Kinematic Analysis status chip for the setup checks, or use Undo to
-            adjust the build.
-          </p>
-        } @else {
-          <h2 #heading tabindex="-1">Build complete</h2>
-          <p>Press Play to inspect your mechanism.</p>
-          @if (page.lesson; as lesson) {
-            <button-block inline filled (pressed)="lessons.start(page.mode, lesson)"
-              >Continue to {{ lesson.title }}</button-block
-            >
-          } @else {
-            <button-block inline filled (pressed)="entry.exit()">Leave Tutorial</button-block>
-            <button-block inline (pressed)="lessons.catalog()">Browse tutorials</button-block>
-          }
-        }
-      }
-      @case ('lesson') {
-        @let step = page.lesson.steps[page.step];
-        <button-block inline icon="arrow_back" (pressed)="entry.chooseMode(page.mode)">
-          {{ page.mode.title }} lessons
-        </button-block>
-        <p class="lessonName">{{ page.lesson.title }}</p>
-        <div class="lessonProgress">
-          <span>Step {{ page.step + 1 }} of {{ page.lesson.steps.length }}</span>
-          <progress
-            [value]="page.step + 1"
-            [max]="page.lesson.steps.length"
-            aria-label="Lesson progress"
-          ></progress>
-        </div>
-        <h2 #heading tabindex="-1">{{ step.title }}</h2>
-        <ol class="lessonTasks">
-          @for (task of step.tasks; track $index) {
-            <li>{{ task }}</li>
-          }
-        </ol>
-        <div class="checkpoint">
-          <mat-icon>check_circle_outline</mat-icon>
-          <div>
-            <strong>What to look for</strong>
-            <p>{{ step.checkpoint }}</p>
-          </div>
-        </div>
-        <div class="lessonTools">
-          @if (!phone()) {
-            <button-block inline icon="visibility" (pressed)="showOnCanvas(step.cue, page.mode)">
-              Show on Canvas
-            </button-block>
-          }
-          @if (page.step === 0 && page.lesson.example) {
-            <span class="exampleLabel">Practice drawing · {{ page.lesson.example }}</span>
-          }
-        </div>
-        <p class="compactHint">
-          Hide the guide to use the mode panel. Open Tutorials from the project menu to resume this
-          step.
-        </p>
-      }
-      @case ('complete') {
-        <h2 #heading tabindex="-1">Lesson complete</h2>
-        <p class="lessonLead">{{ page.lesson.title }}</p>
-        <h3 class="listTitle">Continue in {{ page.mode.title }}</h3>
-        <div class="lessonChoices">
-          @for (lesson of page.mode.lessons; track lesson.id) {
-            @if (lesson.id !== page.lesson.id) {
-              <button
-                class="lessonChoice topic"
-                type="button"
-                (click)="startLesson(page.mode, lesson)"
-              >
-                <span>
-                  <strong>{{ lesson.steps ? lesson.title : guidedLabel }}</strong>
-                  <img
-                    class="topicPreview"
-                    [src]="
-                      'assets/tutorial/' +
-                      (lesson.steps && lesson.example === 'Slider-Crank' ? 'slider' : 'four-bar') +
-                      '.svg'
-                    "
-                    alt=""
-                  />
-                  <span class="choiceDescription">{{ lesson.description }}</span>
-                </span>
-                <mat-icon class="choiceArrow">chevron_right</mat-icon>
-              </button>
-            }
-          }
-        </div>
-        <div class="lessonTools">
-          <button-block inline icon="arrow_back" (pressed)="lessons.catalog()"
-            >All modes</button-block
-          >
-          <button-block inline filled (pressed)="entry.exit()">Leave Tutorial</button-block>
-        </div>
-      }
-    }
+    </div>
   </div>
-
-  @if (page.kind === 'lesson') {
-    <footer class="lessonFooter">
-      <button-block inline [disabled]="page.step === 0" (pressed)="lessons.previous()">
-        Previous
-      </button-block>
-      @if (phone()) {
-        <button-block
-          inline
-          ariaLabel="Show on Canvas"
-          (pressed)="showOnCanvas(page.lesson.steps[page.step].cue, page.mode)"
-        >
-          Show
-        </button-block>
-      }
-      <button-block inline filled (pressed)="lessons.next()">
-        {{ page.step + 1 < page.lesson.steps.length ? 'Next step' : 'Finish lesson' }}
-      </button-block>
-    </footer>
-  }
 </section>

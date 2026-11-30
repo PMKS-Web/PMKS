@@ -84,7 +84,7 @@
           <span>{{ offScript }}</span>
         </div>
       }
-      @if (tutorial.viewedStep === 5 && tutorial.stuckReason(); as stuck) {
+      @if (tutorial.viewedStep === tutorial.stepCount() && tutorial.stuckReason(); as stuck) {
         <div class="hint warnHint">
           <mat-icon>warning</mat-icon>
           <span>It can’t run yet: {{ stuck }}. Show What’s Missing lists the fix.</span>
@@ -113,7 +113,7 @@
       @if (!tutorial.viewingCompleted()) {
         <button class="doItButton" (click)="doStepForMe()">
           {{
-            tutorial.viewedStep === 5 && tutorial.stuckReason()
+            tutorial.viewedStep === tutorial.stepCount() && tutorial.stuckReason()
               ? 'Show What’s Missing'
               : 'Do This Step For Me'
           }}
@@ -143,7 +143,7 @@
 
     @if (tutorial.reading; as reading) {
       <p class="doneLine">
-        You built a four-bar and read joint {{ reading.joint }} at
+        You built {{ tutorial.mechanismName }} and read joint {{ reading.joint }} at
         <strong>{{ reading.magnitude }} {{ reading.unit }}</strong
         >, {{ reading.time }} into the cycle.
       </p>
@@ -189,8 +189,7 @@
          × of its own here as well as this button, which put two of them in the
          same corner: this one and the drawer's. -->
     <div class="cardActions doneActions">
-      <button class="primaryButton" (click)="close()">Leave Tutorial</button>
-      <button class="quietButton" (click)="browseLessons()">Browse Lessons</button>
+      <button class="primaryButton" (click)="close()">Close</button>
       <button class="quietButton" (click)="restart()">Run Tutorial Again</button>
     </div>
   </div>
