@@ -1,3 +1,4 @@
+import { TabID } from '../../selected-tab.service';
 import { TutorialLesson } from './lesson';
 
 export const EDIT_LESSONS: readonly TutorialLesson[] = [
@@ -14,8 +15,9 @@ export const EDIT_LESSONS: readonly TutorialLesson[] = [
     steps: [
       {
         title: 'Read the starting geometry',
+        cue: { control: 'link-settings', part: 'output' },
         tasks: [
-          'Open the Four-Bar example or use your guided four-bar. If playback is away from the start, use Return to Start.',
+          'Find the grounded and moving pins on the practice four-bar. Use Return to Start if you have played the mechanism.',
           'In Edit, select a link between a grounded pin and a moving pin. Note its length and angle in Basic Settings.',
         ],
         checkpoint:
@@ -23,6 +25,7 @@ export const EDIT_LESSONS: readonly TutorialLesson[] = [
       },
       {
         title: 'Change one dimension',
+        cue: { control: 'link-settings', part: 'output', demonstrate: 'resize' },
         tasks: [
           'Enter a length slightly longer than the original, including the unit if you want to use a different one. Press Enter.',
           'Compare the new pin positions with the old ones. Use Undo and Redo to compare the two geometries.',
@@ -32,6 +35,7 @@ export const EDIT_LESSONS: readonly TutorialLesson[] = [
       },
       {
         title: 'Hold the length',
+        cue: { control: 'length-hold', part: 'output', demonstrate: 'hold' },
         tasks: [
           'Use the padlock next to the length field, then try dragging the moving joint.',
           'Read the length again. Press the same padlock to release the hold and try a second drag.',
@@ -41,6 +45,13 @@ export const EDIT_LESSONS: readonly TutorialLesson[] = [
       },
       {
         title: 'Check the modified mechanism',
+        cue: {
+          control: 'play',
+          mode: TabID.ANALYZE,
+          part: 'output',
+          along: 0.22,
+          demonstrate: 'play',
+        },
         tasks: [
           'Open the Kinematic Analysis status chip. If it lists a fix, read the explanation and the part it points to.',
           'If the mechanism runs, play or scrub through its travel. Compare the travel with what you expected from the new length.',
@@ -58,8 +69,9 @@ export const EDIT_LESSONS: readonly TutorialLesson[] = [
     steps: [
       {
         title: 'Identify the grounded joints',
+        cue: { control: 'joint-type', part: 'slider' },
         tasks: [
-          'Open Slider-Crank and select the fixed crank pivot in Edit. Find Joint Type and Grounded in Basic Settings.',
+          'Select the fixed crank pivot in the practice slider-crank. Find Joint Type and Grounded in Basic Settings.',
           'Select the joint at the sliding end. Compare its symbol and Joint Type with the fixed crank pivot.',
         ],
         checkpoint:
@@ -67,6 +79,7 @@ export const EDIT_LESSONS: readonly TutorialLesson[] = [
       },
       {
         title: 'Aim the slider',
+        cue: { control: 'slider-angle', part: 'slider' },
         tasks: [
           'With the grounded sliding joint selected, note its Slider Angle. Enter an angle about 10° away from the starting value.',
           'Watch the guide turn. Check the Kinematic Analysis status chip and try scrubbing if the mechanism is ready.',
@@ -76,6 +89,7 @@ export const EDIT_LESSONS: readonly TutorialLesson[] = [
       },
       {
         title: 'Compare rotation and welding',
+        cue: { control: 'joint-type', part: 'joint' },
         tasks: [
           'Undo the guide edit. Select the moving Revolute pin between the crank and connecting rod.',
           'Change Joint Type to Welded. Read the new setup status, then Undo to restore the revolute pin.',

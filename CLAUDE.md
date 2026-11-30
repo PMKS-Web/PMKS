@@ -284,12 +284,14 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   to actually reach the glass, and only then runs the work. Anything that replaces the whole
   drawing goes through `during` -- undo and redo deliberately do not, because a cover flashing on
   every undo is worse than the wait.
-- Onboarding is the **tutorial**: `services/tutorial.service.ts` with `model/tutorial-steps.ts`, shown by `component/tutorial-panel/` as a card *pinned* in the right drawer above whatever page is open (it is not one of the numbered pages). Its step is derived from the drawing by `progressFor`, never counted, which is what lets it follow an undo backwards. **It always begins on a bare grid**: every way in goes through `TutorialEntryService`, which asks before clearing a drawing (`MODALS/tutorial-clear`), and the tutorial believes only the drawing it watched being built (`ownsDrawing`, keyed on `SaveHistoryService` entry ids), stepping aside when a template, a file or an undo past its start replaces it. It is offered from the Edit panel's empty state, reopened from the project menu, and remembers in `localStorage` (`tutorialSeen`) that it has been finished, dismissed or walked out of. The `intro.js` overlay tour it replaced is gone, dependency and all.
+- Onboarding is the **tutorial**: `services/tutorial.service.ts` with `model/tutorial-steps.ts`, shown by `component/tutorial-panel/` above other pages in the right drawer. Its step is derived from the practice drawing by `progressFor`, so Undo can take it backward. It is offered from the Edit panel's empty state and reopened from the project menu. The tutorial remembers a dismissal or finish in `localStorage` (`tutorialSeen`).
 - The tutorial card asks the drawing for its step from `ngDoCheck`, not a subscription: every edit ends in `updateMechanism`, which publishes on nothing that could be listened to — `onMechUpdateState` carries the *analysis* state, which is why caches elsewhere key on `poseRevision` instead.
-- The project menu's Tutorials item opens the lesson catalog in that same drawer. The catalog's
-  mode branches and exercises live in `model/tutorial-lessons/`. Exercises work alongside the
-  current drawing and keep their place when the drawer closes. Practice examples open a search
-  in the Mechanism Library, so choosing one uses the library's existing Open behavior.
+- The project menu's Tutorials item opens the catalog. Starting a lesson opens a temporary
+  workspace with its own Undo and Redo. `TutorialWorkspaceService` holds the original drawing,
+  backdrop, mode, and paused pose. Reload recovery keeps the original encoded drawing while
+  practice is active. On exit, the reader can restore the original or use the practice drawing
+  as one undoable project change. Mode lessons in `model/tutorial-lessons/` declare their live
+  control and canvas cues, and begin on a bare practice grid. The catalog previews five builds. Construction steps in `model/tutorial-lessons/builds.ts` test the actual drawing, so manual edits, step assistance and Undo follow the same path. Analysis lessons continue on the mechanism the reader just built.
 
 ### Editor interaction rules
 

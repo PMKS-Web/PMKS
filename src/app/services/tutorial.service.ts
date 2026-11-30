@@ -194,7 +194,7 @@ export class TutorialService {
 
   private keepForReload(): void {
     try {
-      if (this.canResume()) {
+      if (this.canResume() && !this.history.inPractice) {
         sessionStorage.setItem(IN_PROGRESS_KEY, JSON.stringify({ exited: this.exited }));
       } else {
         sessionStorage.removeItem(IN_PROGRESS_KEY);
@@ -519,6 +519,13 @@ export class TutorialService {
   exit(): void {
     this.exited = true;
     this.remember();
+  }
+
+  endPractice(): void {
+    if (!this.started) return;
+    this.exit();
+    this.started = false;
+    this.clearSettle();
   }
 
   /** Whether restarting would throw away work the student has done. */

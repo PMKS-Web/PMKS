@@ -187,6 +187,7 @@
                 }
                 @if (shownJoint.input) {
                   <app-analysis-graph-section
+                    data-tutorial-control="input-torque"
                     label="Input {{ inputEffortLabel() }}"
                     help="Effort the input must supply to drive the mechanism."
                     analysis="force"
@@ -219,6 +220,7 @@
                  speed already is. -->
                 @if (inputEffortJoint(); as driven) {
                   <app-analysis-graph-section
+                    data-tutorial-control="input-torque"
                     label="Input {{ inputEffortLabel(driven) }}"
                     help="Effort the input must supply to drive the mechanism."
                     analysis="force"

@@ -117,3 +117,16 @@
     }
   </div>
 </div>
+@if (showTutorialSpotlight()) {
+  <app-tutorial-spotlight />
+}
+@if (tutorialEntry.workspace.active() && !frameOpen()) {
+  <div class="practiceTools" role="group" aria-label="Practice workspace">
+    <button-block inline icon="school" (pressed)="tutorialEntry.browse()">Show Guide</button-block>
+    <close-button
+      label="Leave tutorial"
+      tooltip="Leave Tutorial"
+      (pressed)="tutorialEntry.exit()"
+    />
+  </div>
+}

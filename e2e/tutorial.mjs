@@ -54,6 +54,7 @@ check(
 check('the tutorial invitation is visible', await page.locator('.offer').isVisible());
 await page.screenshot({ path: `${OUT}/01-offer.png` });
 await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
+await page.getByRole('button', { name: /^Build a four-bar/ }).click();
 check(
   'the panel still says what right-click is for',
   (await page.locator('.helpHints').innerText()).includes('Right-click the grid')
@@ -282,47 +283,24 @@ await page.waitForTimeout(700);
 check('it reopens at step 1 on a bare grid', (await stepNow())?.step === 1);
 await page.screenshot({ path: `${OUT}/06-reopened.png` });
 
-// Walking out leaves the drawing alone and leaves a thread back. The × asks
-// first: the offer in the Edit panel is spent by now, so an accidental press
-// would otherwise lose the tutorial with no visible way back.
+// A practice drawing is an explicit choice on exit.
 await page.locator('.doItButton').click();
-await page.waitForTimeout(3600);
+await page.locator('[id^="joint_"]').first().waitFor();
 await page.locator('.closeCard').click();
-await page.waitForTimeout(700);
-// A dialog asking permission was too heavy for something that costs nothing:
-// the drawing is untouched either way. It closes, and then says where it went.
+const exitTitle = page.getByText('Leave the tutorial?', { exact: true });
+check('leaving asks which drawing to use', await exitTitle.isVisible());
+await page.getByRole('button', { name: 'Keep Practicing' }).click();
+await exitTitle.waitFor({ state: 'hidden' });
+check('Keep Practicing leaves the guide open', await page.locator('.tutorialCard').isVisible());
+await page.locator('.closeCard').click();
+await page.getByRole('button', { name: 'Use Tutorial Drawing' }).click();
+await page.locator('.tutorialCard').waitFor({ state: 'hidden' });
+check('keeping the drawing closes the guide', !(await page.locator('.tutorialCard').isVisible()));
 check(
-  'closing does not stop to ask',
-  (await page.locator('.mat-mdc-dialog-container').count()) === 0
+  'the first practice bar stays on the grid',
+  (await page.locator('[id^="joint_"]').count()) === 2
 );
-check(
-  'and a message names where it went',
-  /project menu/i.test(
-    await page
-      .locator('app-notification-stack')
-      .innerText()
-      .catch(() => '')
-  )
-);
-// Closed rather than removed: the drawer parks off the edge, so the card is
-// still in the document and only `isVisible` can tell the difference. It now
-// leaves on an animation rather than vanishing, so wait it out instead of
-// reading the frame the click landed on.
-await page
-  .locator('.tutorialCard')
-  .waitFor({ state: 'hidden', timeout: 4000 })
-  .catch(() => {});
-check('exiting closes the drawer', !(await page.locator('.tutorialCard').isVisible()));
-// The thread back has to survive a selection. It used to live inside the Edit
-// panel's *empty* state, and closing the tutorial past step two leaves a joint
-// selected -- so it vanished at the moment it became the only way back.
-check('the Edit panel keeps a resume line', await page.locator('.resumeCard').isVisible());
-check(
-  'the resume line says where it stopped',
-  /step \d of 5/.test(await page.locator('.resumeCard').innerText()),
-  (await page.locator('.resumeCard').innerText()).trim().replace(/\s+/g, ' ')
-);
-await page.screenshot({ path: `${OUT}/07-resume.png` });
+await page.screenshot({ path: `${OUT}/07-kept-practice.png` });
 
 // ---- a narrow window, where the placement has gone wrong twice ----
 //
@@ -336,6 +314,7 @@ await page.screenshot({ path: `${OUT}/07-resume.png` });
   await small.goto(BASE, { waitUntil: 'domcontentloaded' });
   await waitForReady(small);
   await small.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
+  await small.getByRole('button', { name: /^Build a four-bar/ }).click();
   await small.waitForTimeout(600);
   for (let i = 0; i < 3; i++) {
     await small.locator('.doItButton').click();

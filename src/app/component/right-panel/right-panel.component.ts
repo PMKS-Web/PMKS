@@ -22,10 +22,12 @@ import { Coord } from '../../model/coord';
 import { SvgGridService } from '../../services/svg-grid.service';
 import { TutorialService } from '../../services/tutorial.service';
 import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
+import { TutorialEntryService } from '../../services/tutorial-entry.service';
 import { AnalysisSetupComponent } from '../analysis-setup/analysis-setup.component';
 import { ExportPanelComponent } from '../export-panel/export-panel.component';
 import { TutorialPanelComponent } from '../tutorial-panel/tutorial-panel.component';
 import { TutorialLessonsComponent } from '../tutorial-lessons/tutorial-lessons.component';
+import { TutorialSpotlightComponent } from '../tutorial-spotlight/tutorial-spotlight.component';
 import { SettingsPanelComponent } from '../settings-panel/settings-panel.component';
 import { EquationPanelComponent } from '../equation-panel/equation-panel.component';
 import { HelpPanelComponent } from '../help-panel/help-panel.component';
@@ -91,6 +93,7 @@ import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.compon
     ExportPanelComponent,
     TutorialPanelComponent,
     TutorialLessonsComponent,
+    TutorialSpotlightComponent,
     SettingsPanelComponent,
     EquationPanelComponent,
     HelpPanelComponent,
@@ -114,6 +117,7 @@ export class RightPanelComponent implements DoCheck {
    */
   private tutorial = inject(TutorialService);
   protected readonly lessons = inject(TutorialLessonsService);
+  protected readonly tutorialEntry = inject(TutorialEntryService);
   private readonly lessonPanel = viewChild(TutorialLessonsComponent);
 
   /**
@@ -126,6 +130,14 @@ export class RightPanelComponent implements DoCheck {
    */
   tutorialShowing(): boolean {
     return this.tutorial.isRunning() || this.lessons.visible();
+  }
+
+  protected showTutorialSpotlight(): boolean {
+    return (
+      (this.tutorial.isRunning() && !this.tutorial.done) ||
+      (this.tutorialEntry.workspace.active() &&
+        ['lesson', 'mode', 'build'].includes(this.lessons.current().kind))
+    );
   }
 
   /** The frame stands open for a page, for the tutorial, or for both. */

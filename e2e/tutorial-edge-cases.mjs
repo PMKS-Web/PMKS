@@ -104,46 +104,31 @@ const EXTEND = `
   return srv.addBarFrom(anchor, { x, y }) ? srv.links.length : -1;
 `;
 
-// ---- 1. starting over somebody else's mechanism ----
+// ---- 1. the original drawing is outside the practice Undo stack ----
 {
   const page = await freshPage(SIX_BAR);
   const before = await jointCount(page);
   await menuTutorial(page);
-  check('starting on a drawing asks first', /clears the grid/.test(await dialogText(page)));
-  check('and says Undo brings it back', /Undo/.test(await dialogText(page)));
-  check('without opening the tutorial behind it', !(await cardShowing(page)));
-  await page.screenshot({ path: `${OUT}/01-asks.png` });
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await page.waitForTimeout(500);
-  check('Cancel leaves the drawing', (await jointCount(page)) === before, `${before}`);
-  check('and the tutorial closed', !(await cardShowing(page)));
-
-  await menuTutorial(page);
-  await page.getByRole('button', { name: 'Clear and Start' }).click();
-  await page.waitForTimeout(900);
-  check('Clear and Start empties the grid', (await jointCount(page)) === 0);
-  check('and begins at step 1', (await stepOn(page)) === 1, String(await stepOn(page)));
-  await page.screenshot({ path: `${OUT}/02-cleared.png` });
-
-  // ---- 2. undo back past the clear ----
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await page.waitForTimeout(900);
-  check('undo past the clear brings the six-bar back', (await jointCount(page)) === before);
-  check('and puts the tutorial away', !(await cardShowing(page)));
-  check('saying why', /Undo brought back/.test(await notices(page)));
+  await page.locator('.tutorialCard').waitFor();
+  check('practice begins on a bare grid', (await jointCount(page)) === 0);
+  check('and starts at step 1', (await stepOn(page)) === 1);
   check(
-    'with no resume line over somebody else’s drawing',
-    (await page.locator('.resumeCard').count()) === 0
+    'Undo cannot cross back into the original drawing',
+    await page.getByRole('button', { name: 'Undo' }).isDisabled()
   );
-  await page.screenshot({ path: `${OUT}/03-undone.png` });
-  await page.getByRole('button', { name: 'Redo' }).click();
-  await page.waitForTimeout(900);
-  check('redo returns to the tutorial’s empty grid', (await jointCount(page)) === 0);
-  check('and offers the way back in', await page.locator('.resumeCard').isVisible());
-  await page.locator('.resumeCard').click();
-  await page.waitForTimeout(700);
-  check('which resumes without asking', (await dialogText(page)) === '');
-  check('at step 1', (await stepOn(page)) === 1);
+
+  // The exit dialog is the door back to the original drawing.
+  await page.getByRole('button', { name: 'Close tutorial' }).click();
+  check(
+    'the original drawing is offered on exit',
+    await page.getByRole('button', { name: 'Restore Original Drawing' }).isVisible()
+  );
+  await page.getByRole('button', { name: 'Restore Original Drawing' }).click();
+  await page.locator('.tutorialCard').waitFor({ state: 'hidden' });
+  await waitForReady(page);
+  check('restoring returns the original six-bar', (await jointCount(page)) === before);
+  await menuTutorial(page);
+  await page.locator('.tutorialCard').waitFor();
 
   // ---- 3. a template opened mid-tutorial ----
   await page.locator('.doItButton').click();
@@ -178,6 +163,7 @@ const EXTEND = `
 {
   const page = await freshPage();
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
+  await page.getByRole('button', { name: /^Build a four-bar/ }).click();
   await page.waitForTimeout(600);
   await poke(page, ADD_BAR, [-3, 0, -3, 1]);
   await poke(page, ADD_BAR, [3, 0, 3, 1]);
@@ -226,6 +212,7 @@ const EXTEND = `
 {
   const page = await freshPage();
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
+  await page.getByRole('button', { name: /^Build a four-bar/ }).click();
   await page.waitForTimeout(600);
   for (const x of [-4, 0, 4]) await poke(page, ADD_BAR, [x, 0, x, 1]);
   check(
@@ -296,6 +283,7 @@ const EXTEND = `
 {
   const page = await freshPage();
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
+  await page.getByRole('button', { name: /^Build a four-bar/ }).click();
   await page.waitForTimeout(600);
   await page.locator('app-top-bar').getByText('Synthesis', { exact: true }).first().click();
   await page.waitForTimeout(600);
@@ -322,6 +310,7 @@ const EXTEND = `
 {
   const page = await freshPage();
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
+  await page.getByRole('button', { name: /^Build a four-bar/ }).click();
   await page.waitForTimeout(600);
   for (let i = 0; i < 5; i++) {
     await page.locator('.doItButton').click();
@@ -329,14 +318,12 @@ const EXTEND = `
   }
   check('the tutorial finishes', await page.locator('.doneCard').isVisible());
   await page.locator('.primaryButton').click();
-  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Use Tutorial Drawing' }).click();
+  await page.locator('.doneCard').waitFor({ state: 'hidden' });
+  check('keeping the tutorial saves the finished four-bar', (await jointCount(page)) === 4);
   await menuTutorial(page);
-  check(
-    'starting it again asks to clear the finished four-bar',
-    /clears the grid/.test(await dialogText(page))
-  );
-  await page.getByRole('button', { name: 'Clear and Start' }).click();
-  await page.waitForTimeout(900);
+  await page.locator('.doItButton').waitFor();
+  check('starting again opens a new practice grid', (await jointCount(page)) === 0);
   check(
     'and starts at step 1 rather than reopening the finished card',
     (await stepOn(page)) === 1 && (await page.locator('.doneCard').count()) === 0
@@ -355,6 +342,7 @@ const doIt = async (page, times = 1) => {
 };
 const startFresh = async (page) => {
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
+  await page.getByRole('button', { name: /^Build a four-bar/ }).click();
   await page.waitForTimeout(600);
 };
 const toKinematic = async (page) => {
@@ -459,39 +447,36 @@ const toKinematic = async (page) => {
   await page.context().close();
 }
 
-// 11. A reload keeps the tutorial with the drawing it brings back.
-{
-  const page = await freshPage();
-  await startFresh(page);
-  await doIt(page, 2);
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await waitForReady(page);
-  await page.waitForTimeout(800);
-  check('after a reload the chain is back', (await jointCount(page)) === 4);
-  check(
-    'and so is the tutorial, at step 3',
-    (await stepOn(page)) === 3,
-    String(await stepOn(page))
-  );
-  await page.screenshot({ path: `${OUT}/14-reload.png` });
-  await page.context().close();
-}
-
-// 12. The finished card goes too when undo passes the tutorial's start.
+// 11. A reload recovers the original drawing, even after edits in practice.
 {
   const page = await freshPage(SIX_BAR);
   const before = await jointCount(page);
   await menuTutorial(page);
-  await page.getByRole('button', { name: 'Clear and Start' }).click();
-  await page.waitForTimeout(900);
+  await doIt(page, 2);
+  check('practice has its own chain before reload', (await jointCount(page)) === 4);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForReady(page);
+  check('after a reload the original six-bar is back', (await jointCount(page)) === before);
+  check('the practice guide does not reopen over the six-bar', !(await cardShowing(page)));
+  await page.screenshot({ path: `${OUT}/14-reload.png` });
+  await page.context().close();
+}
+
+// 12. A finished guide keeps the exit choice.
+{
+  const page = await freshPage(SIX_BAR);
+  const before = await jointCount(page);
+  await menuTutorial(page);
   await doIt(page, 5);
   check('it finishes on a cleared grid', await page.locator('.doneCard').isVisible());
-  for (let i = 0; i < 20 && (await jointCount(page)) !== before; i++) {
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await page.waitForTimeout(500);
-  }
-  check('undo reaches the six-bar', (await jointCount(page)) === before);
-  check('and the finished card is gone', !(await page.locator('.doneCard').isVisible()));
+  await page.locator('.doneCard').getByRole('button', { name: 'Leave Tutorial' }).click();
+  await page.getByRole('button', { name: 'Restore Original Drawing' }).click();
+  await page.locator('.doneCard').waitFor({ state: 'hidden' });
+  await waitForReady(page);
+  check(
+    'restoring after completion returns the original six-bar',
+    (await jointCount(page)) === before
+  );
   await page.context().close();
 }
 

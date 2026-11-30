@@ -192,8 +192,14 @@ progress {
 }
 
 .lessonTools:empty,
-.compactHint {
+.compactHint,
+.hideGuide {
   display: none;
+}
+
+.exampleLabel {
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 
 @media (max-width: 900px) {
@@ -203,10 +209,67 @@ progress {
     color: var(--text-secondary);
     font-size: 12px;
   }
+
+  .hideGuide {
+    display: inline-block;
+    min-height: 32px;
+    padding: 3px;
+    border: 0;
+    background: transparent;
+    color: var(--brand-dark);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }
 }
 
 @media (max-width: nav.$phone-max-width) {
   .lessonCard {
     max-height: 55dvh;
   }
+}
+
+.buildChoices {
+  display: grid;
+  gap: 6px;
+}
+.lessonChoice.buildChoice {
+  grid-template-columns: 80px minmax(0, 1fr);
+  padding: 7px;
+}
+.buildChoice img {
+  width: 100%;
+  border-radius: 4px;
+}
+.buildReference {
+  display: block;
+  width: 100%;
+  max-height: 105px;
+  margin-bottom: 12px;
+}
+.topicPreview {
+  float: right;
+  width: 64px;
+  margin-inline-start: 6px;
+}
+
+.tourAreas {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+}
+.tourAreas button {
+  font: inherit;
+  border: 1px solid var(--border-divider);
+  border-radius: var(--border-radius);
+  background: var(--card-surface);
+  color: var(--text-primary);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.tourAreas button[aria-pressed='true'] {
+  background: var(--brand-wash);
+  color: var(--brand-dark);
+  border-color: var(--brand);
 }

@@ -175,7 +175,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   private exportFlow = inject(ExportFlowService);
   private notify = inject(NotificationService);
   private tutorial = inject(TutorialService);
-  private tutorialEntry = inject(TutorialEntryService);
+  protected tutorialEntry = inject(TutorialEntryService);
 
   constructor() {
     inject(TutorialLessonsService)

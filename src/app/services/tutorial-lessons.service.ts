@@ -3,9 +3,12 @@ import { Subject } from 'rxjs';
 import { ExerciseLesson, TutorialMode } from '../model/tutorial-lessons/lesson';
 import { TabID } from '../selected-tab.service';
 
+import { TutorialBuild } from '../model/tutorial-lessons/builds';
+
 type LessonPage =
   | { kind: 'catalog' }
-  | { kind: 'mode'; mode: TutorialMode }
+  | { kind: 'build'; build: TutorialBuild; mode: TutorialMode; lesson?: ExerciseLesson }
+  | { kind: 'mode'; mode: TutorialMode; area: 'panel' | 'grid' }
   | { kind: 'lesson'; mode: TutorialMode; lesson: ExerciseLesson; step: number }
   | { kind: 'complete'; mode: TutorialMode; lesson: ExerciseLesson };
 
@@ -33,11 +36,20 @@ export class TutorialLessonsService {
   }
 
   chooseMode(mode: TutorialMode): void {
-    this.page.set({ kind: 'mode', mode });
+    this.page.set({ kind: 'mode', mode, area: 'panel' });
   }
 
-  requestMode(mode: TutorialMode): void {
-    this.modeRequests.next(mode.id);
+  tourArea(area: 'panel' | 'grid'): void {
+    const page = this.page();
+    if (page.kind === 'mode') this.page.set({ ...page, area });
+  }
+
+  requestMode(mode: TabID): void {
+    this.modeRequests.next(mode);
+  }
+
+  build(build: TutorialBuild, mode: TutorialMode, lesson?: ExerciseLesson): void {
+    this.page.set({ kind: 'build', build, mode, lesson });
   }
 
   start(mode: TutorialMode, lesson: ExerciseLesson): void {

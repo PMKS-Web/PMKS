@@ -1,20 +1,28 @@
-import { Component, ElementRef, afterRenderEffect, inject, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { MatDialog } from '@angular/material/dialog';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
+import { BUILD_ORDER, TutorialBuild } from '../../model/tutorial-lessons/builds';
+import { TutorialConstructionService } from '../../services/tutorial-construction.service';
 import { TUTORIAL_MODES } from '../../model/tutorial-lessons/catalog';
-import { TutorialLesson, TutorialMode } from '../../model/tutorial-lessons/lesson';
-import { SelectedTabService } from '../../selected-tab.service';
+import { LessonCue, TutorialLesson, TutorialMode } from '../../model/tutorial-lessons/lesson';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
 import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
 import { TutorialService } from '../../services/tutorial.service';
 import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
 import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.component';
-import { TemplatesComponent } from '../MODALS/templates/templates.component';
+import { TutorialDemonstrationService } from '../../services/tutorial-demonstration.service';
+import { ViewportService } from '../../services/viewport.service';
 
 @Component({
   selector: 'app-tutorial-lessons',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './tutorial-lessons.component.html',
   styleUrl: './tutorial-lessons.component.scss',
   imports: [ButtonComponent, ChipComponent, CloseButtonComponent, MatIcon],
@@ -22,15 +30,24 @@ import { TemplatesComponent } from '../MODALS/templates/templates.component';
 export class TutorialLessonsComponent {
   protected readonly lessons = inject(TutorialLessonsService);
   private readonly guided = inject(TutorialService);
-  private readonly entry = inject(TutorialEntryService);
-  private readonly tabs = inject(SelectedTabService);
-  private readonly dialog = inject(MatDialog);
+  protected readonly entry = inject(TutorialEntryService);
+  protected readonly phone = inject(ViewportService).isPhone;
+  private readonly demonstrations = inject(TutorialDemonstrationService);
   private readonly body = viewChild<ElementRef<HTMLElement>>('body');
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private headingNeedsFocus = true;
 
+  protected readonly builds = BUILD_ORDER;
+  protected readonly construction = inject(TutorialConstructionService);
+  protected buildStep(build: TutorialBuild): number {
+    return build.steps.findIndex((step) => !this.construction.satisfied(step));
+  }
+  protected openBuild(build: TutorialBuild): void {
+    if (build.id === 'four-bar') this.openGuided();
+    else this.entry.openBuild(build, this.modes[0]);
+  }
+
   protected readonly modes = TUTORIAL_MODES;
-  protected readonly activeMode = toSignal(this.tabs.tabChanged, { requireSync: true });
 
   constructor() {
     afterRenderEffect({
@@ -61,11 +78,16 @@ export class TutorialLessonsComponent {
   }
 
   protected startLesson(mode: TutorialMode, lesson: TutorialLesson): void {
-    if (lesson.steps) this.lessons.start(mode, lesson);
+    if (lesson.steps) this.entry.openLesson(mode, lesson);
     else this.openGuided();
   }
 
-  protected openExample(name: string): void {
-    TemplatesComponent.openIn(this.dialog, name);
+  protected showOnCanvas(cue: LessonCue, mode: TutorialMode): void {
+    this.demonstrations.show(cue, mode.id);
+  }
+
+  protected close(): void {
+    if (this.entry.workspace.active()) this.entry.exit();
+    else this.lessons.hide();
   }
 }

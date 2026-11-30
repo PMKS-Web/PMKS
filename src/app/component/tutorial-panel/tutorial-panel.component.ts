@@ -108,20 +108,9 @@ export class TutorialPanelComponent implements DoCheck {
     return this.tutorial.viewedStep === 4;
   }
 
-  /**
-   * Closing happens, and then says where the tutorial went.
-   *
-   * A dialog asking permission first was too heavy for a thing that costs
-   * nothing: the drawing is untouched either way, and the only real question —
-   * "how do I get it back?" — is answered better after the fact than as a
-   * question the reader has to dismiss before they can act.
-   */
   close(): void {
-    this.tutorial.exit();
-    this.notify.success(
-      'tutorial.closed',
-      'Tutorial closed. Reopen it anytime from the top-left project menu.'
-    );
+    if (this.entry.workspace.active()) this.entry.exit();
+    else this.tutorial.exit();
   }
 
   /**
