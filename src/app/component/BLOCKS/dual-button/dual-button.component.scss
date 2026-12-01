@@ -108,10 +108,20 @@
         height: 24px;
       }
 
-      border-color: mat.m2-get-color-from-palette($primary-palette, 500) !important;
+      border-radius: var(--border-radius);
+      border-color: var(--brand-pale) !important;
+      background: var(--surface);
+      transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+
+      &:hover:not(:disabled) {
+        background: var(--brand-wash);
+        border-color: var(--brand) !important;
+      }
 
       path {
-        fill: mat.m2-get-color-from-palette($primary-palette, 500) !important;
+        fill: var(--brand) !important;
       }
     }
   }

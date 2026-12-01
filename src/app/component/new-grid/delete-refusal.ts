@@ -26,6 +26,8 @@ export function sayWhyNotDeleted(
     return;
   }
   notify.refusal('delete.pose', refused.long, {
-    actions: refused.backToStartHelps ? [{ label: 'Return to start', run: ways.toStart }] : [],
+    actions: refused.backToStartHelps
+      ? [{ label: 'Return to start', run: ways.toStart, shortcut: 'playback.stop' }]
+      : [],
   });
 }

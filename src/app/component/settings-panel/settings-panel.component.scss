@@ -16,16 +16,12 @@
   // settings and the drawer frame scrolled instead -- taking the close button,
   // which is positioned against that frame, off the top of it.
   #settingsWrapper {
-    // The reason the controls below are gray is the Edit panel's own strip
-    // now (`app-edit-banner`), which brings its own indigo, its own glyph and
-    // the underlined way out. What it needs from here is the room it cannot
-    // take for itself.
-    //
-    // Full-bleed sideways, because the section insets its children by fifteen
-    // pixels and a strip that speaks for the whole panel wants its edges. Flush
-    // upward, because the section also puts four pixels above its first child
-    // and a band of color hanging four pixels under the heading reads as a
-    // misaligned box rather than as the heading's own second line.
+    // The reason the controls below are gray is the Edit panel's own notice
+    // (`app-edit-banner`), an inset card that brings its own 15px side margin.
+    // The section already insets its children by fifteen pixels, so the host
+    // gives that back sideways -- leaving the notice on the same gutter as the
+    // one in the Edit panel -- and takes back the four pixels the section puts
+    // above its first child.
     .settingsBanner {
       margin: -4px -15px 0;
     }

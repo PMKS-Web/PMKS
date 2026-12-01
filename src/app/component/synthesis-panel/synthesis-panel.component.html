@@ -325,10 +325,9 @@
              them, it is what they have jointly done. -->
         @if (requirementsBlocking) {
           <div class="sect sect--note">
-            <div class="note note--warn">
-              <mat-icon>rule</mat-icon>
-              <span>{{ requirementsBlockingNote() }}</span>
-            </div>
+            <app-panel-notice class="note" tone="warning" icon="rule">
+              {{ requirementsBlockingNote() }}
+            </app-panel-notice>
           </div>
         }
 
@@ -349,10 +348,9 @@
               }
 
               @if (showNoCandidateReason) {
-                <div class="note note--bad">
-                  <mat-icon>error_outline</mat-icon>
-                  <span>{{ noCandidateReason() }}</span>
-                </div>
+                <app-panel-notice class="note" tone="error" icon="error_outline">
+                  {{ noCandidateReason() }}
+                </app-panel-notice>
               }
 
               @if (showGallery) {
@@ -411,10 +409,9 @@
               <div class="sect__title">{{ solutionHeading }}</div>
 
               @if (solutionWarning()) {
-                <div class="note note--warn" role="status">
-                  <mat-icon>warning</mat-icon>
-                  <span>{{ solutionWarning() }}</span>
-                </div>
+                <app-panel-notice class="note" tone="warning" icon="warning">
+                  {{ solutionWarning() }}
+                </app-panel-notice>
               }
 
               <div class="row">
@@ -597,11 +594,10 @@
           </button>
         </div>
         @if (solution.inserted) {
-          <div class="note note--good">
-            <mat-icon>check_circle</mat-icon>
-            <span>{{ insertedNote() }}</span>
+          <app-panel-notice class="note" tone="success" icon="check_circle">
+            {{ insertedNote() }}
             <button type="button" class="note__undo" (click)="undoInsert()">Undo</button>
-          </div>
+          </app-panel-notice>
         }
       </div>
     </div>

@@ -132,7 +132,12 @@ export function computeLinkEditEndpoints(opts: {
   frozenIds: Set<string>;
   drawingScale: number;
   pillOffset: number;
+  /** The ends a pointed-at Distance to Joints row would fix and move (`distanceRowEnds`). */
+  distanceEnds?: { anchor: Joint; moving: Joint };
 }): LinkEditEndpoints | undefined {
+  if (opts.activeType === 'Joint' && opts.distanceEnds) {
+    return { ...opts.distanceEnds, radius: 0.24 * opts.drawingScale, pillOffset: opts.pillOffset };
+  }
   if (opts.activeType !== 'Link') return undefined;
   const which =
     opts.showLinkAngleOverlay === -1

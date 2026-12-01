@@ -106,7 +106,7 @@ import { SynthesisSolutionService } from 'src/app/services/synthesis/synthesis-s
 import { ColorService } from '../../services/color.service';
 import { NumberUnitParserService } from '../../services/number-unit-parser.service';
 import { publishJointDragState } from '../../services/joint-drag-state';
-import { CanvasHandle, registerCanvas } from '../../services/canvas-handle';
+import { CanvasHandle, DistanceRowEnds, registerCanvas } from '../../services/canvas-handle';
 import { DragStateService } from '../../services/drag-state.service';
 import { SelectionBatchService } from '../../services/selection-batch.service';
 import {
@@ -395,15 +395,15 @@ export class NewGridComponent implements OnDestroy {
    * canvas does not have to read the panel (`CanvasHandle`).
    */
   private overlayOtherJoints: readonly RealJoint[] = [];
+  /** What the pointed-at Distance to Joints row would fix and move. */
+  private overlayEnds?: DistanceRowEnds;
 
-  setLinkLengthOverlay(index: number, others: readonly RealJoint[]): void {
-    this.overlayOtherJoints = others;
-    this.showLinkLengthOverlay = index;
+  setLinkLengthOverlay(index: number, others: readonly RealJoint[], ends?: DistanceRowEnds) {
+    [this.overlayOtherJoints, this.overlayEnds, this.showLinkLengthOverlay] = [others, ends, index];
   }
 
-  setLinkAngleOverlay(index: number, others: readonly RealJoint[]): void {
-    this.overlayOtherJoints = others;
-    this.showLinkAngleOverlay = index;
+  setLinkAngleOverlay(index: number, others: readonly RealJoint[], ends?: DistanceRowEnds) {
+    [this.overlayOtherJoints, this.overlayEnds, this.showLinkAngleOverlay] = [others, ends, index];
   }
 
   static instance: NewGridComponent;
@@ -4007,6 +4007,7 @@ export class NewGridComponent implements OnDestroy {
       showLinkLengthOverlay: this.showLinkLengthOverlay,
       overlayValueLocked: (which) => this.overlayValueLocked(which),
       selectedLink: link,
+      distanceEnds: this.overlayEnds,
       isCylinder: link instanceof RealLink && !!this.mechanismSrv.cylinderOfBar(link),
       frozenIds: this.gridUtils.frozenJointIds(),
       drawingScale: this.settings.drawingScale,

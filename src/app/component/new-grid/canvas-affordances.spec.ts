@@ -142,6 +142,24 @@ describe('canvas affordances', () => {
     });
   });
 
+  it('draws the ends a Distance to Joints row hands it', () => {
+    const a = new RevJoint('A', 0, 0);
+    const b = new RevJoint('B', 4, 0);
+    const ends = computeLinkEditEndpoints({
+      activeType: 'Joint',
+      showLinkAngleOverlay: -2,
+      showLinkLengthOverlay: 0,
+      overlayValueLocked: () => false,
+      selectedLink: undefined,
+      isCylinder: false,
+      frozenIds: new Set(),
+      drawingScale: 1,
+      pillOffset: 0.5,
+      distanceEnds: { anchor: a, moving: b },
+    });
+    expect(ends).toEqual({ anchor: a, moving: b, radius: 0.24, pillOffset: 0.5 });
+  });
+
   describe('handleArmedCanvasClick', () => {
     function makeHost(overrides: Partial<ArmedCanvasClickHost> = {}): ArmedCanvasClickHost {
       return {

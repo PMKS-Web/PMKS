@@ -52,11 +52,8 @@
     .exportTitle {
       // Clear of the drawer's close button, which shares this line.
       padding-right: 40px;
-      font-size: 20px;
+      @include blocks.panel-title;
       line-height: 32px;
-      font-weight: 500;
-      letter-spacing: 0.0125em;
-      color: var(--text-strong);
     }
 
     .exportLead {

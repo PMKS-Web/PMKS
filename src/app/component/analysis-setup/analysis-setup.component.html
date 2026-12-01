@@ -209,7 +209,9 @@
        rather than in a list of headings that open onto nothing. -->
   @if (canEnterMode()) {
     <div class="enterRow">
-      <button class="enterButton" (click)="enterMode()">{{ enterModeLabel }}</button>
+      <button-block class="enterButton" filled (pressed)="enterMode()">{{
+        enterModeLabel
+      }}</button-block>
     </div>
   }
 </div>

@@ -185,7 +185,8 @@ describe('the right-click menu', () => {
       harness.active.togglePartSelection(parts.a);
 
       const model = harness.builder.build(parts.a, noHandlers);
-      expect(labels(model)).toEqual(expect.arrayContaining(['Grounded', 'Trace Path', 'Locked']));
+      expect(labels(model)).toEqual(expect.arrayContaining(['Grounded', 'Trace Path']));
+      expect(model.header?.lock).toBeDefined();
       // What the joints *are* is the choice at the top of the card, as it is on
       // one joint, rather than two rows down in State.
       expect(model.choice?.label).toBe('Joint Type');
@@ -288,15 +289,12 @@ describe('the right-click menu', () => {
       expect(labels.indexOf('Split Joint')).toBeLessThan(labels.indexOf('Delete Entire Mechanism'));
     });
 
-    it('groups every trace directly below Locked', () => {
+    it('groups every trace directly below State', () => {
       const parts = fourBar(harness.mechanism);
       const labels = rows(harness.builder.build(parts.a, noHandlers)).map((r) => r.label);
-      expect(labels.slice(labels.indexOf('Locked') + 1, labels.indexOf('Locked') + 5)).toEqual([
-        'Trace Path',
-        'Velocity Vectors',
-        'Acceleration Vectors',
-        'Force Vectors',
-      ]);
+      expect(
+        labels.slice(labels.indexOf('Driven Input') + 1, labels.indexOf('Driven Input') + 5)
+      ).toEqual(['Trace Path', 'Velocity Vectors', 'Acceleration Vectors', 'Force Vectors']);
     });
 
     it('puts Delete last, whatever else the menu holds', () => {
@@ -391,11 +389,11 @@ describe('the right-click menu', () => {
       const parts = fourBar(harness.mechanism);
       parts.a.locked = true;
       const model = harness.builder.build(parts.a, noHandlers);
-      expect(row(model, 'Locked')!.checked).toBe(true);
+      expect(model.header?.lock?.locked).toBe(true);
       const remove = rows(model).find((one) => one.destructive)!;
       expect(remove.refusal).toBeUndefined();
       // Its own switch stays live: one click here frees it.
-      expect(row(model, 'Locked')!.disabled).toBe(false);
+      expect(model.header?.lock?.refusal).toBeUndefined();
     });
 
     it('lets a link deletion sweep up a locked joint', () => {
@@ -734,18 +732,18 @@ describe('the right-click menu', () => {
     harness.mechanism.forces = [force];
     const joint = harness.builder.build(parts.c, noHandlers);
     expect(row(joint, 'Trace Path')!.disabled).toBe(false);
-    for (const label of ['Grounded', 'Locked']) {
-      expect(row(joint, label)!.refusal!.short).toBe('Edit mode only');
-    }
+    expect(row(joint, 'Grounded')!.refusal!.short).toBe('Edit mode only');
+    expect(joint.header?.lock?.refusal!.short).toBe('Edit mode only');
     expect(
       joint.choice!.options.every((option, i) => i === joint.choice!.chosen || option.refusal)
     ).toBe(true);
     const body = harness.builder.build(parts.crank, noHandlers);
     expect(row(body, 'Tracer Point')!.disabled).toBe(false);
     expect(row(body, 'Force')!.disabled).toBe(false);
-    for (const label of ['Drawn as a Disc', 'Fixed Length', 'Fixed Angle', 'Locked']) {
+    for (const label of ['Drawn as a Disc', 'Fixed Length', 'Fixed Angle']) {
       expect(row(body, label)!.disabled).toBe(true);
     }
+    expect(body.header?.lock?.refusal).toBeDefined();
     expect(rows(body).find((r) => r.label.startsWith('Duplicate Link'))!.disabled).toBe(true);
     const load = harness.builder.build(force, noHandlers);
     expect(row(load, 'Delete Force')!.disabled).toBe(false);
@@ -796,16 +794,17 @@ describe('the right-click menu', () => {
       const paused = harness.builder.build(parts.t, noHandlers);
       expect(row(paused, 'Grounded')!.refusal!.short).toBe('return to start');
       expect(row(paused, 'Trace Path')!.disabled).toBe(false);
-      expect(row(paused, 'Locked')!.disabled).toBe(false);
+      expect(paused.header?.lock?.refusal).toBeUndefined();
       // Even a tracer point: an annotation waits for the start.
       expect(rows(paused).find((r) => r.label.startsWith('Delete Joint'))!.disabled).toBe(true);
       const body = harness.builder.build(parts.crank, noHandlers);
       for (const label of ['Tracer Point', 'Force']) {
         expect(row(body, label)!.refusal!.short).toBe('return to start');
       }
-      for (const label of ['Drawn as a Disc', 'Fixed Length', 'Fixed Angle', 'Locked']) {
+      for (const label of ['Drawn as a Disc', 'Fixed Length', 'Fixed Angle']) {
         expect(row(body, label)!.disabled).toBe(false);
       }
+      expect(body.header?.lock?.refusal).toBeUndefined();
       expect(row(body, 'Link')!.disabled).toBe(true);
       expect(rows(body).find((r) => r.label.startsWith('Delete Link'))!.disabled).toBe(true);
 
@@ -1050,7 +1049,7 @@ describe('the right-click menu, on a cylinder', () => {
     it('locks, and its delete row names the cascade', () => {
       const sealed = cylinder();
       const model = harness.builder.build(sealed.seal, noHandlers);
-      expect(row(model, 'Locked')!.shortcut).toBe('K');
+      expect(model.header?.lock?.shortcut).toBe('edit.lock');
       expect(labels(model)).toContain('Delete Joint');
     });
   });
@@ -1146,7 +1145,7 @@ describe('the right-click menu, on a cylinder', () => {
       const model = harness.builder.build(sealed.barrel, noHandlers);
       expect(row(model, 'Fixed Length')!.refusal?.short).toBe('locked in place');
       expect(row(model, 'Fixed Angle')!.refusal?.short).toBe('locked in place');
-      expect(row(model, 'Locked')!.checked).toBe(true);
+      expect(model.header?.lock?.locked).toBe(true);
     });
   });
 

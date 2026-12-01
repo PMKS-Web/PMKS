@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '../BLOCKS/blocks.common.scss' as blocks;
 @use 'src/app/component/left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
@@ -79,10 +80,8 @@
 
   .cardTitle {
     padding-right: 40px;
-    font-size: 20px;
-    font-weight: 500;
+    @include blocks.panel-title;
     line-height: 32px;
-    color: var(--text-strong);
   }
 
   .cardLead {
@@ -325,16 +324,11 @@
     }
   }
 
-  // A word about the drawing rather than about the step, in the warning colors
-  // the setup drawer uses for the same kind of news.
+  // A word about the drawing rather than about the step: the panels' own
+  // warning notice (`app-panel-notice`), spaced like the tip above it.
   .warnHint {
-    align-items: flex-start;
-    background: var(--warning-bg);
-
-    mat-icon,
-    span {
-      color: var(--warning-text);
-    }
+    display: block;
+    margin-top: 12px;
   }
 
   // The quoted chip sits above its sentence's first line rather than centered
@@ -400,9 +394,7 @@
 
   .doneTitle {
     flex: 1 1 auto;
-    font-size: 18px;
-    font-weight: 500;
-    color: var(--text-strong);
+    @include blocks.panel-title;
   }
 
   .doneLine {

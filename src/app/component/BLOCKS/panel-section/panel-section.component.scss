@@ -43,6 +43,13 @@
     border-top: 5px solid mat.m2-get-color-from-palette($primary-palette, 500);
     //padding: 20px;
 
+    // A column like the card, so the strips' margins stay inside the head's
+    // own background rather than collapsing out of it.
+    .sectionHead {
+      display: flex;
+      flex-direction: column;
+    }
+
     // The freeze wrapper is not a box. It exists to carry one attribute, and a
     // real box here would take the card's children out of its own flex column
     // -- which is the height chain the card scrolls on.
@@ -54,7 +61,9 @@
     // child with side padding would come out wider than the panel it is in and
     // overflow the drawer. That is how the version row ran off the edge.
     > *,
-    > .sectionBody > * {
+    > .sectionBody > *,
+    > .sectionHead > *,
+    > .sectionHead > .sectionBody > * {
       width: 100%;
       box-sizing: border-box;
       flex: 0 0 auto;
@@ -65,8 +74,11 @@
     // Through the freeze wrapper, which has no box of its own -- `display:
     // contents` takes an element out of the box tree but leaves it in the DOM,
     // so a child combinator still has to pass it.
-    > .sectionBody:first-child > title-block:first-child,
-    > .sectionBody:first-child > editable-title-block:first-child,
+    //
+    // The title is held with whatever is attached under it -- the refusal and
+    // lock strips -- in one head, so the strip that explains a grayed field
+    // is still on screen when the field has been scrolled to.
+    > .sectionHead,
     > .sectionBody:first-child > .panelHead:first-child {
       position: sticky;
       top: 0;
@@ -83,8 +95,7 @@
     // first setting ran up beneath the title and was gone, leaving white space
     // that looked like the top of the panel. The title now casts a shadow onto
     // whatever is passing under it.
-    &.scrolled > .sectionBody:first-child > title-block:first-child,
-    &.scrolled > .sectionBody:first-child > editable-title-block:first-child,
+    &.scrolled > .sectionHead,
     &.scrolled > .sectionBody:first-child > .panelHead:first-child {
       box-shadow: var(--scroll-shadow);
     }

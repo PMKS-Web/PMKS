@@ -20,10 +20,29 @@ import { NumberUnitParserService } from '../../services/number-unit-parser.servi
 import { AnalysisSampleService } from '../../services/analysis-sample.service';
 import { ForceAnalysisMode } from '../../model/mechanism/force-solver';
 import { Mechanism } from '../../model/mechanism/mechanism';
-import { ANALYSIS_SERIES_COLORS, angularScale, formatReading } from '../../model/analysis-series';
+import {
+  ANALYSIS_SERIES_COLORS,
+  angularScale,
+  formatReading,
+  formatRowReading,
+  readsAtTwoDecimals,
+  widestReading,
+} from '../../model/analysis-series';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { SegmentedComponent } from '../BLOCKS/segmented/segmented.component';
+import { DragStateService } from '../../services/drag-state.service';
+import {
+  pathSparkline,
+  SPARK_HEIGHT,
+  SPARK_WIDTH,
+  SparkDot,
+  Sparkline,
+  timeSparkline,
+} from '../../model/sparkline';
+
+/** How many of the cycle's samples a small chart reads: one in five of a full turn. */
+const SPARK_SAMPLES = 72;
 
 /** One value of one series, at the pose on screen. */
 export interface SeriesPreview {
@@ -77,6 +96,7 @@ export class AnalysisGraphSectionComponent {
   private nup = inject(NumberUnitParserService);
   private samples = inject(AnalysisSampleService);
   private analytics = inject(AnalyticsService);
+  private drag = inject(DragStateService);
 
   readonly label = input('');
   /** Short text in a row whose surrounding heading already names the subject. */
@@ -103,6 +123,9 @@ export class AnalysisGraphSectionComponent {
     mechanism: unknown;
     series: SeriesPreview[];
     unit: string;
+    /** The same sample unformatted, for the dot on the small chart. */
+    values: number[];
+    step: number;
   };
 
   /**
@@ -165,7 +188,7 @@ export class AnalysisGraphSectionComponent {
       color: this.colorFor(names[index]),
       text: Number.isFinite(value) ? formatReading(value * scale) : '—',
     }));
-    this.previewCache = { key, mechanism, series, unit };
+    this.previewCache = { key, mechanism, series, unit, values, step: Math.max(step, 0) };
     return series;
   }
 
@@ -186,10 +209,163 @@ export class AnalysisGraphSectionComponent {
   get readout(): string {
     const preview = this.preview;
     if (!preview.length) return '';
+    const steady = this.steadyReadout();
+    if (steady !== undefined) return steady;
     if (preview.length === 1) return preview[0].text;
     if (preview.length === 3 && this.mode === 'mag') return preview[2].text;
     return `(${preview[0].text}, ${preview[1].text})`;
   }
+
+  /**
+   * The curve this row opens onto, drawn small beside its number.
+   *
+   * What a closed row needed to read as something that opens: without it the
+   * row was a name and a value, the shape of every read-only list in the
+   * panels. It draws what the plot would lead with -- the magnitude, the two
+   * components, a lone series -- and a position as the path it makes.
+   *
+   * The whole cycle, a sample in every few, read once per solve by `cycle`.
+   */
+  get spark(): { lines: Sparkline['lines']; dots: SparkDot[] } | undefined {
+    const shape = this.cycle()?.shape;
+    if (!shape) return undefined;
+    const cache = this.previewCache;
+    const dots = cache ? shape.dots(cache.step, this.shownValues(cache.values)) : [];
+    return { lines: shape.lines, dots };
+  }
+
+  /**
+   * Room for the widest number this row reads over the cycle, kept under the
+   * one it reads now. The number is right-aligned and the small chart sits just
+   * left of it, so without this the chart moved every time the number changed
+   * width while the mechanism played.
+   */
+  get widestReadout(): string {
+    return this.cycle()?.widest ?? '';
+  }
+
+  /**
+   * The reading at two decimals where the cycle says so (`readsAtTwoDecimals`),
+   * or nothing while the cycle has not been read.
+   */
+  private steadyReadout(): string | undefined {
+    const twoDecimals = this.cycle()?.twoDecimals;
+    const cache = this.previewCache;
+    if (!twoDecimals || !cache) return undefined;
+    const scale = angularScale(this.mechProp(), this.settings.angleUnit.value);
+    const shown = this.shownValues(cache.values);
+    if (shown.length !== twoDecimals.length) return undefined;
+    const texts = shown.map((value, index) =>
+      Number.isFinite(value) ? formatRowReading(value * scale, twoDecimals[index]) : '\u2014'
+    );
+    return texts.length === 2 ? `(${texts[0]}, ${texts[1]})` : texts[0];
+  }
+
+  /**
+   * The row's whole cycle, read once per solve: the small chart's shape and
+   * the widest reading. Held still while a part is being dragged, as the vector
+   * traces on the drawing are, so a gesture does not re-read every row's cycle
+   * on every move.
+   */
+  private cycle():
+    { shape: Sparkline | undefined; widest: string; twoDecimals?: boolean[] } | undefined {
+    const mechanism = this.mechanismService.mechanismForId(this.mechPart());
+    if (!mechanism) return undefined;
+    this.preview;
+    const key = [
+      this.mechanismService.solveRevision,
+      this.settings.lengthUnit.value,
+      this.settings.angleUnit.value,
+      this.settings.forceUnit.value,
+      this.mode,
+      this.analysis(),
+      this.analysisType(),
+      this.mechProp(),
+      this.mechPart(),
+      this.reactionLinkId(),
+    ].join('|');
+    const held = this.sparkCache;
+    const stale = held?.key !== key || held.mechanism !== mechanism;
+    if (!held || (stale && !this.drag.isDragging)) {
+      this.sparkCache = { key, mechanism, ...this.cycleOf(mechanism) };
+    }
+    return this.sparkCache;
+  }
+
+  private sparkCache?: {
+    key: string;
+    mechanism: Mechanism;
+    shape: Sparkline | undefined;
+    widest: string;
+    twoDecimals?: boolean[];
+  };
+
+  /** The series the row's number reads, in the order the chart is given them. */
+  private shownValues(values: number[]): number[] {
+    if (values.length === 3) return this.mode === 'mag' ? [values[2]] : [values[0], values[1]];
+    return values;
+  }
+
+  private cycleOf(mechanism: Mechanism): {
+    shape: Sparkline | undefined;
+    widest: string;
+    twoDecimals?: boolean[];
+  } {
+    const count = mechanism.joints.length;
+    if (count < 2) return { shape: undefined, widest: '' };
+    // Every sample, because the number can stop at any of them; the chart
+    // draws one in every few. Each sample's solve is kept by
+    // `AnalysisSampleService`, so an open plot reads the same answers again.
+    const read = Array.from({ length: count }, (_, sample) =>
+      this.shownValues(
+        this.samples.sampleAt(
+          mechanism,
+          sample,
+          this.analysis(),
+          this.analysisType(),
+          this.mechProp(),
+          this.mechPart(),
+          this.reactionLinkId()
+        )
+      )
+    );
+    const width = read.find((values) => values.length > 0)?.length ?? 0;
+    if (width === 0) return { shape: undefined, widest: '' };
+    const scale = angularScale(this.mechProp(), this.settings.angleUnit.value);
+    const series = Array.from({ length: width }, (_, index) =>
+      read.map((values) => values[index] ?? Number.NaN)
+    );
+    const scaled = series.map((values) => values.map((value) => value * scale));
+    return {
+      shape: this.shapeOf(series, count),
+      widest: widestReading(scaled),
+      twoDecimals: scaled.map(readsAtTwoDecimals),
+    };
+  }
+
+  /** The small chart, from one in every few of the cycle's samples. */
+  private shapeOf(series: number[][], count: number): Sparkline | undefined {
+    const taken = Math.min(count, SPARK_SAMPLES);
+    const samples = Array.from({ length: taken }, (_, index) =>
+      Math.round((index * (count - 1)) / (taken - 1))
+    );
+    const column = (index: number) => samples.map((sample) => series[index][sample]);
+    if (series.length === 2 && this.preview.length === 2) {
+      return pathSparkline(column(0), column(1), ANALYSIS_SERIES_COLORS.X);
+    }
+    const colors =
+      series.length === 1
+        ? [ANALYSIS_SERIES_COLORS.Z]
+        : [ANALYSIS_SERIES_COLORS.X, ANALYSIS_SERIES_COLORS.Y];
+    return timeSparkline(
+      colors.map((color, index) => ({ values: column(index), color })),
+      samples,
+      count
+    );
+  }
+
+  protected readonly sparkWidth = SPARK_WIDTH;
+  protected readonly sparkHeight = SPARK_HEIGHT;
 
   /** The two halves of the split, held so the pill is not handed a new array each pass. */
   readonly splitOptions = ['Magnitude', 'X & Y Components'];

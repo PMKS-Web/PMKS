@@ -80,42 +80,18 @@
   </ng-template>
 
   <ng-template #drawingSwitchBlock>
-    @if (visibleDrawingSwitches.length > 0) {
-      <div class="drawingSwitches">
-        <div class="drawingSwitchesHead">
-          Show Vectors on Drawing
-          <mat-icon
-            class="drawingSwitchesHelp"
-            [matTooltip]="
-              showKinematic && shownType === 'Link'
-                ? 'Draws the path, velocity, and acceleration of this link’s center of mass on the grid.'
-                : 'Draws this part’s path, velocity, acceleration, or reaction force vectors directly on the mechanism.'
-            "
-            matTooltipShowDelay="400"
-            >help_outline</mat-icon
-          >
-        </div>
-        <!-- One row of four outlined chips when they fit. On, the glyph takes the arrow's own
-             ink -- the color the trace is drawn in -- so a reader learns the
-             color here and meets it on the drawing. Gray carries the menu's
-             reason on hover. -->
-        <div class="drawingChips" [class.threeChips]="visibleDrawingSwitches.length === 3">
-          @for (one of visibleDrawingSwitches; track one.key) {
-            <app-view-button
-              grow
-              [attr.data-switch]="one.key"
-              [caption]="drawingSwitchLabel(one)"
-              [noun]="drawingSwitchLabel(one)"
-              [svg]="drawingSwitchGlyph(one)"
-              [ink]="drawingSwitchInk(one)"
-              [shown]="drawingSwitchIsOn(one)"
-              [refused]="!!one.row.refusal"
-              [tooltip]="drawingSwitchTip(one)"
-              (pressed)="flipDrawingSwitch(one)"
-            ></app-view-button>
-          }
-        </div>
-      </div>
+    <!-- The same block the Edit panel ends in. A link's center of mass has no
+         reaction of its own, so the kinematics of a link offer three. -->
+    @if (selectedPart && selectionIsSimulatable) {
+      <app-drawing-switches
+        [part]="selectedPart"
+        [omit]="showKinematic && shownType === 'Link' ? ['force'] : []"
+        [help]="
+          showKinematic && shownType === 'Link'
+            ? 'Draws the path, velocity, and acceleration of this link’s center of mass on the grid.'
+            : 'Draws this part’s path, and its velocity, acceleration or reaction force vectors, on the mechanism.'
+        "
+      ></app-drawing-switches>
     }
   </ng-template>
 

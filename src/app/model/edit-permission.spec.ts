@@ -35,6 +35,20 @@ describe('what is allowed when', () => {
     expect(allowed(at({ playing: true, atStart: false }))).toEqual(['inspect', 'transport']);
   });
 
+  it('gives the panel a playing strip the shape of the paused one', () => {
+    // The strip heads the panel, so Play and Pause swapping a two-line strip
+    // for a five-line one with a button moved the whole card each time.
+    const playing = refusalFor('placement', at({ playing: true, atStart: false }))!;
+    const paused = refusalFor('placement', at({ atStart: false, sharedStepZero: false }))!;
+    const strip = playing.banner!;
+    expect(strip.actionKind).toBe(paused.actionKind);
+    expect(strip.action).toBe(paused.action);
+    expect(strip.tail).toBe(paused.tail);
+    expect(Math.abs(strip.lead.length - paused.lead.length)).toBeLessThanOrEqual(2);
+    // The tooltip on a control grayed by playing keeps the short sentence.
+    expect(playing.long).toBe('Pause the animation to change the mechanism.');
+  });
+
   it('lets a gesture, the safe properties and the load edit at a paused pose, and nothing else', () => {
     // docs/editing-rules.md, the Edit mid-cycle column. A drag at a pose means
     // "put it here, at this pose" and the machine is put back on its anchor

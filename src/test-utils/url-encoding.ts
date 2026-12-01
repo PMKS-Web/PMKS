@@ -2,6 +2,7 @@ import { Injector, runInInjectionContext } from '@angular/core';
 import { MechanismService } from '../app/services/mechanism.service';
 import { SettingsService } from '../app/services/settings.service';
 import { UrlGenerationService } from '../app/services/url-generation.service';
+import { LinkTraceService } from '../app/services/link-trace.service';
 import { SynthesisBuilderService } from '../app/services/synthesis/synthesis-builder.service';
 import { NumberUnitParserService } from '../app/services/number-unit-parser.service';
 
@@ -19,7 +20,9 @@ import { NumberUnitParserService } from '../app/services/number-unit-parser.serv
 export function urlGeneratorFor(
   mechanism: MechanismService,
   settings: SettingsService,
-  design?: SynthesisBuilderService
+  design?: SynthesisBuilderService,
+  /** Which links have their path drawn; left out, the URL says none do. */
+  linkTraces?: LinkTraceService
 ): UrlGenerationService {
   const injector = Injector.create({
     providers: [
@@ -29,6 +32,7 @@ export function urlGeneratorFor(
       design
         ? { provide: SynthesisBuilderService, useValue: design }
         : { provide: SynthesisBuilderService, deps: [] },
+      ...(linkTraces ? [{ provide: LinkTraceService, useValue: linkTraces }] : []),
       { provide: UrlGenerationService, deps: [] },
     ],
   });

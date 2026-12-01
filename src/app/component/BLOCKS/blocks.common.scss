@@ -18,6 +18,21 @@
   text-overflow: ellipsis;
 }
 
+// The title at the top of a card: the inspector's compact header, the help
+// cards, the drawers (Settings, Help, Export, the two setups), the tutorial
+// card, the analysis head and the mechanism panel. They were written at 20px
+// in some places and 17px in others, so moving between a part's panel and the
+// card beside it changed the size of the one line that says what you are
+// looking at. A caller whose title shares a line with the drawer's close button
+// may restate `line-height` to that button's height after including this.
+@mixin panel-title {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: normal;
+  color: var(--text-strong);
+}
+
 // The band that heads a foldable section in a panel: a rule above it, the
 // section's name in the brand ink, and a chevron at the far end. Written out
 // twice before this -- once in `analysis-setup`, once in `mechanism-panel` --

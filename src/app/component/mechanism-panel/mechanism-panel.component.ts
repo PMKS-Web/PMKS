@@ -9,8 +9,10 @@ import { MechanismPanelStateService } from '../../services/mechanism-panel-state
 import { MechanismService } from '../../services/mechanism.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { ViewportService } from '../../services/viewport.service';
+import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
 import { EditableTitleComponent } from '../BLOCKS/editable-title/editable-title.component';
+import { PanelNoticeComponent } from '../BLOCKS/panel-notice/panel-notice.component';
 import { PartLinkComponent } from '../BLOCKS/part-link/part-link.component';
 import { RightPanelComponent } from '../right-panel/right-panel.component';
 
@@ -34,7 +36,14 @@ import { RightPanelComponent } from '../right-panel/right-panel.component';
   templateUrl: './mechanism-panel.component.html',
   styleUrls: ['./mechanism-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MatIcon, ChipComponent, EditableTitleComponent, PartLinkComponent],
+  imports: [
+    MatIcon,
+    ButtonComponent,
+    ChipComponent,
+    EditableTitleComponent,
+    PanelNoticeComponent,
+    PartLinkComponent,
+  ],
 })
 export class MechanismPanelComponent {
   protected overview = inject(MechanismOverviewService);

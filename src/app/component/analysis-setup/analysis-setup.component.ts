@@ -19,6 +19,7 @@ import { NotificationService } from '../../services/notification.service';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { InputComponent } from '../BLOCKS/input/input.component';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
+import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { PartLinkComponent } from '../BLOCKS/part-link/part-link.component';
 import { MassPartLinksDirective } from './mass-part-links.directive';
 import { Subscription } from 'rxjs';
@@ -80,6 +81,7 @@ export const POINT_MASS_NOTE =
     IssueComponent,
     PartLinkComponent,
     MassPartLinksDirective,
+    ButtonComponent,
   ],
 })
 export class AnalysisSetupComponent {

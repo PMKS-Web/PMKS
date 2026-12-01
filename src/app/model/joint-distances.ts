@@ -55,3 +55,34 @@ export function distanceNeighbors(
   }
   return [...found.values()];
 }
+
+/** Which joint a typed value leaves where it is, and which it moves. */
+export interface DistanceRowEnds {
+  anchor: RealJoint;
+  moving: RealJoint;
+}
+
+/**
+ * The Fixed and Moves marks for a row of a joint's Distance to Joints -- the
+ * same two marks the Link panel's Length and Angle raise.
+ *
+ * A row's number repositions the joint it names and leaves the selected one
+ * where it is, unless the row is a bar the hold solver answers for; then the
+ * end the solver prefers moves (`GridUtilsService.typedBarMovers`, passed in
+ * as `movers`). No marks where the row cannot be typed into because its joint
+ * is locked, or where the solver may move both ends and neither is fixed.
+ */
+export function distanceRowEnds(
+  selected: RealJoint,
+  row: DistanceNeighbor,
+  movers: Set<string> | 'unheld',
+  frozenIds: Set<string>
+): DistanceRowEnds | undefined {
+  const other = row.joint;
+  if (frozenIds.has(other.id)) return undefined;
+  if (!row.bar || movers === 'unheld') return { anchor: selected, moving: other };
+  if (movers.size !== 1) return undefined;
+  return movers.has(other.id)
+    ? { anchor: selected, moving: other }
+    : { anchor: other, moving: selected };
+}

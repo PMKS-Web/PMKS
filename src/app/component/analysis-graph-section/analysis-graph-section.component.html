@@ -26,11 +26,44 @@
         >
       }
     </span>
-    <span class="graphValue">
-      @if (readout) {
-        {{ readout }} <span class="graphUnit">{{ unit }}</span>
-      } @else {
-        —
+    <!-- The curve the row opens onto, small. Its column is kept while the row
+         is open, so the number does not jump sideways as the plot appears. -->
+    <span class="graphSpark" aria-hidden="true">
+      @if (!expanded() && spark; as chart) {
+        <svg
+          [attr.width]="sparkWidth"
+          [attr.height]="sparkHeight"
+          [attr.viewBox]="'0 0 ' + sparkWidth + ' ' + sparkHeight"
+        >
+          @for (line of chart.lines; track $index) {
+            <path class="sparkLine" [attr.d]="line.d" [attr.stroke]="line.color"></path>
+          }
+          @for (dot of chart.dots; track $index) {
+            <circle
+              class="sparkDot"
+              [attr.cx]="dot.x"
+              [attr.cy]="dot.y"
+              r="2"
+              [attr.fill]="dot.color"
+            ></circle>
+          }
+        </svg>
+      }
+    </span>
+    <!-- The number, over the room its widest reading in the cycle needs, so
+         the chart beside it holds still while the mechanism plays. -->
+    <span class="graphReading">
+      <span class="graphValue">
+        @if (readout) {
+          {{ readout }} <span class="graphUnit">{{ unit }}</span>
+        } @else {
+          —
+        }
+      </span>
+      @if (widestReadout) {
+        <span class="graphValueRoom" aria-hidden="true"
+          >{{ widestReadout }} <span class="graphUnit">{{ unit }}</span></span
+        >
       }
     </span>
     <mat-icon class="graphChevron">{{ expanded() ? 'expand_less' : 'chevron_right' }}</mat-icon>

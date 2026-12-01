@@ -128,7 +128,8 @@
                   <button
                     class="startChipLabel"
                     (click)="backToStart(row); $event.stopPropagation()"
-                    title="Return to start pose"
+                    appShortcutTip="Return to start pose"
+                    [shortcutTipFor]="startShortcut(row)"
                   >
                     <mat-icon>first_page</mat-icon>
                     {{ away }}
@@ -164,7 +165,12 @@
                     (detach)="startMenuFor = null"
                   >
                     <div class="startMenu">
-                      <button (click)="backToStart(row)">
+                      <button
+                        (click)="backToStart(row)"
+                        appShortcutTip="Return to start pose"
+                        [shortcutTipFor]="startShortcut(row)"
+                        shortcutTipPosition="left"
+                      >
                         <mat-icon>first_page</mat-icon>
                         Return to Start
                       </button>
@@ -396,7 +402,8 @@
           [class.covered]="at.covered"
           [style.--at]="at.percent"
           (click)="backToStart(row); $event.stopPropagation()"
-          title="Return to this mechanism’s start pose"
+          appShortcutTip="Return to this mechanism’s start pose"
+          [shortcutTipFor]="startShortcut(row)"
           aria-label="Return to start pose"
         ></button>
       }

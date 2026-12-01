@@ -66,6 +66,16 @@ export abstract class GenericTranscoder {
    * ridden in the link's own record since long before this section existed.
    */
   protected partColors: string[] = [];
+  /**
+   * What the reader asked to see drawn on a part -- vectors, and a link's
+   * center-of-mass path -- as 'V' entries sharing the same trailing section.
+   * See `view-traces.ts` for the spelling.
+   *
+   * In the URL for the reason a joint's traced path always was: it is what the
+   * author was looking at when they shared the link, and undo and redo are a
+   * stack of these strings.
+   */
+  protected viewTraces: string[] = [];
 
   // Initialize data dictionaries based on settings enums
   constructor() {
@@ -171,6 +181,14 @@ export abstract class GenericTranscoder {
 
   getPartColors(): string[] {
     return this.partColors;
+  }
+
+  setViewTraces(traces: string[]): void {
+    this.viewTraces = traces;
+  }
+
+  getViewTraces(): string[] {
+    return this.viewTraces;
   }
 
   abstract decodeURL(url: string): void;

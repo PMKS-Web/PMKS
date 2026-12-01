@@ -39,6 +39,17 @@ that `providedIn: 'root'` does not reach it: adding `inject(AnalyticsService)` t
 across 53 files with NG0201, "No provider found". Add the service to the harness's list, and to
 `context-menu-builder.service.spec.ts`, which builds the same kind of injector of its own.
 
+### Trace switches are put back by `UrlProcessorService`, not by `MechanismBuilder`
+
+The Show on Drawing switches ride the URL as `V` entries (`transcoding/view-traces.ts`), but the
+builder that decodes them also builds into scratch drawings: the Suggest a Mechanism form reads a
+pasted link into a plain object cast as `MechanismService`, which has no switch sets and must not
+touch the live ones. So the builder ignores them, and `updateFromURL` calls
+`restoreViewTraces` on the live service after the build -- replacing, not merging, which is what
+makes an undo switch an arrow back off. Every URL written now asks `LinkTraceService` which links
+have a path drawn, so an injector that builds `MechanismService` and encodes needs it (and the
+`AnalysisPanelStateService` it injects) listed, as `mechanism-harness.ts` does.
+
 ### `.gitattributes` keeps every text file LF, because specs compare checked-in bytes
 
 `fixture-gallery.spec.ts` compares `docs/fixture-urls.md` with freshly generated text, and
@@ -3353,3 +3364,31 @@ as a leftover. `weldJoint` now says so as news (`model/weld-hold-notice.ts`): wh
 which hold, and that it is changed from Distance to Joints on one of the bar's joints. It speaks
 only for bars the weld put inside a body: a compound already welded was told about before, and a
 Slide on one rider makes no body.
+
+### A graph row keeps room for its widest reading: `.graphValueRoom`
+
+A closed graph row's small chart sits just left of its right-aligned number, so every change in
+the number's width moved the chart: a minus sign coming or going, and a value passing zero, which
+`formatReading` prints at two significant figures (0.41, then 0.0036). The row now reads its
+whole cycle once per solve (`cycle()` in `analysis-graph-section.component.ts`) and lays an
+invisible copy of the widest reading (`widestReading`) under the real one in the same grid cell.
+A series that reaches 0.005 anywhere also prints its near-zero values as 0.00
+(`readsAtTwoDecimals`); without that, the reserved room for joint C's Position was the
+four-decimal form and the chart sat 46px from its number. The copy is deliberately not a
+`.graphValue`, because four e2e suites read the row's number by that class.
+`e2e/analysis-tabs.mjs` plays the four-bar and checks that the charts do not move.
+
+### The playing strip is the paused strip's shape: `EditRefusal.banner`
+
+The Edit panel's strip heads the card, so its height decides where everything below it sits.
+Playing said "Pause the animation to change the mechanism." in two lines; paused said "Values at
+this pose…" in three lines with a Return to Start button, so every press of Play or Pause moved
+the whole panel about 40px. `PLAYING` now carries a `banner`, worded and laid out like
+`DISPLACED_TYPING` with the same button ("Pause to drag parts, or return to the start for other
+edits." against "Drag to move parts, or…"), two lines at the panel's 250px, and `app-edit-banner`
+shows that instead. `PLAYING.long` is unchanged, because it is also the tooltip on every control
+grayed while playing. `edit-permission.spec.ts` holds the two strips to the same pieces.
+
+The strip, and the lock strip, stay on screen while the panel scrolls: `panel-section` puts its
+title and its `[panelAttached]` slot in one sticky `.sectionHead`, which is also what casts the
+scroll shadow now.

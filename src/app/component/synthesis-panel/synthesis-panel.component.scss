@@ -32,7 +32,7 @@ $red: var(--danger);
 
   #synthesisPanel {
     .chooser__title {
-      @include mat.m2-typography-level($typography-config, 'headline-6');
+      @include blocks.panel-title;
     }
 
     /* The card, drawn here rather than by panel-section: this panel owns two
@@ -194,9 +194,7 @@ $red: var(--danger);
     }
 
     .work__title {
-      font-size: 17px;
-      font-weight: 500;
-      line-height: 24px;
+      @include blocks.panel-title;
     }
 
     .work__note {
@@ -690,76 +688,18 @@ $red: var(--danger);
 
     /* --- notes --------------------------------------------------------------- */
 
-    .note {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      padding: 9px 11px;
-      border-radius: 5px;
-      font-size: 12px;
-      line-height: 17px;
-
-      mat-icon {
-        flex: 0 0 18px;
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
-      }
-
-      &--warn {
-        background: rgba(245, 166, 35, 0.09);
-        border: 1px solid rgba(245, 166, 35, 0.45);
-        color: var(--text-secondary);
-
-        mat-icon {
-          color: $amber-ink;
-        }
-      }
-
-      &--bad {
-        background: var(--refusal-bg);
-        color: var(--text-secondary);
-
-        mat-icon {
-          color: $red;
-        }
-      }
-
-      &--good {
-        align-items: center;
-        background: var(--success-bg);
-        color: var(--success-text);
-
-        mat-icon {
-          color: var(--success-text);
-        }
-
-        span {
-          flex: 1 1 auto;
-        }
-      }
-
-      &__undo {
-        border: 0;
-        padding: 0;
-        background: none;
-        font: inherit;
-        font-weight: 500;
-        color: var(--success-text);
-        cursor: pointer;
-      }
-    }
-
-    /* Why no driver could be fitted, under the toggle that tried. Warm rather than
-     red: the four-bar is still there and still good, so this is an explanation of
-     what did not happen, not a report of something broken. */
-    .refusal {
-      padding: 8px 10px;
-      border-left: 3px solid $amber;
-      background: rgba(245, 166, 35, 0.08);
-      font-size: 12px;
-      line-height: 17px;
-      color: var(--text-secondary);
+    /* The notes are app-panel-notice; the one thing they carry that the block
+     does not is the inserted note's Undo, a word in the sentence. */
+    .note__undo {
+      margin-left: 2px;
+      border: 0;
+      padding: 0;
+      background: none;
+      font: inherit;
+      font-weight: 600;
+      color: inherit;
+      text-decoration: underline;
+      cursor: pointer;
     }
 
     /* --- generating ---------------------------------------------------------- */

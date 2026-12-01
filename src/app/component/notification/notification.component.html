@@ -13,7 +13,13 @@
       <!-- Where there is an obvious thing to do about it, the message does it,
            rather than naming a control elsewhere for the reader to go and find. -->
       @for (action of one.actions; track action.label) {
-        <button class="notificationAction" type="button" (click)="notifications.act(one, action)">
+        <button
+          class="notificationAction"
+          type="button"
+          [appShortcutTip]="action.shortcut ? action.label : ''"
+          [shortcutTipFor]="action.shortcut"
+          (click)="notifications.act(one, action)"
+        >
           {{ action.label }}
         </button>
       }

@@ -95,22 +95,19 @@
       <!-- Off the script: the drawing still moves the steps on, but this is
            what will stop it later, said now rather than at Play. -->
       @if (tutorial.wrongMode()) {
-        <div class="hint warnHint">
-          <mat-icon>swap_horiz</mat-icon>
-          <span>This step is made in Edit, the second mode in the strip along the top.</span>
-        </div>
+        <app-panel-notice class="warnHint" tone="warning" icon="swap_horiz">
+          This step is made in Edit, the second mode in the strip along the top.
+        </app-panel-notice>
       }
       @if (!tutorial.viewingCompleted() && tutorial.viewedProgress().offScript; as offScript) {
-        <div class="hint warnHint">
-          <mat-icon>warning</mat-icon>
-          <span>{{ offScript }}</span>
-        </div>
+        <app-panel-notice class="warnHint" tone="warning" icon="warning">
+          {{ offScript }}
+        </app-panel-notice>
       }
       @if (tutorial.viewedStep === 5 && tutorial.stuckReason(); as stuck) {
-        <div class="hint warnHint">
-          <mat-icon>warning</mat-icon>
-          <span>It can’t run yet: {{ stuck }}. Show What’s Missing lists the fix.</span>
-        </div>
+        <app-panel-notice class="warnHint" tone="warning" icon="warning">
+          It can’t run yet: {{ stuck }}. Show What’s Missing lists the fix.
+        </app-panel-notice>
       }
 
       <!-- The one lesson about the app rather than about linkages, and it is a

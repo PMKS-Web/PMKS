@@ -136,10 +136,21 @@ export interface MenuCrossing {
   action: () => void;
 }
 
+/** Lock icon control in the menu header, matching the Edit panel header's lock button. */
+export interface MenuHeaderLock {
+  locked: boolean;
+  /** True for a multi-selection where some parts are locked and others are not. */
+  mixed?: boolean;
+  shortcut?: ShortcutId;
+  refusal?: MenuRefusal;
+  action: () => void;
+}
+
 /** Who the menu is about: "Joint B", "Pin · Links AB, BC". */
 export interface MenuHeader {
   title: string;
   subtitle: string;
+  lock?: MenuHeaderLock;
   crossing?: MenuCrossing;
 }
 

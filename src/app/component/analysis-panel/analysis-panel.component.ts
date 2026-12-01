@@ -1,4 +1,3 @@
-import { LinkTraceService } from '../../services/link-trace.service';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import {
   ChangeDetectionStrategy,
@@ -30,13 +29,7 @@ import { TabsComponent } from '../BLOCKS/tabs/tabs.component';
 import { AnalysisPanelStateService } from '../../services/analysis-panel-state.service';
 import { ToggleComponent } from '../BLOCKS/toggle/toggle.component';
 import { AnalysisCompareService } from '../../services/analysis-compare.service';
-import { VECTOR_ICON, VECTOR_INK } from '../../model/vector-trace';
-import { MatTooltip } from '@angular/material/tooltip';
-import {
-  ContextMenuBuilderService,
-  DrawingSwitch,
-} from '../../services/context-menu-builder.service';
-import { ViewButtonComponent } from '../BLOCKS/view-button/view-button.component';
+import { DrawingSwitchesComponent } from '../drawing-switches/drawing-switches.component';
 import { PanelFoldStateService } from '../../services/panel-fold-state.service';
 
 /** One expandable force graph: the reaction between `linkId` and `jointId`. */
@@ -55,14 +48,6 @@ export interface ForceAnalysisRow {
   label: string;
 }
 
-/** The chips' short names: the heading already says "on the drawing". */
-const DRAWING_CHIP_LABEL: Record<DrawingSwitch['key'], string> = {
-  traces: 'Path',
-  velocity: 'Velocity',
-  force: 'Force',
-  acceleration: 'Acceleration',
-};
-
 @Component({
   selector: 'app-analysis-panel',
   templateUrl: './analysis-panel.component.html',
@@ -76,11 +61,10 @@ const DRAWING_CHIP_LABEL: Record<DrawingSwitch['key'], string> = {
     AnalysisGraphSectionComponent,
     TabsComponent,
     ToggleComponent,
-    MatTooltip,
     FormsModule,
     ReactiveFormsModule,
     NgTemplateOutlet,
-    ViewButtonComponent,
+    DrawingSwitchesComponent,
   ],
 })
 export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
@@ -91,7 +75,6 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
   settingsService = inject(SettingsService);
   private tabs = inject(SelectedTabService);
   private comparison = inject(AnalysisCompareService);
-  private menuRules = inject(ContextMenuBuilderService);
   private readonly panelState = inject(AnalysisPanelStateService);
   readonly kinematicsTab = this.panelState.linkKinematicsTab;
   get usesTabs(): boolean {
@@ -116,21 +99,6 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
     if (this.showKinematic) this.kinematicsTab.set(index === 1 ? 'com' : 'rot');
     else this.forceAnalysisFormGroup.patchValue({ mode: String(index) });
   }
-
-  get visibleDrawingSwitches(): DrawingSwitch[] {
-    return this.showKinematic && this.shownType === 'Link'
-      ? this.drawingSwitches.filter((one) => one.key !== 'force')
-      : this.drawingSwitches;
-  }
-
-  /**
-   * The four switches under the graphs: trace, velocity, force and
-   * acceleration, drawn on the mechanism itself. The same rows the part's
-   * right-click menu offers under Traces, so they are built by the same
-   * service and grayed for the same reasons; this is where a reader who has
-   * not found the menu finds them.
-   */
-  private drawingSwitchCache?: { key: string; switches: DrawingSwitch[] };
 
   /**
    * The tuning gesture is polled, not subscribed to: every edit ends in a
@@ -322,7 +290,7 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /** The selected joint or link, when the selection is one of those. */
-  private get selectedPart(): RealJoint | RealLink | undefined {
+  get selectedPart(): RealJoint | RealLink | undefined {
     if (this.shownType === 'Joint') return this.shownJoint;
     if (this.shownType === 'Link') return this.shownLink;
     return undefined;
@@ -454,68 +422,6 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
     this.panelState.hoveredCoMLinkId = null;
     this.mechStateSub?.unsubscribe();
     this.subscriptions.unsubscribe();
-  }
-
-  /** The switches for the part on the panel, rebuilt when what they quote could have changed. */
-  get drawingSwitches(): DrawingSwitch[] {
-    const part = this.selectedPart;
-    if (!part || !this.selectionIsSimulatable) return [];
-    const traced = part instanceof RealJoint ? part.showCurve : false;
-    const key = [
-      part.id,
-      part instanceof RealJoint ? 'joint' : 'link',
-      this.mechanismService.solveRevision,
-      this.mechanismService.vectorTraceVersion,
-      this.settingsService.forceAnalysisMode.value,
-      traced,
-    ].join('|');
-    if (this.drawingSwitchCache?.key !== key) {
-      this.drawingSwitchCache = { key, switches: this.menuRules.drawingSwitches(part) };
-    }
-    return this.drawingSwitchCache.switches;
-  }
-
-  /** On hover: the menu's own reason when the chip is gray, else what it draws. */
-  drawingSwitchTip(one: DrawingSwitch): string {
-    if (!one.row.refusal) return `${one.row.label}. ${one.help}`;
-    return `${one.row.label} — ${one.row.refusal.short}. ${one.row.refusal.long ?? ''}`.trim();
-  }
-
-  /** A chip's short name: the row's label with the word the heading already says. */
-  drawingSwitchLabel(one: DrawingSwitch): string {
-    return DRAWING_CHIP_LABEL[one.key];
-  }
-
-  /** The chip's glyph: the row's own icon, and the hidden path when a trace is off. */
-  drawingSwitchGlyph(one: DrawingSwitch): string {
-    if (one.key === 'traces') return this.drawingSwitchIsOn(one) ? 'show_path' : 'hide_path';
-    return VECTOR_ICON[one.key];
-  }
-
-  /** The glyph's ink: the arrow's own color when on, gray otherwise. */
-  drawingSwitchInk(one: DrawingSwitch): string {
-    if (one.row.refusal) return '#c4c7d0';
-    if (!this.drawingSwitchIsOn(one)) return '#5f6368';
-    return one.key === 'traces' ? '#3f51b5' : VECTOR_INK[one.key];
-  }
-
-  /** Whether the chip is lit: read from the drawing, so a flip made from the menu shows here. */
-  private linkTraces = inject(LinkTraceService);
-
-  drawingSwitchIsOn(one: DrawingSwitch): boolean {
-    const part = this.selectedPart;
-    if (!part) return false;
-    if (one.key === 'traces') {
-      return part instanceof RealJoint ? part.showCurve === true : this.linkTraces.isOn(part);
-    }
-    return this.mechanismService.isVectorTraceOn(part, one.key);
-  }
-
-  /** The menu row's own action; a gray chip does nothing, and says why on hover. */
-  flipDrawingSwitch(one: DrawingSwitch): void {
-    if (one.row.refusal) return;
-    one.row.action();
-    this.drawingSwitchCache = undefined;
   }
 
   forceAnalysisMode(): ForceAnalysisMode {

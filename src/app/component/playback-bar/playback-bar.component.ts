@@ -514,6 +514,18 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     this.mechanism.seekMechanism(row.index, 0);
   }
 
+  /**
+   * The key a row's Return to Start answers to, where it has one.
+   *
+   * R returns every machine, so it is the same press as a row's button only
+   * when that row speaks for all of them: the combined row, or the only row
+   * there is. Unsynced, a row's button returns that machine alone, and a tip
+   * offering R there would offer a different action.
+   */
+  startShortcut(row: PlaybackRow): ShortcutId | undefined {
+    return row.index === -1 || this.rows.length === 1 ? 'playback.stop' : undefined;
+  }
+
   toggleStartMenu(row: PlaybackRow): void {
     this.startMenuFor = this.startMenuFor === row.index ? null : row.index;
   }

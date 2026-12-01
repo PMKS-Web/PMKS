@@ -480,6 +480,38 @@ export class GridUtilsService {
   }
 
   /**
+   * Which of a bar's ends a typed length or angle moves, when the solver
+   * decides it; 'unheld' when no hold or lock reaches the bar and the caller
+   * moves an end of its own choosing.
+   *
+   * Asked by `setBarValue`, and by the canvas for the Fixed and Moves marks,
+   * so the marks name the end the number is about to move.
+   */
+  typedBarMovers(link: RealLink, kind: 'length' | 'angle'): Set<string> | 'unheld' {
+    const [a, b] = link.joints;
+    if (!(a instanceof RealJoint) || !(b instanceof RealJoint) || link.joints.length !== 2) {
+      return 'unheld';
+    }
+    const others = heldBars(this.mechanismSrv.links).filter(
+      (bar) => !(bar.id === link.id && bar.hold === kind)
+    );
+    const reach = reachedByHolds([a.id, b.id], others).bars;
+    const frozen = this.frozenJointIds();
+    // A locked end is an anchor the solver knows how to keep; the panel's own
+    // rule moves an end of its own choosing and would ask the locked one.
+    const anchored = frozen.has(a.id) || frozen.has(b.id);
+    if (reach.length === 0 && holdOf(link) === undefined && !anchored) return 'unheld';
+    // The free pin, by preference, so a crank drawn from a ground pin swings
+    // its far end; but a ground pin is not a lock -- in Edit it moves like any
+    // other -- so with the far end locked the ground pin is the end that
+    // gives. Bolted down with the rest, both ends of such a crank stood still
+    // and the number did nothing.
+    const free = [a, b].filter((joint) => !frozen.has(joint.id));
+    const preferred = free.filter((joint) => !joint.ground);
+    return new Set((preferred.length > 0 ? preferred : free).map((joint) => joint.id));
+  }
+
+  /**
    * Give a bar a typed length or angle, as a constraint rather than a place.
    *
    * A typed number is exact, and moving one end to make it true is only right
@@ -505,15 +537,12 @@ export class GridUtilsService {
     if (!(a instanceof RealJoint) || !(b instanceof RealJoint) || link.joints.length !== 2) {
       return 'unheld';
     }
+    const moving = this.typedBarMovers(link, kind);
+    if (moving === 'unheld') return 'unheld';
     // The bar's own hold on the *other* value stays in force: typing an
     // angle into a bar with a locked length turns it at that length.
     const others = heldBars(links).filter((bar) => !(bar.id === link.id && bar.hold === kind));
-    const reach = reachedByHolds([a.id, b.id], others).bars;
     const frozen = this.frozenJointIds();
-    // A locked end is an anchor the solver knows how to keep; the panel's own
-    // rule moves an end of its own choosing and would ask the locked one.
-    const anchored = frozen.has(a.id) || frozen.has(b.id);
-    if (reach.length === 0 && holdOf(link) === undefined && !anchored) return 'unheld';
     const asked: HoldBar = {
       id: link.id,
       a: a.id,
@@ -522,15 +551,6 @@ export class GridUtilsService {
       length: kind === 'length' ? value : Math.hypot(b.x - a.x, b.y - a.y),
       angle: kind === 'angle' ? value : Math.atan2(b.y - a.y, b.x - a.x),
     };
-    // Which of the bar's own ends a typed number may move. The free pin, by
-    // preference, so a crank drawn from a ground pin swings its far end; but
-    // a ground pin is not a lock -- in Edit it moves like any other -- so
-    // with the far end locked the ground pin is the end that gives. Bolted
-    // down with the rest, both ends of such a crank stood still and the
-    // number did nothing.
-    const free = [a, b].filter((joint) => !frozen.has(joint.id));
-    const preferred = free.filter((joint) => !joint.ground);
-    const moving = new Set((preferred.length > 0 ? preferred : free).map((joint) => joint.id));
     const solveWith = (holdGrounds: boolean) =>
       settleHolds(
         holdJoints(this.mechanismSrv.joints, (joint) =>

@@ -3,6 +3,7 @@ import { animate, style, transition, trigger } from '@angular/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
+import { PanelNoticeComponent } from '../BLOCKS/panel-notice/panel-notice.component';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
 import { TutorialService } from '../../services/tutorial.service';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
@@ -40,7 +41,7 @@ import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.compon
       transition(':decrement', arrive(-26)),
     ]),
   ],
-  imports: [MatIcon, MatTooltip, ChipComponent, CloseButtonComponent],
+  imports: [MatIcon, MatTooltip, ChipComponent, CloseButtonComponent, PanelNoticeComponent],
 })
 export class TutorialPanelComponent implements DoCheck {
   tutorial = inject(TutorialService);
