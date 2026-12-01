@@ -384,8 +384,10 @@ export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {})
       return {
         title: 'Extend it into a chain of three',
         body: `${g.Open} the joint at the far end of the bar and choose Link, under Attach, then ${g.set} where the new bar should end. Do that twice, each time from the newest end, so the three links make a chain.`,
-        hint: 'On the grid the group is Add, and the new bar stands on its own. On a joint it is Attach, and the new bar joins the joint that is already there.',
-        hintGlyph: 'link',
+        // A chain drawn in one straight line is the classic first mistake: once
+        // both ends are grounded it sits at a dead point and cannot move.
+        hint: 'Bend the chain at each joint rather than drawing it in one straight line. Three links in a row between two grounded ends are locked and cannot move.',
+        hintGlyph: 'timeline',
       };
     case 3: {
       const also = progress.alsoTarget ? nameOf(progress.alsoTarget) : '';
