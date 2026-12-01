@@ -120,7 +120,7 @@ export class ExportPanelComponent implements OnInit, OnDestroy {
     components:
       'X and Y are the components along the axes. Magnitude is √(X² + Y²) — the size of the vector, without its direction.',
     timeSteps:
-      'This mechanism takes extra steps near a toggle position. Evenly spaced leaves them out; Every position keeps them.',
+      'This mechanism takes extra steps where its motion changes quickly. Evenly spaced leaves them out; Every position keeps them.',
   };
 
   /**

@@ -5,22 +5,29 @@ import { MechanismBuilder } from '../../services/transcoding/mechanism-builder';
 import { StringTranscoder } from '../../services/transcoding/string-transcoder';
 import { TEMPLATE_LINKAGES, TemplateID } from '../MODALS/templates/template-linkages';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
+import { PlaybackPoint } from '../../model/playback-points';
 import { ActiveObjService } from '../../services/active-obj.service';
 import { MechanismService } from '../../services/mechanism.service';
+import { NumberUnitParserService } from '../../services/number-unit-parser.service';
 import { SettingsService } from '../../services/settings.service';
 import { PlaybackBarComponent, PlaybackRow } from './playback-bar.component';
+import { projectPlaybackMarkers } from './playback-markers';
 
-/** The transport over a template, in Edit, with the real mechanism behind it. */
-async function createBar(template: TemplateID, synced = true) {
+/** The transport over a template, with the real mechanism behind it. */
+async function createBar(template: TemplateID, synced = true, initialTab: TabID = TabID.EDIT) {
   const harness = createMechanismHarness();
   const decoder = new StringTranscoder();
   decoder.decodeURL(TEMPLATE_LINKAGES[template]);
   new MechanismBuilder(harness.service, decoder, harness.settings, harness.active).build(true);
   harness.service.syncMechanisms = synced;
   harness.service.updateMechanism();
+  let currentTab = initialTab;
   const tabs = {
-    getCurrentTab: () => TabID.EDIT,
-    isAnalysisMode: () => false,
+    getCurrentTab: () => currentTab,
+    isAnalysisMode: () => currentTab === TabID.ANALYZE || currentTab === TabID.FORCE,
+    setTab: (next: TabID) => {
+      currentTab = next;
+    },
   } as unknown as SelectedTabService;
   await TestBed.configureTestingModule({
     imports: [NoopAnimationsModule, PlaybackBarComponent],
@@ -34,7 +41,16 @@ async function createBar(template: TemplateID, synced = true) {
   const fixture: ComponentFixture<PlaybackBarComponent> =
     TestBed.createComponent(PlaybackBarComponent);
   fixture.detectChanges();
-  return { fixture, bar: fixture.componentInstance, service: harness.service };
+  return {
+    fixture,
+    bar: fixture.componentInstance,
+    service: harness.service,
+    settings: harness.settings,
+    setTab: (next: TabID) => {
+      currentTab = next;
+      fixture.detectChanges();
+    },
+  };
 }
 
 /** A row's own handle, as rendered. */
@@ -175,5 +191,164 @@ describe('PlaybackBarComponent scrubbing back to the start', () => {
     handleOf(fixture, row).dispatchEvent(new Event('pointerdown'));
     stepTo(fixture, row, seat + 1);
     expect(service.isAtStartPose()).toBe(false);
+  });
+});
+
+describe('PlaybackBarComponent points of interest', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('shows toggle markers across Edit, Kinematic Analysis, and Force Analysis with no max-effort markers', async () => {
+    const { fixture, bar, setTab } = await createBar('Punch_Press', true, TabID.EDIT);
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length).toBe(2);
+    expect(el.querySelectorAll('.poiMarker').length).toBe(2);
+
+    setTab(TabID.ANALYZE);
+    expect(el.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length).toBe(2);
+    expect(el.querySelectorAll('.poiMarker').length).toBe(2);
+
+    setTab(TabID.FORCE);
+    expect(el.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length).toBe(2);
+    expect(el.querySelectorAll('.poiMarker').length).toBe(2);
+
+    // Every marker tooltip is a complete sentence ending with a period.
+    const row = bar.rows[0];
+    for (const marker of bar.markersFor(row)) {
+      expect(marker.tooltip.endsWith('.')).toBe(true);
+      expect(marker.ariaLabel.startsWith('Jump to ')).toBe(true);
+    }
+  });
+
+  it('labels slot-driven reversals as limit positions rather than toggles', async () => {
+    const { bar } = await createBar('Scotch_Yoke', true, TabID.EDIT);
+    const markers = bar.markersFor(bar.rows[0]);
+    const limits = markers.filter((m) => m.point.kind === 'limit');
+    expect(limits).toHaveLength(2);
+    expect(markers.filter((m) => m.point.kind === 'toggle')).toHaveLength(0);
+    expect(limits[0].tooltip).toMatch(
+      /^Limit position at .+, where output motion stops and reverses\. Click to jump here\.$/
+    );
+  });
+
+  it('omits markers on the combined All row when synced and shows them per row when unsynced', async () => {
+    const { fixture, service } = await createBar('Four_Bar_Inversions', true, TabID.EDIT);
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelectorAll('.mechRow').length).toBe(1);
+    expect(el.querySelectorAll('.poiMarker').length).toBe(0);
+
+    service.setSyncMechanisms(false);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.mechRow').length).toBe(4);
+    expect(el.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length).toBeGreaterThanOrEqual(
+      4
+    );
+  });
+
+  it('jumps directly to a clicked marker pose and pauses playback', async () => {
+    const { fixture, bar, service } = await createBar('Punch_Press', true, TabID.EDIT);
+    const row = bar.rows[0];
+    const target = bar.markersFor(row).find((m) => m.point.kind === 'toggle')!;
+    expect(target).toBeDefined();
+
+    service.setAllPlaying(true);
+    fixture.detectChanges();
+    expect(service.isMechanismPlaying(row.index)).toBe(true);
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.poiMarker[data-poi-kind="toggle"]'
+    )!;
+    button.click();
+    fixture.detectChanges();
+
+    expect(service.isMechanismPlaying(row.index)).toBe(false);
+    expect(service.secondsOf(row.index)).toBeCloseTo(target.point.timeSeconds, 3);
+  });
+
+  it('measures each row rail width independently so wider subsequent phone rows do not over-cover markers', async () => {
+    const { fixture, bar } = await createBar('Four_Bar_Inversions', false, TabID.EDIT);
+    const el = fixture.nativeElement as HTMLElement;
+    const wells = Array.from(el.querySelectorAll<HTMLElement>('.trackWell[data-row-id]'));
+    expect(wells.length).toBeGreaterThanOrEqual(2);
+
+    vi.spyOn(wells[0], 'getBoundingClientRect').mockReturnValue({
+      width: 150,
+      height: 24,
+      top: 0,
+      left: 0,
+      right: 150,
+      bottom: 24,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(wells[1], 'getBoundingClientRect').mockReturnValue({
+      width: 330,
+      height: 24,
+      top: 0,
+      left: 0,
+      right: 330,
+      bottom: 24,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    fixture.detectChanges();
+
+    const probePoint: PlaybackPoint = {
+      id: 'probe-toggle',
+      kind: 'toggle',
+      sample: 10,
+      at: 500,
+      timeSeconds: 1,
+    };
+    const [row0, row1] = bar.rows;
+    // 100 track units away from the thumb:
+    // - 150px rail (126px travel) -> 12.6px < 20px overlap -> covered
+    // - 330px rail (306px travel) -> 30.6px > 20px overlap -> clickable
+    expect(bar.markersFor({ ...row0, scrub: 600, points: [probePoint] })[0].covered).toBe(true);
+    expect(bar.markersFor({ ...row1, scrub: 600, points: [probePoint] })[0].covered).toBe(false);
+  });
+});
+
+describe('projectPlaybackMarkers layout geometry', () => {
+  const nupStub = {
+    formatValueAndUnit: (value: number) => `${value.toFixed(2)} s`,
+  } as unknown as NumberUnitParserService;
+
+  const pointAt = (at: number, id = `toggle-${at}`): PlaybackPoint => ({
+    id,
+    kind: 'toggle',
+    sample: Math.round(at / 3),
+    at,
+    timeSeconds: at / 100,
+  });
+
+  it('scales thumb coverage to actual pixel overlap on narrow vs. wide rails', () => {
+    const pts = [pointAt(500)];
+
+    // On a narrow 300px rail (276px thumb travel), 50 track units is 13.8px (< 20px overlap).
+    expect(projectPlaybackMarkers(pts, 550, nupStub, 300)[0].covered).toBe(true);
+    expect(projectPlaybackMarkers(pts, 580, nupStub, 300)[0].covered).toBe(false);
+
+    // On a wide 800px rail (776px thumb travel), 35 track units is 27.2px (> 20px overlap).
+    expect(projectPlaybackMarkers(pts, 535, nupStub, 800)[0].covered).toBe(false);
+    expect(projectPlaybackMarkers(pts, 520, nupStub, 800)[0].covered).toBe(true);
+  });
+
+  it('shrinks hitWidthPx for closely spaced neighbors without shrinking widely spaced markers', () => {
+    const close = [pointAt(500, 'a'), pointAt(521, 'b')];
+
+    // On a 300px rail (276px travel), 21 track units is ~5.8px: each hit box shrinks to 5px
+    // so neither button overlaps its neighbor's center.
+    const narrow = projectPlaybackMarkers(close, 0, nupStub, 300);
+    expect(narrow[0].hitWidthPx).toBe(5);
+    expect(narrow[1].hitWidthPx).toBe(5);
+
+    // On a 900px rail (876px travel), 21 track units is ~18.4px: full 16px hit boxes fit.
+    const wide = projectPlaybackMarkers(close, 0, nupStub, 900);
+    expect(wide[0].hitWidthPx).toBe(16);
+    expect(wide[1].hitWidthPx).toBe(16);
   });
 });

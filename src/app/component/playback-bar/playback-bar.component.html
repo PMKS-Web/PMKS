@@ -217,18 +217,6 @@
                 >
               }
 
-              <!-- Amber rather than red: the mechanism runs, and runs correctly.
-                   What it is warning about is the linkage, not the answer. -->
-              @if (row.togglePoint) {
-                <span
-                  class="rowToggle"
-                  title="This mechanism passes through a toggle position, where a small input motion causes a large output motion. PMKS uses finer steps here because velocities and accelerations spike and change rapidly."
-                >
-                  <span class="toggleDot"></span>
-                  Toggle
-                </span>
-              }
-
               <!-- Where the input is, and how long it has been going. Read
                    only: the handle is how you move it, and a typed time is a
                    question about a coordinate the transport no longer uses. A
@@ -383,7 +371,7 @@
 </ng-template>
 
 <ng-template #machineRail let-row>
-  <div class="trackWell" [class.inert]="row.inert">
+  <div class="trackWell" [attr.data-row-id]="row.id" [class.inert]="row.inert">
     @if (row.inert) {
       <!-- No cap, no seat, no handle: none of the three means anything
              on a cycle that does not exist. The rail stays, so the card
@@ -406,6 +394,22 @@
           [shortcutTipFor]="startShortcut(row)"
           aria-label="Return to start pose"
         ></button>
+      }
+      @for (marker of markersFor(row); track marker.point.id) {
+        <button
+          type="button"
+          class="poiMarker"
+          [attr.data-poi-kind]="marker.point.kind"
+          [class.covered]="marker.covered"
+          [style.--at]="marker.percent"
+          [style.--hit-w.px]="marker.hitWidthPx"
+          [matTooltip]="marker.tooltip"
+          matTooltipPosition="above"
+          [attr.aria-label]="marker.ariaLabel"
+          (click)="jumpToPoint(row, marker.point); $event.stopPropagation()"
+        >
+          <span class="poiGlyph" aria-hidden="true"></span>
+        </button>
       }
     }
     <!-- The handle likewise: moving one machine along its own travel is
