@@ -388,7 +388,7 @@ export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {})
         body: `${g.Open} the joint at the far end of the bar and choose Link, under Attach, then ${g.set} where the new bar should end. Do that twice, each time from the newest end, so the three links make a chain.`,
         // A chain drawn in one straight line is the classic first mistake: once
         // both ends are grounded it sits at a dead point and cannot move.
-        hint: 'Bend the chain at each joint rather than drawing it in one straight line. Three links in a row between two grounded ends are locked and cannot move.',
+        hint: 'Bend the chain at each joint rather than drawing it in one straight line.',
         hintSvgIcon: 'four_bar',
       };
     case 3: {
