@@ -1,14 +1,11 @@
 <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
   <g style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">
-    <line x1="4.94" y1="14.55" x2="6.56" y2="7.45"></line>
-    <line x1="8.95" y1="5.96" x2="15.55" y2="7.54"></line>
-    <line x1="17.96" y1="9.95" x2="19.04" y2="14.55"></line>
-    <line x1="4.5" y1="18.5" x2="4.5" y2="20.5"></line>
-    <line x1="19.5" y1="18.5" x2="19.5" y2="20.5"></line>
-    <line x1="2" y1="20.5" x2="22" y2="20.5"></line>
-    <circle cx="4.5" cy="16.5" r="2"></circle>
-    <circle cx="7" cy="5.5" r="2"></circle>
-    <circle cx="17.5" cy="8" r="2"></circle>
-    <circle cx="19.5" cy="16.5" r="2"></circle>
+    <line x1="4.94" y1="15.55" x2="6.56" y2="8.45"></line>
+    <line x1="8.95" y1="6.96" x2="15.55" y2="8.54"></line>
+    <line x1="17.96" y1="10.95" x2="19.04" y2="15.55"></line>
+    <circle cx="4.5" cy="17.5" r="2"></circle>
+    <circle cx="7" cy="6.5" r="2"></circle>
+    <circle cx="17.5" cy="9" r="2"></circle>
+    <circle cx="19.5" cy="17.5" r="2"></circle>
   </g>
 </svg>
