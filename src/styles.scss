@@ -328,3 +328,43 @@ input {
     color: var(--text-muted);
   }
 }
+
+// Slide switches: remove Material's off-state dash/X icon so OFF reads cleanly
+// as an empty white thumb on a neutral track, reserving a centered indigo-tinted
+// dash strictly for multi-select Mixed state (`toggle-block--mixed`).
+mat-slide-toggle {
+  --mat-slide-toggle-unselected-handle-color: var(--surface);
+  --mat-slide-toggle-unselected-hover-handle-color: var(--surface);
+  --mat-slide-toggle-unselected-focus-handle-color: var(--surface);
+  --mat-slide-toggle-unselected-pressed-handle-color: var(--surface);
+  --mat-slide-toggle-unselected-track-color: var(--text-disabled);
+  --mat-slide-toggle-unselected-hover-track-color: var(--text-muted);
+  --mat-slide-toggle-unselected-focus-track-color: var(--text-disabled);
+  --mat-slide-toggle-unselected-pressed-track-color: var(--text-muted);
+
+  .mdc-switch:not(.mdc-switch--selected) .mdc-switch__icon--off {
+    display: none;
+  }
+}
+
+#toggle-block.toggle-block--mixed mat-slide-toggle {
+  --mat-slide-toggle-unselected-track-color: var(--brand-pale);
+  --mat-slide-toggle-unselected-hover-track-color: var(--brand-light);
+  --mat-slide-toggle-unselected-focus-track-color: var(--brand-pale);
+  --mat-slide-toggle-unselected-pressed-track-color: var(--brand-light);
+  --mat-slide-toggle-unselected-handle-color: var(--brand-mid);
+  --mat-slide-toggle-unselected-hover-handle-color: var(--brand);
+  --mat-slide-toggle-unselected-focus-handle-color: var(--brand);
+  --mat-slide-toggle-unselected-pressed-handle-color: var(--brand);
+  --mat-slide-toggle-unselected-icon-color: var(--text-on-accent);
+
+  .mdc-switch:not(.mdc-switch--selected) {
+    .mdc-switch__handle-track {
+      transform: translateX(8px);
+    }
+
+    .mdc-switch__icon--off {
+      display: block;
+    }
+  }
+}

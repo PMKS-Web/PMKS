@@ -166,8 +166,35 @@ export class ContextMenuComponent {
   private growFromThePointer(): void {
     const at = lastContextMenuPointer();
     const box = this.contextMenu.getBoundingClientRect();
-    const across = box.left + box.width / 2 > at.x ? 'left' : 'right';
-    const down = box.top + box.height / 2 > at.y ? 'top' : 'bottom';
+    const fullWidth = this.contextMenu.offsetWidth || box.width;
+    const fullHeight = this.contextMenu.offsetHeight || box.height;
+    let top = box.top;
+    const left = box.left;
+    const pane = this.contextMenu.closest('.cdk-overlay-pane') as HTMLElement | null;
+    if (pane && fullHeight > 0) {
+      const margin = 12;
+      let maxBottom = window.innerHeight - margin;
+      if (window.innerHeight >= 650) {
+        document.querySelectorAll<HTMLElement>('[data-canvas-inset="bottom"]').forEach((el) => {
+          const dock = el.getBoundingClientRect();
+          if (dock.width === 0 || dock.height === 0) return;
+          const overlapsX = left + fullWidth > dock.left - 8 && left < dock.right + 8;
+          if (overlapsX && dock.top > margin) {
+            maxBottom = Math.min(maxBottom, dock.top - margin);
+          }
+        });
+      }
+      const fullBottom = top + fullHeight;
+      if (fullBottom > maxBottom) {
+        const shift = Math.min(fullBottom - maxBottom, Math.max(0, top - margin));
+        if (shift > 0) {
+          pane.style.transform = `translateY(-${Math.round(shift)}px)`;
+          top -= shift;
+        }
+      }
+    }
+    const across = left + fullWidth / 2 > at.x ? 'left' : 'right';
+    const down = top + fullHeight / 2 > at.y ? 'top' : 'bottom';
     this.contextMenu.style.transformOrigin = `${down} ${across}`;
   }
 

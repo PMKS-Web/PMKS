@@ -90,6 +90,10 @@
       transition: box-shadow 0.15s ease-in-out;
     }
 
+    // Subtle thin scrollbar so overflowing cards stay visually light.
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface-disabled) transparent;
+
     // Something above, out of sight. The card scrolls under its own title, so
     // scrolled off its top it read as a card that simply started there: the
     // first setting ran up beneath the title and was gone, leaving white space
@@ -98,6 +102,25 @@
     &.scrolled > .sectionHead,
     &.scrolled > .sectionBody:first-child > .panelHead:first-child {
       box-shadow: var(--scroll-shadow);
+    }
+
+    // Something below, out of sight: a soft fade + hairline shadow at the card's
+    // bottom edge so overflowing controls never look abruptly sliced off.
+    > .scrollFadeBottom {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      height: 24px;
+      margin-top: -24px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease-in-out;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, var(--card-surface) 88%);
+      border-bottom: 1px solid var(--border-rule);
+    }
+
+    &.can-scroll-down > .scrollFadeBottom {
+      opacity: 1;
     }
   }
 }

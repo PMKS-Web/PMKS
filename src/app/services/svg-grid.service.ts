@@ -901,7 +901,7 @@ export class SvgGridService {
       return;
     }
     this.settingsService.tempGridDisable = false;
-    if (this.settlePending) {
+    if (this.settle.pending) {
       // Framed against a panel that is still sliding, this would land in the
       // wrong place and be corrected a moment later.
       this.queuedFit = { animate, target: 'drawing' };
@@ -917,7 +917,7 @@ export class SvgGridService {
       return;
     }
     this.settingsService.tempGridDisable = false;
-    if (this.settlePending) {
+    if (this.settle.pending) {
       this.queuedFit = { animate, target: 'motion' };
       return;
     }
@@ -1141,20 +1141,20 @@ export class SvgGridService {
    * fitted, which is what makes a drawer opening and closing symmetrical.
    */
   notifyChromeChanged(alreadyMoved = false, growth = 1): void {
-    if (this.settlePending) {
-      // A resize heard while the last one is still settling still counts. The
-      // window size it was measured against has already been written down, so
-      // a ratio dropped here can never be recovered -- and a run of resize
-      // events at frame rate is the ordinary way a window gets dragged, so this
-      // is the common case rather than the corner. The settle already running
-      // reads the remembered view afresh on every frame and will follow it.
+    const restarting = this.settle.pending;
+    if (!restarting && (!this.panZoomObject || !canvasHandle())) return;
+    // A resize or newly opening drawer heard while a settle is finishing must
+    // not be dropped: grow any held view and restart the settle clock.
+    this.settle = {
+      pending: true,
+      startedAt: performance.now(),
+      stable: 0,
+      everMoved: alreadyMoved,
+    };
+    if (restarting) {
       this.growChosenView(growth);
       return;
     }
-    if (!this.panZoomObject || !canvasHandle()) return;
-    this.settlePending = true;
-
-    const startedAt = performance.now();
     const drawn = this.viewIsFittedToMotion
       ? (this.fullMotionBox() ?? this.measureDrawing())
       : this.measureDrawing();
@@ -1197,46 +1197,40 @@ export class SvgGridService {
     // scaled what the shrink had since written down -- and the round trip came
     // back a size out.
     this.growChosenView(growth);
-    let stable = 0;
-    // A window resize is heard once the window has already changed, so the
-    // chrome has moved before this is called and there is nothing to wait for.
-    // Only a mode change needs the floor below, because Angular has not begun
-    // animating the panel by the time the mode says it changed.
-    let everMoved = alreadyMoved;
 
     const step = () => {
       const now = this.freeRect();
       const held = sameRect(previous, now);
-      stable = held ? stable + 1 : 0;
-      everMoved = everMoved || !held;
+      this.settle.stable = held ? this.settle.stable + 1 : 0;
+      this.settle.everMoved = this.settle.everMoved || !held;
       // Followed frame by frame rather than waited out: the panel takes about a
       // third of a second to glide, and a view that holds still for all of it
       // and then glides itself reads as two separate movements with a pause in
       // between. Moved straight, with no transition of its own, the drawing
       // travels with the panel.
-      if (!sameRect(previous, now) && now && drawn && matrix) {
+      if (!held && now && drawn && matrix) {
         // A drawing that is being shown whole goes on being shown whole, which
         // is what makes the drawer symmetrical: it draws smaller as the drawer
         // takes the canvas from the right and grows back as the drawer leaves.
-        const held = stayFramed ? null : this.chosenView;
-        const at = held && {
-          x: centerOf(now).x + held.offset.x,
-          y: centerOf(now).y + held.offset.y,
+        const heldView = stayFramed ? null : this.chosenView;
+        const at = heldView && {
+          x: centerOf(now).x + heldView.offset.x,
+          y: centerOf(now).y + heldView.offset.y,
         };
-        const landing = held &&
+        const landing = heldView &&
           at && {
-            x: at.x - (drawn.width * held.zoom) / 2,
-            y: at.y - (drawn.height * held.zoom) / 2,
-            width: drawn.width * held.zoom,
-            height: drawn.height * held.zoom,
+            x: at.x - (drawn.width * heldView.zoom) / 2,
+            y: at.y - (drawn.height * heldView.zoom) / 2,
+            width: drawn.width * heldView.zoom,
+            height: drawn.height * heldView.zoom,
           };
         // A view somebody drove to is put back exactly whenever there is room
         // for it, and only stood aside from while there is not -- so a drawer
         // that pushed a zoomed-in reader out of the way gives their view back
         // on the way out, rather than leaving them at whatever it squeezed
         // them down to.
-        if (held && at && landing && (!wasFramed || fitsInside(landing, now, OVERHANG_SLACK))) {
-          this.moveViewTo(drawn, at, held.zoom, false);
+        if (heldView && at && landing && (!wasFramed || fitsInside(landing, now, OVERHANG_SLACK))) {
+          this.moveViewTo(drawn, at, heldView.zoom, false);
         } else {
           const target = this.clampZoom(
             Math.min((now.width * FIT_FILL) / drawn.width, (now.height * FIT_FILL) / drawn.height)
@@ -1249,10 +1243,12 @@ export class SvgGridService {
       // The floor is only there for the wait before it starts: a mode says it
       // has changed before Angular has begun animating the panel, and a rect
       // that looks settled in those first frames is one that has not begun.
-      const waited = performance.now() - startedAt;
-      const done = everMoved ? stable >= SETTLE_STABLE_FRAMES : waited > SETTLE_MIN_MS;
+      const waited = performance.now() - this.settle.startedAt;
+      const done = this.settle.everMoved
+        ? this.settle.stable >= SETTLE_STABLE_FRAMES
+        : waited > SETTLE_MIN_MS;
       if (done || waited > SETTLE_MAX_MS) {
-        this.settlePending = false;
+        this.settle.pending = false;
         this.settledFree = now;
         this.finishSettle({ free: now, drawn, wasFramed });
         return;
@@ -1262,7 +1258,7 @@ export class SvgGridService {
     requestAnimationFrame(step);
   }
 
-  private settlePending = false;
+  private settle = { pending: false, startedAt: 0, stable: 0, everMoved: false };
   private lastWindowSize = { width: 0, height: 0 };
   /** Where the chrome stood the last time the view was put somewhere. */
   private settledFree: Rect | null = null;

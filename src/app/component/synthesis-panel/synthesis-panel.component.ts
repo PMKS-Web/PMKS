@@ -38,6 +38,7 @@ import {
 } from 'src/app/services/synthesis/synthesis-candidates';
 import { MODEL_SCALE } from 'src/app/model/render-scale';
 import { SvgGridService } from '../../services/svg-grid.service';
+import { ScrollShadowDirective } from '../../scroll-shadow.directive';
 
 /** One requirement row: what it costs, and what switching it off buys. */
 interface Requirement {
@@ -125,6 +126,7 @@ export function niceRound(value: number): number {
     ButtonComponent,
     ToggleComponent,
     PanelNoticeComponent,
+    ScrollShadowDirective,
   ],
 })
 export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
@@ -294,6 +296,9 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
         if (finished) {
           this.revealTheAnswer();
           this.playTheAnswer();
+          if (this.solution.candidates().length > 0) {
+            setTimeout(() => this.svgGrid.scaleToFitLinkage(true), 60);
+          }
         }
       })
     );
@@ -360,7 +365,16 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
       const box = this.workScroll()?.nativeElement;
       if (!box) return;
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      box.scrollTo({ top: box.scrollHeight, behavior: still ? 'auto' : 'smooth' });
+      const results = box.querySelector<HTMLElement>('.sect--results');
+      const top = results
+        ? Math.max(
+            0,
+            Math.round(
+              box.scrollTop + results.getBoundingClientRect().top - box.getBoundingClientRect().top
+            )
+          )
+        : box.scrollHeight;
+      box.scrollTo({ top, behavior: still ? 'auto' : 'smooth' });
     });
   }
 

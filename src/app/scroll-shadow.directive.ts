@@ -22,19 +22,45 @@ import { AfterViewInit, Directive, ElementRef, NgZone, OnDestroy, inject } from 
 export class ScrollShadowDirective implements AfterViewInit, OnDestroy {
   private zone = inject(NgZone);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private resizeObserver?: ResizeObserver;
+  private mutationObserver?: MutationObserver;
+  private rafId = 0;
 
-  private readonly onScroll = () => {
+  private readonly update = () => {
     const box = this.host.nativeElement;
     box.classList.toggle('scrolled', box.scrollTop > 1);
+    const remaining = box.scrollHeight - box.clientHeight - box.scrollTop;
+    box.classList.toggle('can-scroll-down', remaining > 2);
+  };
+
+  private readonly scheduleUpdate = () => {
+    if (this.rafId) return;
+    this.rafId = requestAnimationFrame(() => {
+      this.rafId = 0;
+      this.update();
+    });
   };
 
   ngAfterViewInit(): void {
-    this.zone.runOutsideAngular(() =>
-      this.host.nativeElement.addEventListener('scroll', this.onScroll, { passive: true })
-    );
+    this.zone.runOutsideAngular(() => {
+      const box = this.host.nativeElement;
+      box.addEventListener('scroll', this.update, { passive: true });
+      if (typeof ResizeObserver !== 'undefined') {
+        this.resizeObserver = new ResizeObserver(this.scheduleUpdate);
+        this.resizeObserver.observe(box);
+      }
+      if (typeof MutationObserver !== 'undefined') {
+        this.mutationObserver = new MutationObserver(this.scheduleUpdate);
+        this.mutationObserver.observe(box, { childList: true, subtree: true, attributes: false });
+      }
+      this.scheduleUpdate();
+    });
   }
 
   ngOnDestroy(): void {
-    this.host.nativeElement.removeEventListener('scroll', this.onScroll);
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.host.nativeElement.removeEventListener('scroll', this.update);
+    this.resizeObserver?.disconnect();
+    this.mutationObserver?.disconnect();
   }
 }

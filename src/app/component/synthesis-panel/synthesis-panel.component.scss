@@ -177,13 +177,23 @@ $red: var(--danger);
     }
 
     .work__head {
+      position: relative;
+      z-index: 2;
       display: flex;
       align-items: center;
       gap: 8px;
       flex: 0 0 auto;
       padding: 8px 15px 8px 8px;
+      background: var(--card-surface);
+      box-shadow: var(--scroll-shadow-hidden);
+      transition: box-shadow 0.15s ease-in-out;
       /* No rule of its own: the first section's header draws one directly
          under this, and two together read as a heavy line. */
+    }
+
+    .work:has(> .work__scroll.scrolled) .work__head {
+      border-bottom: 1px solid var(--border-rule);
+      box-shadow: var(--scroll-shadow);
     }
 
     .work__headText {
@@ -203,9 +213,12 @@ $red: var(--danger);
     }
 
     .work__scroll {
+      position: relative;
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
       display: flex;
       flex-direction: column;
     }
@@ -236,7 +249,7 @@ $red: var(--danger);
       }
 
       .panel-header__toggle {
-        padding: 10px 15px;
+        padding: 8px 15px;
         height: auto;
       }
 
@@ -274,22 +287,22 @@ $red: var(--danger);
       .panel-content {
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        padding: 0 15px 10px;
+        gap: 6px;
+        padding: 0 15px 8px;
       }
     }
 
     /* A note that belongs to the section above it rather than to one of its
        own: no heading, and a little more air over it than under. */
     .sect--note {
-      padding-top: 10px;
+      padding-top: 8px;
     }
 
     .sect {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding: 8px 15px 10px;
+      gap: 6px;
+      padding: 6px 15px 8px;
       border-bottom: 1px solid $rule;
 
       &--last {
@@ -598,24 +611,17 @@ $red: var(--danger);
         flex: 0 0 auto;
       }
 
-      &__icon {
-        flex: 0 0 18px;
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
-        color: var(--text-disabled);
-      }
-
       &__text {
         flex: 1 1 auto;
         min-width: 0;
         display: flex;
         flex-direction: column;
+        gap: 1px;
       }
 
       &__label {
         font-size: 13px;
-        color: var(--text-tertiary);
+        color: var(--text-primary);
       }
 
       &__detail {
@@ -624,12 +630,9 @@ $red: var(--danger);
         color: $quiet;
       }
 
-      &--on &__icon {
-        color: $indigo;
-      }
-
-      &--on &__label {
+      &.req--on .req__label {
         color: var(--text-strong);
+        font-weight: 500;
       }
     }
 
@@ -637,7 +640,7 @@ $red: var(--danger);
       display: flex;
       flex-direction: column;
       gap: 6px;
-      padding-left: 26px;
+      padding-left: 0;
 
       &__line {
         display: flex;
@@ -1165,26 +1168,32 @@ $red: var(--danger);
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       height: 36px;
-      padding: 0 12px;
-      border: 1px solid $red;
+      padding: 0 10px;
+      border: 1px solid var(--border-divider);
       border-radius: 4px;
-      background: none;
-      color: $red;
+      background: var(--surface);
+      color: var(--text-secondary);
       font-family: Roboto, sans-serif;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 500;
       cursor: pointer;
+      transition:
+        border-color 120ms ease,
+        background-color 120ms ease,
+        color 120ms ease;
 
       mat-icon {
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
       }
 
       &:hover {
-        background: rgba(229, 57, 53, 0.06);
+        border-color: var(--danger);
+        background: var(--refusal-bg);
+        color: var(--refusal-text);
       }
     }
   }

@@ -269,6 +269,14 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   /** Where the card stands: under the Kinematic Analysis tab, in window pixels. */
   inviteAt = { top: 0, left: 0 };
 
+  /**
+   * Defer the coachmark when paused mid-cycle in Edit so it never competes
+   * with the "Paused mid-cycle / Return to Start" edit banner.
+   */
+  get inviteVisible(): boolean {
+    return this.inviteOpen && (this.mechanism.isPlaying || this.mechanism.isAtStartPose());
+  }
+
   private readonly kinematicTab = viewChild<ElementRef<HTMLElement>>('kinematicTab');
   private inviteDone = readFlag(ANALYSIS_INVITE_KEY);
   private wasPlaying = false;

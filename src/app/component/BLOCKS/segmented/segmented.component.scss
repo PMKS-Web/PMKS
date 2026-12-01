@@ -173,6 +173,25 @@
         cursor: default;
       }
     }
+
+    // All alternatives are refused (e.g., paused mid-cycle): keep the track and
+    // hoverable refusal tooltips crisp, while toning the chosen pill down from
+    // an active interactive indigo button into a calm read-only reading.
+    &.settled {
+      .thumb {
+        background: var(--surface-subtle);
+        box-shadow: inset 0 0 0 1px var(--border-divider);
+      }
+
+      button.chosen {
+        color: var(--text-secondary);
+        cursor: default;
+
+        .glyph {
+          color: var(--text-secondary);
+        }
+      }
+    }
   }
 
   // Put in place rather than slid: a control that has just appeared, or been

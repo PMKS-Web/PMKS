@@ -41,6 +41,8 @@
     // outside it -- one pixel past the room `context-menu-modes` leaves.
     box-sizing: border-box;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
     > * {
       flex-shrink: 0;
     }
@@ -52,12 +54,16 @@
     // Who the menu is about. Named, because "Delete Joint" on a canvas of nine
     // of them says which one only if the card does.
     .cm-header {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background-color: var(--surface);
       display: flex;
       // Centered against the whole two-line block rather than hung off the
       // title: the icon is about the part, not about its name.
       align-items: center;
       gap: 8px;
-      padding: 10px 12px 10px 14px;
+      padding: 8px 12px 8px 14px;
     }
 
     .cm-header__names {
@@ -203,7 +209,7 @@
     .cm-choice {
       @include look.track;
       @include look.wrapped;
-      margin: 0 12px 10px;
+      margin: 0 12px 6px;
       // Wide enough for the longest of the four labels.
       //
       // The card's own 224px minimum was set when the top of it was rows, and
@@ -218,7 +224,7 @@
         @include look.cell;
         flex: 1 1 calc(50% - var(--gap) / 2);
         min-width: 0;
-        height: 32px;
+        height: 30px;
         cursor: pointer;
 
         mat-icon {
@@ -310,7 +316,7 @@
     }
 
     .cm-group__label {
-      padding: 6px 14px 3px;
+      padding: 4px 14px 2px;
       font-size: 10.5px;
       font-weight: 500;
       letter-spacing: 0.07em;
@@ -322,8 +328,8 @@
       display: flex;
       align-items: center;
       gap: 11px;
-      min-height: 30px;
-      padding: 3px 14px;
+      min-height: 28px;
+      padding: 2px 14px;
       box-sizing: border-box;
       cursor: pointer;
       color: var(--text-strong);

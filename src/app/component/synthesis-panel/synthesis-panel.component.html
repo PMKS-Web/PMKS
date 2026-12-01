@@ -55,7 +55,7 @@
         </div>
       </div>
 
-      <div class="work__scroll" #workScroll [formGroup]="poseForm">
+      <div class="work__scroll" #workScroll appScrollShadow [formGroup]="poseForm">
         <!-- The bar being positioned ------------------------------------- -->
         <!-- Named for what it is. Titled "Coupler", this section held a Length
              field belonging to a different bar: the coupler is the four-bar's
@@ -239,9 +239,6 @@
                    who aims at the words. -->
               <div class="req__line">
                 <button type="button" class="req__press" (click)="rq.toggle()">
-                  <mat-icon class="req__icon">
-                    {{ rq.on ? 'check_circle' : 'radio_button_unchecked' }}
-                  </mat-icon>
                   <span class="req__text">
                     <span class="req__label">{{ rq.label }}</span>
                     <span class="req__detail">{{ rq.detail }}</span>
@@ -337,7 +334,7 @@
           <!-- Only when it has something in it: with one solution and nothing
                to explain, this was an empty band above the Solution heading. -->
           @if (showGallery || !hasSolution || showNoCandidateReason) {
-            <section class="sect">
+            <section class="sect sect--results">
               <!-- A heading over a gallery says what there is to choose between.
                  Over a single solution it only repeats what the section below
                  already says, at greater length. -->
@@ -405,7 +402,10 @@
           }
 
           @if (hasSolution) {
-            <section class="sect sect--last">
+            <section
+              class="sect sect--last"
+              [class.sect--results]="!(showGallery || !hasSolution || showNoCandidateReason)"
+            >
               <div class="sect__title">{{ solutionHeading }}</div>
 
               @if (solutionWarning()) {
