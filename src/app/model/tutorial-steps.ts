@@ -300,6 +300,8 @@ export interface TutorialCopy {
   body: string;
   hint?: string;
   hintGlyph?: string;
+  /** A registered SVG icon drawn in place of `hintGlyph`, for a shape the font has no glyph for. */
+  hintSvgIcon?: string;
 }
 
 /**
@@ -387,7 +389,7 @@ export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {})
         // A chain drawn in one straight line is the classic first mistake: once
         // both ends are grounded it sits at a dead point and cannot move.
         hint: 'Bend the chain at each joint rather than drawing it in one straight line. Three links in a row between two grounded ends are locked and cannot move.',
-        hintGlyph: 'timeline',
+        hintSvgIcon: 'four_bar',
       };
     case 3: {
       const also = progress.alsoTarget ? nameOf(progress.alsoTarget) : '';
@@ -397,7 +399,7 @@ export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {})
           `${g.Open} joint ${target} (highlighted), and turn on Grounded. A grounded joint is fixed to the frame.` +
           (also ? ` Then do the same at joint ${also}, at the other end.` : ''),
         hint: 'A mechanism with nothing grounded floats away.',
-        hintGlyph: 'push_pin',
+        hintSvgIcon: 'add_ground',
       };
     }
     case 4:
