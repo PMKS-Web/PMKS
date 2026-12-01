@@ -81,7 +81,7 @@ async function select(which) {
   await page.waitForTimeout(500);
 }
 
-/** The label the Visual Settings color field is wearing right now. */
+/** The label the color field is wearing right now. */
 const colorFieldLabel = () =>
   page.evaluate(() => {
     for (const picker of document.querySelectorAll('app-edit-panel .color-picker')) {
@@ -107,29 +107,22 @@ async function pressSwatch(index) {
 }
 
 /**
- * Open the Visual Settings section, which starts collapsed.
- *
- * Read off the chevron rather than off the swatches: a collapsed section keeps
- * its content in the DOM, laid out under the section below it, so "the swatches
- * exist" is true either way and the click lands on the next header.
+ * Bring the color field into view. It sits in the panel's Appearance band,
+ * which is always open; there is no Visual Settings section to expand any more.
  */
 async function openVisualSettings() {
-  const expanded = () =>
-    page.evaluate(() => {
-      const section = [...document.querySelectorAll('app-edit-panel collapsible-subsection')].find(
-        (one) =>
-          one.querySelector('.panel-header__toggle')?.textContent?.includes('Visual Settings')
-      );
-      return !!section?.querySelector('.panel-header__toggle mat-icon.rotate180');
-    });
-  if (await expanded()) return true;
-  await page
-    .locator('app-edit-panel .panel-header__toggle', { hasText: 'Visual Settings' })
-    .first()
-    .click();
-  await page.waitForTimeout(600);
-  return expanded();
+  const swatch = page.locator('app-edit-panel .color-picker .swatch').first();
+  return swatch.isVisible({ timeout: 3000 }).catch(() => false);
 }
+
+/** The panel's title, which names the member the color field paints. */
+const panelTitle = () =>
+  page
+    .locator('app-edit-panel .compactHead__title')
+    .first()
+    .innerText()
+    .then((text) => text.replace(/\s+/g, ' ').trim())
+    .catch(() => '');
 
 const undoEnabled = () =>
   page.evaluate(() => {
@@ -175,8 +168,12 @@ check(
 // ------------------------------------- 2. the barrel, on a fresh cylinder
 console.log('\nthe barrel’s swatch on a cylinder whose rod has chosen nothing');
 await select('barrel');
-check('the field is called Barrel Color', (await colorFieldLabel()) === 'Barrel Color');
-check('and the Visual Settings section opens', await openVisualSettings());
+check(
+  'the field is called Color, under a title naming the barrel',
+  (await colorFieldLabel()) === 'Color' && /^Barrel /.test(await panelTitle()),
+  await panelTitle()
+);
+check('and the color field is showing', await openVisualSettings());
 const wasBarrel = ink.barrel;
 await pressSwatch(5);
 ink = await painted();
@@ -200,7 +197,11 @@ check(
 // ------------------------------------------------------ 3. the rod’s own
 console.log('\nthe rod’s own swatch');
 await select('rod');
-check('the field is called Rod Color', (await colorFieldLabel()) === 'Rod Color');
+check(
+  'the field is called Color, under a title naming the rod',
+  (await colorFieldLabel()) === 'Color' && /^Rod /.test(await panelTitle()),
+  await panelTitle()
+);
 await openVisualSettings();
 const barrelNow = ink.barrel;
 await pressSwatch(2);

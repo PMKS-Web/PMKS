@@ -155,14 +155,7 @@ record(
   !jointText.some((t) => t.includes('Show Joint Path')),
   jointText
 );
-// Behind a collapsed section, which is also where its tooltip lives.
-await page
-  .locator('app-edit-panel collapsible-subsection', { hasText: 'Visual Settings' })
-  .locator('.panel-header__toggle')
-  .first()
-  .click()
-  .catch(() => {});
-await page.waitForTimeout(400);
+// In the always-open Appearance band, which is also where its tooltip lives.
 const jointColorMark = page.locator('app-edit-panel color-picker .label-help').first();
 if (await jointColorMark.isVisible().catch(() => false)) {
   await jointColorMark.hover({ timeout: 3000 }).catch(() => {});
@@ -310,12 +303,10 @@ await open(payloads['4-Bar']);
 await tab('Edit').click();
 for (const id of ['A', 'B', 'C', 'D']) {
   await clickJoint(id);
-  const button = page
-    .locator('app-edit-panel')
-    .getByRole('button', { name: 'Remove Input', exact: true })
-    .first();
-  if (await button.count()) {
-    await button.click();
+  // Driven Input is a switch under State now, not an Add/Remove Input button.
+  const input = page.locator('app-edit-panel [role="switch"][aria-label="Driven Input"]').first();
+  if ((await input.count()) && (await input.getAttribute('aria-checked')) === 'true') {
+    await input.click();
     break;
   }
 }

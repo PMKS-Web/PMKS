@@ -67,7 +67,7 @@ const panelTitle = () =>
   page.evaluate(
     () =>
       document
-        .querySelector('editable-title-block .titleRow')
+        .querySelector('editable-title-block :is(.titleRow, .compactHead__title)')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim() ?? ''
   );

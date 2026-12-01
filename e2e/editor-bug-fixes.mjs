@@ -212,11 +212,10 @@ try {
   await page.screenshot({ path: `${OUT}/link-trace.png` });
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.locator('#joint_D').click();
-  check(
-    'a grounded welded joint offers Add Input',
-    await page.getByRole('button', { name: 'Add Input', exact: true }).isEnabled()
-  );
-  await page.getByRole('button', { name: 'Add Input', exact: true }).click();
+  // Add Input is the Driven Input switch in the panel now.
+  const drive = page.locator('app-edit-panel [role="switch"][aria-label="Driven Input"]');
+  check('a grounded welded joint offers Driven Input', await drive.isEnabled());
+  await drive.click();
   check(
     'the welded input remains grounded, welded, and solves',
     await grid((g) => {

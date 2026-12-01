@@ -149,7 +149,7 @@ const selection = () =>
       // selected object's name.
       title:
         document
-          .querySelector('app-left-tabs #editable-title-block .titleRow')
+          .querySelector('app-left-tabs #editable-title-block :is(.titleRow, .compactHead__title)')
           ?.textContent?.replace(/\s+/g, ' ')
           .trim() ?? '',
     };
@@ -283,7 +283,7 @@ check(
   'clicking the square selects joint S, and the panel is headed with it',
   picked.type === 'Joint' &&
     picked.joint === ids.s &&
-    new RegExp(`Edit Joint\\s+${ids.s}\\b`).test(picked.title),
+    new RegExp(`Joint\\s+${ids.s}\\b`).test(picked.title),
   JSON.stringify(picked)
 );
 await page.screenshot({
@@ -834,7 +834,7 @@ const panelSays = () =>
     return {
       title:
         card
-          ?.querySelector('#editable-title-block .titleRow')
+          ?.querySelector('#editable-title-block :is(.titleRow, .compactHead__title)')
           ?.textContent?.replace(/\s+/g, ' ')
           .trim() ?? '',
       text,
@@ -860,8 +860,11 @@ const panelSays = () =>
       force: /Add Force/.test(text),
       grounded: /Grounded/.test(text),
       travel: /Travel/.test(text),
-      input: /Add Input|Remove Input/.test(text),
-      deleteHint: card?.querySelector('.mini-buttons.red')?.getAttribute('aria-label') ?? null,
+      input: !!card?.querySelector('[role="switch"][aria-label="Driven Input"]'),
+      deleteHint:
+        card
+          ?.querySelector(':is(.mini-buttons.red, .compactIconBtn--danger)')
+          ?.getAttribute('aria-label') ?? null,
     };
   });
 
@@ -870,12 +873,12 @@ await pick('barrel');
 let card = await panelSays();
 check(
   'the barrel opens as a named member, with a Length and an Angle',
-  card.title === `Edit Barrel ${ids.a}${ids.s}` && !!card.length && !!card.angle,
+  card.title === `Barrel ${ids.a}${ids.s}` && !!card.length && !!card.angle,
   JSON.stringify({ title: card.title, length: card.length, angle: card.angle })
 );
 check(
-  'its Visual Settings offer Barrel Color and a grayed Draw as a Disc',
-  card.colors.some((label) => /Barrel Color/.test(label)) &&
+  'its Appearance offers a Color and a grayed Draw as a Disc',
+  card.colors.some((label) => /^Color\b/.test(label)) &&
     card.disc?.present === true &&
     card.disc?.grayed === true,
   JSON.stringify({ colors: card.colors, disc: card.disc })
@@ -899,17 +902,15 @@ await pick('rod');
 card = await panelSays();
 check(
   'the rod opens as the member at the other end of the slide',
-  card.title === `Edit Rod ${ids.s}${ids.b}` && !!card.length && !!card.angle,
+  card.title === `Rod ${ids.s}${ids.b}` && !!card.length && !!card.angle,
   JSON.stringify({ title: card.title, length: card.length })
 );
 // A color of its own, since decision S15. It was absent while the skin painted
 // the rod in the barrel's fill whatever anyone chose; `cylinder-colors.mjs` is
 // what checks the two fields really are independent.
 check(
-  'with a Rod Color of its own, and the disc grayed',
-  card.colors.some((label) => /Rod Color/.test(label)) &&
-    !card.colors.some((label) => /Barrel Color/.test(label)) &&
-    card.disc?.grayed === true,
+  'with a Color of its own, and the disc grayed',
+  card.colors.length === 1 && card.disc?.grayed === true,
   JSON.stringify({ colors: card.colors, disc: card.disc })
 );
 await page.screenshot({
@@ -923,7 +924,7 @@ await pick('seal');
 card = await panelSays();
 check(
   'the slide opens as an ordinary joint, with Slider Angle and Starts At',
-  /^Edit Joint /.test(card.title) && card.sliderAngle !== null && card.startsAt !== null,
+  /^Joint /.test(card.title) && card.sliderAngle !== null && card.startsAt !== null,
   JSON.stringify({ title: card.title, sliderAngle: card.sliderAngle, startsAt: card.startsAt })
 );
 check(
@@ -939,7 +940,7 @@ check(
     card.types.every((one) => one.chosen || /cylinder/.test(one.why ?? '')),
   JSON.stringify(card.types)
 );
-check('and Add Input is offered', card.input, card.text.slice(0, 120));
+check('and Driven Input is offered', card.input, card.text.slice(0, 120));
 await page.screenshot({
   path: `${OUT}/panel-slide.png`,
   clip: { x: 0, y: 0, width: 300, height: 760 },
@@ -947,17 +948,21 @@ await page.screenshot({
 
 // Live, not decorative: pressing it puts the drive on S, and the settings that
 // follow are a cylinder's — it opens and closes, at a length per second.
-await page.locator('button', { hasText: 'Add Input' }).first().click();
+await page.locator('app-edit-panel [role="switch"][aria-label="Driven Input"]').click();
 await page.waitForTimeout(600);
 const driven = await page.evaluate(() => ({
   input: ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.sealedStructures()[0]
     .seal.input,
   panel: document.querySelector('app-edit-panel').innerText.replace(/\s+/g, ' '),
+  switchedOn:
+    document
+      .querySelector('app-edit-panel [role="switch"][aria-label="Driven Input"]')
+      ?.getAttribute('aria-checked') === 'true',
 }));
 check(
-  'Add Input puts the drive on the slide, and names its two directions',
+  'Driven Input puts the drive on the slide, and names its two directions',
   driven.input === true &&
-    /Remove Input/.test(driven.panel) &&
+    driven.switchedOn &&
     /Opening|Closing/.test(driven.panel) &&
     /cm\/s|m\/s|in\/s/.test(driven.panel),
   driven.panel.slice(0, 160)
@@ -982,7 +987,7 @@ await page.waitForTimeout(400);
 check(
   "and a driven cylinder animates, with the slide's panel open over it",
   Math.abs(running.start - beforePlay.start) > 0.01 &&
-    /Edit Joint /.test(await page.locator('app-edit-panel').innerText()),
+    /\bJoint /.test(await page.locator('app-edit-panel').innerText()),
   JSON.stringify({ before: beforePlay.start, running: running.start })
 );
 await page.screenshot({ path: `${OUT}/slide-driven.png` });

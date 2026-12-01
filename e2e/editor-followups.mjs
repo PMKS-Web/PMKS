@@ -73,14 +73,17 @@ try {
   await load(payloads.lone);
   await page.locator('#joint_A').click();
   const warningGap = await page
-    .locator('.nowhereToSlide')
-    .evaluate(
-      (el) =>
-        el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom
-    );
+    // The shared notice now, in the same place under the joint-type choice.
+    .locator('app-edit-panel segmented-block + app-panel-notice')
+    .evaluate((el) => ({
+      gap:
+        el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom,
+      // The band spaces its rows evenly; the notice is the next row, no farther.
+      band: parseFloat(getComputedStyle(el.parentElement).rowGap) || 0,
+    }));
   check(
     'orphan warning sits directly below the type control',
-    warningGap >= 0 && warningGap <= 5,
+    warningGap.gap >= 0 && warningGap.gap <= warningGap.band + 1,
     warningGap
   );
   await page.locator('#joint_A').click({ button: 'right' });
@@ -207,7 +210,8 @@ try {
   await page.setViewportSize({ width: 850, height: 600 });
   await load(fixture('Bell crank'));
   await page.locator('#joint_C').click();
-  await page.getByRole('button', { name: 'Visual Settings', exact: true }).click();
+  // The Joint panel's bands are always open, and already taller than this
+  // window; it used to take opening Visual Settings to get there.
   await page.waitForTimeout(400);
   // The card, not the frame round it. The frame keeps $shadow-room under the
   // card for its shadow, so where the card stops one gap above the controls the

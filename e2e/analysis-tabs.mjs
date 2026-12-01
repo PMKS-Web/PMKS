@@ -287,6 +287,35 @@ try {
     (await page.locator('app-analysis-panel [role=tablist]').count()) === 0 &&
       (await rows.count()) === 3
   );
+  // The small charts sit just left of the number, which changes width as it
+  // plays: a minus sign comes and goes, and a value passing zero once printed
+  // 0.0036. The row keeps room for its widest reading, so the charts stay put.
+  const sparkLefts = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('app-analysis-panel .graphSpark svg')]
+        .map((svg) => Math.round(svg.getBoundingClientRect().left))
+        .join(',')
+    );
+  const readings = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('app-analysis-panel .graphValue')]
+        .map((value) => value.textContent.trim())
+        .join('|')
+    );
+  await page.locator('app-playback-bar button[aria-label="Play"]').first().click();
+  const lefts = new Set();
+  const seen = new Set();
+  for (let frame = 0; frame < 30; frame++) {
+    await page.waitForTimeout(100);
+    lefts.add(await sparkLefts());
+    seen.add(await readings());
+  }
+  await page.locator('app-playback-bar button[aria-label="Pause"]').first().click();
+  check(
+    'the small charts hold still while the readings play',
+    lefts.size === 1 && seen.size > 10 && [...lefts][0] !== '',
+    { lefts: [...lefts], readings: seen.size }
+  );
   check('no browser exceptions', errors.length === 0, errors);
 } finally {
   await context.close();

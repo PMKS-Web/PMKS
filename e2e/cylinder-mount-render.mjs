@@ -819,7 +819,7 @@ check(
 check(
   'the canvas tag, the panel title and the menu card all read the visible letters',
   named.tags.includes(named.wanted) &&
-    panelTitle === `Edit Link ${named.wanted}` &&
+    panelTitle === `Link ${named.wanted}` &&
     card.header === `Link ${named.wanted}` &&
     [...named.tags, panelTitle, card.header, card.subtitle].every((one) => !/\d/.test(one)),
   JSON.stringify({ tags: named.tags, panel: panelTitle, card })

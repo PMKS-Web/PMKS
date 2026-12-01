@@ -77,8 +77,11 @@ const choice = (host = 'app-edit-panel') =>
       // The sentence alone: the state's own `textContent` would carry the
       // Material glyph's ligature ("error_outline") in front of it.
       nowhere:
-        panel.querySelector('.nowhereToSlide span')?.textContent.replace(/\s+/g, ' ').trim() ??
-        null,
+        // The shared notice under the choice, lead and sentence together.
+        panel
+          .querySelector('segmented-block + app-panel-notice .panelNotice__copy')
+          ?.textContent.replace(/\s+/g, ' ')
+          .trim() ?? null,
       sliderAngle: [...panel.querySelectorAll('input-block .label')].some(
         (label) => label.textContent.trim() === 'Slider Angle'
       ),
