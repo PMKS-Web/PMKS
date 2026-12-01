@@ -265,6 +265,51 @@ describe('PlaybackBarComponent points of interest', () => {
     expect(service.isMechanismPlaying(row.index)).toBe(false);
     expect(service.secondsOf(row.index)).toBeCloseTo(target.point.timeSeconds, 3);
   });
+
+  it('measures each row rail width independently so wider subsequent phone rows do not over-cover markers', async () => {
+    const { fixture, bar } = await createBar('Four_Bar_Inversions', false, TabID.EDIT);
+    const el = fixture.nativeElement as HTMLElement;
+    const wells = Array.from(el.querySelectorAll<HTMLElement>('.trackWell[data-row-id]'));
+    expect(wells.length).toBeGreaterThanOrEqual(2);
+
+    vi.spyOn(wells[0], 'getBoundingClientRect').mockReturnValue({
+      width: 150,
+      height: 24,
+      top: 0,
+      left: 0,
+      right: 150,
+      bottom: 24,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(wells[1], 'getBoundingClientRect').mockReturnValue({
+      width: 330,
+      height: 24,
+      top: 0,
+      left: 0,
+      right: 330,
+      bottom: 24,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    fixture.detectChanges();
+
+    const probePoint: PlaybackPoint = {
+      id: 'probe-toggle',
+      kind: 'toggle',
+      sample: 10,
+      at: 500,
+      timeSeconds: 1,
+    };
+    const [row0, row1] = bar.rows;
+    // 100 track units away from the thumb:
+    // - 150px rail (126px travel) -> 12.6px < 20px overlap -> covered
+    // - 330px rail (306px travel) -> 30.6px > 20px overlap -> clickable
+    expect(bar.markersFor({ ...row0, scrub: 600, points: [probePoint] })[0].covered).toBe(true);
+    expect(bar.markersFor({ ...row1, scrub: 600, points: [probePoint] })[0].covered).toBe(false);
+  });
 });
 
 describe('projectPlaybackMarkers layout geometry', () => {

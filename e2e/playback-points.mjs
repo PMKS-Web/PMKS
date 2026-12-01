@@ -65,22 +65,20 @@ async function dismissTooltip() {
 async function switchTab(name) {
   const target = tab(name);
   await target.click();
-  await page
-    .waitForFunction(
-      (label) => {
-        const buttons = [...document.querySelectorAll('.tabButton')];
-        const active = buttons.find((b) => b.textContent?.includes(label));
-        return (
-          !!active &&
-          (active.classList.contains('selected') ||
-            active.classList.contains('active') ||
-            active.getAttribute('aria-selected') === 'true')
-        );
-      },
-      name,
-      { timeout: 5000 }
-    )
-    .catch(() => {});
+  await page.waitForFunction(
+    (label) => {
+      const buttons = [...document.querySelectorAll('.tabButton')];
+      const active = buttons.find((b) => b.textContent?.includes(label));
+      return (
+        !!active &&
+        (active.classList.contains('selected') ||
+          active.classList.contains('active') ||
+          active.getAttribute('aria-selected') === 'true')
+      );
+    },
+    name,
+    { timeout: 5000 }
+  );
   await page.locator('app-playback-bar .scrubCard').waitFor({ state: 'visible', timeout: 5000 });
 }
 

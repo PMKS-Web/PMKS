@@ -347,7 +347,7 @@
 </ng-template>
 
 <ng-template #machineRail let-row>
-  <div class="trackWell" [class.inert]="row.inert">
+  <div class="trackWell" [attr.data-row-id]="row.id" [class.inert]="row.inert">
     @if (row.inert) {
       <!-- No cap, no seat, no handle: none of the three means anything
              on a cycle that does not exist. The rail stays, so the card

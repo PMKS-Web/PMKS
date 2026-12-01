@@ -287,19 +287,32 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   private heightWatch?: ResizeObserver;
   private lastClearance = -1;
-  private railWidthPx = DEFAULT_RAIL_WIDTH_PX;
+  private readonly railWidthsPx = new Map<string, number>();
 
-  private measureRailWidth(): void {
-    const well = this.host.nativeElement.querySelector('.trackWell') as HTMLElement | null;
-    const width = Math.round(well?.getBoundingClientRect().width ?? 0);
-    if (width > 0 && width !== this.railWidthPx) {
-      this.railWidthPx = width;
+  private measureRailWidths(): void {
+    const wells = this.host.nativeElement.querySelectorAll<HTMLElement>('.trackWell[data-row-id]');
+    const activeIds = new Set<string>();
+    let changed = false;
+    for (const well of Array.from(wells)) {
+      const id = well.getAttribute('data-row-id');
+      if (!id) continue;
+      activeIds.add(id);
+      const width = Math.round(well.getBoundingClientRect().width);
+      if (width > 0 && this.railWidthsPx.get(id) !== width) {
+        this.railWidthsPx.set(id, width);
+        changed = true;
+      }
+    }
+    for (const key of Array.from(this.railWidthsPx.keys())) {
+      if (!activeIds.has(key)) this.railWidthsPx.delete(key);
+    }
+    if (changed) {
       this.changeDetector.detectChanges();
     }
   }
 
   private publishHeight(row: HTMLElement): void {
-    this.measureRailWidth();
+    this.measureRailWidths();
     // The card's own height, the gap it floats above the status strip, and one
     // more gap between it and whatever stops above it. Both gaps are asked of
     // the stylesheet that sets them rather than restated here: a constant left
@@ -388,7 +401,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   ngAfterViewChecked(): void {
     this.fitNotes();
-    this.measureRailWidth();
+    this.measureRailWidths();
   }
 
   ngOnDestroy(): void {
@@ -510,7 +523,12 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   /** Project a row's points of interest into positioned, tooltip-ready rail markers. */
   markersFor(row: PlaybackRow): PlaybackRailMarker[] {
-    return projectPlaybackMarkers(row.points, row.scrub, this.nup, this.railWidthPx);
+    return projectPlaybackMarkers(
+      row.points,
+      row.scrub,
+      this.nup,
+      this.railWidthsPx.get(row.id) ?? DEFAULT_RAIL_WIDTH_PX
+    );
   }
 
   /** Jump straight to a point of interest on this machine's rail and pause there. */
