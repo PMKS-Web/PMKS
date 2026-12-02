@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { isAxisNumberClear } from '../component/new-grid/canvas-affordances';
 import { DRAWING_STYLES, storeDrawingStyle } from '../model/drawing-style';
 import { linkArtwork, schematicLink } from '../model/link-artwork';
 import { Link, RealLink } from '../model/link';
@@ -64,6 +65,19 @@ export class ObjectDisplayService {
   /** Where a grab on that mark lands: a 12px radius at the least. */
   comHitRadius(): number {
     return Math.max(0.16 * this.settings.drawingScale, this.pixels(12));
+  }
+
+  /** Hide grid axis labels that collide with joints, links, or force arrows. */
+  axisNumberVisible(svgX: number, svgY: number): boolean {
+    const clearance = Math.max(this.settings.drawingScale * 0.48, this.pixels(18));
+    return isAxisNumberClear(
+      svgX,
+      -svgY,
+      this.mechanism.getJoints(),
+      this.mechanism.getLinks(),
+      this.mechanism.getForces(),
+      clearance
+    );
   }
 
   private pixels(px: number): number {

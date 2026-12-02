@@ -321,8 +321,8 @@ export class AnalysisGraphComponent
       padding: {
         top: -6,
         right: 8,
-        bottom: 4,
-        left: 6,
+        bottom: 6,
+        left: 0,
       },
       xaxis: {
         lines: {
@@ -369,7 +369,7 @@ export class AnalysisGraphComponent
           fontWeight: 400,
           color: '#5f6368',
         },
-        offsetY: 0,
+        offsetY: 5,
         offsetX: 0,
       },
       // The plot's own frame is one line, up its left edge; the time axis
@@ -391,6 +391,8 @@ export class AnalysisGraphComponent
       // to 11px and the x axis was set to 12px on its own, so the two ends of
       // one plot were lettered differently.
       labels: {
+        offsetX: -6,
+        minWidth: 34,
         style: {
           fontSize: '11px',
           fontWeight: 400,

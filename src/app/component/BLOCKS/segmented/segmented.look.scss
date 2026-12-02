@@ -75,8 +75,8 @@
 
 /** The note that says the parts selected disagree. */
 @mixin mixed-ink($theme) {
-  color: var(--text-secondary);
-  background: var(--surface-chip);
+  color: var(--brand-dark);
+  background: var(--brand-tint);
   padding: 1px 6px;
   border-radius: 999px;
   font-size: 10.5px;

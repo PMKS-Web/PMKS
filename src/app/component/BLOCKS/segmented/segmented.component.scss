@@ -174,10 +174,24 @@
       }
     }
 
-    // All alternatives are refused (e.g., paused mid-cycle or cylinder joint):
-    // keep the chosen pill clearly identified with neutral locked styling so it
-    // does not look like an active clickable indigo button.
-    &.settled {
+    // When alternatives are structurally unavailable (e.g. cylinder joint),
+    // keep the chosen option clearly marked with brand ink and a subtle border
+    // so selected segments read consistently across inspectors; only desaturate
+    // when the whole control is disabled (paused mid-cycle).
+    &.settled:not(.disabled) {
+      .thumb {
+        background: var(--surface);
+        box-shadow:
+          var(--segment-shadow),
+          inset 0 0 0 1px var(--selection-border);
+      }
+
+      button.chosen {
+        cursor: default;
+      }
+    }
+
+    &.disabled.settled {
       .thumb {
         background: var(--surface);
         box-shadow: inset 0 0 0 1px var(--border-divider);

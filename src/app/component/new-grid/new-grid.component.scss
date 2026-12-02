@@ -352,7 +352,7 @@
     // broken, so an inserted linkage -- drawn solid, by the drawing's own
     // renderer -- cannot be mistaken for one that is still an offer.
     &--proposed {
-      fill-opacity: 0.72;
+      fill-opacity: 0.85;
     }
 
     // The one that is being edited takes the accent, like everything else that
@@ -410,18 +410,19 @@
   // boxed: they sit over whatever the drawing has behind them, and a box that
   // size beside every pin would be more chrome than linkage.
   .synthPreviewTag {
-    fill: var(--text-secondary);
+    fill: var(--text-strong);
     stroke: var(--canvas-halo);
-    stroke-width: 3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
     paint-order: stroke;
     font-family: Roboto, sans-serif;
-    font-weight: 500;
+    font-weight: 600;
     pointer-events: none;
   }
 
   .synthPreviewJoint {
     fill: var(--accent-pale);
-    stroke: var(--text-muted);
+    stroke: var(--canvas-ink);
   }
 
   #synthesisPreview {
@@ -527,7 +528,7 @@
   .synthTrace {
     fill: none;
     stroke: mat.m2-get-color-from-palette($primary-palette, 500);
-    opacity: 0.22;
+    opacity: 0.16;
     pointer-events: none;
   }
 
@@ -669,7 +670,7 @@
   }
 
   .forceEndpointHandle {
-    fill: var(--accent-tint);
+    fill: var(--surface);
     stroke: var(--accent);
   }
 

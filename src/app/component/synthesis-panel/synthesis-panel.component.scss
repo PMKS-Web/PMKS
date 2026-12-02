@@ -383,8 +383,8 @@ $red: var(--danger);
       align-items: center;
       height: 30px;
       padding: 0 8px;
-      background: $fill;
-      border: 1px solid $edge;
+      background: var(--surface);
+      border: 1px solid var(--border-control);
       border-radius: 5px;
       box-sizing: border-box;
       transition:
@@ -393,7 +393,12 @@ $red: var(--danger);
         box-shadow 0.12s ease;
 
       &:hover:not(:has(input[disabled])) {
-        border-color: var(--border-control);
+        border-color: var(--border-control-hover);
+      }
+
+      &:has(input[disabled]) {
+        background: var(--surface-sunken);
+        border-color: transparent;
       }
 
       &:focus-within {
@@ -830,7 +835,7 @@ $red: var(--danger);
       display: flex;
       flex-direction: column;
       gap: 4px;
-      padding: 6px;
+      padding: 5px 6px;
       border: 1px solid $edge;
       border-radius: 5px;
       background: var(--surface);
@@ -853,19 +858,21 @@ $red: var(--danger);
 
       &__head {
         display: flex;
-        align-items: center;
-        gap: 6px;
+        align-items: baseline;
+        gap: 4px;
         min-width: 0;
       }
 
       &__name {
-        font-size: 13px;
+        font-size: 12.5px;
         font-weight: 500;
+        flex: 0 0 auto;
       }
 
       &__kind {
         flex: 1 1 auto;
-        font-size: 10.5px;
+        font-size: 10px;
+        letter-spacing: -0.01em;
         color: $quiet;
         white-space: nowrap;
         overflow: hidden;

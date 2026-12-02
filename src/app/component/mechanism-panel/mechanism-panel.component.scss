@@ -320,4 +320,32 @@
       background: var(--border-rule);
     }
   }
+
+  // Inside the mobile bottom sheet, tighten vertical padding slightly so all
+  // summary facts and link rows stay visible while giving the canvas maximum room.
+  .panel.sheet .mechanismPanel {
+    padding-bottom: 6px;
+
+    .mechHead {
+      padding: 6px 15px 8px;
+    }
+
+    .sectionHeader {
+      min-height: 32px;
+      height: 32px;
+    }
+
+    .factList {
+      padding: 0 15px 4px;
+    }
+
+    .fact {
+      padding: 2px 0;
+    }
+
+    .linkList {
+      padding: 4px 15px 6px;
+      row-gap: 3px;
+    }
+  }
 }

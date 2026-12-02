@@ -618,3 +618,63 @@ export function computeComMeasureCaps(m: ComMeasureSpec, drawingScale: number): 
     ? `M${from.x} ${from.y - t} L${from.x} ${from.y + t} M${to.x} ${to.y - t} L${to.x} ${to.y + t}`
     : `M${from.x - t} ${from.y} L${from.x + t} ${from.y} M${to.x - t} ${to.y} L${to.x + t} ${to.y}`;
 }
+
+/** Distance from point (px, py) to line segment AB. */
+function pointToSegmentDist(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (!(lenSq > 1e-12)) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+/**
+ * Keep grid axis numbers off mechanism geometry (joints, ground/input symbols,
+ * link bodies, and force arrows) so reference ticks never collide with parts.
+ */
+export function isAxisNumberClear(
+  mx: number,
+  my: number,
+  joints: readonly { x: number; y: number }[],
+  links: readonly { joints: readonly { x: number; y: number }[] }[],
+  forces: readonly { startCoord: { x: number; y: number }; endCoord: { x: number; y: number } }[],
+  clearance: number
+): boolean {
+  const jointClear = clearance * 1.25;
+  for (const joint of joints) {
+    if (Math.hypot(mx - joint.x, my - joint.y) < jointClear) return false;
+  }
+  for (const link of links) {
+    const pts = link.joints;
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        if (pointToSegmentDist(mx, my, pts[i].x, pts[i].y, pts[j].x, pts[j].y) < clearance) {
+          return false;
+        }
+      }
+    }
+  }
+  for (const force of forces) {
+    if (
+      pointToSegmentDist(
+        mx,
+        my,
+        force.startCoord.x,
+        force.startCoord.y,
+        force.endCoord.x,
+        force.endCoord.y
+      ) < clearance
+    ) {
+      return false;
+    }
+  }
+  return true;
+}

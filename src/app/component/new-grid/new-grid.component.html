@@ -270,7 +270,8 @@
         @for (line of svgGrid.verticalLines; track line) {
           @if (
             line > svgGrid.viewBoxMinX + svgGrid.scaleWithZoom(26) &&
-            line < svgGrid.viewBoxMaxX - svgGrid.scaleWithZoom(26)
+            line < svgGrid.viewBoxMaxX - svgGrid.scaleWithZoom(26) &&
+            objectDisplay.axisNumberVisible(line, svgGrid.scaleWithZoom(20))
           ) {
             <text
               id="axes_numbers"
@@ -287,7 +288,8 @@
         @for (line of svgGrid.horizontalLines; track line) {
           @if (
             line > svgGrid.viewBoxMinY + svgGrid.scaleWithZoom(64) &&
-            line < svgGrid.viewBoxMaxY - svgGrid.scaleWithZoom(24)
+            line < svgGrid.viewBoxMaxY - svgGrid.scaleWithZoom(124) &&
+            objectDisplay.axisNumberVisible(svgGrid.scaleWithZoom(-10), line)
           ) {
             <text
               id="axes_numbers"
@@ -301,16 +303,20 @@
             </text>
           }
         }
-        <text
-          id="axes_numbers"
-          text-anchor="end"
-          [attr.y]="svgGrid.scaleWithZoom(20)"
-          [attr.x]="svgGrid.scaleWithZoom(-10)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
-          [attr.font-size]="svgGrid.scaleWithZoom(14)"
-        >
-          0
-        </text>
+        @if (
+          objectDisplay.axisNumberVisible(svgGrid.scaleWithZoom(-10), svgGrid.scaleWithZoom(20))
+        ) {
+          <text
+            id="axes_numbers"
+            text-anchor="end"
+            [attr.y]="svgGrid.scaleWithZoom(20)"
+            [attr.x]="svgGrid.scaleWithZoom(-10)"
+            [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
+            [attr.font-size]="svgGrid.scaleWithZoom(14)"
+          >
+            0
+          </text>
+        }
       </ng-container>
     </g>
   }
@@ -1938,6 +1944,7 @@
                 [upright]="jt"
                 [attr.x]="svgGrid.scaleWithZoom(11)"
                 [attr.y]="svgGrid.scaleWithZoom(-9)"
+                [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
                 [style.font-size.px]="svgGrid.scaleWithZoom(13)"
               >
                 {{ jt.id }}
@@ -2445,12 +2452,14 @@
               fill="transparent"
             />
             <rect
-              [attr.x]="-0.075 * settings.forceScale"
-              [attr.y]="-0.075 * settings.forceScale"
-              [attr.width]="0.15 * settings.forceScale"
-              [attr.height]="0.15 * settings.forceScale"
+              [attr.x]="-0.05 * settings.forceScale"
+              [attr.y]="-0.05 * settings.forceScale"
+              [attr.width]="0.1 * settings.forceScale"
+              [attr.height]="0.1 * settings.forceScale"
+              [attr.rx]="0.025 * settings.forceScale"
+              [attr.ry]="0.025 * settings.forceScale"
               [attr.transform]="'rotate(' + force.angleRad * 57.29577951308232 + ')'"
-              [attr.stroke-width]="0.03 * settings.forceScale"
+              [attr.stroke-width]="0.026 * settings.forceScale"
               class="forceEndpointHandle"
             />
           </svg>

@@ -595,7 +595,24 @@
 
       button {
         width: 80px;
+        height: 32px;
+        border: 1px solid var(--selection-border);
+        background: var(--brand-wash);
+        color: $indigo-700;
+        box-shadow: none;
+        transition:
+          background-color 0.12s ease,
+          border-color 0.12s ease,
+          color 0.12s ease;
       }
+    }
+
+    .templateCard:hover .cardActions button,
+    .templateCard:focus-within .cardActions button,
+    .templateCard .cardActions button:hover {
+      border-color: $indigo-500;
+      background: $indigo-500;
+      color: var(--text-on-accent);
     }
 
     // ---- nothing matched ----------------------------------------------------

@@ -368,3 +368,11 @@ mat-slide-toggle {
     }
   }
 }
+
+// Soften unchecked Material checkboxes so option lists read with subtle slate
+// borders rather than heavy near-black squares.
+mat-checkbox {
+  --mdc-checkbox-unselected-icon-color: var(--border-control-hover);
+  --mdc-checkbox-unselected-hover-icon-color: var(--text-secondary);
+  --mdc-checkbox-unselected-focus-icon-color: var(--brand);
+}

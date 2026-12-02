@@ -45,8 +45,8 @@
       }
 
       .mdc-text-field--filled:not(.mdc-text-field--disabled) {
-        background-color: var(--surface-field);
-        border: 1px solid var(--border-divider);
+        background-color: var(--surface);
+        border: 1px solid var(--border-control);
         border-radius: 5px;
         transition:
           border-color 0.12s ease,
@@ -54,7 +54,7 @@
           box-shadow 0.12s ease;
 
         &:hover {
-          border-color: var(--border-control);
+          border-color: var(--border-control-hover);
         }
       }
 
@@ -65,7 +65,8 @@
       }
 
       .mdc-text-field--filled.mdc-text-field--disabled {
-        border: 1px solid var(--border-rule);
+        background-color: var(--surface-sunken);
+        border: 1px solid transparent;
         border-radius: 5px;
       }
 
