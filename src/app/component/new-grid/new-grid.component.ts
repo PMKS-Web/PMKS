@@ -5631,9 +5631,9 @@ export class NewGridComponent implements OnDestroy {
       return {
         x: (from.x + to.x) / 2,
         y: (from.y + to.y) / 2,
-        // Every name is black: the palette is painted light enough for black
-        // to read on each color (`paintOf`), in a channel or on metal alike.
-        ink: 'black',
+        // Dark CAD slate ink: the palette is painted light enough for high
+        // contrast on every link color, in a channel or on metal alike.
+        ink: '#1e293b',
         opacity: 1,
         name,
         angle,
@@ -5655,14 +5655,14 @@ export class NewGridComponent implements OnDestroy {
       );
       return {
         ...placed,
-        ink: 'black',
+        ink: '#1e293b',
         opacity: 1,
         name,
         angle,
         fontSize: font,
       };
     }
-    return { ...center, ink: 'black', opacity: 1, name, angle, fontSize: font };
+    return { ...center, ink: '#1e293b', opacity: 1, name, angle, fontSize: font };
   }
 
   /**

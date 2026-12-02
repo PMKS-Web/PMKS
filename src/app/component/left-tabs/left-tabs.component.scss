@@ -358,7 +358,7 @@
       // *height*, which is decided by how many machines it has a row for and
       // never by where the sheet is.
       max-height: min(
-        48dvh,
+        40dvh,
         calc(
           100dvh - #{nav.$top-strip-bottom} - #{nav.$sheet-handle-height} -
             #{nav.$least-canvas} - var(--playback-clearance, #{nav.$playback-clearance})
@@ -510,8 +510,10 @@
       width: 56px;
       height: nav.$sheet-pill-height;
       border-radius: 10px;
+      border: 1px solid var(--border-divider);
       background: var(--card-surface);
-      box-shadow: var(--card-shadow);
+      box-shadow: var(--segment-shadow);
+      box-sizing: border-box;
     }
 
     &::after {
@@ -524,7 +526,7 @@
       width: 28px;
       height: 4px;
       border-radius: 2px;
-      background: rgba(0, 0, 0, 0.32);
+      background: rgba(0, 0, 0, 0.28);
     }
   }
 }

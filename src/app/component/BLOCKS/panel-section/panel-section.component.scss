@@ -104,21 +104,22 @@
       box-shadow: var(--scroll-shadow);
     }
 
-    // Something below, out of sight: a subtle mist at the card's bottom edge so
-    // overflowing controls hint at scrolling without washing out the last row.
+    // Something below, out of sight: a clear but soft mist at the card's bottom
+    // edge so overflowing inspectors visibly invite scrolling.
     > .scrollFadeBottom {
       position: sticky;
       bottom: 0;
       z-index: 2;
-      height: 14px;
-      margin-top: -14px;
+      height: 26px;
+      margin-top: -26px;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.15s ease-in-out;
       background: linear-gradient(
         to bottom,
         rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0.82) 100%
+        rgba(255, 255, 255, 0.72) 55%,
+        var(--card-surface) 100%
       );
     }
 

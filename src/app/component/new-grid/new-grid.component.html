@@ -268,7 +268,10 @@
       <!-- Axes Labels -->
       <ng-container>
         @for (line of svgGrid.verticalLines; track line) {
-          <ng-container>
+          @if (
+            line > svgGrid.viewBoxMinX + svgGrid.scaleWithZoom(26) &&
+            line < svgGrid.viewBoxMaxX - svgGrid.scaleWithZoom(26)
+          ) {
             <text
               id="axes_numbers"
               text-anchor="middle"
@@ -279,10 +282,13 @@
             >
               {{ axisLabel(line) }}
             </text>
-          </ng-container>
+          }
         }
         @for (line of svgGrid.horizontalLines; track line) {
-          <ng-container>
+          @if (
+            line > svgGrid.viewBoxMinY + svgGrid.scaleWithZoom(64) &&
+            line < svgGrid.viewBoxMaxY - svgGrid.scaleWithZoom(24)
+          ) {
             <text
               id="axes_numbers"
               text-anchor="end"
@@ -293,7 +299,7 @@
             >
               {{ axisLabel(-line) }}
             </text>
-          </ng-container>
+          }
         }
         <text
           id="axes_numbers"
@@ -441,7 +447,7 @@
               [attr.y1]="rail.y1"
               [attr.x2]="rail.x2"
               [attr.y2]="rail.y2"
-              stroke="#000000"
+              stroke="#475569"
               stroke-linecap="round"
               [attr.stroke-width]="groundLineWidth"
             />
@@ -456,7 +462,7 @@
               [attr.y1]="rail.y1"
               [attr.x2]="rail.x2"
               [attr.y2]="rail.y2"
-              stroke="#000000"
+              stroke="#475569"
               stroke-linecap="butt"
               [attr.stroke-width]="groundLineWidth"
               [attr.stroke-dasharray]="groundLineWidth * 2 + ' ' + groundLineWidth * 2"
@@ -468,7 +474,7 @@
               [attr.y1]="tick.y1"
               [attr.x2]="tick.x2"
               [attr.y2]="tick.y2"
-              stroke="#000000"
+              stroke="#64748b"
               stroke-linecap="round"
               [attr.stroke-width]="groundHatchWidth"
             />
@@ -2335,6 +2341,13 @@
       (pointerout)="force.showHighlight = false"
     >
       <g [attr.id]="force.id">
+        <!-- Crisp white halo so force shafts and arrowheads read cleanly over
+             the link they act on instead of merging into its fill and stroke. -->
+        <path
+          [attr.d]="force.createForceLine(force.startCoord, force.endCoord, settings.forceScale)"
+          class="forceHalo"
+          [attr.stroke-width]="(force.visualWidth + 0.08) * settings.forceScale"
+        ></path>
         <!-- Transpent thicker force to increase hitbox for the group for highliting-->
         <path
           [attr.d]="force.createForceLine(force.startCoord, force.endCoord, settings.forceScale)"
@@ -2351,6 +2364,7 @@
           [attr.d]="force.createForceArrow(force.startCoord, force.endCoord, settings.forceScale)"
           class="forceArrow"
           [style.fill]="forceInkOf(force)"
+          [attr.stroke-width]="0.08 * settings.forceScale"
         ></path>
         <g
           appForceMark
@@ -2698,6 +2712,7 @@
               [attr.fill]="tag.ink"
               [attr.fill-opacity]="tag.opacity"
               [attr.transform]="tag.angle ? 'rotate(' + tag.angle + ')' : null"
+              [attr.stroke-width]="(3 / 90) * settings.drawingScale"
               [style.font-size.px]="tag.fontSize ?? tagFontSize"
               style="text-anchor: middle"
             >

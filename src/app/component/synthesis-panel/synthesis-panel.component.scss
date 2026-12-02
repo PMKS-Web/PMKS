@@ -242,6 +242,7 @@ $red: var(--danger);
          the text, so it sits on the button's padding instead. */
       .panel-header {
         width: 100%;
+        height: 36px;
         box-sizing: border-box;
         padding: 0;
         font-size: 14px;
@@ -249,8 +250,8 @@ $red: var(--danger);
       }
 
       .panel-header__toggle {
-        padding: 8px 15px;
-        height: auto;
+        padding: 6px 15px;
+        height: 100%;
       }
 
       // These two actions sit inside a section heading, so they use compact
@@ -287,22 +288,22 @@ $red: var(--danger);
       .panel-content {
         display: flex;
         flex-direction: column;
-        gap: 6px;
-        padding: 0 15px 8px;
+        gap: 5px;
+        padding: 0 15px 6px;
       }
     }
 
     /* A note that belongs to the section above it rather than to one of its
        own: no heading, and a little more air over it than under. */
     .sect--note {
-      padding-top: 8px;
+      padding-top: 6px;
     }
 
     .sect {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 6px 15px 8px;
+      gap: 5px;
+      padding: 5px 15px 6px;
       border-bottom: 1px solid $rule;
 
       &--last {
@@ -375,22 +376,30 @@ $red: var(--danger);
       }
     }
 
-    /* The panel's field, as input.component.scss draws it: a filled box with an
-     underline, and the unit living inside the value as part of the text the
-     reader selects and types over -- not a separate label beside it. */
+    /* Precision CAD numeric field: subtle rounded hairline box with tabular
+       numerals and a clean indigo ring on focus. */
     .field {
       display: flex;
       align-items: center;
       height: 30px;
-      padding: 0 8px 1px;
+      padding: 0 8px;
       background: $fill;
-      border-bottom: 1px solid rgba(0, 0, 0, 0.42);
-      border-radius: 4px 4px 0 0;
+      border: 1px solid $edge;
+      border-radius: 5px;
       box-sizing: border-box;
+      transition:
+        border-color 0.12s ease,
+        background-color 0.12s ease,
+        box-shadow 0.12s ease;
+
+      &:hover:not(:has(input[disabled])) {
+        border-color: var(--border-control);
+      }
 
       &:focus-within {
-        padding-bottom: 0;
-        border-bottom: 2px solid $indigo;
+        background: var(--surface);
+        border-color: $indigo;
+        box-shadow: 0 0 0 1px $indigo;
       }
 
       input {
@@ -401,7 +410,8 @@ $red: var(--danger);
         padding: 0;
         background: transparent;
         font-family: Roboto, sans-serif;
-        font-size: 14px;
+        font-size: 13.5px;
+        font-variant-numeric: tabular-nums;
         line-height: 20px;
         color: $ink;
 
@@ -468,7 +478,7 @@ $red: var(--danger);
       /* Tighter than the panel's usual 5px: the row carries nine things and
          the space belongs to the fields. */
       gap: 4px;
-      padding: 5px 4px;
+      padding: 4px 4px;
       border: 1.5px solid $edge;
       border-radius: 5px;
       background: var(--surface);
@@ -572,8 +582,8 @@ $red: var(--danger);
     .req {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 7px 9px;
+      gap: 5px;
+      padding: 6px 9px;
       border: 1px solid $rule;
       border-radius: 5px;
       background: var(--surface);
@@ -945,7 +955,9 @@ $red: var(--danger);
 
       &__summary {
         font-size: 11.5px;
-        color: var(--text-tertiary);
+        font-variant-numeric: tabular-nums;
+        color: var(--text-secondary);
+        white-space: nowrap;
       }
 
       &__body {
@@ -970,6 +982,7 @@ $red: var(--danger);
 
       &__value {
         font-weight: 500;
+        font-variant-numeric: tabular-nums;
         color: $ink;
       }
     }

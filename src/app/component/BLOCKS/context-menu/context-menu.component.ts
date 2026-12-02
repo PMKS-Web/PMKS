@@ -169,10 +169,21 @@ export class ContextMenuComponent {
     const fullWidth = this.contextMenu.offsetWidth || box.width;
     const fullHeight = this.contextMenu.offsetHeight || box.height;
     let top = box.top;
-    const left = box.left;
+    let left = box.left;
     const pane = this.contextMenu.closest('.cdk-overlay-pane') as HTMLElement | null;
     if (pane && fullHeight > 0) {
       const margin = 12;
+      let shiftX = 0;
+      // Nudge clear of the clicked joint/link when the card opened flush on
+      // the pointer and viewport room permits, so the subject stays in sight.
+      const clearX = 16;
+      if (Math.abs(left - at.x) <= 4 && left + fullWidth + clearX <= window.innerWidth - margin) {
+        shiftX = clearX;
+        left += shiftX;
+      } else if (Math.abs(left + fullWidth - at.x) <= 4 && left - clearX >= margin) {
+        shiftX = -clearX;
+        left += shiftX;
+      }
       let maxBottom = window.innerHeight - margin;
       if (window.innerHeight >= 650) {
         document.querySelectorAll<HTMLElement>('[data-canvas-inset="bottom"]').forEach((el) => {
@@ -184,13 +195,14 @@ export class ContextMenuComponent {
           }
         });
       }
+      let shiftY = 0;
       const fullBottom = top + fullHeight;
       if (fullBottom > maxBottom) {
-        const shift = Math.min(fullBottom - maxBottom, Math.max(0, top - margin));
-        if (shift > 0) {
-          pane.style.transform = `translateY(-${Math.round(shift)}px)`;
-          top -= shift;
-        }
+        shiftY = -Math.min(fullBottom - maxBottom, Math.max(0, top - margin));
+        top += shiftY;
+      }
+      if (shiftX !== 0 || shiftY !== 0) {
+        pane.style.transform = `translate(${Math.round(shiftX)}px, ${Math.round(shiftY)}px)`;
       }
     }
     const across = left + fullWidth / 2 > at.x ? 'left' : 'right';

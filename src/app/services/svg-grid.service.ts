@@ -1468,7 +1468,6 @@ export class SvgGridService {
       'backgroundImageHandles',
       'backgroundImageGrips',
       'comTagHolder',
-      'synthesisCouplerTrace',
     ]
       .map((id) => document.getElementById(id))
       .filter((node): node is HTMLElement => node !== null);

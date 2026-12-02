@@ -61,9 +61,8 @@
 
   .graphTitleText {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.28;
+    overflow-wrap: break-word;
   }
 
   // The help mark's size is a matter of the room a row has; its ink, cursor

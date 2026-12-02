@@ -135,6 +135,8 @@
 
   --canvas-ink: #263238;
   --canvas-ink-faint: #26323855;
+  /* Muted slate-indigo for origin axes so they anchor the grid without competing with links. */
+  --canvas-axis: #8e9bc4;
   /* The white outline that keeps a label legible over a busy drawing. */
   --canvas-halo: #fff;
   --canvas-selection: #ffca28;

@@ -97,25 +97,26 @@
   // same grid on white and as a faint shadow on a photograph. The fractions
   // are the ones the grays amounted to on white.
   .gridLineMinor {
-    stroke: rgba(0, 0, 0, 0.05);
+    stroke: rgba(0, 0, 0, 0.035);
   }
 
   .gridLineMajor {
-    stroke: rgba(0, 0, 0, 0.1);
+    stroke: rgba(0, 0, 0, 0.075);
   }
 
   #jointTagHolder text,
   #linkTagHolder text,
   #forceTagHolder text {
-    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-family: Roboto, 'Helvetica Neue', Arial, sans-serif;
     font-weight: 600;
     dominant-baseline: central;
   }
 
-  // A joint's name lands wherever its joint is, which is often on top of a
-  // link, another joint's name, or a ground hatch. The same white halo the
-  // grid's own numbers wear, so it reads over whatever it has landed on.
-  #jointTagHolder text {
+  // Labels often cross link outlines, joint rims, or ground hatching: give
+  // joint, link, and force tags the same crisp white halo so they always read cleanly.
+  #jointTagHolder text,
+  #linkTagHolder text,
+  #forceTagHolder text {
     paint-order: stroke;
     stroke: var(--canvas-halo);
     stroke-linejoin: round;
@@ -133,7 +134,7 @@
   }
 
   #axes {
-    stroke: mat.m2-get-color-from-palette($primary-palette, 500);
+    stroke: var(--canvas-axis);
   }
 
   #hibox {
@@ -256,14 +257,14 @@
   // a machine drawn as scenery.
   .force-inert {
     .forceLine,
-    .forceArrow,
     .forceAnchor {
       stroke: var(--canvas-inert);
       fill: var(--canvas-inert);
     }
 
-    .forceAnchor {
-      stroke: var(--canvas-inert);
+    .forceArrow {
+      fill: var(--canvas-inert);
+      stroke: var(--canvas-halo);
     }
   }
 
@@ -672,12 +673,23 @@
     stroke: var(--accent);
   }
 
+  .forceHalo {
+    fill: none;
+    stroke: var(--canvas-halo);
+    stroke-linecap: round;
+    opacity: 0.9;
+    pointer-events: none;
+  }
+
   .forceLine {
     stroke: mat.m2-get-color-from-palette($primary-palette, 900);
   }
 
   .forceArrow {
     fill: mat.m2-get-color-from-palette($primary-palette, 900);
+    paint-order: stroke;
+    stroke: var(--canvas-halo);
+    stroke-linejoin: round;
   }
 
   .forceAnchor {

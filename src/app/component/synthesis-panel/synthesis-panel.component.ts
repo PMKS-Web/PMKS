@@ -364,8 +364,18 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
     setTimeout(() => {
       const box = this.workScroll()?.nativeElement;
       if (!box) return;
+      // When the full panel (including the results footer) already fits inside
+      // the scroll box, keep scrollTop at 0 so the first section header isn't
+      // half-clipped at the top edge.
+      if (box.scrollHeight <= box.clientHeight + 2) return;
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const results = box.querySelector<HTMLElement>('.sect--results');
+      if (results) {
+        const boxRect = box.getBoundingClientRect();
+        const resRect = results.getBoundingClientRect();
+        // Already fully visible inside the scroll container: no jump needed.
+        if (resRect.top >= boxRect.top && resRect.bottom <= boxRect.bottom) return;
+      }
       const top = results
         ? Math.max(
             0,
@@ -1200,7 +1210,16 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
   dimensionsSummary(): string {
     const c = this.solution.driven();
     if (!c) return '';
-    return [c.r1, c.d, c.r2, c.g].map((v) => this.plain(v)).join(' · ') + ' ' + this.lengthUnit;
+    const e = this.solution.previewLetters(c);
+    const pairs: [string, number][] = [
+      [`${e.A}${e.B}`, c.r1],
+      [`${e.B}${e.C}`, c.d],
+      [`${e.C}${e.D}`, c.r2],
+      [`${e.A}${e.D}`, c.g],
+    ];
+    return (
+      pairs.map(([label, v]) => `${label} ${this.plain(v)}`).join(' · ') + ' ' + this.lengthUnit
+    );
   }
 
   dimensionRows(): { label: string; value: string }[] {

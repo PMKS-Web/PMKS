@@ -175,20 +175,20 @@
     }
 
     // All alternatives are refused (e.g., paused mid-cycle or cylinder joint):
-    // give the chosen pill a soft-indigo selected treatment so the active value
-    // remains unmistakable while reading as locked rather than interactive.
+    // keep the chosen pill clearly identified with neutral locked styling so it
+    // does not look like an active clickable indigo button.
     &.settled {
       .thumb {
-        background: var(--selection);
-        box-shadow: inset 0 0 0 1px var(--selection-border);
+        background: var(--surface);
+        box-shadow: inset 0 0 0 1px var(--border-divider);
       }
 
       button.chosen {
-        color: var(--brand-dark);
+        color: var(--text-secondary);
         cursor: default;
 
         .glyph {
-          color: var(--brand-dark);
+          color: var(--text-secondary);
         }
       }
     }

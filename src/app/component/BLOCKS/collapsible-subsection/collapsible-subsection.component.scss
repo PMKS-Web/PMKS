@@ -20,6 +20,7 @@
        it and did nothing. The inset belongs to the text, so it now sits on the
        button's padding instead. */
     .panel-header {
+      position: relative;
       display: flex;
       align-items: center;
       height: 40px;
@@ -29,21 +30,19 @@
     }
 
     .panel-header__actions {
+      position: absolute;
+      right: 44px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 1;
       display: flex;
       align-items: center;
       gap: 6px;
-      flex: 0 0 auto;
-      padding-right: 15px;
 
       // Empty unless a section fills it, and an empty box must take no room.
       &:empty {
         display: none;
       }
-    }
-
-    .panel-header:has(.panel-header__actions:not(:empty)) .panel-header__toggle {
-      justify-content: flex-start;
-      gap: 4px;
     }
 
     .panel-header__toggle {
