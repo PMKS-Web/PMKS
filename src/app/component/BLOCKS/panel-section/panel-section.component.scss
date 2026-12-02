@@ -118,25 +118,20 @@
       box-shadow: var(--scroll-shadow);
     }
 
-    // Something below, out of sight: a crisp bottom mist and subtle inner edge
-    // shadow so overflowing panels and drawers cue scrollability instead of
-    // slicing controls mid-glyph at a hard edge.
+    // Something below, out of sight: a crisp, transparent inset edge shadow
+    // that signals scrollability without bleaching or washing out live controls
+    // near the bottom edge.
     > .scrollFadeBottom {
       position: sticky;
       bottom: 0;
       z-index: 2;
-      height: 26px;
-      margin-top: -26px;
+      height: 8px;
+      margin-top: -8px;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.15s ease-in-out;
-      background: linear-gradient(
-        to bottom,
-        rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0.78) 68%,
-        rgba(255, 255, 255, 0.96) 100%
-      );
-      box-shadow: inset 0 -6px 8px -6px rgba(15, 23, 42, 0.22);
+      background: transparent;
+      box-shadow: inset 0 -6px 6px -5px rgba(15, 23, 42, 0.24);
     }
 
     &.can-scroll-down > .scrollFadeBottom {

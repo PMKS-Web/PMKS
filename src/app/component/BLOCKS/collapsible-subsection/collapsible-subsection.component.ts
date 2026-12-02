@@ -57,6 +57,8 @@ export class CollapsibleSubsectionComponent implements OnChanges {
     this.unsettle();
   }
   readonly titleLabel = input<string>('');
+  /** Optional concise summary shown right-aligned while the section is collapsed. */
+  readonly summary = input<string>('');
 
   readonly closed = output<boolean>();
   readonly opened = output<boolean>();

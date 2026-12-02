@@ -227,6 +227,10 @@
           font-weight: 400;
         }
       }
+
+      &.empty {
+        opacity: 0.45;
+      }
     }
 
     .chipCount {

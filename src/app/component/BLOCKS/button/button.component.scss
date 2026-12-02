@@ -135,12 +135,14 @@
     &:disabled {
       pointer-events: none;
       background: transparent;
-      border-color: var(--border-rule) !important;
+      border-style: dashed !important;
+      border-color: var(--border-control) !important;
       color: var(--text-tertiary) !important;
-      opacity: 0.78;
+      opacity: 0.8;
 
       &.filled {
         background: var(--surface-field);
+        border-style: solid !important;
         border-color: var(--border-control) !important;
         color: var(--text-tertiary) !important;
         opacity: 0.85;

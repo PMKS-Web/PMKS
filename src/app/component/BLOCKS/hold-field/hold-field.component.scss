@@ -29,7 +29,7 @@
 
     .label.dim,
     .label-help.inert {
-      opacity: 0.5;
+      opacity: 0.72;
     }
 
     // The same filled field the rest of the panel uses, shortened so the
@@ -85,8 +85,13 @@
         }
 
         &.mdc-text-field--disabled {
-          background-color: var(--surface-sunken);
-          border-color: var(--border-rule);
+          background-color: var(--surface-subtle);
+          border-color: var(--border-divider);
+
+          .customInput {
+            color: var(--text-secondary);
+            -webkit-text-fill-color: var(--text-secondary);
+          }
         }
       }
 

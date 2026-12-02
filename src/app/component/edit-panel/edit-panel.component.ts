@@ -1171,6 +1171,20 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     return joint instanceof PrisJoint ? joint : undefined;
   }
 
+  /** Concise summary shown on the link Mass Settings header when collapsed. */
+  get linkMassSummary(): string {
+    const raw = (this.linkForm.get('mass')?.value ?? '').trim();
+    if (!raw) return '';
+    const link = this.activeSrv.selectedLink;
+    const custom = link && (link.moiIsCustom || link.comIsCustom);
+    return custom ? `${raw} · Custom` : raw;
+  }
+
+  /** Concise summary shown on the slider Mass Settings header when collapsed. */
+  get sliderMassSummary(): string {
+    return (this.jointForm.get('sliderMass')?.value ?? '').trim();
+  }
+
   /**
    * Write a mass to the sliding body.
    *

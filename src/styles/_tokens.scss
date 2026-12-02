@@ -75,14 +75,14 @@
   --text-primary: #1f2937;
   /* Secondary text, prose in a tinted note, and the app's gray icons. */
   --text-secondary: #4b5563;
-  /* Captions, table heads, overlines. */
-  --text-tertiary: #6b7280;
-  /* Icons that stay out of the way. */
-  --text-muted: #8b93a1;
-  /* A control that cannot be used. */
-  --text-disabled: #c4c7d0;
+  /* Captions, table heads, overlines (>= 6:1 on white). */
+  --text-tertiary: #525e70;
+  /* Icons and helper captions that stay quiet yet readable (>= 4.8:1 on white). */
+  --text-muted: #647084;
+  /* A control that cannot be used — clearly secondary yet still scannable. */
+  --text-disabled: #7d8798;
   /* Barely there: a remove button on a row that cannot lose it. */
-  --text-faint: #e2e4ea;
+  --text-faint: #cbd0dc;
   /* Text and glyphs on a filled brand or status color. */
   --text-on-accent: #fff;
   /* Pure black, for the context menu's icons. */

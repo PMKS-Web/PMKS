@@ -1,9 +1,9 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
 
-// The plot draws itself this tall, axis included. Tall enough for crisp curve
-// inspection and comfortable Y-tick spacing while staying compact in stacked views.
-$plot-height: 150px;
+// The plot draws itself this tall, axis included. Balances crisp Y-tick
+// spacing with multi-graph density so stacked plots and Show on Drawing stay visible.
+$plot-height: 138px;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -57,16 +57,16 @@ $plot-height: 150px;
 
   // Keep tight air below Time (s) without a dead gap above the stats divider.
   .apexcharts-canvas {
-    margin-bottom: -4px;
+    margin-bottom: -6px;
   }
 
   @media (max-width: 600px) {
     app-analysis-apex-chart {
-      min-height: 128px;
+      min-height: 122px;
     }
 
     .graphPlaceholder {
-      min-height: 122px;
+      min-height: 116px;
     }
   }
 
@@ -197,11 +197,33 @@ $plot-height: 150px;
 .statsTable {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   margin: 0;
-  padding: 5px 0 6px;
+  padding: 5px 0 4px;
   border-top: 1px solid var(--border-rule);
   font-variant-numeric: tabular-nums;
+}
+
+.statsInlineRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.statsInlineItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.statsInlineLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
 }
 
 .statsHead,
@@ -220,10 +242,7 @@ $plot-height: 150px;
 }
 
 .statsTable.singleSeries {
-  .statsHead,
-  .statsRow {
-    grid-template-columns: 1fr 1fr;
-  }
+  padding: 4px 0;
 }
 
 .statsHead span {
@@ -231,7 +250,7 @@ $plot-height: 150px;
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 
 .statsName,

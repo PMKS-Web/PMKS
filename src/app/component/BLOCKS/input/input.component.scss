@@ -124,8 +124,13 @@
 
       .mdc-text-field--filled.mdc-text-field--disabled {
         background-color: var(--surface-sunken);
-        border: 1px solid transparent;
+        border: 1px solid var(--border-divider);
         border-radius: 5px;
+
+        .customInput:disabled {
+          color: var(--text-secondary);
+          -webkit-text-fill-color: var(--text-secondary);
+        }
       }
 
       .mat-mdc-text-field-wrapper {

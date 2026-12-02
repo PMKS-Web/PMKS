@@ -98,15 +98,17 @@
       }
 
       &:disabled {
-        border-color: var(--border-rule);
+        border: 1px dashed var(--border-control);
+        color: var(--text-tertiary);
+        opacity: 0.78;
       }
 
       // Grayed but still hoverable, so the reason can reach the pointer. The
       // shape `.drawingChip--off` had.
       &.refused {
-        border-color: var(--border-rule);
+        border: 1px dashed var(--border-control);
         color: var(--text-tertiary);
-        opacity: 0.78;
+        opacity: 0.82;
         cursor: default;
 
         &:hover {
@@ -156,11 +158,16 @@
     // on switch, whatever its setting says.
     &:disabled {
       color: var(--text-disabled);
-      opacity: 0.45;
+      opacity: 0.65;
       cursor: default;
       background: transparent;
       box-shadow: none;
       pointer-events: none;
+
+      &.labelled {
+        color: var(--text-tertiary);
+        opacity: 0.78;
+      }
     }
   }
   // On a phone this row shares one line with the transport, and the two at

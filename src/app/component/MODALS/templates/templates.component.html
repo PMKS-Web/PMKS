@@ -226,6 +226,7 @@
     type="button"
     [attr.cdkFocusInitial]="sheet && category === chip.id ? '' : null"
     [class.on]="category === chip.id"
+    [class.empty]="chip.count === 0 && category !== chip.id"
     [attr.aria-pressed]="category === chip.id"
     (click)="sheet ? chooseFromSheet(chip.id) : selectCategory(chip.id)"
   >

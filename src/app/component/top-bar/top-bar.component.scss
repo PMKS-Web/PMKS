@@ -284,6 +284,8 @@
   }
 
   .topStrip.fit2 {
+    gap: 8px;
+
     .tabButton .tabLabel.long {
       display: none;
     }
@@ -292,25 +294,50 @@
       display: inline;
     }
 
+    .brandCard {
+      padding: 0 4px;
+
+      .logo {
+        height: 22px;
+        margin-inline: 2px 4px;
+      }
+    }
+
+    .tabCard {
+      padding: 0 4px;
+    }
+
     // Collapse secondary action words (Undo, Redo, Export Data) to crisp icon
     // buttons before dropping primary mode tab labels, so 768px–1024px tablets
     // keep labeled mode tabs consistently across Edit, Kinematic, and Force.
-    .historyCard .historyLabel {
-      display: none;
+    .historyCard {
+      gap: 2px;
+      padding: 0 4px;
+
+      .historyLabel {
+        display: none;
+      }
     }
 
     .historyButton {
-      padding: 0 8px;
+      padding: 0 6px;
     }
 
     .tabButton {
-      padding: 0 9px;
-      gap: 5px;
-      font-size: 14px;
+      padding: 0 7px;
+      gap: 4px;
+      font-size: 13px;
+
+      mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        line-height: 18px;
+      }
     }
 
     .modeDivider {
-      margin: 0 4px;
+      margin: 0 3px;
     }
   }
 

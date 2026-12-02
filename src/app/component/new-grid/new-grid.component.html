@@ -2504,7 +2504,14 @@
           [attr.x1]="bg.centerX"
           [attr.y1]="bgImage.topOf(bg)"
           [attr.x2]="bg.centerX"
-          [attr.y2]="bgImage.topOf(bg) - backgroundImageRotateReach()"
+          [attr.y2]="
+            bgImage.rotateKnobY(
+              bg,
+              backgroundImageRotateReach(),
+              svgGrid.viewBoxMinY,
+              svgGrid.scaleWithZoom(68)
+            )
+          "
           [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
         />
         <circle
@@ -2512,7 +2519,14 @@
           pointer-events="all"
           cursor="grab"
           [attr.cx]="bg.centerX"
-          [attr.cy]="bgImage.topOf(bg) - backgroundImageRotateReach()"
+          [attr.cy]="
+            bgImage.rotateKnobY(
+              bg,
+              backgroundImageRotateReach(),
+              svgGrid.viewBoxMinY,
+              svgGrid.scaleWithZoom(68)
+            )
+          "
           [attr.r]="backgroundImageHandleSize() * 0.65"
           [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
           (contextmenu)="setLastRightClick('grid')"

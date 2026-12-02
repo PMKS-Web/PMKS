@@ -202,7 +202,7 @@ export function readableRange(values: number[]): { low: number; high: number } {
 export function ghostOf(color: string): string {
   const hex = color.replace('#', '');
   const to = (at: number) => parseInt(hex.slice(at, at + 2), 16);
-  const alpha = color.toLowerCase() === ANALYSIS_SERIES_COLORS.Z.toLowerCase() ? 0.42 : 0.34;
+  const alpha = color.toLowerCase() === ANALYSIS_SERIES_COLORS.Z.toLowerCase() ? 0.66 : 0.56;
   return hex.length === 6 ? `rgba(${to(0)}, ${to(2)}, ${to(4)}, ${alpha})` : color;
 }
 
@@ -268,7 +268,7 @@ export class AnalysisGraphComponent
     },
     chart: {
       width: '100%',
-      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '126px' : '148px',
+      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '120px' : '136px',
       // Off, both the first draw and the tween between one dataset and the
       // next. A chart that morphs is drawing values the mechanism never had:
       // reverse a four-bar and the speed of its crank pin, which is constant,
@@ -329,9 +329,8 @@ export class AnalysisGraphComponent
     grid: {
       position: 'back',
       show: true,
-      // Faint, as the mock rules its plot: the lines are there to be read
-      // against, not to be seen.
-      borderColor: '#eceef5',
+      // Crisp, light graph-paper gridlines so engineering readings trace cleanly.
+      borderColor: '#dde3ee',
       strokeDashArray: 0,
       // Set with the axis, from the labels it ends up with: `plot-gutters.ts`.
       padding: plotPadding(['0']),
@@ -980,9 +979,9 @@ export class AnalysisGraphComponent
     this.displayedStroke = {
       ...this.chartOptions.stroke,
       width: this.displayedSeries.map((series) =>
-        BEFORE.test(series.name ?? '') ? 1.8 : LIVE_STROKE_WIDTH
+        BEFORE.test(series.name ?? '') ? 2.0 : LIVE_STROKE_WIDTH
       ),
-      dashArray: this.displayedSeries.map((series) => (BEFORE.test(series.name ?? '') ? 5 : 0)),
+      dashArray: this.displayedSeries.map((series) => (BEFORE.test(series.name ?? '') ? 6 : 0)),
     };
     this.noDataSelected = this.displayedSeries.length === 0 && this.liveSeries.length === 0;
     this.applyYAxisScale();
