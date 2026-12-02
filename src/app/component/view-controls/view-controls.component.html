@@ -68,7 +68,7 @@
       </button>
 
       <button class="viewRow" (click)="onToggleSnapToGrid()">
-        <mat-icon>{{ isSnappingToGrid() ? 'grid_on' : 'grid_off' }}</mat-icon>
+        <mat-icon>grid_on</mat-icon>
         <span class="viewRowName">Snap to Grid</span>
         <span class="viewRowSwitch" [class.on]="isSnappingToGrid()"></span>
       </button>
@@ -128,7 +128,7 @@
     <app-view-button
       noun="Snap to Grid"
       ariaLabel="Snap to Grid"
-      [icon]="isSnappingToGrid() ? 'grid_on' : 'grid_off'"
+      icon="grid_on"
       [shown]="isSnappingToGrid()"
       [tooltip]="
         isSnappingToGrid()

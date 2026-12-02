@@ -361,13 +361,13 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     CHROME_MOVED.next();
   }
 
-  /** Only shorten the Edit card when a playback card actually overlaps its width. */
+  /** Only shorten the left desktop panel when a playback card actually overlaps its width. */
   private publishEditClearance(row: HTMLElement, clearance: number): void {
-    const panel = document.querySelector('app-left-tabs .panel.edit:not(.sheet)');
+    const panel = document.querySelector('app-left-tabs .panel:not(.sheet)');
     const right = panel?.getBoundingClientRect().right ?? 0;
     const collides = Array.from(row.querySelectorAll('.transportCard, .scrubCard')).some((card) => {
       const box = card.getBoundingClientRect();
-      return box.width > 0 && box.left < right;
+      return box.width > 0 && box.left < right + 12;
     });
     const root = document.documentElement.style;
     if (collides) root.setProperty('--edit-panel-clearance', `${clearance}px`);

@@ -217,6 +217,7 @@ $red: var(--danger);
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
+      padding-bottom: 12px;
       scrollbar-width: thin;
       scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
       display: flex;
@@ -919,9 +920,9 @@ $red: var(--danger);
       }
 
       &__metric {
-        font-size: 10.5px;
+        font-size: 11px;
         line-height: 14px;
-        color: $quiet;
+        color: var(--text-secondary);
 
         /* A dead point is the one number on this card that decides whether the
            linkage is a machine or an ornament. */

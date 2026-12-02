@@ -113,7 +113,7 @@ export function computeSlotDropPill(
       : `Release to place in slot on ${bodyName}`,
     at: {
       x: slot.x,
-      y: slot.y + yOffset,
+      y: slot.y - yOffset,
     },
   };
 }
@@ -649,9 +649,28 @@ function pointToSegmentDist(
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
+function pointInTriangle(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number
+): boolean {
+  const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+  const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+  const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(hasNeg && hasPos);
+}
+
 /**
  * Keep grid axis numbers off mechanism geometry (joints, ground/input symbols,
- * slider guide rails, link bodies, and force arrows) so reference ticks never collide with parts.
+ * slider guide rails, link bodies and plate interiors, and force arrows) so
+ * reference ticks never collide with parts.
  */
 export function isAxisNumberClear(
   mx: number,
@@ -663,7 +682,7 @@ export function isAxisNumberClear(
   drawingScale = 1
 ): boolean {
   const jointClear = clearance * 1.35;
-  const railHalf = drawingScale * 1.15;
+  const railHalf = drawingScale * 1.65;
   for (const joint of joints) {
     if (Math.hypot(mx - joint.x, my - joint.y) < jointClear) return false;
     if (joint instanceof PrisJoint) {
@@ -672,7 +691,7 @@ export function isAxisNumberClear(
       const dy = Math.sin(rad) * railHalf;
       if (
         pointToSegmentDist(mx, my, joint.x - dx, joint.y - dy, joint.x + dx, joint.y + dy) <
-        clearance * 1.15
+        clearance * 1.4
       ) {
         return false;
       }
@@ -684,6 +703,19 @@ export function isAxisNumberClear(
       for (let j = i + 1; j < pts.length; j++) {
         if (pointToSegmentDist(mx, my, pts[i].x, pts[i].y, pts[j].x, pts[j].y) < clearance) {
           return false;
+        }
+      }
+    }
+    if (pts.length >= 3) {
+      for (let i = 0; i < pts.length - 2; i++) {
+        for (let j = i + 1; j < pts.length - 1; j++) {
+          for (let k = j + 1; k < pts.length; k++) {
+            if (
+              pointInTriangle(mx, my, pts[i].x, pts[i].y, pts[j].x, pts[j].y, pts[k].x, pts[k].y)
+            ) {
+              return false;
+            }
+          }
         }
       }
     }
@@ -744,11 +776,11 @@ export function clampPillToFreeCanvas(
 
 /**
  * Truncate very long auto-concatenated link IDs (e.g. 10-joint plates like
- * "ABHKLMNOPQ") on the canvas so labels never overrun pins, while leaving
- * named links and short IDs intact.
+ * "ABHKLMNOPQ" or "eghidjkl") on the canvas so labels never overrun pins,
+ * while leaving named links (with spaces) and short IDs intact.
  */
 export function displayCanvasLinkName(name: string): string {
-  if (name.length > 7 && /^[A-Za-z]+$/.test(name) && name === name.toUpperCase()) {
+  if (name.length > 7 && /^[A-Za-z]+$/.test(name)) {
     return `${name.slice(0, 5)}…`;
   }
   return name;

@@ -266,7 +266,7 @@ export class AnalysisGraphComponent
     },
     chart: {
       width: '100%',
-      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '118px' : '188px',
+      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '128px' : '168px',
       // Off, both the first draw and the tween between one dataset and the
       // next. A chart that morphs is drawing values the mechanism never had:
       // reverse a four-bar and the speed of its crank pin, which is constant,
@@ -321,10 +321,10 @@ export class AnalysisGraphComponent
       borderColor: '#eceef5',
       strokeDashArray: 0,
       padding: {
-        top: -6,
+        top: -10,
         right: 8,
-        bottom: 0,
-        left: 0,
+        bottom: -6,
+        left: 4,
       },
       xaxis: {
         lines: {
@@ -347,13 +347,12 @@ export class AnalysisGraphComponent
       // categories: categories,
       labels: {
         rotate: 0,
-        rotateAlways: true,
         // Apex trims a label to its own tick slot, which is far narrower than
         // the space actually free at the two ends of this axis.
         trim: false,
         hideOverlappingLabels: true,
         // Clear of the plot's own frame and lowest Y-axis tick label.
-        offsetY: typeof window !== 'undefined' && window.innerWidth <= 600 ? 2 : 3,
+        offsetY: 0,
         style: {
           fontSize: '11px',
           fontWeight: 500,
@@ -371,7 +370,7 @@ export class AnalysisGraphComponent
           fontWeight: 500,
           color: '#4b5563',
         },
-        offsetY: typeof window !== 'undefined' && window.innerWidth <= 600 ? 1 : 2,
+        offsetY: -5,
         offsetX: 0,
       },
       // The plot's own frame is one line, up its left edge; the time axis
@@ -394,7 +393,7 @@ export class AnalysisGraphComponent
       // one plot were lettered differently.
       labels: {
         offsetX: -6,
-        minWidth: 34,
+        minWidth: 32,
         style: {
           fontSize: '11px',
           fontWeight: 500,
@@ -1132,8 +1131,11 @@ export class AnalysisGraphComponent
     if (timeIndex >= 0 && anyShown) {
       // A plain line. The time it stands at is the panel's subtitle, and what
       // each curve reads there is the row's own number, so a box on the plot
-      // said both a second time.
-      held.xaxis.push({ x: timeSeconds, borderColor: '#3f51b5', strokeDashArray: 0 });
+      // said both a second time. Skip drawing a second vertical line on top of
+      // the Y-axis border at t = 0; the curve dots already mark the start sample.
+      if (timeSeconds > 0) {
+        held.xaxis.push({ x: timeSeconds, borderColor: '#3f51b5', strokeDashArray: 0 });
+      }
       this.markCurves(mechanism?.playbackRowOfSample(timeIndex) ?? timeIndex, timeSeconds);
     }
     if (!this.chart) return;

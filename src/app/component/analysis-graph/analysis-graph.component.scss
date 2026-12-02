@@ -4,7 +4,7 @@
 // The plot draws itself this tall, axis included. The mock's plot is a short
 // wide strip: 400px is a poor width for reading a curve, and what a row wants
 // is the shape of the cycle with the numbers underneath, not a tall chart.
-$plot-height: 190px;
+$plot-height: 170px;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -56,18 +56,18 @@ $plot-height: 190px;
     height: auto !important;
   }
 
-  // Keep subtle air below Time (s) without creating a dead gap above the stats divider.
+  // Keep tight air below Time (s) without a dead gap above the stats divider.
   .apexcharts-canvas {
-    margin-bottom: 2px;
+    margin-bottom: -4px;
   }
 
   @media (max-width: 600px) {
     app-analysis-apex-chart {
-      min-height: 118px;
+      min-height: 128px;
     }
 
     .graphPlaceholder {
-      min-height: 112px;
+      min-height: 122px;
     }
   }
 
@@ -151,7 +151,7 @@ $plot-height: 190px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 0 4px -4px;
+  margin: 0 2px -8px;
   min-height: 16px;
 }
 

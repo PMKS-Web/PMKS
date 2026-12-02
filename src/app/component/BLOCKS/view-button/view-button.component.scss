@@ -136,6 +136,10 @@
       color: var(--text-primary);
       background: transparent;
       box-shadow: none;
+
+      &[aria-pressed='false'] {
+        color: var(--text-tertiary);
+      }
     }
 
     &.on {

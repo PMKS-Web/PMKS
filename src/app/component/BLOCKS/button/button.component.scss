@@ -136,10 +136,15 @@
       pointer-events: none;
       background: var(--surface-subtle);
       border-color: var(--border-divider) !important;
-      color: var(--text-disabled) !important;
+      color: var(--text-tertiary) !important;
+
+      &.filled {
+        background: var(--surface-well);
+        color: var(--text-secondary) !important;
+      }
 
       mat-icon {
-        color: var(--text-disabled);
+        color: var(--text-tertiary);
 
         svg path {
           fill: currentColor;

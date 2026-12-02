@@ -248,28 +248,15 @@
     display: flex;
     z-index: var(--layer-panel);
 
-    &.edit {
+    &.edit,
+    &.analysis {
+      // Measured by the playback bar against the active panel's width and the
+      // playback cluster: stop cleanly above the cluster whenever any playback
+      // card overlaps horizontally, and run down to the status strip when clear.
       --panel-clearance: calc(
         var(--edit-panel-clearance, #{nav.$panel-bottom-clearance + nav.$shadow-room}) -
           #{nav.$shadow-room}
       );
-    }
-
-    &.analysis {
-      // Measured by the playback bar, which is the only thing that knows how
-      // tall it is: unsynced it carries a row per machine. The fallback is the
-      // height of a transport with one row in it, which is what this was until
-      // a drawing with three machines came down through it.
-      --panel-clearance: calc(
-        var(--playback-clearance, #{nav.$playback-clearance}) - #{nav.$shadow-room}
-      );
-
-      // Wide enough for the cluster to sit beside the panel rather than under
-      // it, so the panel can run down to the status strip like it does in the
-      // other modes.
-      @media (min-width: nav.$cluster-clears-panel) {
-        --panel-clearance: #{nav.$panel-bottom-clearance};
-      }
     }
 
     // Hand the height down to the card, which is what scrolls. Each step needs

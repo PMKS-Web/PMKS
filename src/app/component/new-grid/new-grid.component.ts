@@ -5769,7 +5769,7 @@ export class NewGridComponent implements OnDestroy {
    * part (`linkLabelStyle`).
    */
   linkDisplayName(link: Link): string {
-    return this.mechanismSrv.visibleBodyName(link);
+    return this.objectDisplay.linkTagName(this.mechanismSrv.visibleBodyName(link));
   }
 
   /** A member link of a sealed cylinder: never a slot-drop target. */

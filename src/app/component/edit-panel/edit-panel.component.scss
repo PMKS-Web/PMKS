@@ -479,6 +479,10 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+
+  .customInputForm .mat-mdc-text-field-wrapper {
+    width: 74px;
+  }
 }
 
 .distance-plate #dual-input-block > .row:first-child {

@@ -452,7 +452,7 @@
               [attr.y1]="rail.y1"
               [attr.x2]="rail.x2"
               [attr.y2]="rail.y2"
-              stroke="#475569"
+              stroke="#334155"
               stroke-linecap="round"
               [attr.stroke-width]="groundLineWidth"
             />
@@ -467,7 +467,7 @@
               [attr.y1]="rail.y1"
               [attr.x2]="rail.x2"
               [attr.y2]="rail.y2"
-              stroke="#475569"
+              stroke="#334155"
               stroke-linecap="butt"
               [attr.stroke-width]="groundLineWidth"
               [attr.stroke-dasharray]="groundLineWidth * 2 + ' ' + groundLineWidth * 2"
@@ -479,7 +479,7 @@
               [attr.y1]="tick.y1"
               [attr.x2]="tick.x2"
               [attr.y2]="tick.y2"
-              stroke="#64748b"
+              stroke="#334155"
               stroke-linecap="round"
               [attr.stroke-width]="groundHatchWidth"
             />
@@ -2627,15 +2627,23 @@
                   "
                 ></circle>
               }
+              <circle
+                class="com-backing"
+                [attr.cx]="$any(link).CoM.x"
+                [attr.cy]="$any(link).CoM.y"
+                [attr.r]="objectDisplay.comRadius()"
+                fill="#ffffff"
+                fill-opacity="0.92"
+              ></circle>
               @for (quarter of objectDisplay.comPaths(link); track $index) {
                 <path
                   [attr.d]="quarter"
-                  [attr.fill]="$index % 2 === 0 ? 'black' : 'white'"
-                  fill-opacity="0.45"
-                  stroke="black"
-                  stroke-opacity="0.45"
+                  [attr.fill]="$index % 2 === 0 ? '#1e293b' : '#ffffff'"
+                  fill-opacity="0.92"
+                  stroke="#1e293b"
+                  stroke-opacity="0.92"
                   stroke-linejoin="round"
-                  [attr.stroke-width]="settings.drawingScale * 0.02"
+                  [attr.stroke-width]="settings.drawingScale * 0.022"
                 ></path>
               }
             </g>

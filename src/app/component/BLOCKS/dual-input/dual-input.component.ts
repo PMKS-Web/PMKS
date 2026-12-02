@@ -47,8 +47,10 @@ export class DualInputComponent {
     const names: Record<string, string> = {
       L: 'Length',
       D: 'Distance',
+      Dist: 'Distance',
       M: 'Magnitude',
       '⊾': 'Angle',
+      '∠': 'Angle',
     };
     return names[label] ?? label;
   }

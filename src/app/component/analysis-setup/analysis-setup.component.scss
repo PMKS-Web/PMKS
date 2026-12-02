@@ -46,7 +46,7 @@
       // Its sticky head is raised above this card's own contents and no further,
       // so it cannot come out over the drawer's close button beside it.
       isolation: isolate;
-      padding-bottom: 8px;
+      padding-bottom: 16px;
       background: var(--card-surface);
       border-top: 5px solid mat.m2-get-color-from-palette($primary-palette, 500);
       // 5px, matching the 5px accent bar above it: a border's inner edge is
@@ -79,6 +79,7 @@
     // Something above, out of sight: the list runs under the head, and without
     // this a scrolled card read as a card that simply started there.
     .setup.scrolled > .setupHead {
+      border-bottom: 1px solid var(--border-rule);
       box-shadow: var(--scroll-shadow);
     }
 

@@ -638,8 +638,9 @@
       cursor: pointer;
 
       &:disabled {
-        background: var(--surface-disabled);
-        color: var(--text-muted);
+        background: var(--surface-well);
+        border: 1px solid var(--border-divider);
+        color: var(--text-secondary);
         cursor: default;
         pointer-events: none;
       }
