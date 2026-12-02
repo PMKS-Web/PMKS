@@ -28,9 +28,9 @@
 
   #contextMenu {
     pointer-events: all !important;
-    // Raised from 5: this card stands over a mechanism that may be running,
-    // and it is opaque white rather than translucent for the same reason.
-    @include mat.elevation(16);
+    // Opaque white with hairline border + crisp ambient shadow so the menu
+    // stands cleanly over a running mechanism without heavy Material drop bloom.
+    box-shadow: var(--menu-shadow);
     display: inline-flex;
     flex-direction: column;
     min-width: 224px;

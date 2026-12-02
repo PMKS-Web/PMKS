@@ -32,7 +32,7 @@
     // Declared rather than written into `bottom` directly, because the
     // component reads it back to work out the clearance the panels keep above
     // this cluster (`publishHeight`). Restyling here moves both.
-    --playback-bottom: 38px;
+    --playback-bottom: 40px;
     position: absolute;
     left: 0;
     right: 0;
@@ -227,25 +227,26 @@
   // read as attached rather than floating.
   .syncToggle {
     position: absolute;
-    top: -26px;
+    top: -25px;
     left: 16px;
     display: flex;
     align-items: center;
     gap: 6px;
     height: 26px;
     padding: 0 12px;
-    border: none;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-bottom: none;
     border-radius: var(--card-radius) var(--card-radius) 0 0;
     background: var(--card-surface);
     color: var(--text-secondary);
     font-family: inherit;
     font-size: 12px;
+    font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
     z-index: 1;
-    // Upward, unlike every other card: this one is a tab under nothing, and
-    // the card below it would otherwise cast a shadow onto its own tab.
-    box-shadow: 0 -3px 6px -2px rgba(0, 0, 0, 0.18);
+    // Soft upward shadow so the tab reads as fused with the scrub card rather than floating loose.
+    box-shadow: 0 -2px 6px -2px rgba(15, 23, 42, 0.08);
 
     &.on {
       background: var(--selection);

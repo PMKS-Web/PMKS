@@ -270,11 +270,11 @@
         @for (line of svgGrid.verticalLines; track line) {
           @if (
             line > svgGrid.viewBoxMinX + svgGrid.scaleWithZoom(26) &&
-            line < svgGrid.viewBoxMaxX - svgGrid.scaleWithZoom(26) &&
-            objectDisplay.axisNumberVisible(line, svgGrid.scaleWithZoom(20))
+            line < svgGrid.viewBoxMaxX - svgGrid.scaleWithZoom(26)
           ) {
             <text
               id="axes_numbers"
+              [class.axis-dim]="!objectDisplay.axisNumberVisible(line, svgGrid.scaleWithZoom(20))"
               text-anchor="middle"
               [attr.x]="line"
               [attr.y]="svgGrid.scaleWithZoom(20)"
@@ -288,11 +288,11 @@
         @for (line of svgGrid.horizontalLines; track line) {
           @if (
             line > svgGrid.viewBoxMinY + svgGrid.scaleWithZoom(64) &&
-            line < svgGrid.viewBoxMaxY - svgGrid.scaleWithZoom(124) &&
-            objectDisplay.axisNumberVisible(svgGrid.scaleWithZoom(-10), line)
+            line < svgGrid.viewBoxMaxY - svgGrid.scaleWithZoom(124)
           ) {
             <text
               id="axes_numbers"
+              [class.axis-dim]="!objectDisplay.axisNumberVisible(svgGrid.scaleWithZoom(-10), line)"
               text-anchor="end"
               [attr.y]="line"
               [attr.x]="svgGrid.scaleWithZoom(-10)"
@@ -303,20 +303,19 @@
             </text>
           }
         }
-        @if (
-          objectDisplay.axisNumberVisible(svgGrid.scaleWithZoom(-10), svgGrid.scaleWithZoom(20))
-        ) {
-          <text
-            id="axes_numbers"
-            text-anchor="end"
-            [attr.y]="svgGrid.scaleWithZoom(20)"
-            [attr.x]="svgGrid.scaleWithZoom(-10)"
-            [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
-            [attr.font-size]="svgGrid.scaleWithZoom(14)"
-          >
-            0
-          </text>
-        }
+        <text
+          id="axes_numbers"
+          [class.axis-dim]="
+            !objectDisplay.axisNumberVisible(svgGrid.scaleWithZoom(-10), svgGrid.scaleWithZoom(20))
+          "
+          text-anchor="end"
+          [attr.y]="svgGrid.scaleWithZoom(20)"
+          [attr.x]="svgGrid.scaleWithZoom(-10)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
+          [attr.font-size]="svgGrid.scaleWithZoom(14)"
+        >
+          0
+        </text>
       </ng-container>
     </g>
   }

@@ -365,21 +365,41 @@
                         <span class="card__name">{{ c.name }}</span>
                         <span class="card__kind">{{ c.kind }}</span>
                       </span>
-                      <svg class="card__thumb" width="100%" height="48" viewBox="0 0 120 48">
+                      <svg class="card__thumb" width="100%" height="60" viewBox="0 0 120 60">
                         <path
                           [attr.d]="c.thumb"
                           fill="none"
-                          stroke="#c5cae9"
-                          stroke-width="4"
+                          stroke="#7986cb"
+                          stroke-width="3.2"
                           stroke-linecap="round"
                         ></path>
                         <path
                           [attr.d]="c.thumbCoupler"
                           fill="none"
                           stroke="#303e9f"
-                          stroke-width="4"
+                          stroke-width="3.8"
                           stroke-linecap="round"
                         ></path>
+                        @for (g of c.thumbGrounds; track $index) {
+                          <circle
+                            [attr.cx]="g.x"
+                            [attr.cy]="g.y"
+                            r="3.2"
+                            fill="#303e9f"
+                            stroke="#ffffff"
+                            stroke-width="1.2"
+                          ></circle>
+                        }
+                        @for (p of c.thumbPins; track $index) {
+                          <circle
+                            [attr.cx]="p.x"
+                            [attr.cy]="p.y"
+                            r="2.6"
+                            fill="#ffffff"
+                            stroke="#303e9f"
+                            stroke-width="1.5"
+                          ></circle>
+                        }
                       </svg>
                       <span class="card__reach" [class.card__reach--ok]="c.defectFree">
                         {{ c.reachText }}

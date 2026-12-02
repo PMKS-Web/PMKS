@@ -57,6 +57,8 @@ interface CandidateCard {
   kind: string;
   thumb: string;
   thumbCoupler: string;
+  thumbGrounds: { x: string; y: string }[];
+  thumbPins: { x: string; y: string }[];
   selected: boolean;
   reachText: string;
   defectFree: boolean;
@@ -1035,9 +1037,13 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
     const maxX = Math.max(...xs);
     const minY = Math.min(...ys);
     const maxY = Math.max(...ys);
-    const k = Math.min(102 / Math.max(1e-6, maxX - minX), 32 / Math.max(1e-6, maxY - minY));
-    const tx = (p: { x: number }) => (9 + (p.x - minX) * k).toFixed(1);
-    const ty = (p: { y: number }) => (40 - (p.y - minY) * k).toFixed(1);
+    const spanX = Math.max(1e-6, maxX - minX);
+    const spanY = Math.max(1e-6, maxY - minY);
+    const k = Math.min(92 / spanX, 42 / spanY);
+    const ox = (120 - spanX * k) / 2;
+    const oy = (60 - spanY * k) / 2;
+    const tx = (p: { x: number }) => (ox + (p.x - minX) * k).toFixed(1);
+    const ty = (p: { y: number }) => (60 - oy - (p.y - minY) * k).toFixed(1);
     return {
       key: c.key,
       name: c.name,
@@ -1046,6 +1052,14 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
         `M ${tx(c.A)} ${ty(c.A)} L ${tx(c.B)} ${ty(c.B)} ` +
         `M ${tx(c.C)} ${ty(c.C)} L ${tx(c.D)} ${ty(c.D)}`,
       thumbCoupler: `M ${tx(c.B)} ${ty(c.B)} L ${tx(c.C)} ${ty(c.C)}`,
+      thumbGrounds: [
+        { x: tx(c.A), y: ty(c.A) },
+        { x: tx(c.D), y: ty(c.D) },
+      ],
+      thumbPins: [
+        { x: tx(c.B), y: ty(c.B) },
+        { x: tx(c.C), y: ty(c.C) },
+      ],
       // The same construction, whichever way it is closed: a card is the
       // solution, and the assembly is a switch inside it.
       selected: !!picked && picked.pair === c.pair,

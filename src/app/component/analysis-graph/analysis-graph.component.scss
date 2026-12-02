@@ -56,9 +56,20 @@ $plot-height: 190px;
     height: auto !important;
   }
 
-  // Nothing below the plot but the axis it belongs to.
+  // Keep generous air below Time (s) so the axis caption sits clearly above
+  // the Maximum/Minimum divider rather than resting on it.
   .apexcharts-canvas {
-    margin-bottom: -6px;
+    margin-bottom: 6px;
+  }
+
+  @media (max-width: 600px) {
+    app-analysis-apex-chart {
+      min-height: 126px;
+    }
+
+    .graphPlaceholder {
+      min-height: 120px;
+    }
   }
 
   // Apex clips at its own SVG, which sits a few pixels inside the row -- so a

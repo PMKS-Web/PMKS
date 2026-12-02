@@ -131,6 +131,10 @@
     stroke-linejoin: round;
     stroke-linecap: round;
     alignment-baseline: middle;
+
+    &.axis-dim {
+      opacity: 0.28;
+    }
   }
 
   #axes {
@@ -352,7 +356,8 @@
     // broken, so an inserted linkage -- drawn solid, by the drawing's own
     // renderer -- cannot be mistaken for one that is still an offer.
     &--proposed {
-      fill-opacity: 0.85;
+      fill-opacity: 0.92;
+      filter: drop-shadow(0 0 0.8px rgba(48, 63, 159, 0.35));
     }
 
     // The one that is being edited takes the accent, like everything else that
@@ -961,7 +966,7 @@
   .cylinder-rod,
   .ghostBody,
   .synthBar {
-    stroke-width: calc(var(--drawing-scale) * 0.06px);
+    stroke-width: calc(var(--drawing-scale) * 0.11px);
     stroke-linecap: round;
     stroke-linejoin: round;
     filter: none;
@@ -979,21 +984,21 @@
   // open line with no inside, so the same fill paints nothing on it.
   #linkHolder > path:not([stroke='transparent']),
   .schematicRider {
-    fill-opacity: 0.12 !important;
+    fill-opacity: 0.14 !important;
   }
 
   // The barrel a little heavier than the rod, so the two members of a
   // cylinder read as two bodies even when both wear one color.
   .cylinder-barrel {
-    stroke-width: calc(var(--drawing-scale) * 0.09px);
+    stroke-width: calc(var(--drawing-scale) * 0.15px);
   }
 
   // Every joint wears the pin's language: the cream fill it has in every
-  // style, inside a hairline of ink.
+  // style, inside a crisp ink ring legible at schematic zoom.
   .joint_circles,
   #jointHolder .slideMark {
     stroke: var(--canvas-ink);
-    stroke-width: calc(var(--drawing-scale) * 0.02px);
+    stroke-width: calc(var(--drawing-scale) * 0.045px);
     filter: none;
   }
 
@@ -1007,7 +1012,7 @@
   .slider-block > path {
     fill: var(--canvas-halo) !important;
     stroke: var(--canvas-ink);
-    stroke-width: calc(var(--drawing-scale) * 0.03px);
+    stroke-width: calc(var(--drawing-scale) * 0.055px);
     filter: none;
   }
 

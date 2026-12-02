@@ -264,7 +264,7 @@ export class AnalysisGraphComponent
     },
     chart: {
       width: '100%',
-      height: '190px',
+      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '126px' : '190px',
       // Off, both the first draw and the tween between one dataset and the
       // next. A chart that morphs is drawing values the mechanism never had:
       // reverse a four-bar and the speed of its crank pin, which is constant,

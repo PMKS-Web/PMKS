@@ -485,14 +485,11 @@
 
     .templateCard .thumb {
       position: relative;
-      height: 220px;
+      flex: 0 0 auto;
+      height: 132px;
       overflow: hidden;
-      // The card's own white, not a shade of it. The thumbnails are captures of
-      // the app's own grid, which is white, so any other color here draws a
-      // rectangle around every drawing — the seam is the panel showing through
-      // the padding that keeps the drawing clear of the caption. The card's
-      // border is what separates the picture from the page.
-      background: var(--card-surface);
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border-rule);
     }
 
     .templateCard .thumb img {
@@ -501,15 +498,8 @@
       width: 100%;
       height: 100%;
       object-fit: contain;
-      // The bottom inset is the caption's room: the drawing sits above the
-      // words rather than under them.
-      padding: 10px 10px 92px;
+      padding: 10px;
       box-sizing: border-box;
-    }
-
-    // A credit is one more line, so the drawing gives up that much more room.
-    .templateCard.credited .thumb img {
-      padding-bottom: 110px;
     }
 
     // The still is what is there at rest; the loop fades in over it under the
@@ -523,20 +513,13 @@
       opacity: 1;
     }
 
-    // Over the thumbnail. The band is opaque enough on its own that the
-    // contrast does not depend on the drawing behind it -- a scrim tuned to
-    // these images would be wrong for the next one added.
     .templateCard .caption {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
+      flex: 1 1 auto;
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      padding: 8px 12px 10px;
+      gap: 3px;
+      padding: 10px 12px 8px;
       background: var(--card-surface);
-      border-top: 1px solid var(--border-rule);
     }
 
     .templateCard .cardName {

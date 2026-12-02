@@ -47,7 +47,7 @@
         Do you want to attach a file? Send us an email at help&#64;pmksplus.com
       </p>
       <form [formGroup]="commentForm">
-        <mat-form-field class="max-width" subscriptSizing="dynamic">
+        <mat-form-field appearance="outline" class="max-width" subscriptSizing="dynamic">
           <mat-label>Leave a message</mat-label>
           <textarea
             type="text"
@@ -64,7 +64,7 @@
           I would like a response
         </mat-checkbox>
         @if (commentForm.value.response) {
-          <mat-form-field class="max-width" subscriptSizing="dynamic">
+          <mat-form-field appearance="outline" class="max-width" subscriptSizing="dynamic">
             <mat-label>Email</mat-label>
             <input
               type="email"
@@ -87,7 +87,12 @@
         <mat-checkbox color="primary" checked formControlName="project">
           Send a copy of the open project
         </mat-checkbox>
-        <button-block filled [disabled]="sendingEmail" icon="send" [click]="sendCommentEmail">
+        <button-block
+          filled
+          [disabled]="sendingEmail || !commentForm.value.comment?.trim()"
+          icon="send"
+          [click]="sendCommentEmail"
+        >
           Send Message
         </button-block>
       </form>

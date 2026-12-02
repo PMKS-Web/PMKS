@@ -376,3 +376,16 @@ mat-checkbox {
   --mdc-checkbox-unselected-hover-icon-color: var(--text-secondary);
   --mdc-checkbox-unselected-focus-icon-color: var(--brand);
 }
+
+// Match Material buttons to the app's own medium-weight, normal-tracking button
+// typography instead of Material 2's legacy wide letter-spacing.
+.mat-mdc-button,
+.mat-mdc-unelevated-button,
+.mat-mdc-raised-button,
+.mat-mdc-outlined-button {
+  --mdc-text-button-label-text-tracking: normal;
+  --mdc-filled-button-label-text-tracking: normal;
+  --mdc-protected-button-label-text-tracking: normal;
+  --mdc-outlined-button-label-text-tracking: normal;
+  letter-spacing: normal;
+}

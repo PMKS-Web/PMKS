@@ -48,7 +48,7 @@
 
   .graphTitle {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 4px;
     min-width: 0;
     font-weight: 400;
@@ -130,6 +130,7 @@
   .graphValueRoom {
     visibility: hidden;
     white-space: nowrap;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 
@@ -138,11 +139,13 @@
   .graphValue {
     text-align: right;
     white-space: nowrap;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    color: var(--text-primary);
+    color: var(--text-strong);
   }
 
   .graphUnit {
+    font-weight: 400;
     color: var(--text-secondary);
   }
 

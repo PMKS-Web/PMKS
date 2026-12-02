@@ -494,6 +494,26 @@ $red: var(--danger);
         background: var(--accent-wash);
       }
 
+      &--empty {
+        border-style: dashed;
+        border-color: var(--border-control);
+        background: var(--surface-subtle);
+
+        .field {
+          background: var(--surface-sunken);
+          border-color: var(--border-rule);
+
+          &:focus-within {
+            background: var(--surface);
+            border-color: $indigo;
+          }
+        }
+
+        .poseRow__axis {
+          color: var(--text-tertiary);
+        }
+      }
+
       &__n {
         flex: 0 0 18px;
         display: flex;
@@ -871,7 +891,7 @@ $red: var(--danger);
 
       &__kind {
         flex: 1 1 auto;
-        font-size: 10px;
+        font-size: 10.5px;
         letter-spacing: -0.01em;
         color: $quiet;
         white-space: nowrap;
@@ -881,11 +901,13 @@ $red: var(--danger);
 
       &__thumb {
         background: var(--surface-subtle);
-        border-radius: 3px;
+        border: 1px solid var(--border-rule);
+        border-radius: 4px;
       }
 
       &__reach {
-        font-size: 10.5px;
+        font-size: 11px;
+        font-weight: 500;
         color: $amber-ink;
 
         &--ok {
@@ -895,6 +917,7 @@ $red: var(--danger);
 
       &__metric {
         font-size: 10.5px;
+        line-height: 14px;
         color: $quiet;
 
         /* A dead point is the one number on this card that decides whether the
