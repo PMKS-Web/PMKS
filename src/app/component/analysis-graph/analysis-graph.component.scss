@@ -3,7 +3,7 @@
 
 // The plot draws itself this tall, axis included. Balances crisp Y-tick
 // spacing with multi-graph density so stacked plots and Show on Drawing stay visible.
-$plot-height: 138px;
+$plot-height: 128px;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -55,18 +55,18 @@ $plot-height: 138px;
     height: auto !important;
   }
 
-  // Keep tight air below Time (s) without a dead gap above the stats divider.
+  // Keep clean air below Time (s) so it never crowds the MAX/MIN row.
   .apexcharts-canvas {
-    margin-bottom: -6px;
+    margin-bottom: -2px;
   }
 
   @media (max-width: 600px) {
     app-analysis-apex-chart {
-      min-height: 122px;
+      min-height: 118px;
     }
 
     .graphPlaceholder {
-      min-height: 116px;
+      min-height: 112px;
     }
   }
 
@@ -242,7 +242,7 @@ $plot-height: 138px;
 }
 
 .statsTable.singleSeries {
-  padding: 4px 0;
+  padding: 6px 0 4px;
 }
 
 .statsHead span {

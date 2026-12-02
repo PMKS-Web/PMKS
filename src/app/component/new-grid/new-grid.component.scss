@@ -112,12 +112,19 @@
     dominant-baseline: central;
   }
 
-  // Joint and force labels often cross link outlines, joint rims, or ground
-  // hatching: give them a crisp white halo while link names stay in plain ink.
+  // Joint, force, and link labels can cross link rims, CoM markers, or ground
+  // hatching: give them a crisp white halo so engineering tags stay legible.
   #jointTagHolder text,
   #forceTagHolder text {
     paint-order: stroke;
     stroke: var(--canvas-halo);
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  #linkTagHolder text {
+    paint-order: stroke;
+    stroke: rgba(255, 255, 255, 0.72);
     stroke-linejoin: round;
     stroke-linecap: round;
   }
@@ -796,11 +803,13 @@
 
   .slotDropPill {
     rect {
-      stroke: var(--accent);
+      fill: var(--accent-tint);
+      stroke: var(--warning);
     }
 
     text {
-      fill: var(--accent);
+      fill: var(--warning-text);
+      font-weight: 600;
     }
   }
 
@@ -813,17 +822,19 @@
 
     .endpointMovingRing {
       fill: none;
-      stroke: var(--accent);
+      stroke: var(--warning);
       opacity: 0.9;
     }
 
     .endpointPill.moving {
       rect {
-        stroke: var(--accent);
+        fill: var(--accent-tint);
+        stroke: var(--warning);
       }
 
       text {
-        fill: var(--accent);
+        fill: var(--warning-text);
+        font-weight: 600;
       }
     }
   }

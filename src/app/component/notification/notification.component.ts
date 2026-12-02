@@ -70,7 +70,7 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
   private readonly stack = viewChild.required<ElementRef<HTMLElement>>('stack');
   /** The newest message the stack was raised for. */
   private raisedFor?: number;
-  private readonly maxVisible = 2;
+  private readonly maxVisible = 1;
   expanded = false;
 
   constructor() {

@@ -164,17 +164,19 @@
              narrow card it wrapped every row in two (issue #276). -->
         <div class="linkList">
           @for (link of overview.links(index); track $index) {
-            <span class="linkName"
-              ><part-link [part]="link.part">{{ link.name }}</part-link></span
-            >
-            <!-- The job and the size share a line when they fit, and the size
-                 wraps under the job, still flush right, only when they do not. -->
-            <span class="linkRest">
-              @if (!editable()) {
-                <span class="linkRole">{{ link.role }}</span>
-              }
-              <span class="linkLength">{{ link.length }}</span>
-            </span>
+            <div class="linkRow">
+              <span class="linkName"
+                ><part-link [part]="link.part">{{ link.name }}</part-link></span
+              >
+              <!-- The job and the size share a line when they fit, and the size
+                   wraps under the job, still flush right, only when they do not. -->
+              <span class="linkRest">
+                @if (!editable()) {
+                  <span class="linkRole">{{ link.role }}</span>
+                }
+                <span class="linkLength">{{ link.length }}</span>
+              </span>
+            </div>
           }
         </div>
       }

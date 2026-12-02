@@ -134,22 +134,22 @@
 
     &:disabled {
       pointer-events: none;
-      background: transparent;
-      border-style: dashed !important;
-      border-color: var(--border-control) !important;
-      color: var(--text-tertiary) !important;
-      opacity: 0.8;
+      background: var(--surface-subtle);
+      border-style: solid !important;
+      border-color: var(--border-rule) !important;
+      color: var(--text-disabled) !important;
+      opacity: 1;
 
       &.filled {
         background: var(--surface-field);
-        border-style: solid !important;
-        border-color: var(--border-control) !important;
+        border-color: var(--border-divider) !important;
         color: var(--text-tertiary) !important;
-        opacity: 0.85;
+        opacity: 0.78;
       }
 
       mat-icon {
-        color: var(--text-tertiary);
+        color: var(--text-disabled);
+        opacity: 0.85;
 
         svg path {
           fill: currentColor;

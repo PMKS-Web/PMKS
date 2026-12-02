@@ -309,7 +309,7 @@
 
     // Collapse secondary action words (Undo, Redo, Export Data) to crisp icon
     // buttons before dropping primary mode tab labels, so 768px–1024px tablets
-    // keep labeled mode tabs consistently across Edit, Kinematic, and Force.
+    // keep full labeled mode tabs consistently across Synthesis, Edit, Kinematic, and Force.
     .historyCard {
       gap: 2px;
       padding: 0 4px;
@@ -320,7 +320,7 @@
     }
 
     .historyButton {
-      padding: 0 6px;
+      padding: 0 5px;
     }
 
     .tabButton {
@@ -354,6 +354,21 @@
   }
 
   .topStrip.fit0 {
+    gap: 6px;
+
+    .brandCard {
+      padding: 0 3px;
+    }
+
+    .tabCard {
+      padding: 0 4px;
+    }
+
+    .historyCard {
+      gap: 0;
+      padding: 0 3px;
+    }
+
     .tabButton chip-block {
       display: none;
     }
@@ -386,15 +401,32 @@
     }
 
     .tabButton {
-      padding: 0 8px;
+      padding: 0 6px;
+      gap: 4px;
+
+      // Show the active mode's name on phone so users never have to decode
+      // unlabeled icons, while inactive tabs remain compact icon targets.
+      &.active {
+        padding: 0 8px;
+        font-size: 12.5px;
+
+        .tabLabel:not(.long),
+        .tabLabel.short {
+          display: inline;
+        }
+
+        &:has(.tabStatusDot) {
+          padding-right: 14px;
+        }
+      }
     }
 
     .modeDivider {
-      margin: 0 4px;
+      margin: 0 2px;
     }
 
     .historyButton {
-      padding: 0 8px;
+      padding: 0 5px;
     }
   }
 

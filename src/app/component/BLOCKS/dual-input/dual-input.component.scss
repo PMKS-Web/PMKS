@@ -81,9 +81,10 @@
       }
 
       .mdc-text-field--filled.mdc-text-field--disabled {
-        background-color: var(--surface-sunken);
-        border: 1px solid var(--border-divider);
-        border-radius: 5px;
+        background-color: var(--surface-field);
+        border: 1px solid transparent;
+        border-bottom: 1px solid var(--border-control);
+        border-radius: 5px 5px 0 0;
 
         .customInput:disabled {
           color: var(--text-secondary);

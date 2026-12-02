@@ -48,16 +48,30 @@ $accent: 5px;
     @media (min-width: #{nav.$phone-max-width + 1px}) {
       top: auto;
       bottom: nav.$playback-clearance;
+      max-width: min(780px, 94vw);
+
+      &:not(.isExpanded) {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+
+        .notificationOverflow {
+          order: 2;
+          height: 32px;
+          border-radius: 16px;
+        }
+      }
     }
   }
 
   .notificationOverflow {
+    flex: 0 0 auto;
     align-self: center;
     display: inline-flex;
     align-items: center;
     gap: 4px;
     height: 28px;
-    padding: 0 12px 0 9px;
+    padding: 0 11px 0 8px;
     border: 1px solid var(--border-control);
     border-radius: 14px;
     background: var(--card-surface);
@@ -67,6 +81,7 @@ $accent: 5px;
     font-size: 12px;
     font-weight: 500;
     line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
     pointer-events: auto;
 
@@ -79,7 +94,8 @@ $accent: 5px;
 
     &:hover {
       color: var(--text-strong);
-      border-color: var(--border-control);
+      border-color: var(--border-control-hover);
+      background: var(--surface-hover);
     }
 
     &:focus-visible {

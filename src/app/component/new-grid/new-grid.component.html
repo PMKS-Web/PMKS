@@ -915,7 +915,9 @@
             [attr.d]="mark.block"
             fill="none"
             [attr.stroke]="orphanMarkInk"
-            [attr.stroke-width]="svgGrid.scaleWithZoom(4)"
+            [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
+            [attr.stroke-dasharray]="svgGrid.scaleWithZoom(7) + ' ' + svgGrid.scaleWithZoom(4)"
+            stroke-linecap="round"
           />
         </g>
       }

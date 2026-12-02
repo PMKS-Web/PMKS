@@ -200,10 +200,12 @@ export function readableRange(values: number[]): { low: number; high: number } {
  * components' were legible; it is given a little more.
  */
 export function ghostOf(color: string): string {
+  if (color.toLowerCase() === ANALYSIS_SERIES_COLORS.Z.toLowerCase()) {
+    return '#475569';
+  }
   const hex = color.replace('#', '');
   const to = (at: number) => parseInt(hex.slice(at, at + 2), 16);
-  const alpha = color.toLowerCase() === ANALYSIS_SERIES_COLORS.Z.toLowerCase() ? 0.66 : 0.56;
-  return hex.length === 6 ? `rgba(${to(0)}, ${to(2)}, ${to(4)}, ${alpha})` : color;
+  return hex.length === 6 ? `rgba(${to(0)}, ${to(2)}, ${to(4)}, 0.62)` : color;
 }
 
 /** One series' reach, as the table under the plot states it. */
@@ -268,7 +270,7 @@ export class AnalysisGraphComponent
     },
     chart: {
       width: '100%',
-      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '120px' : '136px',
+      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '116px' : '126px',
       // Off, both the first draw and the tween between one dataset and the
       // next. A chart that morphs is drawing values the mechanism never had:
       // reverse a four-bar and the speed of its crank pin, which is constant,
@@ -365,7 +367,7 @@ export class AnalysisGraphComponent
           fontFamily: AXIS_FONT.family,
           fontSize: '11px',
           fontWeight: 500,
-          colors: '#4b5563',
+          colors: '#334155',
         },
         formatter: function (val) {
           return formatAxisEnd(Number(val));
@@ -377,9 +379,9 @@ export class AnalysisGraphComponent
         style: {
           fontSize: '11px',
           fontWeight: 500,
-          color: '#4b5563',
+          color: '#334155',
         },
-        offsetY: -5,
+        offsetY: -1,
         offsetX: 0,
       },
       // The plot's own frame is one line, up its left edge; the time axis
@@ -407,7 +409,7 @@ export class AnalysisGraphComponent
           fontFamily: AXIS_FONT.family,
           fontSize: '11px',
           fontWeight: 500,
-          colors: ['#4b5563'],
+          colors: ['#334155'],
         },
         // One decimal, the minus the readings use.
         formatter: (value: number) => formatAxisEnd(value).replace('-', '\u2212'),

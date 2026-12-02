@@ -258,19 +258,31 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
     column-gap: 10px;
-    row-gap: 6px;
-    padding: 10px 15px 14px;
+    row-gap: 0;
+    padding: 7px 15px 11px;
     font-size: 13px;
     line-height: 20px;
   }
 
+  .linkRow {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+    margin: 0 -15px;
+    padding: 3px 15px;
+    transition: background-color 0.12s ease;
+
+    &:hover,
+    &:has(part-link:hover),
+    &:has(part-link:focus-visible) {
+      background: var(--brand-wash);
+      box-shadow: inset 3px 0 0 var(--brand);
+    }
+  }
+
   .linkName {
     font-weight: 500;
-
-    part-link:hover {
-      background: var(--selection);
-      border-radius: 4px;
-    }
   }
 
   .linkRest {
