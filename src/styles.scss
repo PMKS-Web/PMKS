@@ -404,3 +404,13 @@ mat-checkbox {
     letter-spacing: normal !important;
   }
 }
+
+// Keep confirmation and alert dialog explanations crisp beside destructive actions.
+.mat-mdc-dialog-container {
+  --mat-dialog-supporting-text-color: var(--text-primary);
+  --mdc-dialog-supporting-text-color: var(--text-primary);
+
+  .mat-mdc-dialog-content {
+    color: var(--text-primary);
+  }
+}

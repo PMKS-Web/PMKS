@@ -9,7 +9,6 @@ import {
   afterNextRender,
   effect,
   inject,
-  signal,
 } from '@angular/core';
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { SelectedTabService, TabID } from 'src/app/selected-tab.service';
@@ -19,6 +18,8 @@ import { AnalysisPanelComponent } from '../analysis-panel/analysis-panel.compone
 import { TutorialService } from '../../services/tutorial.service';
 import { ViewportService } from '../../services/viewport.service';
 import { ActiveObjService } from '../../services/active-obj.service';
+import { AnalysisPanelStateService } from '../../services/analysis-panel-state.service';
+import { ScrollShadowDirective } from '../../scroll-shadow.directive';
 import { CHROME_MOVED } from '../../model/chrome-motion';
 import { MatIcon } from '@angular/material/icon';
 
@@ -79,7 +80,13 @@ const SLIDE_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
     ]),
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SynthesisPanelComponent, EditPanelComponent, AnalysisPanelComponent, MatIcon],
+  imports: [
+    SynthesisPanelComponent,
+    EditPanelComponent,
+    AnalysisPanelComponent,
+    MatIcon,
+    ScrollShadowDirective,
+  ],
 })
 /**
  * The panel down the left: whatever the current mode has to say about the
@@ -93,6 +100,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
   tabs = inject(SelectedTabService);
   viewport = inject(ViewportService);
   private active = inject(ActiveObjService);
+  private panelState = inject(AnalysisPanelStateService);
   private tutorial = inject(TutorialService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   // `effect` is created in ngAfterViewInit, which is outside the injection
@@ -101,23 +109,23 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
 
   /** The sheet's state lives on the tab service: the canvas opens it too. */
   readonly sheetExpanded = this.tabs.sheetExpanded;
-  /** Wider analysis drawer on desktop for multi-curve comparison. */
-  readonly analysisWide = signal(false);
+  /** Wider analysis drawer on desktop/landscape tablet when viewing part graphs. */
+  get isAnalysisExpanded(): boolean {
+    return (
+      this.tabs.isAnalysisMode() &&
+      !this.viewport.isPhone() &&
+      this.panelState.widePanel() &&
+      (this.active.graphType === 'Joint' || this.active.graphType === 'Link')
+    );
+  }
 
   toggleSheet(): void {
     this.sheetExpanded.update((open) => !open);
   }
 
-  toggleAnalysisWidth(): void {
-    this.analysisWide.update((wide) => !wide);
-    setTimeout(() => CHROME_MOVED.next(), 180);
-  }
-
   get panelAnimationState(): string {
     if (!this.tabs.isTabVisible()) return 'closed';
-    if (this.tabs.isAnalysisMode() && !this.viewport.isPhone() && this.analysisWide()) {
-      return 'openExpanded';
-    }
+    if (this.isAnalysisExpanded) return 'openExpanded';
     return this.tabs.isWidePanel() ? 'openWide' : 'open';
   }
 

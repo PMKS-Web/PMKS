@@ -77,6 +77,12 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
   private comparison = inject(AnalysisCompareService);
   private readonly panelState = inject(AnalysisPanelStateService);
   readonly kinematicsTab = this.panelState.linkKinematicsTab;
+  readonly analysisWide = this.panelState.widePanel;
+
+  toggleAnalysisWidth(): void {
+    this.panelState.toggleWidePanel();
+  }
+
   get usesTabs(): boolean {
     return this.showKinematic
       ? this.shownType === 'Link'

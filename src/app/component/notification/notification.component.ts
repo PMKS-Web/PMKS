@@ -101,7 +101,17 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
   get visibleNotifications(): readonly LiveNotification[] {
     const live = this.notifications.live;
     if (this.expanded || live.length <= this.maxVisible) return live;
-    return live.slice(-this.maxVisible);
+    const rank: Record<NotificationKind, number> = {
+      failure: 4,
+      warning: 3,
+      refusal: 2,
+      news: 1,
+      success: 0,
+    };
+    const indexed = live.map((item, idx) => ({ item, idx }));
+    indexed.sort((a, b) => rank[b.item.kind] - rank[a.item.kind] || b.idx - a.idx);
+    const keep = new Set(indexed.slice(0, this.maxVisible).map((entry) => entry.idx));
+    return live.filter((_, idx) => keep.has(idx));
   }
 
   get hiddenCount(): number {

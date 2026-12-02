@@ -51,10 +51,8 @@ import { FocusAcrossLayouts } from '../focus-across-layouts';
 /** The dedicated EmailJS template keeps library suggestions apart from feedback. */
 const SUGGESTION_TEMPLATE = 'template_qsmwl3o';
 
-/** A picture for a card whose drawing is not there yet: white, like the grid. */
-const NO_STILL = svgDataUrl(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="560" height="400"></svg>'
-);
+/** Empty thumbnail signal so the card renders its empty-preview placeholder. */
+const NO_STILL = '';
 
 const INCOMPLETE = 'suggest.incomplete';
 const SEND_FAILED = 'suggest.send-failed';

@@ -2564,11 +2564,10 @@
         } @else if (
           !isMergingAway(joint) &&
           !isCylinderInner(joint) &&
-          objectDisplay.labelInViewport(anchor.x, anchor.y) &&
-          (settings.isShowID.value ||
-            joint.showHighlight ||
-            (this.activeObjService.selectedJoint == joint &&
-              this.activeObjService.objType == 'Joint'))
+          ((this.activeObjService.selectedJoint == joint &&
+            this.activeObjService.objType == 'Joint') ||
+            (objectDisplay.labelInViewport(anchor.x, anchor.y) &&
+              (settings.isShowID.value || joint.showHighlight)))
         ) {
           <!-- A slider wears its own letter. It was the one joint with none,
                because the coincident pin beside it carried the name a reader

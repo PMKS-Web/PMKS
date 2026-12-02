@@ -3,12 +3,21 @@ import { SelectedTabService, TabID } from '../selected-tab.service';
 import { ActiveObjService } from './active-obj.service';
 import { MechanismService } from './mechanism.service';
 
+import { CHROME_MOVED } from '../model/chrome-motion';
+
 /** Session view choices: no document edits, URL changes or undo entries. */
 @Injectable({ providedIn: 'root' })
 export class AnalysisPanelStateService {
   readonly linkKinematicsTab = signal<'rot' | 'com'>('rot');
+  /** Wider analysis card on desktop and landscape tablet for multi-curve inspection. */
+  readonly widePanel = signal(false);
   hoveredCoMLinkId: string | null = null;
   private readonly injector = inject(Injector);
+
+  toggleWidePanel(): void {
+    this.widePanel.update((wide) => !wide);
+    setTimeout(() => CHROME_MOVED.next(), 180);
+  }
 
   /** Read the held graph subject at draw time. Component destruction happens
    * after the grid can be checked, so it must not change a canvas predicate.

@@ -1,10 +1,9 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
 
-// The plot draws itself this tall, axis included. Compact enough that
-// Position, Velocity, and Acceleration all fit cleanly on screen at once
-// while keeping curve shapes and tick scales unmistakable.
-$plot-height: 132px;
+// The plot draws itself this tall, axis included. Tall enough for crisp curve
+// inspection and comfortable Y-tick spacing while staying compact in stacked views.
+$plot-height: 150px;
 
 @mixin css($theme) {
   // Get the color config from the theme.

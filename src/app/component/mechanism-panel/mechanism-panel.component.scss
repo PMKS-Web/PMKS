@@ -266,6 +266,11 @@
 
   .linkName {
     font-weight: 500;
+
+    part-link:hover {
+      background: var(--selection);
+      border-radius: 4px;
+    }
   }
 
   .linkRest {

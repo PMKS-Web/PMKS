@@ -1,9 +1,16 @@
 <div class="thumb">
   <!-- Decorative: the name is right underneath in text, so a screen reader
        announcing the filename twice is noise. -->
-  <img class="still" [src]="card().thumbnail" alt="" />
-  @if (card().animation; as animation) {
-    <img class="animated" [src]="animation" alt="" />
+  @if (card().thumbnail) {
+    <img class="still" [src]="card().thumbnail" alt="" />
+    @if (card().animation; as animation) {
+      <img class="animated" [src]="animation" alt="" />
+    }
+  } @else {
+    <div class="thumbEmpty" aria-hidden="true">
+      <mat-icon>architecture</mat-icon>
+      <span>Preview appears with a valid link</span>
+    </div>
   }
 </div>
 <div class="caption">

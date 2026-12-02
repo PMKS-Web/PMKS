@@ -191,15 +191,15 @@ export class ObjectDisplayService {
     );
   }
 
-  /** Hide joint labels whose anchor lies outside the visible canvas viewport. */
-  labelInViewport(modelX: number, modelY: number): boolean {
+  /** Hide joint labels whose SVG anchor lies outside the visible canvas viewport. */
+  labelInViewport(svgX: number, svgY: number): boolean {
     if (!this.svgGrid || typeof document === 'undefined') return true;
     const zoom = this.settings.drawingZoom;
     if (!(zoom > 0)) return true;
     const snap = this.chromeSnapshot();
     if (!snap) return true;
-    const sx = snap.bounds.left + (modelX - this.svgGrid.viewBoxMinX) * zoom;
-    const sy = snap.bounds.top + (-modelY - this.svgGrid.viewBoxMinY) * zoom;
+    const sx = snap.bounds.left + (svgX - this.svgGrid.viewBoxMinX) * zoom;
+    const sy = snap.bounds.top + (svgY - this.svgGrid.viewBoxMinY) * zoom;
     return sx >= 10 && sx <= snap.viewW - 10 && sy >= 10 && sy <= snap.viewH - 10;
   }
 

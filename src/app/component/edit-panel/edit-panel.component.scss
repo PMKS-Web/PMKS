@@ -216,8 +216,8 @@
 
 .massArea .dot {
   display: inline-block;
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   border: 1.5px solid var(--brand-light);
   background: transparent;
@@ -318,16 +318,24 @@
   margin-left: 4px;
 
   .clearDot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
     border: none;
-    background: none;
+    border-radius: 50%;
+    background: var(--surface-subtle);
     padding: 0;
-    font-size: 14px;
+    font-size: 13px;
+    font-weight: 600;
     line-height: 1;
-    color: var(--text-tertiary);
+    color: var(--text-secondary);
     cursor: pointer;
 
     &:hover {
-      color: var(--text-primary);
+      background: var(--hover-wash);
+      color: var(--text-strong);
     }
   }
 }
@@ -344,6 +352,14 @@
 .massArea .comPairRow.derived .mat-mdc-text-field-wrapper {
   background-color: var(--surface-subtle) !important;
   border-color: var(--border-rule) !important;
+}
+
+.massArea input-block:not(.derived):has(.dot.filled) .mat-mdc-text-field-wrapper,
+.massArea
+  .comPairRow:has(.state-dot.filled)
+  state-input:has(.state-dot.filled)
+  .mat-mdc-text-field-wrapper {
+  border-color: var(--brand-light) !important;
 }
 
 /* Air between stacked mass rows: the cylinder's three parts read as three
@@ -515,12 +531,12 @@
 }
 
 .bandOverline {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  line-height: 14px;
-  color: var(--text-tertiary);
+  line-height: 15px;
+  color: var(--text-secondary);
 }
 
 .bandBody {

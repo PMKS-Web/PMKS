@@ -445,11 +445,11 @@ export function computeForceLabelAt(
   const span = Math.hypot(dx, dy);
   let nx = span > 1e-9 ? -dy / span : 0;
   let ny = span > 1e-9 ? dx / span : 1;
-  if (ny < 0 || (Math.abs(ny) < 1e-9 && nx > 0)) {
+  if (ny < 0 || (Math.abs(ny) < 1e-9 && nx < 0)) {
     nx = -nx;
     ny = -ny;
   }
-  const clear = 0.45 * forceScale;
+  const clear = 0.5 * forceScale;
   return { x: mx + nx * clear, y: my + ny * clear };
 }
 
