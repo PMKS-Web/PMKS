@@ -37,10 +37,10 @@ export const WHATS_NEW_VERSION = '2026.09';
 export const WHATS_NEW: ReleaseNote[] = [
   {
     icon: 'tab',
-    title: 'Four modes, now along the top',
+    title: 'Clear mode flow and live readiness',
     body:
-      'The left rail is gone. Synthesis, Edit, Kinematic Analysis, and Force Analysis live in ' +
-      'the top bar\u2060—each with a chip showing when your mechanism is ready to solve.',
+      'Switch cleanly between Synthesis, Edit, Kinematic Analysis, and Force Analysis in the top ' +
+      'bar\u2060—with live chips that flag anything to set up before solving.',
   },
   {
     icon: 'balance',
@@ -69,7 +69,7 @@ export const WHATS_NEW: ReleaseNote[] = [
     title: 'Export data, reports, and CAD drawings',
     body:
       'Export CSV or Excel tables, printable PDF reports, and DXF/SVG drawings for ' +
-      'fabrication\u2060—plus browse an expanded 48-mechanism library.',
+      'fabrication\u2060—plus browse an expanded library of ready-to-run mechanisms.',
   },
 ];
 

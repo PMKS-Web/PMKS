@@ -448,24 +448,46 @@
   width: 80px;
 }
 
-// A welded bar's row in Distance to Joints: the neighbor's name over the Link
-// panel's own Length and Angle fields, separated by a crisp hairline divider.
-.distance-bar {
+// Harmonized Distance to Joints rows: whether a neighbor shares a multi-joint
+// plate (D + angle) or a welded bar (Length + Angle with locks), both share
+// identical neighbor headings, hairline dividers, and vertical rhythm.
+.distance-bar,
+.distance-plate {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 10px;
+  padding-bottom: 10px;
+
+  &:last-child {
+    padding-bottom: 2px;
+  }
 
   &:not(:first-child) {
-    padding-top: 8px;
+    padding-top: 10px;
     border-top: 1px solid var(--border-rule);
   }
+}
 
-  > .row .label {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-strong);
-  }
+.distance-bar > .row .label,
+.distance-plate #dual-input-block > .row:first-child .label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.distance-plate #dual-input-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.distance-plate #dual-input-block > .row:first-child {
+  gap: 4px;
+  min-height: 20px;
+}
+
+.distance-bar #hold-field-block {
+  gap: 7px;
 }
 
 /* ==========================================================================

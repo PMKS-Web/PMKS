@@ -75,6 +75,7 @@ export function formatTimeLabel(value: number): string {
 export function formatAxisEnd(value: number): string {
   const rounded = Number(value);
   if (!Number.isFinite(rounded)) return '';
+  if (Math.abs(rounded) <= 1e-9) return '0';
   return formatAxisTick(rounded, Math.abs(rounded) || 0.1);
 }
 
@@ -82,9 +83,10 @@ export function formatAxisEnd(value: number): string {
 export function formatAxisTick(value: number, step: number): string {
   if (!Number.isFinite(value)) return '';
   const spacing = Number.isFinite(step) && step > 0 ? step : 0.1;
-  let places = Math.max(1, Math.ceil(-Math.log10(spacing)));
+  const wholeStep = spacing >= 1 && Math.abs(spacing - Math.round(spacing)) <= 1e-8;
+  let places = wholeStep ? 0 : Math.max(1, Math.ceil(-Math.log10(spacing)));
   const scaled = spacing * 10 ** places;
-  if (Math.abs(scaled - Math.round(scaled)) > 1e-8) places++;
+  if (!wholeStep && Math.abs(scaled - Math.round(scaled)) > 1e-8) places++;
   if (places > 6 || Math.abs(value) >= 1e7) return value === 0 ? '0' : value.toExponential(2);
   return Number(value.toFixed(places)).toFixed(places);
 }
@@ -264,7 +266,7 @@ export class AnalysisGraphComponent
     },
     chart: {
       width: '100%',
-      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '144px' : '190px',
+      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '118px' : '188px',
       // Off, both the first draw and the tween between one dataset and the
       // next. A chart that morphs is drawing values the mechanism never had:
       // reverse a four-bar and the speed of its crank pin, which is constant,
@@ -321,7 +323,7 @@ export class AnalysisGraphComponent
       padding: {
         top: -6,
         right: 8,
-        bottom: 6,
+        bottom: 0,
         left: 0,
       },
       xaxis: {
@@ -351,11 +353,11 @@ export class AnalysisGraphComponent
         trim: false,
         hideOverlappingLabels: true,
         // Clear of the plot's own frame and lowest Y-axis tick label.
-        offsetY: 6,
+        offsetY: typeof window !== 'undefined' && window.innerWidth <= 600 ? 2 : 3,
         style: {
           fontSize: '11px',
-          fontWeight: 400,
-          colors: '#5f6368',
+          fontWeight: 500,
+          colors: '#4b5563',
         },
         formatter: function (val) {
           return formatAxisEnd(Number(val));
@@ -366,10 +368,10 @@ export class AnalysisGraphComponent
         text: 'Time (s)',
         style: {
           fontSize: '11px',
-          fontWeight: 400,
-          color: '#5f6368',
+          fontWeight: 500,
+          color: '#4b5563',
         },
-        offsetY: 5,
+        offsetY: typeof window !== 'undefined' && window.innerWidth <= 600 ? 1 : 2,
         offsetX: 0,
       },
       // The plot's own frame is one line, up its left edge; the time axis
@@ -395,8 +397,8 @@ export class AnalysisGraphComponent
         minWidth: 34,
         style: {
           fontSize: '11px',
-          fontWeight: 400,
-          colors: ['#5f6368'],
+          fontWeight: 500,
+          colors: ['#4b5563'],
         },
         // One decimal, the minus the readings use.
         formatter: (value: number) => formatAxisEnd(value).replace('-', '\u2212'),

@@ -651,19 +651,32 @@ function pointToSegmentDist(
 
 /**
  * Keep grid axis numbers off mechanism geometry (joints, ground/input symbols,
- * link bodies, and force arrows) so reference ticks never collide with parts.
+ * slider guide rails, link bodies, and force arrows) so reference ticks never collide with parts.
  */
 export function isAxisNumberClear(
   mx: number,
   my: number,
-  joints: readonly { x: number; y: number }[],
+  joints: readonly { x: number; y: number; angle?: number }[],
   links: readonly { joints: readonly { x: number; y: number }[] }[],
   forces: readonly { startCoord: { x: number; y: number }; endCoord: { x: number; y: number } }[],
-  clearance: number
+  clearance: number,
+  drawingScale = 1
 ): boolean {
-  const jointClear = clearance * 1.25;
+  const jointClear = clearance * 1.35;
+  const railHalf = drawingScale * 1.15;
   for (const joint of joints) {
     if (Math.hypot(mx - joint.x, my - joint.y) < jointClear) return false;
+    if (joint instanceof PrisJoint) {
+      const rad = joint.angle_rad;
+      const dx = Math.cos(rad) * railHalf;
+      const dy = Math.sin(rad) * railHalf;
+      if (
+        pointToSegmentDist(mx, my, joint.x - dx, joint.y - dy, joint.x + dx, joint.y + dy) <
+        clearance * 1.15
+      ) {
+        return false;
+      }
+    }
   }
   for (const link of links) {
     const pts = link.joints;
@@ -690,4 +703,53 @@ export function isAxisNumberClear(
     }
   }
   return true;
+}
+
+/**
+ * Clamp a canvas-anchored pill so it never slides beneath open side drawers,
+ * top tabs, or bottom docks.
+ */
+export function clampPillToFreeCanvas(
+  pill: CanvasPill | undefined,
+  pillWidthModel: number,
+  viewBoxMinX: number,
+  viewBoxMinY: number,
+  zoom: number,
+  free: { x: number; y: number; width: number; height: number }
+): CanvasPill | undefined {
+  if (!pill || !(zoom > 0) || !(free.width > 0) || !(free.height > 0)) return pill;
+  const halfPx = (pillWidthModel * zoom) / 2 + 12;
+  const minScreenX = free.x + halfPx;
+  const maxScreenX = free.x + free.width - halfPx;
+  const minScreenY = free.y + 22;
+  const maxScreenY = free.y + free.height - 22;
+  const sx = (pill.at.x - viewBoxMinX) * zoom;
+  const sy = (-pill.at.y - viewBoxMinY) * zoom;
+  const clampedX =
+    minScreenX <= maxScreenX
+      ? Math.max(minScreenX, Math.min(maxScreenX, sx))
+      : free.x + free.width / 2;
+  const clampedY =
+    minScreenY <= maxScreenY
+      ? Math.max(minScreenY, Math.min(maxScreenY, sy))
+      : free.y + free.height / 2;
+  return {
+    label: pill.label,
+    at: {
+      x: viewBoxMinX + clampedX / zoom,
+      y: -(viewBoxMinY + clampedY / zoom),
+    },
+  };
+}
+
+/**
+ * Truncate very long auto-concatenated link IDs (e.g. 10-joint plates like
+ * "ABHKLMNOPQ") on the canvas so labels never overrun pins, while leaving
+ * named links and short IDs intact.
+ */
+export function displayCanvasLinkName(name: string): string {
+  if (name.length > 7 && /^[A-Za-z]+$/.test(name) && name === name.toUpperCase()) {
+    return `${name.slice(0, 5)}…`;
+  }
+  return name;
 }

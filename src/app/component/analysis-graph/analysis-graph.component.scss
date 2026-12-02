@@ -56,19 +56,18 @@ $plot-height: 190px;
     height: auto !important;
   }
 
-  // Keep generous air below Time (s) so the axis caption sits clearly above
-  // the Maximum/Minimum divider rather than resting on it.
+  // Keep subtle air below Time (s) without creating a dead gap above the stats divider.
   .apexcharts-canvas {
-    margin-bottom: 6px;
+    margin-bottom: 2px;
   }
 
   @media (max-width: 600px) {
     app-analysis-apex-chart {
-      min-height: 126px;
+      min-height: 118px;
     }
 
     .graphPlaceholder {
-      min-height: 120px;
+      min-height: 112px;
     }
   }
 
@@ -147,12 +146,47 @@ $plot-height: 190px;
   }
 }
 
+.chartHeaderBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 4px -4px;
+  min-height: 16px;
+}
+
 .chartYUnit {
-  margin: 0 0 -6px 4px;
   font-size: 11px;
   font-weight: 500;
   line-height: 14px;
   color: var(--text-secondary);
+}
+
+.compareLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--text-primary);
+}
+
+.compareLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+
+  .statsSwatch {
+    width: 14px;
+  }
+
+  &.is-before {
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
 }
 
 // The numbers under the plot: a column each for the maximum and the minimum,
@@ -162,7 +196,7 @@ $plot-height: 190px;
 .statsTable {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
   margin: 0;
   padding: 8px 0 10px;
   border-top: 1px solid var(--border-rule);
@@ -172,9 +206,16 @@ $plot-height: 190px;
 .statsHead,
 .statsRow {
   display: grid;
-  grid-template-columns: 58px 1fr 1fr;
+  grid-template-columns: 62px 1fr 1fr;
   gap: 3px 10px;
   align-items: baseline;
+}
+
+.statsTable.comparing {
+  .statsHead,
+  .statsRow {
+    grid-template-columns: 94px 1fr 1fr;
+  }
 }
 
 .statsTable.singleSeries {
@@ -196,12 +237,13 @@ $plot-height: 190px;
 .statsBeforeName {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   white-space: nowrap;
 }
 
 .statsName {
   font-size: 12.5px;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -223,7 +265,7 @@ $plot-height: 190px;
 
 .statsValue {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-strong);
 
   .statsUnit {
@@ -236,7 +278,12 @@ $plot-height: 190px;
 .statsBeforeName,
 .statsBefore {
   font-size: 12px;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
+
+  .statsUnit {
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
 
   svg {
     display: block;

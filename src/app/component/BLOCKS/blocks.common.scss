@@ -26,10 +26,10 @@
 // looking at. A caller whose title shares a line with the drawer's close button
 // may restate `line-height` to that button's height after including this.
 @mixin panel-title {
-  font-size: 17px;
-  font-weight: 500;
+  font-size: 16.5px;
+  font-weight: 600;
   line-height: 24px;
-  letter-spacing: normal;
+  letter-spacing: -0.015em;
   color: var(--text-strong);
 }
 
@@ -61,8 +61,8 @@
   border-top: 1px solid var(--border-rule);
   background: transparent;
   font-family: inherit;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   color: mat.m2-get-color-from-palette($primary-palette, 500);
   cursor: pointer;
   text-align: left;
@@ -190,12 +190,16 @@
   // room each has; what a help mark *is* is said once, here.
   .label-help,
   .graphHelp {
-    color: var(--text-disabled);
+    color: var(--text-muted);
+    opacity: 0.52;
     cursor: help;
-    transition: color 0.12s ease-in-out;
+    transition:
+      color 0.12s ease-in-out,
+      opacity 0.12s ease-in-out;
 
     &:hover {
       color: mat.m2-get-color-from-palette($primary-palette, 500);
+      opacity: 1;
     }
 
     // A mark with nothing to say. It stays, so the row keeps its shape and a
@@ -204,10 +208,12 @@
     // nothing is the part that reads as broken.
     &.inert {
       color: rgba(0, 0, 0, 0.16);
+      opacity: 1;
       cursor: default;
 
       &:hover {
         color: rgba(0, 0, 0, 0.16);
+        opacity: 1;
       }
     }
   }

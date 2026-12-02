@@ -966,7 +966,7 @@
   .cylinder-rod,
   .ghostBody,
   .synthBar {
-    stroke-width: calc(var(--drawing-scale) * 0.11px);
+    stroke-width: calc(var(--drawing-scale) * 0.125px);
     stroke-linecap: round;
     stroke-linejoin: round;
     filter: none;
@@ -984,13 +984,13 @@
   // open line with no inside, so the same fill paints nothing on it.
   #linkHolder > path:not([stroke='transparent']),
   .schematicRider {
-    fill-opacity: 0.14 !important;
+    fill-opacity: 0.18 !important;
   }
 
   // The barrel a little heavier than the rod, so the two members of a
   // cylinder read as two bodies even when both wear one color.
   .cylinder-barrel {
-    stroke-width: calc(var(--drawing-scale) * 0.15px);
+    stroke-width: calc(var(--drawing-scale) * 0.165px);
   }
 
   // Every joint wears the pin's language: the cream fill it has in every

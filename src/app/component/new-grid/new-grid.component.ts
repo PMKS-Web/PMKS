@@ -3990,13 +3990,14 @@ export class NewGridComponent implements OnDestroy {
 
   get slotDropPill(): CanvasPill | undefined {
     const slot = this.slotCandidate;
-    return computeSlotDropPill(
+    const pill = computeSlotDropPill(
       slot,
       this.dragState.grid === gridStates.placeInSlot,
       this.dragState.joint === jointStates.dragging,
       slot ? this.mechanismSrv.visibleBodyName(slot.carrier) : '',
       this.svgGrid.scaleWithZoom(28)
     );
+    return pill && this.objectDisplay.clampPill(pill, this.pillWidth(pill.label));
   }
 
   get linkEditEndpoints(): LinkEditEndpoints | undefined {
@@ -5426,9 +5427,8 @@ export class NewGridComponent implements OnDestroy {
     const state = this.mechanismSrv.getJointCSSClass(joint);
     if (state.includes('joint-inert')) return null;
     const family = this.colors.jointFamily(joint.colorFamily);
-    if (state.includes('joint-selected')) return family.selected;
-    if (state.includes('joint-highlight') || state.includes('joint-dragging')) return family.hover;
-    return family.normal;
+    const hot = state.includes('joint-highlight') || state.includes('joint-dragging');
+    return hot && !state.includes('joint-selected') ? family.hover : family.normal;
   }
 
   /**

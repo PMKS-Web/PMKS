@@ -446,12 +446,13 @@
     position: absolute;
     top: nav.$panel-top + nav.$shadow-room;
     left: nav.$card-inset;
-    width: 250px;
-    padding: 4px 0;
+    width: 252px;
+    padding: 6px 0;
     background: var(--card-surface);
-    border-radius: var(--border-radius);
+    border: 1px solid var(--border-divider);
+    border-radius: 8px;
     z-index: var(--layer-menu);
-    box-shadow: var(--card-shadow);
+    box-shadow: var(--menu-shadow);
   }
 
   .menuItemTipWrap {

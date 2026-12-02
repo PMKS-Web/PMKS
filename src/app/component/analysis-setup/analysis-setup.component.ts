@@ -127,7 +127,7 @@ export class AnalysisSetupComponent {
       .sort((a, b) => (a.severity === 'blocker' ? 0 : 1) - (b.severity === 'blocker' ? 0 : 1));
   }
 
-  get forceChip(): { text: string; kind: 'blocker' | 'warning' | 'ok' } {
+  get forceChip(): { text: string; kind: 'blocker' | 'warning' | 'ok' | 'neutral' } {
     return chipOf(this.forceIssues);
   }
 

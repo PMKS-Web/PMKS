@@ -23,8 +23,35 @@
   @if (noDataSelected) {
     <div class="graphPlaceholder" role="status">No series shown.</div>
   }
-  @if (!noDataSelected && unit) {
-    <div class="chartYUnit" aria-hidden="true">{{ unit }}</div>
+  @if (!noDataSelected && (unit || (stats.length === 1 && stats[0].before))) {
+    <div class="chartHeaderBar">
+      @if (unit) {
+        <div class="chartYUnit" aria-hidden="true">{{ unit }}</div>
+      }
+      @if (stats.length === 1 && stats[0].before) {
+        <div class="compareLegend" aria-hidden="true">
+          <span class="compareLegendItem">
+            <span class="statsSwatch" [style.background]="stats[0].color"></span>
+            Current
+          </span>
+          <span class="compareLegendItem is-before">
+            <svg width="16" height="3" aria-hidden="true">
+              <line
+                x1="0"
+                y1="1.5"
+                x2="16"
+                y2="1.5"
+                [attr.stroke]="stats[0].color"
+                stroke-opacity="0.72"
+                stroke-width="2.2"
+                stroke-dasharray="4 3"
+              ></line>
+            </svg>
+            Before drag
+          </span>
+        </div>
+      }
+    </div>
   }
   <app-analysis-apex-chart
     #chart
@@ -55,7 +82,8 @@
        larger. -->
   @if (stats.length) {
     @let single = stats.length === 1 && !stats[0].label && !stats[0].before;
-    <div class="statsTable" [class.singleSeries]="single">
+    @let comparing = stats.length === 1 && !!stats[0].before;
+    <div class="statsTable" [class.singleSeries]="single" [class.comparing]="comparing">
       <div class="statsHead">
         @if (!single) {
           <span></span>
@@ -67,7 +95,8 @@
         <div class="statsRow">
           @if (!single) {
             <span class="statsName">
-              <span class="statsSwatch" [style.background]="stat.color"></span>{{ stat.label }}
+              <span class="statsSwatch" [style.background]="stat.color"></span
+              >{{ stat.label || 'Current' }}
             </span>
           }
           <span class="statsValue">
@@ -89,10 +118,14 @@
                   stroke-dasharray="4 3"
                 ></line>
               </svg>
-              before
+              {{ comparing ? 'Before drag' : 'before' }}
             </span>
-            <span class="statsBefore">{{ before.max }}</span>
-            <span class="statsBefore">{{ before.min }}</span>
+            <span class="statsBefore"
+              >{{ before.max }} <span class="statsUnit">{{ unit }}</span></span
+            >
+            <span class="statsBefore"
+              >{{ before.min }} <span class="statsUnit">{{ unit }}</span></span
+            >
           }
         </div>
       }

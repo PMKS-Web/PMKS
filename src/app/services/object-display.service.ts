@@ -1,5 +1,10 @@
-import { Injectable, inject } from '@angular/core';
-import { isAxisNumberClear } from '../component/new-grid/canvas-affordances';
+import { Injectable, NgZone, inject } from '@angular/core';
+import {
+  CanvasPill,
+  clampPillToFreeCanvas,
+  displayCanvasLinkName,
+  isAxisNumberClear,
+} from '../component/new-grid/canvas-affordances';
 import { DRAWING_STYLES, storeDrawingStyle } from '../model/drawing-style';
 import { linkArtwork, schematicLink } from '../model/link-artwork';
 import { Link, RealLink } from '../model/link';
@@ -16,6 +21,7 @@ export class ObjectDisplayService {
   private mechanism = inject(MechanismService);
   private active = inject(ActiveObjService);
   private svgGrid = inject(SvgGridService, { optional: true });
+  private zone = inject(NgZone, { optional: true });
   readonly settings = inject(SettingsService);
 
   selectedStyle(): string {
@@ -80,24 +86,113 @@ export class ObjectDisplayService {
       this.mechanism.getJoints(),
       this.mechanism.getLinks(),
       this.mechanism.getForces(),
-      clearance
+      clearance,
+      this.settings.drawingScale
     );
+  }
+
+  private chromeRectsCache?: {
+    bounds: DOMRect;
+    viewW: number;
+    viewH: number;
+    boxes: DOMRect[];
+  };
+  private chromeRectsKey = '';
+  private chromeRefreshScheduled = false;
+
+  private scheduleChromeRefresh(): void {
+    if (this.chromeRefreshScheduled || typeof requestAnimationFrame === 'undefined') return;
+    this.chromeRefreshScheduled = true;
+    const measure = () => {
+      this.chromeRefreshScheduled = false;
+      const canvas = document.getElementById('canvas');
+      if (!canvas) return;
+      const bounds = canvas.getBoundingClientRect();
+      const viewW = document.documentElement.clientWidth || bounds.right;
+      const viewH = document.documentElement.clientHeight || bounds.bottom;
+      const boxes: DOMRect[] = [];
+      const cards = document.querySelectorAll<HTMLElement>(
+        '[data-canvas-inset], .sheetHandle, .statusBar'
+      );
+      for (const card of cards) {
+        const box = card.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0) boxes.push(box);
+      }
+      const key =
+        `${Math.round(bounds.left)},${Math.round(bounds.top)},${viewW},${viewH}|` +
+        boxes
+          .map(
+            (b) =>
+              `${Math.round(b.left)},${Math.round(b.top)},${Math.round(b.right)},${Math.round(b.bottom)}`
+          )
+          .join(';');
+      if (key === this.chromeRectsKey) return;
+      this.chromeRectsKey = key;
+      this.chromeRectsCache = { bounds, viewW, viewH, boxes };
+      this.zone?.run(() => {});
+    };
+    if (this.zone) {
+      this.zone.runOutsideAngular(() => requestAnimationFrame(measure));
+    } else {
+      requestAnimationFrame(measure);
+    }
+  }
+
+  private chromeSnapshot(): {
+    bounds: DOMRect;
+    viewW: number;
+    viewH: number;
+    boxes: DOMRect[];
+  } | null {
+    this.scheduleChromeRefresh();
+    return this.chromeRectsCache ?? null;
   }
 
   private axisNumberClearOfChrome(svgX: number, svgY: number): boolean {
     if (!this.svgGrid || typeof document === 'undefined') return true;
     const zoom = this.settings.drawingZoom;
     if (!(zoom > 0)) return true;
-    const canvas = document.getElementById('canvas');
-    if (!canvas) return true;
-    const free = freeCanvasRect(canvas);
-    const sx = (svgX - this.svgGrid.viewBoxMinX) * zoom;
-    const sy = (svgY - this.svgGrid.viewBoxMinY) * zoom;
-    const padX = 20;
-    const padY = 14;
-    if (sx < free.x + padX || sx > free.x + free.width - padX) return false;
-    if (sy < free.y + padY || sy > free.y + free.height - padY) return false;
+    const snap = this.chromeSnapshot();
+    if (!snap) return true;
+    const sx = snap.bounds.left + (svgX - this.svgGrid.viewBoxMinX) * zoom;
+    const sy = snap.bounds.top + (svgY - this.svgGrid.viewBoxMinY) * zoom;
+    const padX = 18;
+    const padY = 12;
+    if (sx < padX || sx > snap.viewW - padX || sy < padY || sy > snap.viewH - padY) return false;
+    for (const box of snap.boxes) {
+      if (
+        sx >= box.left - padX &&
+        sx <= box.right + padX &&
+        sy >= box.top - padY &&
+        sy <= box.bottom + padY
+      ) {
+        return false;
+      }
+    }
     return true;
+  }
+
+  clampPill(pill: CanvasPill, pillWidthModel: number): CanvasPill {
+    if (!this.svgGrid || typeof document === 'undefined') return pill;
+    const zoom = this.settings.drawingZoom;
+    if (!(zoom > 0)) return pill;
+    const canvas = document.getElementById('canvas');
+    if (!canvas) return pill;
+    const free = freeCanvasRect(canvas);
+    return (
+      clampPillToFreeCanvas(
+        pill,
+        pillWidthModel,
+        this.svgGrid.viewBoxMinX,
+        this.svgGrid.viewBoxMinY,
+        zoom,
+        free
+      ) ?? pill
+    );
+  }
+
+  linkTagName(name: string): string {
+    return displayCanvasLinkName(name);
   }
 
   private pixels(px: number): number {

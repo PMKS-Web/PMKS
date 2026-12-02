@@ -63,19 +63,22 @@
   /* Crisp outline for editable inputs and interactive controls. */
   --border-control: #cbd0dc;
   --border-control-hover: #9fa8bc;
+  /* WCAG 1.4.11 (>= 3:1 on white) off-state tracks and unchecked checkbox borders. */
+  --switch-track-off: #8791a3;
+  --switch-track-off-hover: #6b7280;
 
   /* ---- Text -------------------------------------------------------------- */
 
   /* Darker than body text: a value to read, a title. */
-  --text-strong: #202124;
+  --text-strong: #111827;
   /* Body text, and the labels on the top strip's controls. */
-  --text-primary: #2c2c2c;
+  --text-primary: #1f2937;
   /* Secondary text, prose in a tinted note, and the app's gray icons. */
-  --text-secondary: #5f6368;
+  --text-secondary: #4b5563;
   /* Captions, table heads, overlines. */
-  --text-tertiary: #8a8f9e;
+  --text-tertiary: #6b7280;
   /* Icons that stay out of the way. */
-  --text-muted: #9aa0a6;
+  --text-muted: #8b93a1;
   /* A control that cannot be used. */
   --text-disabled: #c4c7d0;
   /* Barely there: a remove button on a row that cannot lose it. */
@@ -164,7 +167,7 @@
   --border-keycap: rgba(0, 0, 0, 0.18);
   /* The hairline inside a color swatch, so the pale end of a palette still
      reads as a swatch on a white card. */
-  --swatch-edge: rgba(0, 0, 0, 0.14);
+  --swatch-edge: rgba(15, 23, 42, 0.24);
 
   /* ---- Shadows and radii ------------------------------------------------- */
 

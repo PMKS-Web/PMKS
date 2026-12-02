@@ -337,13 +337,21 @@ mat-slide-toggle {
   --mat-slide-toggle-unselected-hover-handle-color: var(--surface);
   --mat-slide-toggle-unselected-focus-handle-color: var(--surface);
   --mat-slide-toggle-unselected-pressed-handle-color: var(--surface);
-  --mat-slide-toggle-unselected-track-color: var(--text-disabled);
-  --mat-slide-toggle-unselected-hover-track-color: var(--text-muted);
-  --mat-slide-toggle-unselected-focus-track-color: var(--text-disabled);
-  --mat-slide-toggle-unselected-pressed-track-color: var(--text-muted);
+  --mat-slide-toggle-unselected-track-color: var(--switch-track-off);
+  --mat-slide-toggle-unselected-hover-track-color: var(--switch-track-off-hover);
+  --mat-slide-toggle-unselected-focus-track-color: var(--switch-track-off);
+  --mat-slide-toggle-unselected-pressed-track-color: var(--switch-track-off-hover);
 
-  .mdc-switch:not(.mdc-switch--selected) .mdc-switch__icon--off {
-    display: none;
+  .mdc-switch:not(.mdc-switch--selected) {
+    .mdc-switch__icon--off {
+      display: none;
+    }
+
+    .mdc-switch__handle {
+      box-shadow:
+        0 0 0 1px var(--swatch-edge),
+        0 1px 2px rgba(15, 23, 42, 0.22);
+    }
   }
 }
 
@@ -369,10 +377,9 @@ mat-slide-toggle {
   }
 }
 
-// Soften unchecked Material checkboxes so option lists read with subtle slate
-// borders rather than heavy near-black squares.
+// Crisp WCAG-compliant slate borders for unchecked Material checkboxes.
 mat-checkbox {
-  --mdc-checkbox-unselected-icon-color: var(--border-control-hover);
+  --mdc-checkbox-unselected-icon-color: var(--switch-track-off);
   --mdc-checkbox-unselected-hover-icon-color: var(--text-secondary);
   --mdc-checkbox-unselected-focus-icon-color: var(--brand);
 }
