@@ -45,13 +45,19 @@ export class ScrollShadowDirective implements AfterViewInit, OnDestroy {
     this.zone.runOutsideAngular(() => {
       const box = this.host.nativeElement;
       box.addEventListener('scroll', this.update, { passive: true });
+      box.addEventListener('transitionend', this.scheduleUpdate, { passive: true });
       if (typeof ResizeObserver !== 'undefined') {
         this.resizeObserver = new ResizeObserver(this.scheduleUpdate);
         this.resizeObserver.observe(box);
       }
       if (typeof MutationObserver !== 'undefined') {
         this.mutationObserver = new MutationObserver(this.scheduleUpdate);
-        this.mutationObserver.observe(box, { childList: true, subtree: true, attributes: false });
+        this.mutationObserver.observe(box, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['class', 'style', 'hidden'],
+        });
       }
       this.scheduleUpdate();
     });
@@ -60,6 +66,7 @@ export class ScrollShadowDirective implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.rafId) cancelAnimationFrame(this.rafId);
     this.host.nativeElement.removeEventListener('scroll', this.update);
+    this.host.nativeElement.removeEventListener('transitionend', this.scheduleUpdate);
     this.resizeObserver?.disconnect();
     this.mutationObserver?.disconnect();
   }

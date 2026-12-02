@@ -364,10 +364,9 @@
   padding: 4px 0 5px;
 
   state-input {
-    flex: none;
+    flex: 1 1 0;
+    min-width: 0;
   }
-
-  justify-content: space-between;
 
   /* The axis letters read as small captions, not headings. */
   .axisTag {
@@ -442,10 +441,15 @@
   margin-left: auto;
 }
 
-/* The X/Y fields copy the Length/Angle fields above them: the same 80px
-   wrapper, laid out as label–field, gap, label–field across the row. */
+/* Let X/Y state-inputs claim the full row width (instead of a cramped 80px)
+   so custom numeric overrides have breathing room beside the dot + reset icon. */
+.massArea #input-block.state-input-host .customInputForm {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .massArea #input-block.state-input-host .customInputForm .mat-mdc-text-field-wrapper {
-  width: 80px;
+  width: 100%;
+  padding: 0 6px;
 }
 
 // Harmonized Distance to Joints rows: whether a neighbor shares a multi-joint

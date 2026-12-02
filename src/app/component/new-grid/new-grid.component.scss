@@ -228,13 +228,13 @@
   // for. Elevated as well as filled, so it lifts off whatever it overlaps.
   .joint-pointed {
     filter: url(#elevation-3);
-    fill: mat.m2-get-color-from-palette($accent-palette, 400);
+    fill: var(--brand-tint);
     stroke: var(--brand);
     stroke-width: 0.06;
   }
 
   .link-pointed {
-    stroke: mat.m2-get-color-from-palette($accent-palette, 400);
+    stroke: var(--brand);
     filter: url(#elevation-2);
   }
 
@@ -1067,6 +1067,12 @@
       stroke-width: calc(var(--drawing-scale) * 0.02px);
     }
   }
+}
+
+.cylinder-preview .preview-pin {
+  fill: var(--accent-tint);
+  stroke: var(--canvas-ink);
+  stroke-width: calc(var(--drawing-scale) * 0.02px);
 }
 
 #canvas[data-drawing-style='fine'] {

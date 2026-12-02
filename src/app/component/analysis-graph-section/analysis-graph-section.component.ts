@@ -336,10 +336,11 @@ export class AnalysisGraphSectionComponent {
       read.map((values) => values[index] ?? Number.NaN)
     );
     const scaled = series.map((values) => values.map((value) => value * scale));
+    const anyTwoDecimals = scaled.some(readsAtTwoDecimals);
     return {
       shape: this.shapeOf(series, count),
       widest: widestReading(scaled),
-      twoDecimals: scaled.map(readsAtTwoDecimals),
+      twoDecimals: scaled.map((values) => anyTwoDecimals || readsAtTwoDecimals(values)),
     };
   }
 

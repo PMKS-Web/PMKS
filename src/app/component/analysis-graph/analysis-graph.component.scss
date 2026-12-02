@@ -151,7 +151,9 @@ $plot-height: 170px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 0 2px -8px;
+  // Flush with the card's text edge, where the widest tick label also starts,
+  // so the unit reads as the axis's own heading.
+  margin: 0 0 -8px;
   min-height: 16px;
 }
 

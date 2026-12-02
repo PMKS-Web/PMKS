@@ -135,16 +135,17 @@
     &:disabled {
       pointer-events: none;
       background: var(--surface-subtle);
-      border-color: var(--border-divider) !important;
-      color: var(--text-tertiary) !important;
+      border-color: var(--border-rule) !important;
+      color: var(--text-muted) !important;
 
       &.filled {
-        background: var(--surface-well);
-        color: var(--text-secondary) !important;
+        background: var(--surface-sunken);
+        border-color: transparent !important;
+        color: var(--text-muted) !important;
       }
 
       mat-icon {
-        color: var(--text-tertiary);
+        color: var(--text-muted);
 
         svg path {
           fill: currentColor;

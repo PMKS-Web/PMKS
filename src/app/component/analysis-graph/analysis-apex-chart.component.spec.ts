@@ -81,6 +81,28 @@ describe('AnalysisApexChartComponent', () => {
     expect(chart.clearAnnotations).toHaveBeenCalledOnce();
   });
 
+  it('hands a new grid padding to the layout Apex actually reads', async () => {
+    fixture.componentRef.setInput('chart', { type: 'line' });
+    fixture.componentRef.setInput('grid', { padding: { left: 0, right: 6 } });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // Apex 5.15 keeps the padding object it was built with, and any room it
+    // once added for a wide end label, across every later update.
+    const held = { left: 0, right: 6 };
+    const chart = FakeApexCharts.instances[0] as unknown as {
+      dimensions: { gridPad: typeof held; xPadRight: number; xPadLeft: number };
+    };
+    chart.dimensions = { gridPad: held, xPadRight: 12, xPadLeft: 0 };
+
+    fixture.componentRef.setInput('grid', { padding: { left: 0, right: 12 } });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(chart.dimensions.gridPad).toBe(held);
+    expect(held.right).toBe(12);
+    expect(chart.dimensions.xPadRight).toBe(0);
+  });
+
   it('shows a diagnostic instead of leaving a blank chart when the renderer is unavailable', async () => {
     chartWindow.ApexCharts = undefined;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

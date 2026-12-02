@@ -46,20 +46,22 @@
               ></ng-container>
             }
           </div>
-          <!-- Pinned to the foot of the rail, so it is on screen whatever is
-               chosen or scrolled. -->
-          <div class="suggestCard">
-            <div class="suggestTop">
-              <span class="suggestIcon" aria-hidden="true"><mat-icon>lightbulb</mat-icon></span>
-              <div>
-                <div class="suggestTitle">Missing one?</div>
-                <div class="suggestSub">Suggest it for the library, with credit if you want.</div>
+          <!-- Pinned to the foot of the rail while results are shown; hidden on
+               zero-match search where the empty state itself presents the CTA. -->
+          @if (shown > 0) {
+            <div class="suggestCard">
+              <div class="suggestTop">
+                <span class="suggestIcon" aria-hidden="true"><mat-icon>lightbulb</mat-icon></span>
+                <div>
+                  <div class="suggestTitle">Missing one?</div>
+                  <div class="suggestSub">Suggest it for the library, with credit if you want.</div>
+                </div>
               </div>
+              <button class="btnOutlined wide" type="button" (click)="suggest()">
+                <mat-icon aria-hidden="true">add_circle</mat-icon>Suggest a Mechanism
+              </button>
             </div>
-            <button class="btnOutlined wide" type="button" (click)="suggest()">
-              <mat-icon aria-hidden="true">add_circle</mat-icon>Suggest a Mechanism
-            </button>
-          </div>
+          }
         </nav>
       }
 
@@ -109,7 +111,6 @@
                 <mat-icon aria-hidden="true">add_circle</mat-icon>Suggest a Mechanism
               </button>
             </div>
-            <span class="emptyNote">Can’t find a mechanism? Suggest one.</span>
           </div>
         }
       </div>

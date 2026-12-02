@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { KeyboardShortcutsService, ShortcutId } from '../../../services/keyboard-shortcuts.service';
-import { ShortcutTipDirective } from '../shortcut-tip/shortcut-tip.directive';
+import { ShortcutTipDirective, ShortcutTipPosition } from '../shortcut-tip/shortcut-tip.directive';
 
 /**
  * One button in the view controls, in both kinds it comes in: a switch that
@@ -88,6 +88,8 @@ export class ViewButtonComponent {
   readonly disabledTooltip = input<string>();
   /** Explicit stable accessible name when tooltip text varies with state. */
   readonly ariaLabel = input<string>();
+  /** Preferred side for the hover tooltip. */
+  readonly tooltipPosition = input<ShortcutTipPosition>('below');
   readonly pressed = output<void>();
 
   /**

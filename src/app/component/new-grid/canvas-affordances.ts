@@ -780,7 +780,7 @@ export function clampPillToFreeCanvas(
  * while leaving named links (with spaces) and short IDs intact.
  */
 export function displayCanvasLinkName(name: string): string {
-  if (name.length > 7 && /^[A-Za-z]+$/.test(name)) {
+  if (name.length > 7 && (/^[A-Z]+$/.test(name) || /^[a-z]+$/.test(name))) {
     return `${name.slice(0, 5)}…`;
   }
   return name;

@@ -33,42 +33,44 @@
       <div class="viewSheetTitle">Display Options</div>
 
       <button class="viewRow" [disabled]="noMassiveLink()" (click)="showCenterOfMass()">
-        <mat-icon [svgIcon]="isShowingCoM() ? 'com' : 'com_off'"></mat-icon>
+        <mat-icon [svgIcon]="isShowingCoM() && !noMassiveLink() ? 'com' : 'com_off'"></mat-icon>
         <span class="viewRowName">
           Center of mass
           @if (noMassiveLink()) {
             <span class="viewRowWhy">No link has mass yet</span>
           }
         </span>
-        <span class="viewRowSwitch" [class.on]="isShowingCoM()"></span>
+        <span class="viewRowSwitch" [class.on]="isShowingCoM() && !noMassiveLink()"></span>
       </button>
 
       <button class="viewRow" [disabled]="noJointExists()" (click)="onShowIDPressed()">
-        <mat-icon [svgIcon]="isShowingIDs() ? 'abc' : 'abc_off'"></mat-icon>
+        <mat-icon [svgIcon]="isShowingIDs() && !noJointExists() ? 'abc' : 'abc_off'"></mat-icon>
         <span class="viewRowName">
           Joint and force names
           @if (noJointExists()) {
             <span class="viewRowWhy">No joints drawn yet</span>
           }
         </span>
-        <span class="viewRowSwitch" [class.on]="isShowingIDs()"></span>
+        <span class="viewRowSwitch" [class.on]="isShowingIDs() && !noJointExists()"></span>
       </button>
 
       <!-- A row can say why it is refused, which is the whole reason these
            stopped being glyphs. -->
       <button class="viewRow" [disabled]="noTracedJoint()" (click)="onShowTracesPressed()">
-        <mat-icon [svgIcon]="isShowingTraces() ? 'show_path' : 'hide_path'"></mat-icon>
+        <mat-icon
+          [svgIcon]="isShowingTraces() && !noTracedJoint() ? 'show_path' : 'hide_path'"
+        ></mat-icon>
         <span class="viewRowName">
           Traced paths
           @if (noTracedJoint()) {
             <span class="viewRowWhy">No traced paths yet</span>
           }
         </span>
-        <span class="viewRowSwitch" [class.on]="isShowingTraces()"></span>
+        <span class="viewRowSwitch" [class.on]="isShowingTraces() && !noTracedJoint()"></span>
       </button>
 
       <button class="viewRow" (click)="onToggleSnapToGrid()">
-        <mat-icon>grid_on</mat-icon>
+        <mat-icon>{{ isSnappingToGrid() ? 'grid_on' : 'grid_off' }}</mat-icon>
         <span class="viewRowName">Snap to Grid</span>
         <span class="viewRowSwitch" [class.on]="isSnappingToGrid()"></span>
       </button>
@@ -101,6 +103,7 @@
       [disabled]="noMassiveLink()"
       disabledTooltip="Add mass to a link to show centers of mass."
       shortcut="view.centerOfMass"
+      tooltipPosition="above"
       (pressed)="showCenterOfMass()"
     />
     <app-view-button
@@ -111,6 +114,7 @@
       [disabled]="noJointExists()"
       disabledTooltip="Add a joint to show joint and force names."
       shortcut="view.jointIds"
+      tooltipPosition="above"
       (pressed)="onShowIDPressed()"
     />
     <!-- The app's own curve glyph, which is a traced point with its path behind
@@ -123,18 +127,20 @@
       [disabled]="noTracedJoint()"
       disabledTooltip="Turn on Trace Path on a joint or link to show traced paths."
       shortcut="view.paths"
+      tooltipPosition="above"
       (pressed)="onShowTracesPressed()"
     />
     <app-view-button
       noun="Snap to Grid"
       ariaLabel="Snap to Grid"
-      icon="grid_on"
+      [icon]="isSnappingToGrid() ? 'grid_on' : 'grid_off'"
       [shown]="isSnappingToGrid()"
       [tooltip]="
         isSnappingToGrid()
           ? 'Snap to Grid is on. Click to turn off.'
           : 'Snap to Grid is off. Click to turn on.'
       "
+      tooltipPosition="above"
       (pressed)="onToggleSnapToGrid()"
     />
     <!-- The switches above say what the drawing shows and stay pressed; the
@@ -147,12 +153,14 @@
       icon="zoom_out"
       tooltip="Zoom Out"
       shortcut="view.zoomOut"
+      tooltipPosition="above"
       (pressed)="onZoomOutPressed()"
     />
     <app-view-button
       icon="zoom_in"
       tooltip="Zoom In"
       shortcut="view.zoomIn"
+      tooltipPosition="above"
       (pressed)="onZoomInPressed()"
     />
     <!-- The same brackets on both, because both frame something; what differs
@@ -163,11 +171,13 @@
       svg="fit_linkage"
       tooltip="Fit to View"
       shortcut="view.reset"
+      tooltipPosition="above"
       (pressed)="onReframePressed()"
     />
     <app-view-button
       svg="fit_motion"
       tooltip="Fit Full Motion"
+      tooltipPosition="above"
       (pressed)="onFitFullMotionPressed()"
     />
   </div>

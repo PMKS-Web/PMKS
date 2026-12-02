@@ -41,6 +41,7 @@ import { AnalysisSampleService } from '../../services/analysis-sample.service';
 import { AnalysisCompareService, ComparisonHolder } from '../../services/analysis-compare.service';
 import { skip, Subscription } from 'rxjs';
 import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
+import { AXIS_FONT, plotPadding, yAxisGutter } from './plot-gutters';
 
 export type ChartOptions = {
   annotations: ApexAnnotations;
@@ -111,19 +112,20 @@ export const CEIL_OF = (max: number) => Math.ceil(max);
  */
 export function niceAxisScale(
   low: number,
-  high: number
+  high: number,
+  intervals = 4
 ): { min: number; max: number; tickAmount: number } | undefined {
   if (!Number.isFinite(low) || !Number.isFinite(high) || high < low) return undefined;
   if (high - low <= 1e-6 * Math.max(Math.abs(low), Math.abs(high))) {
     // Nothing to plot against but zero, and a series at zero has not even that.
     if (low === 0 && high === 0) return { min: -1, max: 1, tickAmount: 2 };
-    return niceAxisScale(Math.min(0, low), Math.max(0, high));
+    return niceAxisScale(Math.min(0, low), Math.max(0, high), intervals);
   }
-  const magnitude = Math.pow(10, Math.floor(Math.log10((high - low) / 4)));
+  const crude = (high - low) / intervals;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(crude)));
   const step =
-    [1, 2, 2.5, 5, 10]
-      .map((factor) => factor * magnitude)
-      .find((size) => size >= (high - low) / 4) ?? 10 * magnitude;
+    [1, 2, 2.5, 5, 10].map((factor) => factor * magnitude).find((size) => size >= crude) ??
+    10 * magnitude;
   // Away from binary noise: 0.1 + 0.2 arithmetic leaves limits like -1.0000000000000002,
   // which Apex prints in full.
   const round = (value: number) => Number(value.toPrecision(12));
@@ -290,6 +292,17 @@ export class AnalysisGraphComponent
     dataLabels: {
       enabled: false,
     },
+    // The dot that follows the pointer along a curve. Left to Apex its size
+    // depends on the series around it -- 6px on one plot, 9px once a dashed
+    // curve from before a drag joined it, which at t = 0 reached across the
+    // gap into the tick labels. 4px with Apex's 2px white rim is 5 in all, the
+    // size the axis gutter (`TICK_GAP` in plot-gutters.ts) is measured to clear.
+    markers: {
+      size: 0,
+      hover: {
+        size: 4,
+      },
+    },
     stroke: {
       curve: 'straight',
       width: 2.6,
@@ -320,12 +333,8 @@ export class AnalysisGraphComponent
       // against, not to be seen.
       borderColor: '#eceef5',
       strokeDashArray: 0,
-      padding: {
-        top: -10,
-        right: 8,
-        bottom: -6,
-        left: 4,
-      },
+      // Set with the axis, from the labels it ends up with: `plot-gutters.ts`.
+      padding: plotPadding(['0']),
       xaxis: {
         lines: {
           show: true,
@@ -354,6 +363,7 @@ export class AnalysisGraphComponent
         // Clear of the plot's own frame and lowest Y-axis tick label.
         offsetY: 0,
         style: {
+          fontFamily: AXIS_FONT.family,
           fontSize: '11px',
           fontWeight: 500,
           colors: '#4b5563',
@@ -392,9 +402,10 @@ export class AnalysisGraphComponent
       // to 11px and the x axis was set to 12px on its own, so the two ends of
       // one plot were lettered differently.
       labels: {
-        offsetX: -6,
-        minWidth: 32,
+        // As wide as the labels and no wider, re-measured whenever they change.
+        ...yAxisGutter(['0']).labels,
         style: {
+          fontFamily: AXIS_FONT.family,
           fontSize: '11px',
           fontWeight: 500,
           colors: ['#4b5563'],
@@ -403,6 +414,7 @@ export class AnalysisGraphComponent
         formatter: (value: number) => formatAxisEnd(value).replace('-', '\u2212'),
       },
       axisBorder: {
+        ...yAxisGutter(['0']).axisBorder,
         show: true,
         color: '#c8ccd8',
       },
@@ -1041,37 +1053,84 @@ export class AnalysisGraphComponent
       held.low = Math.min(held.low, low);
       held.high = Math.max(held.high, high);
     }
+    // A phone's plot is 40px shorter, and four intervals there put the labels
+    // nearly on top of each other.
+    const intervals = this.isPhone ? 3 : 4;
     const scale = values.length
       ? held
-        ? niceAxisScale(Math.min(low, held.low), Math.max(high, held.high))
-        : niceAxisScale(low, high)
+        ? niceAxisScale(Math.min(low, held.low), Math.max(high, held.high), intervals)
+        : niceAxisScale(low, high, intervals)
       : undefined;
+    const step = scale ? (scale.max - scale.min) / scale.tickAmount : 1;
+    const tick = (value: number) => formatAxisTick(value, step).replace('-', '\u2212');
+    // What the axis will say, so its gutter can be exactly that wide.
+    const tickLabels = scale
+      ? Array.from({ length: scale.tickAmount + 1 }, (_, i) => tick(scale.min + i * step))
+      : ['0'];
+    const gutter = yAxisGutter(tickLabels);
     this.chartOptions = {
       ...this.chartOptions,
+      grid: { ...this.chartOptions.grid, padding: plotPadding(this.timeLabels()) },
       yaxis: scale
         ? {
             ...yaxis,
             min: scale.min,
             max: scale.max,
             tickAmount: scale.tickAmount,
-            labels: {
-              ...yaxis.labels,
-              formatter: (value: number) =>
-                formatAxisTick(value, (scale.max - scale.min) / scale.tickAmount).replace(
-                  '-',
-                  '\u2212'
-                ),
-            },
+            // These ticks are already round. Left on, Apex re-divides any count
+            // that does not fit (height - 100) / 15 -- under four on this plot --
+            // and five, being prime, it can only divide into one: an axis from
+            // -10 to 15 was lettered at its two ends and nowhere else.
+            forceNiceScale: false,
+            labels: { ...yaxis.labels, ...gutter.labels, formatter: tick },
+            axisBorder: { ...yaxis.axisBorder, ...gutter.axisBorder },
           }
-        : { ...yaxis, min: FLOOR_OF, max: CEIL_OF, tickAmount: undefined },
+        : {
+            ...yaxis,
+            min: FLOOR_OF,
+            max: CEIL_OF,
+            tickAmount: undefined,
+            forceNiceScale: true,
+            labels: { ...yaxis.labels, ...gutter.labels },
+            axisBorder: { ...yaxis.axisBorder, ...gutter.axisBorder },
+          },
     };
+  }
+
+  /**
+   * The time axis's labels as Apex will letter them: `xaxis.tickAmount`
+   * divisions of the cycle, each through `formatAxisEnd`.
+   */
+  private timeLabels(): string[] {
+    const times: number[] = [];
+    this.displayedSeries.forEach((one) =>
+      one.data.forEach((point) => {
+        const x = (point as { x?: unknown })?.x;
+        if (typeof x === 'number' && Number.isFinite(x)) times.push(x);
+      })
+    );
+    if (!times.length) return ['0'];
+    const start = Math.min(...times);
+    const span = Math.max(...times) - start;
+    const divisions = Number(this.chartOptions.xaxis?.tickAmount) || 1;
+    return Array.from({ length: divisions + 1 }, (_, i) =>
+      formatAxisEnd(start + (span * i) / divisions)
+    );
+  }
+
+  private get isPhone(): boolean {
+    return typeof window !== 'undefined' && window.innerWidth <= 600;
   }
 
   private updateYAxis(): void {
     if (!this.chart) return;
     const chartInput = (this.chart as unknown as { chart?: () => unknown }).chart;
     if (typeof chartInput === 'function' && !chartInput()) return;
-    this.chart.updateOptions({ yaxis: this.chartOptions.yaxis }, false, true);
+    this.chart.updateOptions(
+      { yaxis: this.chartOptions.yaxis, grid: this.chartOptions.grid },
+      false,
+      true
+    );
   }
 
   /**

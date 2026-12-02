@@ -52,14 +52,17 @@
 
     .max-width {
       width: 100%;
+      --mdc-outlined-text-field-outline-color: var(--border-control);
+      --mdc-outlined-text-field-hover-outline-color: var(--border-control-hover);
+      --mdc-outlined-text-field-container-shape: 6px;
     }
 
     // Room for a message at the size one is written, without dragging the
     // corner first: two rows invited a sentence, and a bug report is a
-    // paragraph. The type a step smaller so a paragraph fits in the box.
+    // paragraph.
     .feedbackMessage {
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 13px;
+      line-height: 18px;
       resize: vertical;
     }
 

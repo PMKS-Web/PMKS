@@ -834,6 +834,12 @@ describe('niceAxisScale', () => {
     expect(niceAxisScale(0, 0)).toEqual({ min: -1, max: 1, tickAmount: 2 });
   });
 
+  it('divides into fewer intervals when asked, for a shorter plot', () => {
+    // -9.14 to 10.23 in four is -10 to 15 by fives; in three, -10 to 20 by tens.
+    expect(niceAxisScale(-9.14, 10.23)).toEqual({ min: -10, max: 15, tickAmount: 5 });
+    expect(niceAxisScale(-9.14, 10.23, 3)).toEqual({ min: -10, max: 20, tickAmount: 3 });
+  });
+
   it('declines an axis it cannot compute', () => {
     expect(niceAxisScale(Number.NaN, 1)).toBeUndefined();
     expect(niceAxisScale(2, 1)).toBeUndefined();

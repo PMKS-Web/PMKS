@@ -1295,7 +1295,7 @@
       <g
         class="cylinder-preview"
         pointer-events="none"
-        opacity="0.5"
+        opacity="0.72"
         [attr.transform]="sliderMarks.frame(ghost)"
       >
         @if (settings.isSchematic) {
@@ -1324,15 +1324,16 @@
             />
           }
         } @else {
-          <!-- Same per-path alphas as the committed skin, so the black block
-               reads through the rod exactly as it will once built — and the same
-               color, which is the one the barrel is about to be handed rather
-               than a stand-in that changes at the moment of the click. -->
+          <!-- Same per-path alphas as the committed skin, with a subtle body
+               stroke and endpoint pins so even pale palette colors read clearly
+               against the grid while placing. -->
           <path
             class="cylinder-barrel"
             [attr.d]="ghost.barrel"
             [attr.fill]="ghost.fill"
             fill-opacity="0.7"
+            [attr.stroke]="ghost.fill"
+            [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
           />
           <path class="cylinder-seal" [attr.d]="ghost.block" fill="#000000" />
           <path
@@ -1340,7 +1341,17 @@
             [attr.d]="ghost.rod"
             [attr.fill]="ghost.fill"
             fill-opacity="0.7"
+            [attr.stroke]="ghost.fill"
+            [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
           />
+          @for (at of [ghost.anchor, ghost.reach]; track $index) {
+            <circle
+              class="preview-pin"
+              [attr.cx]="at"
+              cy="0"
+              [attr.r]="0.15 * settings.drawingScale"
+            />
+          }
         }
       </g>
     }
@@ -2781,7 +2792,7 @@
   <!-- The bar being drawn. Same capsule, same half-width as the link it will
        become, so the preview is the part rather than a line suggesting one. -->
   @if (linkPreview; as preview) {
-    <g modelFrame style="pointer-events: none" opacity="0.5">
+    <g modelFrame style="pointer-events: none" opacity="0.72">
       <path
         [attr.d]="preview.bar"
         [attr.fill]="preview.fill"
@@ -2970,7 +2981,7 @@
       />
       <g
         class="dimensionPill endpointPill anchor"
-        [upright]="{ x: ends.anchor.x, y: ends.anchor.y + ends.pillOffset }"
+        [upright]="{ x: ends.anchor.x, y: ends.anchor.y - ends.pillOffset * 1.15 }"
       >
         <rect
           [attr.x]="-pillWidth('Fixed') / 2"
@@ -2991,7 +3002,7 @@
       </g>
       <g
         class="dimensionPill endpointPill moving"
-        [upright]="{ x: ends.moving.x, y: ends.moving.y + ends.pillOffset }"
+        [upright]="{ x: ends.moving.x, y: ends.moving.y - ends.pillOffset * 1.15 }"
       >
         <rect
           [attr.x]="-pillWidth('Moves') / 2"

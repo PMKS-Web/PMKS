@@ -75,8 +75,9 @@ export function formatRowReading(value: number, twoDecimals: boolean): string {
  * digits are all one width, so the longest string is the widest one.
  */
 export function widestReading(series: number[][]): string {
+  const anyTwoDecimals = series.some(readsAtTwoDecimals);
   const widest = series.map((values) => {
-    const twoDecimals = readsAtTwoDecimals(values);
+    const twoDecimals = anyTwoDecimals || readsAtTwoDecimals(values);
     // The digits and the sign apart: −0.10 is no wider than 12.50, but a
     // series that reads both needs room for −12.50.
     let digits = '';

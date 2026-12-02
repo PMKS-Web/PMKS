@@ -920,8 +920,9 @@ $red: var(--danger);
       }
 
       &__metric {
-        font-size: 11px;
-        line-height: 14px;
+        font-size: 10.5px;
+        line-height: 13.5px;
+        letter-spacing: -0.01em;
         color: var(--text-secondary);
 
         /* A dead point is the one number on this card that decides whether the

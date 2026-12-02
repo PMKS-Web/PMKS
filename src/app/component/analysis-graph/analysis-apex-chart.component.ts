@@ -287,6 +287,7 @@ export class AnalysisApexChartComponent implements OnChanges, AfterViewInit, OnD
       if (!width || width === this.renderedWidth || this.destroyed) return;
       this.renderedWidth = width;
       this.zone.runOutsideAngular(() => {
+        this.syncLayoutPadding({});
         void this.chartInstance
           ?.updateOptions({ chart: { width } }, false, false)
           .then(() => this.layerAnnotations());
@@ -301,6 +302,7 @@ export class AnalysisApexChartComponent implements OnChanges, AfterViewInit, OnD
     animate?: boolean,
     updateSyncedCharts?: boolean
   ): Promise<unknown> | undefined {
+    this.syncLayoutPadding(options);
     return this.chartInstance
       ?.updateOptions(options, redrawPaths, animate, updateSyncedCharts)
       .then((result) => {
@@ -330,6 +332,35 @@ export class AnalysisApexChartComponent implements OnChanges, AfterViewInit, OnD
         !!group && !!(series.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING);
       if (group && inFront && group.parentNode === parent) parent.insertBefore(group, series);
     }
+  }
+
+  /**
+   * Make a new `grid.padding` reach the layout.
+   *
+   * ApexCharts 5.15 keeps one `Dimensions` for the life of a chart. It holds
+   * the padding *object* the chart was built with and reads that on every
+   * update, while `updateOptions` puts the new padding on a new object -- so a
+   * padding handed in later never moved the plot. It also adds room on the
+   * right for a wide time label (`xPadRight`) and never takes it back, so a
+   * plot that once read "6.66" at its end kept the room for it after it read
+   * "6". The held object is brought up to date and the added room cleared, and
+   * Apex works both out afresh from there. Each step checks that the internals
+   * are what this was written against and leaves them alone if not, which
+   * costs nothing worse than Apex's own behavior.
+   */
+  private syncLayoutPadding(options: object): void {
+    const padding = (options as { grid?: { padding?: Record<string, number> } }).grid?.padding;
+    const dimensions = (
+      this.chartInstance as unknown as {
+        dimensions?: { gridPad?: Record<string, number>; xPadRight?: number; xPadLeft?: number };
+      }
+    )?.dimensions;
+    if (!dimensions) return;
+    if (padding && dimensions.gridPad && typeof dimensions.gridPad === 'object') {
+      Object.assign(dimensions.gridPad, padding);
+    }
+    if (typeof dimensions.xPadRight === 'number') dimensions.xPadRight = 0;
+    if (typeof dimensions.xPadLeft === 'number') dimensions.xPadLeft = 0;
   }
 
   clearAnnotations(): void {
@@ -366,6 +397,7 @@ export class AnalysisApexChartComponent implements OnChanges, AfterViewInit, OnD
     try {
       const options = this.options();
       if (this.chartInstance) {
+        this.syncLayoutPadding(options);
         await this.zone.runOutsideAngular(() =>
           this.chartInstance!.updateOptions(options, false, true)
         );

@@ -69,6 +69,15 @@
         background-color: rgba(0, 0, 0, 0.02);
       }
 
+      &:focus {
+        outline: none;
+      }
+
+      &:focus-visible {
+        outline: 2px solid mat.m2-get-color-from-palette($primary-palette, 500);
+        outline-offset: -2px;
+      }
+
       mat-icon {
         transition: transform 0.15s ease-in-out;
 

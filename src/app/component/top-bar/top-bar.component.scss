@@ -440,13 +440,13 @@
     z-index: var(--layer-menu-scrim);
   }
 
-  // Under the card that opened it, the same distance below it as that card is
-  // from the top of the window and from the card beside it.
+  // Anchored cleanly 6px beneath the brand card that opened it, covering the
+  // left inspector's top accent corner without any peeking sliver.
   .projectMenu {
     position: absolute;
-    top: nav.$panel-top + nav.$shadow-room;
+    top: nav.$top-strip-bottom + 6px;
     left: nav.$card-inset;
-    width: 252px;
+    width: 256px;
     padding: 6px 0;
     background: var(--card-surface);
     border: 1px solid var(--border-divider);

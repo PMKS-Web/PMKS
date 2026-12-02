@@ -37,6 +37,7 @@ export const SUITES = [
   { name: 'analysis-audit', seconds: 224, lanes: NIGHTLY },
   { name: 'analysis-drawing-switches', seconds: 11, lanes: BOTH },
   { name: 'analysis-editing', seconds: 42, lanes: NIGHTLY },
+  { name: 'analysis-graph-gutters', seconds: 75, lanes: NIGHTLY },
   { name: 'analysis-setup', seconds: 90, lanes: BOTH },
   { name: 'attach-cylinder', seconds: 9, lanes: BOTH },
   { name: 'attach-link-same-joint', seconds: 5, lanes: NIGHTLY },

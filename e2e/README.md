@@ -221,6 +221,11 @@ Not suites — import them from one.
 - `analysis-editing.mjs` — `docs/analysis-mode-editing-plan.md`: dragging and undo in an analysis
   mode, what is still refused, click selects and drag tunes, the before/after comparison overlay,
   and the force-mode budget.
+- `analysis-graph-gutters.mjs` — the analysis plots' margins, measured in fourteen states (short,
+  signed and five-digit ticks; hover at both ends; a paused playhead; the before-drag curve; every
+  row open; a phone): the widest tick starts at the card's edge, every tick ends 9px short of the
+  axis line, the line is the plot's edge, and no tick, time label, dot or unit touches another.
+  Screenshots land in `artifacts/analysis-graph-gutters/`.
 - `joint-type.mjs` — a joint's type as one choice of four: every press lands both of the facts it
   is made of in one history entry, the rows each type carries (Slider Angle, Mass Settings, the
   grounded glyph set, the block with nowhere to slide), a refused type with the model's reason on

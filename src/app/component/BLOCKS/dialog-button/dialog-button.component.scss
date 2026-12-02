@@ -62,5 +62,19 @@
         background: $indigo-500;
       }
     }
+
+    &.danger {
+      background: var(--danger-dark);
+      color: var(--text-on-accent);
+      font-weight: 500;
+
+      &:hover {
+        background: var(--danger);
+      }
+
+      &:focus-visible {
+        outline-color: var(--danger-dark);
+      }
+    }
   }
 }

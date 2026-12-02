@@ -263,6 +263,22 @@ chart bridge moves the axis-annotation groups under the series group after each 
 redraws too. The move must be a no-op once the order is right: moving a node that is already in
 place is itself a mutation, and the first version of this looped the tab solid.
 
+### ApexCharts 5.15 keeps the first `grid.padding` it saw, and pads its y axis by character count
+
+Three things in how Apex lays out the analysis plot's left side, all answered in
+`analysis-graph/plot-gutters.ts`. It sizes the y axis as `max(labels.minWidth, widest label) + 10`,
+finding the widest label by *string length* and padding a one-character label to "6.0" first, then
+right-aligns the labels against the plot -- so all the slack lands between the card's edge and the
+numbers (37px for ticks 0 to 6). It clamps the axis to `[labels.minWidth, labels.maxWidth]`, which
+is the one thing it honors exactly, so the gutter is measured from the formatted ticks and both
+limits set to it. And its `Dimensions` instance survives every `updateOptions`: it reads the grid
+padding from the object the chart was *built* with and never resets `xPadRight`, so a padding
+handed in later did nothing and the room once made for a wide end label stayed. The bridge's
+`syncLayoutPadding` brings that object up to date before each update. Apex also re-divides any
+tick count above `(height - 100) / 15` when `forceNiceScale` is on, and a prime count can only
+become one interval: hand it a ready-made scale with `forceNiceScale: false`.
+`e2e/analysis-graph-gutters.mjs` measures all of it.
+
 ### `panel-section` has a live slot for what a frozen panel may still change
 
 `[frozen]` makes the card's body `inert`. A child marked `panelLive` is projected after the
