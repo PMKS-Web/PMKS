@@ -23,6 +23,9 @@
   @if (noDataSelected) {
     <div class="graphPlaceholder" role="status">No series shown.</div>
   }
+  @if (!noDataSelected && unit) {
+    <div class="chartYUnit" aria-hidden="true">{{ unit }}</div>
+  }
   <app-analysis-apex-chart
     #chart
     [class.hidden]="noDataSelected"
@@ -51,20 +54,28 @@
        which was a value judgement about a number a student may have wanted
        larger. -->
   @if (stats.length) {
-    <div class="statsTable">
+    @let single = stats.length === 1 && !stats[0].label && !stats[0].before;
+    <div class="statsTable" [class.singleSeries]="single">
       <div class="statsHead">
-        <span></span>
+        @if (!single) {
+          <span></span>
+        }
         <span>Maximum</span>
         <span>Minimum</span>
       </div>
       @for (stat of stats; track stat.color) {
         <div class="statsRow">
-          <span class="statsName">
-            <span class="statsSwatch" [style.background]="stat.color"></span>{{ stat.label }}
+          @if (!single) {
+            <span class="statsName">
+              <span class="statsSwatch" [style.background]="stat.color"></span>{{ stat.label }}
+            </span>
+          }
+          <span class="statsValue">
+            @if (single) {
+              <span class="statsSwatch statsSwatch--inline" [style.background]="stat.color"></span>
+            }
+            {{ stat.max }} <span class="statsUnit">{{ unit }}</span>
           </span>
-          <span class="statsValue"
-            >{{ stat.max }} <span class="statsUnit">{{ unit }}</span></span
-          >
           <span class="statsValue"
             >{{ stat.min }} <span class="statsUnit">{{ unit }}</span></span
           >

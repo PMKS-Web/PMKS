@@ -692,7 +692,7 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
       return this.isPreviewingRow(i) ? 'ads_click' : 'radio_button_unchecked';
     }
     const ok = this.reached(i);
-    if (ok === undefined) return 'help_outline';
+    if (ok === undefined) return 'radio_button_checked';
     return ok ? 'check_circle' : 'link_off';
   }
 

@@ -174,21 +174,21 @@
       }
     }
 
-    // All alternatives are refused (e.g., paused mid-cycle): keep the track and
-    // hoverable refusal tooltips crisp, while toning the chosen pill down from
-    // an active interactive indigo button into a calm read-only reading.
+    // All alternatives are refused (e.g., paused mid-cycle or cylinder joint):
+    // give the chosen pill a soft-indigo selected treatment so the active value
+    // remains unmistakable while reading as locked rather than interactive.
     &.settled {
       .thumb {
-        background: var(--surface-subtle);
-        box-shadow: inset 0 0 0 1px var(--border-divider);
+        background: var(--selection);
+        box-shadow: inset 0 0 0 1px var(--selection-border);
       }
 
       button.chosen {
-        color: var(--text-secondary);
+        color: var(--brand-dark);
         cursor: default;
 
         .glyph {
-          color: var(--text-secondary);
+          color: var(--brand-dark);
         }
       }
     }

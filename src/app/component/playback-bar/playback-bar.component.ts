@@ -832,12 +832,18 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       const setupNeeded =
         (!partition || !inputSetFor(partition)) &&
         blockers.every((check) => check.title === NO_INPUT_SET);
+      const hasGround = Boolean(
+        partition?.ownJoints.some((joint) => joint instanceof RealJoint && joint.ground)
+      );
+      const setupText = hasGround
+        ? 'Set one grounded joint as an input.'
+        : 'Ground a joint and set one joint as an input.';
       return this.inertRow(one.id, index, {
         // The count is drawn as a chip and the sentence reads through it:
         // "M1 [1 fix] before it will run". One word for this everywhere -- see
         // READINESS in ui-text.
         count: !setupNeeded && blockers.length ? READINESS.fixes(blockers.length) : undefined,
-        text: setupNeeded ? 'Ground a joint and set one joint as an input.' : 'before it will run.',
+        text: setupNeeded ? setupText : 'before it will run.',
         action: 'Analysis Setup',
       });
     });
@@ -877,10 +883,15 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
         // An input that is set and cannot turn is also known without solving,
         // and it is not the generic hint.
         const stuck = inputSetFor(partition);
+        const hasGround = partition.ownJoints.some(
+          (joint) => joint instanceof RealJoint && joint.ground
+        );
         return this.inertRow(partition.id, index, {
           text: stuck
             ? `The input at joint ${stuck.name || stuck.id} cannot turn.`
-            : 'Ground a joint and set one joint as an input.',
+            : hasGround
+              ? 'Set one grounded joint as an input.'
+              : 'Ground a joint and set one joint as an input.',
           action: 'Analysis Setup',
         });
       }

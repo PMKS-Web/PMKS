@@ -319,9 +319,10 @@ export class AnalysisGraphComponent
       borderColor: '#eceef5',
       strokeDashArray: 0,
       padding: {
-        top: -14,
-        right: 0,
-        bottom: -8,
+        top: -6,
+        right: 8,
+        bottom: 4,
+        left: 6,
       },
       xaxis: {
         lines: {
@@ -348,19 +349,19 @@ export class AnalysisGraphComponent
         // Apex trims a label to its own tick slot, which is far narrower than
         // the space actually free at the two ends of this axis.
         trim: false,
-        hideOverlappingLabels: false,
-        // Clear of the plot's own frame, which they used to sit against.
-        offsetY: 4,
+        hideOverlappingLabels: true,
+        // Clear of the plot's own frame and lowest Y-axis tick label.
+        offsetY: 6,
         style: {
           fontSize: '11px',
           fontWeight: 400,
-          colors: ['#5f6368', '#5f6368'],
+          colors: '#5f6368',
         },
         formatter: function (val) {
           return formatAxisEnd(Number(val));
         },
       },
-      tickAmount: 1,
+      tickAmount: 3,
       title: {
         text: 'Time (s)',
         style: {
@@ -368,11 +369,8 @@ export class AnalysisGraphComponent
           fontWeight: 400,
           color: '#5f6368',
         },
-        // Up beside the two ends rather than on a line of its own below them,
-        // and centered between them: Apex centers it on the whole canvas, which
-        // the y axis's own labels make eight pixels wider on the left.
-        offsetY: -20,
-        offsetX: -8,
+        offsetY: 0,
+        offsetX: 0,
       },
       // The plot's own frame is one line, up its left edge; the time axis
       // reads from its two end labels.
@@ -1127,11 +1125,11 @@ export class AnalysisGraphComponent
       this.seriesCheckboxForm.value.x ||
       this.seriesCheckboxForm.value.y ||
       this.seriesCheckboxForm.value.z;
-    if (timeIndex > 0 && anyShown) {
+    if (timeIndex >= 0 && anyShown) {
       // A plain line. The time it stands at is the panel's subtitle, and what
       // each curve reads there is the row's own number, so a box on the plot
       // said both a second time.
-      held.xaxis.push({ x: timeSeconds, borderColor: '#2c2c2c', strokeDashArray: 0 });
+      held.xaxis.push({ x: timeSeconds, borderColor: '#3f51b5', strokeDashArray: 0 });
       this.markCurves(mechanism?.playbackRowOfSample(timeIndex) ?? timeIndex, timeSeconds);
     }
     if (!this.chart) return;

@@ -320,6 +320,7 @@ $red: var(--danger);
         font-size: 14px;
         font-weight: 500;
         line-height: 22px;
+        color: $indigo;
       }
 
       &__count {
@@ -924,6 +925,14 @@ $red: var(--danger);
         background: none;
         font: inherit;
         cursor: pointer;
+
+        mat-icon {
+          width: 18px;
+          height: 18px;
+          font-size: 18px;
+          line-height: 18px;
+          color: var(--text-secondary);
+        }
       }
 
       &__title {

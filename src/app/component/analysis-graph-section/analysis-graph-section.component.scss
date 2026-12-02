@@ -59,6 +59,13 @@
     }
   }
 
+  .graphTitleText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   // The help mark's size is a matter of the room a row has; its ink, cursor
   // and hover are every help mark's, said once in `blocks.common`.
   .graphHeader .graphHelp {

@@ -41,6 +41,11 @@
       }
     }
 
+    .panel-header:has(.panel-header__actions:not(:empty)) .panel-header__toggle {
+      justify-content: flex-start;
+      gap: 4px;
+    }
+
     .panel-header__toggle {
       padding: 0 15px;
       border-style: none;
@@ -56,6 +61,7 @@
       justify-content: space-between;
       align-items: center;
       @include mat.m2-typography-level($typography-config, 'subtitle-2');
+      font-weight: 500;
       color: mat.m2-get-color-from-palette($primary-palette, 500);
       cursor: pointer;
 

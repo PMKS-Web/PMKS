@@ -24,7 +24,7 @@
     box-shadow: var(--card-shadow);
   }
 
-  .mechHead {
+  .mechanismPanel .mechHead {
     padding: 12px 15px 14px;
 
     // Under "All mechanisms" the back link is the head's first line, and the
@@ -52,8 +52,8 @@
     margin: 10px 15px;
   }
 
-  .mechLead,
-  .mechNote {
+  .mechanismPanel .mechLead,
+  .mechanismPanel .mechNote {
     margin: 4px 0 0;
     font-size: 13px;
     line-height: 19px;
@@ -61,7 +61,7 @@
     text-wrap: balance;
   }
 
-  .mechNote {
+  .mechanismPanel .mechNote {
     padding: 10px 15px 12px;
     margin: 0;
     border-top: 1px solid var(--border-rule);
@@ -246,6 +246,7 @@
     font-size: 12px;
     line-height: 17px;
     color: var(--text-secondary);
+    text-wrap: pretty;
   }
 
   // Two columns: the name, then the job and the size on one line. The size

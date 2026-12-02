@@ -66,7 +66,7 @@
             <div class="massRow head">
               <span>Body</span>
               <span>Mass</span>
-              <span>Mass Moment of Inertia</span>
+              <span title="Mass Moment of Inertia">Inertia</span>
             </div>
             @for (group of massGroups(); track $index) {
               @if (group.label) {
@@ -115,33 +115,35 @@
               }
             }
             @if (massEditable()) {
-              <div class="dotLegend">
-                <span class="dot"></span> from shape <span class="dot filled"></span> set by you
-                <span
-                  class="resetAllWrap"
-                  [attr.tabindex]="!anyInertiaIsCustom() ? 0 : null"
-                  [matTooltip]="
-                    anyInertiaIsCustom()
-                      ? 'Reset every custom mass moment of inertia to its link shape.'
-                      : 'All mass moments of inertia already match their link shapes.'
-                  "
-                  matTooltipPosition="above"
-                  [matTooltipShowDelay]="300"
-                >
-                  <button
-                    class="resetAll"
-                    [disabled]="!anyInertiaIsCustom()"
-                    [attr.aria-description]="
-                      !anyInertiaIsCustom()
-                        ? 'All mass moments of inertia already match their link shapes.'
-                        : null
+              @if (anyMassSet()) {
+                <div class="dotLegend">
+                  <span class="dot"></span> from shape <span class="dot filled"></span> set by you
+                  <span
+                    class="resetAllWrap"
+                    [attr.tabindex]="!anyInertiaIsCustom() ? 0 : null"
+                    [matTooltip]="
+                      anyInertiaIsCustom()
+                        ? 'Reset every custom mass moment of inertia to its link shape.'
+                        : 'All mass moments of inertia already match their link shapes.'
                     "
-                    (click)="resetAllInertia()"
+                    matTooltipPosition="above"
+                    [matTooltipShowDelay]="300"
                   >
-                    Reset All
-                  </button>
-                </span>
-              </div>
+                    <button
+                      class="resetAll"
+                      [disabled]="!anyInertiaIsCustom()"
+                      [attr.aria-description]="
+                        !anyInertiaIsCustom()
+                          ? 'All mass moments of inertia already match their link shapes.'
+                          : null
+                      "
+                      (click)="resetAllInertia()"
+                    >
+                      Reset All
+                    </button>
+                  </span>
+                </div>
+              }
               <p class="note">
                 Gravity and inertia skip links with zero mass. Select a link to adjust its center of
                 mass.

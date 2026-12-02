@@ -351,7 +351,7 @@
     // broken, so an inserted linkage -- drawn solid, by the drawing's own
     // renderer -- cannot be mistaken for one that is still an offer.
     &--proposed {
-      fill-opacity: 0.45;
+      fill-opacity: 0.72;
     }
 
     // The one that is being edited takes the accent, like everything else that
@@ -424,7 +424,7 @@
   }
 
   #synthesisPreview {
-    opacity: 0.85;
+    opacity: 1;
   }
 
   // The candidate that is picked, while a different one is being hovered.
@@ -526,7 +526,7 @@
   .synthTrace {
     fill: none;
     stroke: mat.m2-get-color-from-palette($primary-palette, 500);
-    opacity: 0.35;
+    opacity: 0.22;
     pointer-events: none;
   }
 

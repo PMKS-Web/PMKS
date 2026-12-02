@@ -10,7 +10,7 @@ import { AngleUnit } from './unit-enums';
 export const ANALYSIS_SERIES_COLORS = {
   X: '#313aa7',
   Y: '#ea2b29',
-  Z: '#fdb50e',
+  Z: '#d97706',
 } as const;
 
 /**

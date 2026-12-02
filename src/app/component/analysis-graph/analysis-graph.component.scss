@@ -136,6 +136,14 @@ $plot-height: 190px;
   }
 }
 
+.chartYUnit {
+  margin: 0 0 -6px 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--text-tertiary);
+}
+
 // The numbers under the plot: a column each for the maximum and the minimum,
 // a row per series, and under a series its values from before the drag while
 // there is a comparison to make. The first column is the name column, and it
@@ -158,9 +166,17 @@ $plot-height: 190px;
   align-items: baseline;
 }
 
+.statsTable.singleSeries {
+  .statsHead,
+  .statsRow {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .statsHead span {
-  font-size: 10px;
-  letter-spacing: 0.1em;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-tertiary);
 }
@@ -185,6 +201,13 @@ $plot-height: 190px;
   height: 3px;
   border-radius: 2px;
   flex: 0 0 auto;
+
+  &--inline {
+    display: inline-block;
+    width: 12px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
 }
 
 .statsValue {

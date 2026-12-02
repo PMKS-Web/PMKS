@@ -1845,10 +1845,11 @@
       <!-- Where the middle of the coupler goes over the whole of the travel. -->
       @if (showSynthesis() && synthSolution.generated) {
         <path
+          id="synthesisCouplerTrace"
           class="synthTrace"
           pointer-events="none"
           [attr.d]="synthCanvas.couplerTrace()"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1.4)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(1.1)"
           [attr.stroke-dasharray]="svgGrid.scaleWithZoom(6) + ' ' + svgGrid.scaleWithZoom(5)"
         />
       }

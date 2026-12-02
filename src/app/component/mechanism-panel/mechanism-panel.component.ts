@@ -155,6 +155,14 @@ export class MechanismPanelComponent {
     return count === 1 ? '1 thing to fix' : `${count} things to fix`;
   }
 
+  /** True when the Kinematic Setup drawer is already open on the right. */
+  protected get setupDrawerOpen(): boolean {
+    return (
+      RightPanelComponent.isOpen &&
+      RightPanelComponent.openTab === RightPanelComponent.KINEMATIC_SETUP_TAB
+    );
+  }
+
   /** The drawer that lists what the machine needs, opened rather than toggled. */
   protected openSetup(): void {
     RightPanelComponent.insistOn(RightPanelComponent.KINEMATIC_SETUP_TAB);

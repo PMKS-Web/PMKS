@@ -467,6 +467,10 @@ export class AnalysisSetupComponent {
     );
   }
 
+  anyMassSet(): boolean {
+    return this.massRows().some((row) => !row.isBlock && row.body.mass > 0);
+  }
+
   anyInertiaIsCustom(): boolean {
     return this.mechanism.links.some((link) => link instanceof RealLink && link.moiIsCustom);
   }

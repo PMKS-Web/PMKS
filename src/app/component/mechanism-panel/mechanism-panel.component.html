@@ -79,7 +79,7 @@
         ></editable-title-block>
         <!-- Only when something is wrong. A large drawing waiting for Play is
              not ready and not broken, and said "0 things to fix" here. -->
-        @if (overview.blocked(index)) {
+        @if (overview.blocked(index) && !setupDrawerOpen) {
           <app-panel-notice
             class="mechBanner"
             tone="error"

@@ -147,14 +147,17 @@ const inertiaHead = await page.evaluate(() => {
   const table = document.querySelector('app-analysis-setup .massTable').getBoundingClientRect();
   return {
     text: cell.textContent.trim(),
+    title: cell.getAttribute('title'),
     fits:
       cell.scrollWidth <= cell.clientWidth + 1 &&
       cell.getBoundingClientRect().right <= table.right + 1,
   };
 });
 record(
-  'the inertia column says mass moment of inertia, inside its column',
-  inertiaHead.text === 'Mass Moment of Inertia' && inertiaHead.fits,
+  'the inertia column says Inertia with full tooltip, inside its column',
+  inertiaHead.text === 'Inertia' &&
+    inertiaHead.title === 'Mass Moment of Inertia' &&
+    inertiaHead.fits,
   inertiaHead
 );
 await massNames.nth(1).hover();
