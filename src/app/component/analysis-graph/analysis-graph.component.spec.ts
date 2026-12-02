@@ -35,6 +35,7 @@ import {
   formatAxisTick,
   formatTimeLabel,
   niceAxisScale,
+  snugAxisScale,
 } from './analysis-graph.component';
 import { formatAnalysisValue } from '../../model/analysis-series';
 import { withTestInjector } from '../../../test-utils/mechanism-harness';
@@ -843,5 +844,30 @@ describe('niceAxisScale', () => {
   it('declines an axis it cannot compute', () => {
     expect(niceAxisScale(Number.NaN, 1)).toBeUndefined();
     expect(niceAxisScale(2, 1)).toBeUndefined();
+  });
+});
+
+describe('snugAxisScale', () => {
+  it('never letters more than four intervals', () => {
+    for (const [low, high] of [
+      [0, 12.4],
+      [-191.6, 129.8],
+      [-9.14, 10.23],
+      [0.02, 4.55],
+      [-1.45, 4.68],
+    ]) {
+      expect(snugAxisScale(low, high)!.tickAmount).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('keeps the finer grid when it is as snug', () => {
+    // -200 to 200 either way: by hundreds rather than by two hundreds.
+    expect(snugAxisScale(-191.6, 129.8)).toEqual({ min: -200, max: 200, tickAmount: 4 });
+  });
+
+  it('picks the snuggest of the fits', () => {
+    // Three intervals alone gave -10 to 20; five by fives is lettered too often.
+    expect(snugAxisScale(-9.14, 10.23)).toEqual({ min: -10, max: 20, tickAmount: 3 });
+    expect(snugAxisScale(-1.45, 4.68)).toEqual({ min: -2.5, max: 5, tickAmount: 3 });
   });
 });

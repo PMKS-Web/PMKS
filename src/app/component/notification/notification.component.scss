@@ -50,21 +50,30 @@ $accent: 5px;
       bottom: nav.$playback-clearance;
       max-width: min(780px, 94vw);
 
-      // One message with the count docked to its right edge: the same height
-      // and frame as the card, so it reads as part of it rather than as a
-      // separate pill floating beside it.
-      &.isSingle:not(.isExpanded) {
-        flex-direction: row;
-        align-items: stretch;
-        gap: 0;
+      // The count docks to the right edge of the top message: the same height
+      // and frame as that card, so it reads as part of the stack rather than
+      // as a separate pill on a row of its own above it. Any message below the
+      // top one takes the whole width, so the stack keeps one right edge.
+      &:not(.isExpanded):has(.notificationOverflow) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 0;
+        row-gap: 6px;
 
         .notification {
+          grid-column: 1 / -1;
+        }
+
+        .notificationOverflow + .notification {
+          grid-column: 1;
+          grid-row: 1;
           border-top-right-radius: 0;
           border-bottom-right-radius: 0;
         }
 
         .notificationOverflow {
-          order: 2;
+          grid-column: 2;
+          grid-row: 1;
           align-self: stretch;
           height: auto;
           border: 0;

@@ -2,6 +2,7 @@ import {
   END_GAP,
   TICK_GAP,
   labelWidth,
+  MIN_LABEL_ROOM,
   plotPadding,
   widestLabel,
   yAxisGutter,
@@ -31,10 +32,13 @@ describe('plot gutters', () => {
     expect(labelWidth('2.5')).toBeCloseTo(15.29, 1);
   });
 
-  it('makes the gutter exactly as wide as the widest label and the gap', () => {
+  it('makes the gutter as wide as the widest label and the gap, down to a shared floor', () => {
     const short = placed(['0', '2', '4', '6']);
+    const decimal = placed(['5.0', '2.5', '0.0', '−2.5']);
     const wide = placed(['30000', '20000', '10000', '0', '−10000']);
-    expect(short.gutter).toBe(short.widest + TICK_GAP);
+    // Short labels take the floor, so plots stacked in one panel share a left edge.
+    expect(short.gutter).toBe(MIN_LABEL_ROOM + TICK_GAP);
+    expect(decimal.gutter).toBe(short.gutter);
     expect(wide.gutter).toBe(wide.widest + TICK_GAP);
     // Apex clamps the axis between the two, so it can be neither wider nor narrower.
     const axis = yAxisGutter(['6']);
@@ -46,8 +50,9 @@ describe('plot gutters', () => {
       const at = placed(labels);
       expect(at.line).toBe(at.gutter);
       expect(at.gutter - at.labelsEnd).toBe(TICK_GAP);
-      // The widest label therefore starts at the chart's own left edge.
-      expect(at.labelsEnd - at.widest).toBe(0);
+      // The widest label therefore starts at the chart's own left edge, or
+      // inside it by what the floor leaves over.
+      expect(at.labelsEnd - at.widest).toBe(Math.max(0, MIN_LABEL_ROOM - at.widest));
     }
   });
 

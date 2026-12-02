@@ -208,6 +208,32 @@ export function ghostOf(color: string): string {
   return hex.length === 6 ? `rgba(${to(0)}, ${to(2)}, ${to(4)}, 0.62)` : color;
 }
 
+/**
+ * The tightest round-numbered axis with at most four intervals.
+ *
+ * The plots are short, stacked three to a panel, and five or six labels up one
+ * of them sat nearly on top of each other. A fixed three intervals cured that
+ * but wasted height: a peak of 12.4 drew against an axis to 15, and a swing of
+ * ±190 lost its ±100 lines. So three, four and five intervals are each tried,
+ * the ones that letter more than four are dropped, and the snuggest is kept --
+ * the finer grid when two are as snug.
+ */
+export function snugAxisScale(
+  low: number,
+  high: number
+): { min: number; max: number; tickAmount: number } | undefined {
+  const fits = [3, 4, 5]
+    .map((intervals) => niceAxisScale(low, high, intervals))
+    .filter((scale): scale is NonNullable<typeof scale> => !!scale && scale.tickAmount <= 4);
+  if (!fits.length) return niceAxisScale(low, high, 3);
+  return fits.reduce((best, one) => {
+    const span = one.max - one.min;
+    const bestSpan = best.max - best.min;
+    if (span < bestSpan - 1e-9) return one;
+    return Math.abs(span - bestSpan) <= 1e-9 && one.tickAmount > best.tickAmount ? one : best;
+  });
+}
+
 /** One series' reach, as the table under the plot states it. */
 export interface SeriesStat {
   /** "X", "Y", "Magnitude" -- or nothing on a plot with one series, where the swatch is the legend. */
@@ -1054,13 +1080,10 @@ export class AnalysisGraphComponent
       held.low = Math.min(held.low, low);
       held.high = Math.max(held.high, high);
     }
-    // Three intervals: the plots are short enough, stacked three to a panel,
-    // that four or five put the labels nearly on top of each other.
-    const intervals = 3;
     const scale = values.length
       ? held
-        ? niceAxisScale(Math.min(low, held.low), Math.max(high, held.high), intervals)
-        : niceAxisScale(low, high, intervals)
+        ? snugAxisScale(Math.min(low, held.low), Math.max(high, held.high))
+        : snugAxisScale(low, high)
       : undefined;
     const step = scale ? (scale.max - scale.min) / scale.tickAmount : 1;
     const tick = (value: number) => formatAxisTick(value, step).replace('-', '\u2212');

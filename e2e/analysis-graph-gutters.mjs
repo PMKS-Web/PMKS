@@ -9,7 +9,9 @@
  * labels themselves. This walks the states where that can go wrong and checks,
  * for every open plot, that:
  *
- *   - the widest tick label starts at the card's text edge, as the unit does
+ *   - the widest tick label starts at the card's text edge, as the unit does,
+ *     or inside it by what MIN_LABEL_ROOM (22px) leaves over a narrower one --
+ *     the floor that lines up the plots stacked in one panel
  *   - every tick label ends TICK_GAP (9px) short of the axis line
  *   - the axis line is the plot's own left edge, and the t = 0 dot sits on it
  *   - no tick label touches a dot, a time label or the unit; no time label
@@ -174,6 +176,7 @@ const measure = () =>
           ticks: ticks.map((t) => t.text),
           times: times.map((x) => x.text),
           gutter: ticks.length ? Math.min(...ticks.map((t) => t.l)) - contentL : null,
+          widest: ticks.length ? Math.max(...ticks.map((t) => t.r - t.l)) : 0,
           tickGaps: line ? ticks.map((t) => line.l - t.r) : [],
           lineToPlot: line && plot ? line.l - plot.l : null,
           dotToPlot: plot ? startDots.map((d) => (d.l + d.r) / 2 - plot.l) : [],
@@ -183,6 +186,9 @@ const measure = () =>
       }
     );
   });
+
+/** The least room the tick labels are given: `MIN_LABEL_ROOM` in plot-gutters.ts. */
+const MIN_LABEL_ROOM = 22;
 
 const near = (a, b, tolerance = 0.75) => a !== null && Math.abs(a - b) <= tolerance;
 
@@ -214,7 +220,11 @@ async function check(name, opts = {}) {
   plots.forEach((plot, i) => {
     const which = plots.length > 1 ? `${name} [${i}]` : name;
     record(`${which}: nothing on the axis touches anything`, !plot.issues.length, plot.issues);
-    record(`${which}: the widest tick starts at the card's edge`, near(plot.gutter, 0, 1.5), plot);
+    record(
+      `${which}: the widest tick starts at the card's edge, or the floor's width in`,
+      near(plot.gutter, Math.max(0, MIN_LABEL_ROOM - plot.widest), 1.5),
+      plot
+    );
     record(`${which}: the unit starts there too`, near(plot.unitGutter, 0, 0.5), plot);
     record(
       `${which}: every tick ends ${TICK_GAP}px short of the axis line`,

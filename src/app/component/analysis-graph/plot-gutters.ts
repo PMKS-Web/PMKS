@@ -67,6 +67,17 @@ const ADVANCE: Record<string, number> = {
 };
 const DIGIT_ADVANCE = 0.556;
 
+/**
+ * The least room the labels are given, whatever they read: as wide as "−2.5".
+ *
+ * A panel stacks several plots, and each one measured to its own labels began
+ * at its own x -- Position's ticks reading "−2.5" pushed that plot in further
+ * than Velocity's "6" did under it, so three curves of one joint over one cycle
+ * did not share a left edge. Most labels are that wide or narrower, so a floor
+ * there lines the plots up; a wider label ("−200") still gets its own room.
+ */
+export const MIN_LABEL_ROOM = 22;
+
 let context: CanvasRenderingContext2D | null | undefined;
 
 /** A canvas to measure with, or none where the environment cannot draw. */
@@ -109,7 +120,7 @@ export function widestLabel(labels: string[]): number {
  * measures the axis's position before it adds that padding to the plot's.
  */
 export function yAxisGutter(labels: string[]): Pick<ApexYAxis, 'labels' | 'axisBorder'> {
-  const gutter = widestLabel(labels) + TICK_GAP;
+  const gutter = Math.max(widestLabel(labels), MIN_LABEL_ROOM) + TICK_GAP;
   // The labels are right-aligned at the group's origin (`padding: 0`), which
   // Apex puts at gutter - 18 + offsetX; that should be gutter - TICK_GAP.
   const offsetX = APEX_AXIS_GROUP_SHIFT - TICK_GAP;

@@ -299,6 +299,12 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     return !!joint && this.permission.deleteJointRefusal(joint) !== null;
   }
 
+  /** The selected joint's position is held by a lock, which its fields say with a padlock. */
+  jointLockedInPlace(): boolean {
+    const joint = this.activeSrv.selectedJoint;
+    return !!joint && this.gridUtils.frozenJointIds().has(joint.id);
+  }
+
   /** Why the selected force's Delete is grayed: a force is an annotation. */
   forceDeleteRefused(): boolean {
     return this.permission.menuRefusal('annotation') !== null;

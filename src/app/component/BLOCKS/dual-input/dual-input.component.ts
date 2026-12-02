@@ -75,6 +75,12 @@ export class DualInputComponent {
   readonly noHeader = input<boolean, unknown>(false, { transform: booleanAttribute });
 
   readonly disabled = input<boolean>(false);
+  /**
+   * The pair is read-only because a lock holds it, not because the pose or
+   * the drawing refuses it. Said with a padlock beside the caption, so a
+   * locked value reads differently from one that is merely unavailable.
+   */
+  readonly locked = input<boolean>(false);
   readonly field1Entry = output<number>();
   readonly field2Entry = output<number>();
   readonly emitterOutputID = input<number>(-2);
