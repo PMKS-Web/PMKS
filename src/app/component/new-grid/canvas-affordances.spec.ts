@@ -1,3 +1,4 @@
+import { barHalfWidth } from '../../model/joint-marks';
 import '../../model/joint';
 import { Coord } from '../../model/coord';
 import { RealJoint, RevJoint } from '../../model/joint';
@@ -8,6 +9,7 @@ import {
   computeCreationDimensionPill,
   computeLinkEditEndpoints,
   computeSlotDropPill,
+  pillWidthPx,
   handleArmedCanvasClick,
   resolveArmedCanvasTool,
 } from './canvas-affordances';
@@ -69,19 +71,49 @@ describe('canvas affordances', () => {
   });
 
   describe('computeSlotDropPill', () => {
+    // One model unit per screen pixel and no bar, so the room is the pill's own.
+    const size = { zoom: { scaleWithZoom: (px: number) => px }, drawingScale: 0 };
+    const label = 'Click to place in slot on Link AB';
+    const halfWidth = pillWidthPx(label) / 2;
+
     it('switches copy between armed Place in Slot click and drag release', () => {
       const a = new RevJoint('A', 0, 0);
       const b = new RevJoint('B', 4, 0);
       const carrier = new RealLink('AB', [a, b]);
       const slot = { carrier, a, b, x: 2, y: 0 };
 
-      expect(computeSlotDropPill(slot, true, false, 'Link AB', 0.5)?.label).toBe(
+      expect(computeSlotDropPill(slot, true, false, () => 'Link AB', size)?.label).toBe(
         'Click to place in slot on Link AB'
       );
-      expect(computeSlotDropPill(slot, false, true, 'Link AB', 0.5)?.label).toBe(
+      expect(computeSlotDropPill(slot, false, true, () => 'Link AB', size)?.label).toBe(
         'Release to place in slot on Link AB'
       );
-      expect(computeSlotDropPill(slot, false, false, 'Link AB', 0.5)).toBeUndefined();
+      expect(computeSlotDropPill(slot, false, false, () => 'Link AB', size)).toBeUndefined();
+    });
+
+    it('stands above a level bar and beside an upright one, never on it', () => {
+      const a = new RevJoint('A', 0, 0);
+      const level = new RevJoint('B', 4, 0);
+      const upright = new RevJoint('C', 0, 4);
+      const flat = computeSlotDropPill(
+        { carrier: new RealLink('AB', [a, level]), a, b: level, x: 2, y: 0 },
+        true,
+        false,
+        () => 'Link AB',
+        size
+      )!;
+      expect(flat.at.x).toBeCloseTo(2);
+      expect(flat.at.y).toBeCloseTo(barHalfWidth(0) + 8 + 12);
+
+      const steep = computeSlotDropPill(
+        { carrier: new RealLink('AC', [a, upright]), a, b: upright, x: 0, y: 2 },
+        true,
+        false,
+        () => 'Link AB',
+        size
+      )!;
+      expect(steep.at.x).toBeCloseTo(barHalfWidth(0) + 8 + halfWidth);
+      expect(steep.at.y).toBeCloseTo(2);
     });
   });
 

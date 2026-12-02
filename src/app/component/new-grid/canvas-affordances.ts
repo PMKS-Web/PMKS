@@ -8,6 +8,7 @@ import {
 import { holdChips } from '../../model/hold-chips';
 import { Joint, PrisJoint, RealJoint, RevJoint } from '../../model/joint';
 import { barHalfWidth } from '../../model/joint-marks';
+import type { SvgGridService } from '../../services/svg-grid.service';
 import { Link, RealLink } from '../../model/link';
 import { derivedCenterOfMass } from '../../model/link-body';
 import { heldBars, heldBarsReaching } from '../../model/link-holds';
@@ -97,23 +98,59 @@ export function computeCreationDimensionPill(
   };
 }
 
-/** Inline hint pill whenever a drag or Place-in-Slot cursor is over a valid slot carrier. */
+/** How wide a canvas pill draws before zoom: its padding (and glyph) plus its text. `NewGridComponent.pillWidth` scales it. */
+export function pillWidthPx(text: string, withGlyph = false): number {
+  return (withGlyph ? 32 : 20) + text.length * 7.2;
+}
+
+/** What the slot hint says: a click while Place in Slot is armed, a release during a drag. */
+export function slotDropLabel(placing: boolean, bodyName: string): string {
+  return placing
+    ? `Click to place in slot on ${bodyName}`
+    : `Release to place in slot on ${bodyName}`;
+}
+
+/**
+ * Inline hint pill whenever a drag or Place-in-Slot cursor is over a valid slot
+ * carrier, set beside the bar rather than on it.
+ *
+ * It used to sit a fixed distance straight below the slot point, which clears
+ * a level bar and lands squarely on a steep one: over a vertical link the pill
+ * covered the very bar it named. Now it steps off the bar along the bar's own
+ * normal -- above a level bar, to the right of an upright one -- by the bar's
+ * half width, a gap, and however much of the pill's box lies along that normal.
+ */
 export function computeSlotDropPill(
   slot: SlotDropCandidate | undefined,
   placing: boolean,
   draggingJoint: boolean,
-  bodyName: string,
-  yOffset: number
+  nameOf: (carrier: Link) => string,
+  size: { zoom: Pick<SvgGridService, 'scaleWithZoom'>; drawingScale: number }
 ): CanvasPill | undefined {
   if (!slot) return undefined;
   if (!placing && !draggingJoint) return undefined;
+  const label = slotDropLabel(placing, nameOf(slot.carrier));
+  const room = {
+    clearance: barHalfWidth(size.drawingScale) + size.zoom.scaleWithZoom(8),
+    halfWidth: size.zoom.scaleWithZoom(pillWidthPx(label)) / 2,
+    halfHeight: size.zoom.scaleWithZoom(12),
+  };
+  const dx = slot.b.x - slot.a.x;
+  const dy = slot.b.y - slot.a.y;
+  const span = Math.hypot(dx, dy);
+  let nx = span > 1e-9 ? -dy / span : 0;
+  let ny = span > 1e-9 ? dx / span : 1;
+  // Up the screen (the drawing is y-up), or to the right of an upright bar.
+  if (ny < -1e-6 || (Math.abs(ny) <= 1e-6 && nx < 0)) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const along = room.clearance + Math.abs(nx) * room.halfWidth + Math.abs(ny) * room.halfHeight;
   return {
-    label: placing
-      ? `Click to place in slot on ${bodyName}`
-      : `Release to place in slot on ${bodyName}`,
+    label,
     at: {
-      x: slot.x,
-      y: slot.y - yOffset,
+      x: slot.x + nx * along,
+      y: slot.y + ny * along,
     },
   };
 }

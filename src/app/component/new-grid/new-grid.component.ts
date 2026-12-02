@@ -27,6 +27,7 @@ import {
   computeLinkEditEndpoints,
   computeSlotAngleGuide,
   computeSlotDropPill,
+  pillWidthPx,
   handleArmedCanvasClick,
   HeldChip,
   LinkEditEndpoints,
@@ -2617,7 +2618,7 @@ export class NewGridComponent implements OnDestroy {
 
   /** A pill wide enough for its words, in screen pixels at the current zoom. */
   pillWidth(text: string, withGlyph = false): number {
-    return this.svgGrid.scaleWithZoom((withGlyph ? 32 : 20) + text.length * 7.2);
+    return this.svgGrid.scaleWithZoom(pillWidthPx(text, withGlyph));
   }
 
   private refuseLockedForce(force: Force): void {
@@ -3989,13 +3990,12 @@ export class NewGridComponent implements OnDestroy {
   }
 
   get slotDropPill(): CanvasPill | undefined {
-    const slot = this.slotCandidate;
     const pill = computeSlotDropPill(
-      slot,
+      this.slotCandidate,
       this.dragState.grid === gridStates.placeInSlot,
       this.dragState.joint === jointStates.dragging,
-      slot ? this.mechanismSrv.visibleBodyName(slot.carrier) : '',
-      this.svgGrid.scaleWithZoom(28)
+      (carrier) => this.mechanismSrv.visibleBodyName(carrier),
+      { zoom: this.svgGrid, drawingScale: this.settings.drawingScale }
     );
     return pill && this.objectDisplay.clampPill(pill, this.pillWidth(pill.label));
   }

@@ -32,13 +32,21 @@
       gap: 6px;
     }
 
-    // The padlock the panel's header button and the drawing's badge wear, at
-    // the size of the help mark beside it.
-    .label-lock {
-      width: 15px;
-      height: 15px;
-      font-size: 15px;
-      line-height: 15px;
+    // A value a Lock holds says so inside its own field, at the right end,
+    // where the link panel's Length and Angle put theirs.
+    .customInputForm .mat-mdc-form-field-infix {
+      position: relative;
+    }
+
+    .fieldLock {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 14px;
+      font-size: 14px;
+      line-height: 14px;
       color: var(--brand-dark);
     }
 
