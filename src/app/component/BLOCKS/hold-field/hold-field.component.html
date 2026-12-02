@@ -74,6 +74,15 @@
             </svg>
           </button>
         }
+        @if (lockedInPlace()) {
+          <!-- Where the Fixed padlock stands, which a locked bar does not offer:
+               the Lock that holds the whole bar, said in its own word so the
+               two rules never share one. -->
+          <span class="lockMark" matTooltip="Locked in place" matTooltipShowDelay="400">
+            <span class="word">Locked</span>
+            <mat-icon>lock</mat-icon>
+          </span>
+        }
       </div>
     </div>
   }

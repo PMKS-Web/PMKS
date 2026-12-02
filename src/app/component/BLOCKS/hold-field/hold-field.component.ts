@@ -144,7 +144,7 @@ export class HoldFieldComponent {
    * stretch from it, so locking its length or angle still means something,
    * and the padlocks stay.
    */
-  private lockedInPlace(): boolean {
+  protected lockedInPlace(): boolean {
     const frozen = this.gridUtils.frozenJointIds();
     const joints = this.pinned();
     return joints.length > 0 && joints.every((joint) => frozen.has(joint.id));
