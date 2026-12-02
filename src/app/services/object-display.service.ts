@@ -7,12 +7,15 @@ import { Halo, holds, selectionHalos } from '../model/selection-halo';
 import { ActiveObjService } from './active-obj.service';
 import { MechanismService } from './mechanism.service';
 import { SettingsService } from './settings.service';
+import { SvgGridService } from './svg-grid.service';
+import { freeCanvasRect } from './view-framing';
 
 /** The whole drawing shares one style. It has no route to document history or the solver. */
 @Injectable({ providedIn: 'root' })
 export class ObjectDisplayService {
   private mechanism = inject(MechanismService);
   private active = inject(ActiveObjService);
+  private svgGrid = inject(SvgGridService, { optional: true });
   readonly settings = inject(SettingsService);
 
   selectedStyle(): string {
@@ -67,8 +70,9 @@ export class ObjectDisplayService {
     return Math.max(0.16 * this.settings.drawingScale, this.pixels(12));
   }
 
-  /** Hide grid axis labels that collide with joints, links, or force arrows. */
+  /** Hide grid axis labels that collide with parts or get clipped by panels/chrome. */
   axisNumberVisible(svgX: number, svgY: number): boolean {
+    if (!this.axisNumberClearOfChrome(svgX, svgY)) return false;
     const clearance = Math.max(this.settings.drawingScale * 0.48, this.pixels(18));
     return isAxisNumberClear(
       svgX,
@@ -78,6 +82,22 @@ export class ObjectDisplayService {
       this.mechanism.getForces(),
       clearance
     );
+  }
+
+  private axisNumberClearOfChrome(svgX: number, svgY: number): boolean {
+    if (!this.svgGrid || typeof document === 'undefined') return true;
+    const zoom = this.settings.drawingZoom;
+    if (!(zoom > 0)) return true;
+    const canvas = document.getElementById('canvas');
+    if (!canvas) return true;
+    const free = freeCanvasRect(canvas);
+    const sx = (svgX - this.svgGrid.viewBoxMinX) * zoom;
+    const sy = (svgY - this.svgGrid.viewBoxMinY) * zoom;
+    const padX = 20;
+    const padY = 14;
+    if (sx < free.x + padX || sx > free.x + free.width - padX) return false;
+    if (sy < free.y + padY || sy > free.y + free.height - padY) return false;
+    return true;
   }
 
   private pixels(px: number): number {

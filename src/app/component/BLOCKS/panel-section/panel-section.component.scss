@@ -101,6 +101,7 @@
     // whatever is passing under it.
     &.scrolled > .sectionHead,
     &.scrolled > .sectionBody:first-child > .panelHead:first-child {
+      border-bottom: 1px solid var(--border-rule);
       box-shadow: var(--scroll-shadow);
     }
 
@@ -110,15 +111,15 @@
       position: sticky;
       bottom: 0;
       z-index: 2;
-      height: 14px;
-      margin-top: -14px;
+      height: 22px;
+      margin-top: -22px;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.15s ease-in-out;
       background: linear-gradient(
         to bottom,
         rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0.8) 100%
+        rgba(255, 255, 255, 0.94) 100%
       );
     }
 

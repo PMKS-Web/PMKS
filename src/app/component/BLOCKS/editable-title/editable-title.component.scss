@@ -166,7 +166,7 @@
 
     .compactHead {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 6px;
     }
@@ -186,7 +186,7 @@
     .compactHead__title {
       @include blocks.panel-title;
       white-space: normal;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
 
     .compactHead__actions {

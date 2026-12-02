@@ -878,20 +878,23 @@ $red: var(--danger);
 
       &__head {
         display: flex;
-        align-items: baseline;
-        gap: 4px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1px;
         min-width: 0;
       }
 
       &__name {
         font-size: 12.5px;
-        font-weight: 500;
+        font-weight: 600;
+        line-height: 15px;
         flex: 0 0 auto;
       }
 
       &__kind {
-        flex: 1 1 auto;
+        width: 100%;
         font-size: 10.5px;
+        line-height: 13px;
         letter-spacing: -0.01em;
         color: $quiet;
         white-space: nowrap;
@@ -1223,13 +1226,13 @@ $red: var(--danger);
       gap: 5px;
       height: 36px;
       padding: 0 10px;
-      border: 1px solid var(--border-divider);
-      border-radius: 4px;
-      background: var(--surface);
-      color: var(--text-secondary);
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-tertiary);
       font-family: Roboto, sans-serif;
-      font-size: 13px;
-      font-weight: 500;
+      font-size: 12.5px;
+      font-weight: 400;
       cursor: pointer;
       transition:
         border-color 120ms ease,

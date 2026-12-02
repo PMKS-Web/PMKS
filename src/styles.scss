@@ -387,5 +387,13 @@ mat-checkbox {
   --mdc-filled-button-label-text-tracking: normal;
   --mdc-protected-button-label-text-tracking: normal;
   --mdc-outlined-button-label-text-tracking: normal;
-  letter-spacing: normal;
+  --mat-text-button-label-text-tracking: normal;
+  --mat-filled-button-label-text-tracking: normal;
+  --mat-protected-button-label-text-tracking: normal;
+  --mat-outlined-button-label-text-tracking: normal;
+  letter-spacing: normal !important;
+
+  .mdc-button__label {
+    letter-spacing: normal !important;
+  }
 }

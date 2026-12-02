@@ -165,12 +165,34 @@
       }
     }
 
-    // Grayed, not gone: the choice that was made is still readable.
+    // Disabled whole control (e.g. paused mid-cycle): keep the chosen option
+    // clearly readable in slate ink inside a bordered white pill while
+    // muting unavailable alternatives, without double-dimming via opacity.
     &.disabled {
-      opacity: 0.5;
+      background: var(--surface-subtle);
+      box-shadow: inset 0 0 0 1px var(--border-rule);
+
+      .thumb {
+        background: var(--surface);
+        box-shadow: inset 0 0 0 1px var(--border-control);
+      }
 
       button {
         cursor: default;
+        color: var(--text-disabled);
+
+        .glyph {
+          color: var(--text-disabled);
+        }
+
+        &.chosen {
+          color: var(--text-secondary);
+          font-weight: 500;
+
+          .glyph {
+            color: var(--text-secondary);
+          }
+        }
       }
     }
 
@@ -194,11 +216,12 @@
     &.disabled.settled {
       .thumb {
         background: var(--surface);
-        box-shadow: inset 0 0 0 1px var(--border-divider);
+        box-shadow: inset 0 0 0 1px var(--border-control);
       }
 
       button.chosen {
         color: var(--text-secondary);
+        font-weight: 500;
         cursor: default;
 
         .glyph {

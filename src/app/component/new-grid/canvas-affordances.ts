@@ -200,6 +200,19 @@ export function buildHeldChips(opts: {
     const { x, y } = (hold === 'length' && opts.lengthChipPlace(link, w)) || at;
     chips.push({ id, hold, x, y, text, w });
   }
+  // When both length and angle are fixed on the same bar, push the angle chip
+  // cleanly away if its pill bounding box touches the length chip.
+  for (const ang of chips) {
+    if (ang.hold !== 'angle') continue;
+    const len = chips.find((c) => c.id === ang.id && c.hold === 'length');
+    if (!len) continue;
+    const px = ang.w / (32 + ang.text.length * 7.2);
+    const minY = 28 * px;
+    const minX = (len.w + ang.w) / 2 + 6 * px;
+    if (Math.abs(ang.x - len.x) < minX && Math.abs(ang.y - len.y) < minY) {
+      ang.y = ang.y <= len.y ? len.y - minY : len.y + minY;
+    }
+  }
   return chips;
 }
 

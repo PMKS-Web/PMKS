@@ -332,7 +332,7 @@
       // On top of the controls row, which is on top of the status strip. Both
       // of those stay where they are; the sheet is the only thing here that
       // moves, which is what makes its handle worth reaching for.
-      bottom: var(--controls-top, #{nav.$bottom-bar-height});
+      bottom: var(--controls-top, env(safe-area-inset-bottom, 0px));
       left: 0;
       right: 0;
       // Beating the animation, which writes 278px or 428px straight onto the
@@ -460,7 +460,7 @@
     // Its bottom edge is the sheet's top edge -- or, shut, the top of the
     // controls row. Either way the pill is placed from here, which is what
     // makes the two states the same.
-    bottom: calc(var(--sheet-height, 0px) + var(--controls-top, #{nav.$bottom-bar-height}));
+    bottom: calc(var(--sheet-height, 0px) + var(--controls-top, env(safe-area-inset-bottom, 0px)));
     height: nav.$sheet-handle-height;
     display: flex;
     align-items: flex-end;
