@@ -41,6 +41,7 @@ import { AnalysisSampleService } from '../../services/analysis-sample.service';
 import { AnalysisCompareService, ComparisonHolder } from '../../services/analysis-compare.service';
 import { skip, Subscription } from 'rxjs';
 import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
+import { AnalysisPlotHeightService } from '../../services/analysis-plot-height.service';
 import { AXIS_FONT, plotPadding, yAxisGutter } from './plot-gutters';
 
 export type ChartOptions = {
@@ -285,6 +286,27 @@ export class AnalysisGraphComponent
   private nup = inject(NumberUnitParserService);
   private samples = inject(AnalysisSampleService);
   private comparison = inject(AnalysisCompareService);
+  private plotHeights = inject(AnalysisPlotHeightService);
+
+  /** The height the plot draws at, which depends on how many are open. */
+  get plotHeight(): number {
+    return this.plotHeights.height();
+  }
+
+  /**
+   * A second plot opening gives this one's height back, and the last other one
+   * closing returns it: a new chart object, which the bridge redraws at. Asked
+   * on every check rather than from an effect, which needs a scheduler the
+   * graph's specs do not build; the comparison is one string.
+   */
+  private followPlotHeight(): void {
+    const height = `${this.plotHeight}px`;
+    if (this.chartOptions.chart?.height === height) return;
+    this.chartOptions = {
+      ...this.chartOptions,
+      chart: { ...this.chartOptions.chart!, height },
+    };
+  }
 
   public chartOptions: Partial<ChartOptions> = {
     // The zero line and the playhead are moved behind the curves after each
@@ -296,7 +318,7 @@ export class AnalysisGraphComponent
     },
     chart: {
       width: '100%',
-      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '116px' : '150px',
+      height: `${this.plotHeights.height()}px`,
       // Off, both the first draw and the tween between one dataset and the
       // next. A chart that morphs is drawing values the mechanism never had:
       // reverse a four-bar and the speed of its crank pin, which is constant,
@@ -587,6 +609,7 @@ export class AnalysisGraphComponent
    * to.
    */
   ngDoCheck(): void {
+    this.followPlotHeight();
     const live = this.comparison.live;
     if (live && !this.gestureLive) {
       this.gestureLive = true;
@@ -888,6 +911,7 @@ export class AnalysisGraphComponent
     );
     this.applySeriesVisibility();
     this.comparison.register(this);
+    this.plotHeights.opened();
 
     this.subscriptions.add(
       this.seriesCheckboxForm.valueChanges.subscribe(() => this.applySeriesVisibility())
@@ -1285,6 +1309,7 @@ export class AnalysisGraphComponent
   ngOnDestroy(): void {
     this.destroyed = true;
     this.comparison.unregister(this);
+    this.plotHeights.closed();
     if (this.chartSyncTimer) clearTimeout(this.chartSyncTimer);
     this.subscriptions.unsubscribe();
   }

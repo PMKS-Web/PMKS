@@ -95,8 +95,8 @@ Uses the existing drawer tokens: Roboto, primary `#3f51b5`, card top border 5px 
 - Summary: 12px, line-height 20px, `#5f6368`.
 - Show fixes: text button, 12px/500, primary, 24px tall, hover background `#e8eaf6`, trailing chevron 18px. The label reads "Show fixes" / "Hide fixes", or "Show more" / "Show less" when there are no fixes.
 - Panel: directly under the button. Background `#f5f6fb`, radius 4px, padding 10px 12px, 8px gap.
-  - Explanation: 12px/18px, `#3c4043`.
-  - Label: 11px/500, in the severity colour (red, amber, or `#5f6368` for unassigned).
+  - Explanation: 12.5px/19px, `#3c4043`.
+  - Label: 12px/500, in the severity colour (red, amber, or `#5f6368` for unassigned).
   - Fixes: 12.5px/21px `#2c2c2c`. With **two or more** fixes, each gets a 4px `#7986cb` dot. A **single** fix gets no bullet. There are no "or" lines between fixes.
 - Fixes start collapsed. The open or closed state is held per issue for as long as the drawer is open.
 

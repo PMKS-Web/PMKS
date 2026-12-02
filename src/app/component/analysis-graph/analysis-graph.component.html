@@ -21,7 +21,9 @@
        overlays pinned 100px down the card, which on a short graph covered the
        card below and on a tall one floated in the middle of nothing. -->
   @if (noDataSelected) {
-    <div class="graphPlaceholder" role="status">No series shown.</div>
+    <div class="graphPlaceholder" role="status" [style.min-height.px]="plotHeight - 4">
+      No series shown.
+    </div>
   }
   @if (!noDataSelected && (unit || stats.length > 1 || (stats.length === 1 && stats[0].before))) {
     <div class="chartHeaderBar">
@@ -67,6 +69,7 @@
     role="img"
     [attr.aria-label]="graphSummary"
     [class.compact-single-series]="compactSingleSeries"
+    [style.min-height.px]="plotHeight + 2"
     [series]="displayedSeries"
     [annotations]="chartOptions.annotations!"
     [chart]="chartOptions.chart"

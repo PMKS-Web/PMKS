@@ -1,4 +1,4 @@
-import { Component, NO_ERRORS_SCHEMA, input } from '@angular/core';
+import { Component, NO_ERRORS_SCHEMA, input, signal } from '@angular/core';
 import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -20,6 +20,10 @@ import { ActiveObjService } from '../../services/active-obj.service';
 import { AnalysisSampleService } from '../../services/analysis-sample.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { AnalysisCompareService } from '../../services/analysis-compare.service';
+import {
+  AnalysisPlotHeightService,
+  SOLE_PLOT_HEIGHT,
+} from '../../services/analysis-plot-height.service';
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_TEMPLATE_IDS, TEMPLATE_LINKAGES } from '../MODALS/templates/template-linkages';
 import {
@@ -110,6 +114,11 @@ const PRODUCTION_FIXTURES = [
 ];
 
 /** No gesture, no record, the switch on: the state every fixture here is read in. */
+/** One plot open on a desk, whatever the fixture mounts. */
+function steadyPlotHeight(): Partial<AnalysisPlotHeightService> {
+  return { height: signal(SOLE_PLOT_HEIGHT).asReadonly(), opened: () => {}, closed: () => {} };
+}
+
 function quietComparison(): Partial<AnalysisCompareService> {
   return {
     live: false,
@@ -132,6 +141,7 @@ function createComponent(fixture: MechanismFixture): AnalysisGraphComponent {
       // The comparison overlay asks the shared account what a gesture is
       // doing. Nothing is dragged in these fixtures, so it answers "nothing".
       { provide: AnalysisCompareService, useValue: quietComparison() },
+      { provide: AnalysisPlotHeightService, useValue: steadyPlotHeight() },
     ],
     () => new AnalysisGraphComponent()
   );

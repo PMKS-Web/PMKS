@@ -1,11 +1,11 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
 
-// The plot draws itself this tall, axis included, on a desk or a tablet (a
-// phone's is 116px, set with the chart). At 128 the plotting area itself was
-// about 65px -- a five-to-one strip too flat to read a peak's shape from. The
-// sections fold, so a taller plot costs a scroll, not a lost control.
-$plot-height: 152px;
+// The floor before the first measurement lands. The plot's real height is
+// `AnalysisPlotHeightService`'s -- tall while it is the only plot open,
+// shorter while several are, shortest on a phone -- and the template sets it
+// on the host and the placeholder inline.
+$plot-height: 128px;
 
 @mixin css($theme) {
   // Get the color config from the theme.

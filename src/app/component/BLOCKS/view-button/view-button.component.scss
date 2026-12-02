@@ -87,6 +87,10 @@
       // pressed.
       border: 1px solid var(--border-divider);
       border-radius: 6px;
+      // An off switch is still a live one, written in the panel's own ink, so
+      // the grayed and filled unavailable ones are the only quiet words in the
+      // row. In secondary ink the two read alike.
+      color: var(--text-primary);
 
       &.on {
         border-color: var(--selection-border);

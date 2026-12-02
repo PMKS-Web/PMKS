@@ -31,6 +31,20 @@
     // does for every panel built out of blocks. This one is not, because it is a
     // single card rather than a stack of sections -- so it has to say the same
     // three things itself rather than inherit them.
+    // More of the list below, out of sight: the same cue every scrolling card
+    // in the panels uses.
+    .setup > .setupScrollMore {
+      position: sticky;
+      bottom: 0;
+      z-index: 3;
+      flex: 0 0 auto;
+      @include blocks.scroll-more-cue;
+    }
+
+    .setup.can-scroll-down > .setupScrollMore {
+      opacity: 1;
+    }
+
     .setup {
       display: flex;
       flex-direction: column;
