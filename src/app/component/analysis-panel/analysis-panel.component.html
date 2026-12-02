@@ -64,6 +64,10 @@
             [attr.title]="analysisWide() ? 'Default width' : 'Widen graphs'"
           >
             <mat-icon>{{ analysisWide() ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
+            <!-- Said in a word as well as a glyph: a bare corner arrow at the
+                 title's end read as decoration, and the wider graphs it gives
+                 were the room readers were asking for. -->
+            <span class="panelWidthLabel">{{ analysisWide() ? 'Narrow' : 'Widen' }}</span>
           </button>
         }
       </div>

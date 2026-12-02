@@ -50,14 +50,16 @@ $accent: 5px;
       bottom: nav.$playback-clearance;
       max-width: min(780px, 94vw);
 
-      // The count docks to the right edge of the top message: the same height
-      // and frame as that card, so it reads as part of the stack rather than
-      // as a separate pill on a row of its own above it. Any message below the
-      // top one takes the whole width, so the stack keeps one right edge.
+      // The count stands beside the top message, the same height as that card,
+      // rather than on a row of its own above it. A small gap and a frame of
+      // its own keep it a separate control: sharing the card's edge put it in
+      // the same corner as the card's close mark, and the two competed. Any
+      // message below the top one takes the whole width, so the stack keeps
+      // one right edge.
       &:not(.isExpanded):has(.notificationOverflow) {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
-        column-gap: 0;
+        column-gap: 4px;
         row-gap: 6px;
 
         .notification {
@@ -67,8 +69,6 @@ $accent: 5px;
         .notificationOverflow + .notification {
           grid-column: 1;
           grid-row: 1;
-          border-top-right-radius: 0;
-          border-bottom-right-radius: 0;
         }
 
         .notificationOverflow {
@@ -76,9 +76,7 @@ $accent: 5px;
           grid-row: 1;
           align-self: stretch;
           height: auto;
-          border: 0;
-          border-left: 1px solid var(--border-rule);
-          border-radius: 0 $accent $accent 0;
+          border-radius: $accent;
         }
       }
     }

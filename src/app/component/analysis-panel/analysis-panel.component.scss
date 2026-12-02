@@ -84,13 +84,17 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 26px;
+  gap: 4px;
   height: 26px;
-  padding: 0;
-  border: 1px solid transparent;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--border-divider);
   border-radius: 5px;
   background: transparent;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     color 0.14s ease,
@@ -106,7 +110,7 @@
 
   &:hover {
     color: var(--brand-dark);
-    border-color: var(--border-divider);
+    border-color: var(--border-control-hover);
     background: var(--surface-subtle);
   }
 

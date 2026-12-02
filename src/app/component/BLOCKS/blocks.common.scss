@@ -141,44 +141,35 @@
   }
 }
 
-// What a scrolling card draws at its foot while there is more below: a light
-// fade, an inset edge, and a small chevron chip in the middle. The fade alone
-// was too faint to read as "more" -- a card that stopped halfway through a row
-// looked like a card that had been cut off -- and a stronger fade washed out
-// the controls it lay on. The chip says it without covering a whole row.
+// What a scrolling card draws at its foot while there is more below: a solid
+// band with a shadow cast up onto the content and a chevron in its middle. A
+// translucent fade was too faint to read as "more", a stronger one washed out
+// the controls under it, and a chip floating over the content covered a
+// reading or a curve. The band ends the content on a clean edge instead --
+// what is under it is hidden, not half-drawn -- and holds the chevron itself.
+$scroll-more-band: 16px;
+
 @mixin scroll-more-cue {
-  height: 18px;
-  margin-top: -18px;
+  box-sizing: border-box;
+  height: $scroll-more-band;
+  margin-top: -$scroll-more-band;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.15s ease-in-out;
-  background: linear-gradient(to bottom, transparent 0%, rgba(255, 255, 255, 0.55) 100%);
-  box-shadow: inset 0 -5px 6px -4px rgba(15, 23, 42, 0.16);
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    bottom: 3px;
-    width: 28px;
-    height: 14px;
-    transform: translateX(-50%);
-    border: 1px solid var(--border-control);
-    border-radius: 7px;
-    background: var(--card-surface);
-    box-shadow: var(--card-shadow);
-  }
+  background: var(--card-surface);
+  border-top: 1px solid var(--border-rule);
+  box-shadow: 0 -4px 6px -4px rgba(15, 23, 42, 0.18);
 
   &::after {
     content: '';
     position: absolute;
     left: 50%;
-    bottom: 9px;
+    top: 3px;
     width: 5px;
     height: 5px;
     transform: translateX(-50%) rotate(45deg);
-    border-right: 1.5px solid var(--text-secondary);
-    border-bottom: 1.5px solid var(--text-secondary);
+    border-right: 1.5px solid var(--text-tertiary);
+    border-bottom: 1.5px solid var(--text-tertiary);
   }
 }
 
