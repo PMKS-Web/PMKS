@@ -1,9 +1,11 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
 
-// The plot draws itself this tall, axis included. Balances crisp Y-tick
-// spacing with multi-graph density so stacked plots and Show on Drawing stay visible.
-$plot-height: 128px;
+// The plot draws itself this tall, axis included, on a desk or a tablet (a
+// phone's is 116px, set with the chart). At 128 the plotting area itself was
+// about 65px -- a five-to-one strip too flat to read a peak's shape from. The
+// sections fold, so a taller plot costs a scroll, not a lost control.
+$plot-height: 152px;
 
 @mixin css($theme) {
   // Get the color config from the theme.
