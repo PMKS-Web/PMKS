@@ -580,8 +580,13 @@ await waitForReady(page).catch(() => undefined);
 await page.waitForTimeout(700);
 await page.locator('.tabButton').first().click({ force: true });
 await page.waitForTimeout(900);
-await page.locator('.sheetHandle').click();
-await page.waitForTimeout(600);
+// Synthesis opens its own sheet on a phone -- there is nothing on the canvas to
+// look at until a kind of synthesis is chosen -- so the handle is pressed only
+// if it did not, rather than shutting the sheet it opened.
+if ((await page.locator('.sheetHandle').getAttribute('aria-expanded')) !== 'true') {
+  await page.locator('.sheetHandle').click();
+  await page.waitForTimeout(600);
+}
 await page.locator('#synthesisPanel .kindCard--on').click({ force: true });
 await page.waitForTimeout(700);
 await page.locator('#synthesisPanel button-block').first().click({ force: true });
@@ -1220,6 +1225,39 @@ const screenOf = (id) =>
     'and every one of them carries its full name for the ones that still clip',
     names.length > 2 && names.every((one) => one.title === one.shown || one.title?.length > 0),
     names.slice(0, 3)
+  );
+}
+
+// --- a shared drawing arrives framed above the transport ---------------------
+// The transport rises from the bottom edge as a transform, which nothing that
+// watches sizes hears, so the drawing was framed for a window without it and
+// moved only if some other settle was still watching when the card stopped.
+// About one load in five it was not: the linkage sat fifty pixels low, off
+// center in the space above the card. A race, so it is asked of several loads.
+{
+  const offsets = [];
+  for (let load = 0; load < 6; load++) {
+    await open(payloads['4-Bar']);
+    await waitForReady(page).catch(() => undefined);
+    await page.waitForTimeout(1400);
+    offsets.push(
+      await page.evaluate(() => {
+        const top = document.querySelector('[data-canvas-inset="top"]').getBoundingClientRect();
+        const card = document.querySelector('.scrubCard')?.getBoundingClientRect();
+        const joints = [...document.querySelectorAll('#canvas [id^="joint_"]')].map((one) =>
+          one.getBoundingClientRect()
+        );
+        if (!card || joints.length === 0) return null;
+        const drawn =
+          (Math.min(...joints.map((b) => b.top)) + Math.max(...joints.map((b) => b.bottom))) / 2;
+        return Math.round(drawn - (top.bottom + card.top) / 2);
+      })
+    );
+  }
+  record(
+    'a shared drawing is framed in the space above the transport, every load',
+    offsets.every((offset) => offset !== null && Math.abs(offset) <= 20),
+    offsets
   );
 }
 

@@ -119,13 +119,22 @@ export function slotDropLabel(placing: boolean, bodyName: string): string {
  * covered the very bar it named. Now it steps off the bar along the bar's own
  * normal -- above a level bar, to the right of an upright one -- by the bar's
  * half width, a gap, and however much of the pill's box lies along that normal.
+ *
+ * Both sides are tried, because the preferred one can be under a panel: beside
+ * a bar near the right edge, the clamp that keeps the pill on the free canvas
+ * pushed it straight back across the bar and onto the next link's name. The
+ * side the clamp has to move less is the one that stays where it was put.
  */
 export function computeSlotDropPill(
   slot: SlotDropCandidate | undefined,
   placing: boolean,
   draggingJoint: boolean,
   nameOf: (carrier: Link) => string,
-  size: { zoom: Pick<SvgGridService, 'scaleWithZoom'>; drawingScale: number }
+  size: {
+    zoom: Pick<SvgGridService, 'scaleWithZoom'>;
+    drawingScale: number;
+    clamp?: (pill: CanvasPill) => CanvasPill;
+  }
 ): CanvasPill | undefined {
   if (!slot) return undefined;
   if (!placing && !draggingJoint) return undefined;
@@ -146,13 +155,13 @@ export function computeSlotDropPill(
     ny = -ny;
   }
   const along = room.clearance + Math.abs(nx) * room.halfWidth + Math.abs(ny) * room.halfHeight;
-  return {
-    label,
-    at: {
-      x: slot.x + nx * along,
-      y: slot.y + ny * along,
-    },
-  };
+  const clamp = size.clamp ?? ((pill: CanvasPill) => pill);
+  const sides = [1, -1].map((side) => {
+    const placed = { x: slot.x + side * nx * along, y: slot.y + side * ny * along };
+    const kept = clamp({ label, at: placed });
+    return { pill: kept, pushed: Math.hypot(kept.at.x - placed.x, kept.at.y - placed.y) };
+  });
+  return sides[1].pushed + 1e-6 < sides[0].pushed ? sides[1].pill : sides[0].pill;
 }
 
 /**

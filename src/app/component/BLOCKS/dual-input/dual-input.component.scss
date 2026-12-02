@@ -38,15 +38,18 @@
       position: relative;
     }
 
+    // Out in the field's own right padding rather than at the end of the text
+    // box, which is where a value with its unit already ends: a lock there read
+    // as one more character of the number.
     .fieldLock {
       position: absolute;
-      right: 0;
+      right: -4px;
       top: 50%;
       transform: translateY(-50%);
-      width: 14px;
-      height: 14px;
-      font-size: 14px;
-      line-height: 14px;
+      width: 13px;
+      height: 13px;
+      font-size: 13px;
+      line-height: 13px;
       color: var(--brand-dark);
     }
 

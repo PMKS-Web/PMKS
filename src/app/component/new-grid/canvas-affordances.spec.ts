@@ -115,6 +115,24 @@ describe('canvas affordances', () => {
       expect(steep.at.x).toBeCloseTo(barHalfWidth(0) + 8 + halfWidth);
       expect(steep.at.y).toBeCloseTo(2);
     });
+
+    it('takes the other side of the bar when the preferred side is under a panel', () => {
+      const a = new RevJoint('A', 0, 0);
+      const upright = new RevJoint('C', 0, 4);
+      // A panel over everything right of x = 10: the clamp pulls a pill back to it.
+      const clamp = (pill: { label: string; at: { x: number; y: number } }) => ({
+        ...pill,
+        at: { x: Math.min(pill.at.x, 10 - halfWidth), y: pill.at.y },
+      });
+      const pill = computeSlotDropPill(
+        { carrier: new RealLink('AC', [a, upright]), a, b: upright, x: 0, y: 2 },
+        true,
+        false,
+        () => 'Link AB',
+        { ...size, clamp }
+      )!;
+      expect(pill.at.x).toBeCloseTo(-(barHalfWidth(0) + 8 + halfWidth));
+    });
   });
 
   describe('computeLinkEditEndpoints', () => {

@@ -3990,14 +3990,13 @@ export class NewGridComponent implements OnDestroy {
   }
 
   get slotDropPill(): CanvasPill | undefined {
-    const pill = computeSlotDropPill(
+    return computeSlotDropPill(
       this.slotCandidate,
       this.dragState.grid === gridStates.placeInSlot,
       this.dragState.joint === jointStates.dragging,
       (carrier) => this.mechanismSrv.visibleBodyName(carrier),
-      { zoom: this.svgGrid, drawingScale: this.settings.drawingScale }
+      this.objectDisplay.pillRoom()
     );
-    return pill && this.objectDisplay.clampPill(pill, this.pillWidth(pill.label));
   }
 
   get linkEditEndpoints(): LinkEditEndpoints | undefined {

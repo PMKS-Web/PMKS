@@ -4,6 +4,7 @@ import {
   clampPillToFreeCanvas,
   displayCanvasLinkName,
   isAxisNumberClear,
+  pillWidthPx,
 } from '../component/new-grid/canvas-affordances';
 import { DRAWING_STYLES, storeDrawingStyle } from '../model/drawing-style';
 import { linkArtwork, schematicLink } from '../model/link-artwork';
@@ -170,6 +171,17 @@ export class ObjectDisplayService {
       }
     }
     return true;
+  }
+
+  /** What a canvas hint needs to size itself at this zoom and stay on the free canvas. */
+  pillRoom() {
+    const zoom = this.svgGrid ?? { scaleWithZoom: (px: number) => px };
+    return {
+      zoom,
+      drawingScale: this.settings.drawingScale,
+      clamp: (pill: CanvasPill) =>
+        this.clampPill(pill, zoom.scaleWithZoom(pillWidthPx(pill.label))),
+    };
   }
 
   clampPill(pill: CanvasPill, pillWidthModel: number): CanvasPill {

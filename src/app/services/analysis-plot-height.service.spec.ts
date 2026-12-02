@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import {
   AnalysisPlotHeightService,
+  CROWDED_PLOT_HEIGHT,
   PHONE_PLOT_HEIGHT,
   SHARED_PLOT_HEIGHT,
   SOLE_PLOT_HEIGHT,
@@ -24,6 +25,15 @@ describe('AnalysisPlotHeightService', () => {
     expect(heights.height()).toBe(SHARED_PLOT_HEIGHT);
     heights.closed();
     expect(heights.height()).toBe(SOLE_PLOT_HEIGHT);
+  });
+
+  it('draws three open plots shorter still, so all three fit the panel', () => {
+    heights.opened();
+    heights.opened();
+    heights.opened();
+    expect(heights.height()).toBe(CROWDED_PLOT_HEIGHT);
+    heights.closed();
+    expect(heights.height()).toBe(SHARED_PLOT_HEIGHT);
   });
 
   it('keeps a phone at its own height however many are open', () => {

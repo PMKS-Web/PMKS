@@ -28,7 +28,12 @@
        compete with a 108px readout inside a card that was also holding a
        handle. -->
   @if (!inSynthesis && !viewport.isPhone()) {
-    <div class="transportCard" data-canvas-inset="bottom" @riseFromBottom>
+    <div
+      class="transportCard"
+      data-canvas-inset="bottom"
+      @riseFromBottom
+      (@riseFromBottom.start)="announceRise()"
+    >
       <ng-container *ngTemplateOutlet="transportButtons" />
     </div>
   }
@@ -39,6 +44,7 @@
       [class.phoneCard]="viewport.isPhone()"
       data-canvas-inset="bottom"
       @riseFromBottom
+      (@riseFromBottom.start)="announceRise()"
     >
       <!-- A tab off the top edge of the desktop card. On a phone the same
            choice sits inside the card, where an overhanging tab would collide

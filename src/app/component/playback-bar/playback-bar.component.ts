@@ -286,6 +286,19 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   }
 
   private heightWatch?: ResizeObserver;
+
+  /**
+   * Say that a card has begun rising over the canvas.
+   *
+   * The rise is a transform, which no ResizeObserver hears, so without this
+   * the drawing was framed for a window with no transport in it and moved only
+   * if some other settle happened to still be watching when the card stopped.
+   * On a phone that was one load in five: the linkage stayed fifty pixels low,
+   * off center in the space above the card.
+   */
+  protected announceRise(): void {
+    CHROME_MOVED.next();
+  }
   private lastClearance = -1;
   private readonly railWidthsPx = new Map<string, number>();
 
