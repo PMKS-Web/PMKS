@@ -423,7 +423,8 @@
 
     // Grayed, with the reason beside it. Never clickable-and-then-refused.
     .cm-row--off {
-      color: var(--text-disabled);
+      color: var(--text-tertiary);
+      opacity: 0.82;
       cursor: default;
 
       &:hover {
@@ -431,11 +432,11 @@
       }
 
       mat-icon {
-        opacity: 0.24;
+        opacity: 0.55;
       }
 
       .cm-row__reason {
-        color: var(--text-muted);
+        color: var(--text-secondary);
       }
     }
 

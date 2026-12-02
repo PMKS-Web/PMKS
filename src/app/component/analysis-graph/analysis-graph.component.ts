@@ -268,7 +268,7 @@ export class AnalysisGraphComponent
     },
     chart: {
       width: '100%',
-      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '128px' : '168px',
+      height: typeof window !== 'undefined' && window.innerWidth <= 600 ? '124px' : '130px',
       // Off, both the first draw and the tween between one dataset and the
       // next. A chart that morphs is drawing values the mechanism never had:
       // reverse a four-bar and the speed of its crank pin, which is constant,
@@ -1193,7 +1193,12 @@ export class AnalysisGraphComponent
       // said both a second time. Skip drawing a second vertical line on top of
       // the Y-axis border at t = 0; the curve dots already mark the start sample.
       if (timeSeconds > 0) {
-        held.xaxis.push({ x: timeSeconds, borderColor: '#3f51b5', strokeDashArray: 0 });
+        held.xaxis.push({
+          x: timeSeconds,
+          borderColor: '#3f51b5',
+          strokeDashArray: 0,
+          borderWidth: 1.5,
+        });
       }
       this.markCurves(mechanism?.playbackRowOfSample(timeIndex) ?? timeIndex, timeSeconds);
     }

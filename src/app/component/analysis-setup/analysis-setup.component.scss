@@ -95,6 +95,13 @@
       margin: 6px 0 0;
     }
 
+    .setupEmptyActions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
     .sectionHeader {
       @include blocks.section-header($theme);
       min-height: 44px;

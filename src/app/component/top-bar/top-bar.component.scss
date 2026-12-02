@@ -253,15 +253,20 @@
   .tabStatusDot {
     display: none;
     position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 6px;
-    height: 6px;
+    top: 4px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     border: 1.5px solid var(--card-surface);
+    box-sizing: border-box;
     pointer-events: none;
 
-    &--ready {
+    .tabButton.active & {
+      border-color: var(--selection);
+    }
+
+    &--ok {
       background: var(--success);
     }
 
@@ -269,12 +274,12 @@
       background: var(--warning);
     }
 
-    &--issue {
+    &--blocker {
       background: var(--danger);
     }
 
     &--neutral {
-      background: var(--text-tertiary);
+      background: var(--text-secondary);
     }
   }
 

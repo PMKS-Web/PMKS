@@ -48,7 +48,7 @@ export function jointLabelOffset(
   const radius =
     scale *
     (joint instanceof PrisJoint
-      ? Math.hypot(x * 0.62, y * 0.44)
+      ? Math.hypot(x * 0.68, y * 0.32)
       : joint instanceof RealJoint && joint.input
         ? 0.4
         : 0.15);

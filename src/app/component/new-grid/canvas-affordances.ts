@@ -775,13 +775,13 @@ export function clampPillToFreeCanvas(
 }
 
 /**
- * Truncate very long auto-concatenated link IDs (e.g. 10-joint plates like
- * "ABHKLMNOPQ" or "eghidjkl") on the canvas so labels never overrun pins,
- * while leaving named links (with spaces) and short IDs intact.
+ * Truncate very long auto-concatenated link IDs (e.g. 10+ joint plates like
+ * "ABHKLMNOPQ") on the canvas so labels never overrun pins, while leaving
+ * named links (with spaces) and 2–9 joint IDs like "eghidjkl" intact.
  */
 export function displayCanvasLinkName(name: string): string {
-  if (name.length > 7 && (/^[A-Z]+$/.test(name) || /^[a-z]+$/.test(name))) {
-    return `${name.slice(0, 5)}…`;
+  if (name.length > 9 && (/^[A-Z]+$/.test(name) || /^[a-z]+$/.test(name))) {
+    return `${name.slice(0, 6)}…`;
   }
   return name;
 }

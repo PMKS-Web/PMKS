@@ -2564,6 +2564,7 @@
         } @else if (
           !isMergingAway(joint) &&
           !isCylinderInner(joint) &&
+          objectDisplay.labelInViewport(anchor.x, anchor.y) &&
           (settings.isShowID.value ||
             joint.showHighlight ||
             (this.activeObjService.selectedJoint == joint &&

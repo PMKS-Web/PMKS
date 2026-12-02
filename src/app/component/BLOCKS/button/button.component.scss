@@ -134,14 +134,16 @@
 
     &:disabled {
       pointer-events: none;
-      background: var(--surface-sunken);
-      border-color: var(--border-control) !important;
+      background: transparent;
+      border-color: var(--border-rule) !important;
       color: var(--text-tertiary) !important;
+      opacity: 0.78;
 
       &.filled {
         background: var(--surface-field);
         border-color: var(--border-control) !important;
         color: var(--text-tertiary) !important;
+        opacity: 0.85;
       }
 
       mat-icon {

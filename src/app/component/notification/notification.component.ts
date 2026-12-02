@@ -70,6 +70,8 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
   private readonly stack = viewChild.required<ElementRef<HTMLElement>>('stack');
   /** The newest message the stack was raised for. */
   private raisedFor?: number;
+  private readonly maxVisible = 2;
+  expanded = false;
 
   constructor() {
     // A message still up when a dialog opens would go under it: a failure the
@@ -87,10 +89,27 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
 
   /** Asked every pass, because a message arriving is a change to a plain array. */
   ngDoCheck(): void {
+    if (this.notifications.live.length <= this.maxVisible && this.expanded) {
+      this.expanded = false;
+    }
     const newest = this.notifications.live.at(-1)?.key;
     if (newest === undefined || newest === this.raisedFor) return;
     this.raisedFor = newest;
     this.raise();
+  }
+
+  get visibleNotifications(): readonly LiveNotification[] {
+    const live = this.notifications.live;
+    if (this.expanded || live.length <= this.maxVisible) return live;
+    return live.slice(-this.maxVisible);
+  }
+
+  get hiddenCount(): number {
+    return Math.max(0, this.notifications.live.length - this.visibleNotifications.length);
+  }
+
+  toggleExpanded(): void {
+    this.expanded = !this.expanded;
   }
 
   /**

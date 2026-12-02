@@ -42,12 +42,49 @@ $accent: 5px;
     flex-direction: column;
     gap: 6px;
     width: max-content;
-    max-width: min(620px, 90vw);
+    max-width: min(680px, 92vw);
     pointer-events: none;
 
     @media (min-width: #{nav.$phone-max-width + 1px}) {
       top: auto;
       bottom: nav.$playback-clearance;
+    }
+  }
+
+  .notificationOverflow {
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 11px 0 8px;
+    border: 1px solid var(--border-divider);
+    border-radius: 13px;
+    background: var(--card-surface);
+    color: var(--text-secondary);
+    box-shadow: var(--segment-shadow);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    pointer-events: auto;
+
+    mat-icon {
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+      line-height: 16px;
+    }
+
+    &:hover {
+      color: var(--text-strong);
+      border-color: var(--border-control);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
     }
   }
 

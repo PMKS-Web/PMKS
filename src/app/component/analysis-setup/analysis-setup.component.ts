@@ -14,8 +14,11 @@ import { SetupIssue } from '../../model/mechanism/setup-issue';
 import { IssueComponent } from '../BLOCKS/issue/issue.component';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
+import { MatDialog } from '@angular/material/dialog';
 import { ScrollShadowDirective } from '../../scroll-shadow.directive';
 import { NotificationService } from '../../services/notification.service';
+import { DragStateService } from '../../services/drag-state.service';
+import { TemplatesComponent } from '../MODALS/templates/templates.component';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { InputComponent } from '../BLOCKS/input/input.component';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
@@ -92,6 +95,8 @@ export class AnalysisSetupComponent {
   nup = inject(NumberUnitParserService);
   settings = inject(SettingsService);
   private notify = inject(NotificationService);
+  private dialog = inject(MatDialog, { optional: true });
+  private dragState = inject(DragStateService, { optional: true });
 
   /**
    * Which question this drawer is answering.
@@ -144,6 +149,15 @@ export class AnalysisSetupComponent {
     return this.readiness.length === 0 && this.unassigned.length === 0
       ? 'Draw a mechanism to analyze it.'
       : undefined;
+  }
+
+  startDrawingLink(): void {
+    this.tabs.setTab(TabID.EDIT);
+    this.dragState?.beginPickingLinkStart();
+  }
+
+  openLibrary(): void {
+    if (this.dialog) TemplatesComponent.openIn(this.dialog);
   }
 
   /** The mode this drawer is about — not the one the reader is standing in. */

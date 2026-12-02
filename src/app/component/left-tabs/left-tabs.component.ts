@@ -18,7 +18,9 @@ import { EditPanelComponent } from '../edit-panel/edit-panel.component';
 import { AnalysisPanelComponent } from '../analysis-panel/analysis-panel.component';
 import { TutorialService } from '../../services/tutorial.service';
 import { ViewportService } from '../../services/viewport.service';
+import { ActiveObjService } from '../../services/active-obj.service';
 import { CHROME_MOVED } from '../../model/chrome-motion';
+import { MatIcon } from '@angular/material/icon';
 
 /**
  * How long after the sheet stops changing size the canvas is re-framed.
@@ -64,13 +66,20 @@ const SLIDE_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
           width: '428px', //Be careful, there are multiple places to change this value
         })
       ),
+      state(
+        'openExpanded',
+        style({
+          width: '548px',
+        })
+      ),
       transition('open => openWide', [animate('0.1s ease-in-out')]),
       transition('openWide => open', [animate('0.1s ease-in-out')]),
+      transition('openWide <=> openExpanded', [animate('0.16s ease-in-out')]),
       transition('* => *', [animate('0.3s ease-in-out')]),
     ]),
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SynthesisPanelComponent, EditPanelComponent, AnalysisPanelComponent],
+  imports: [SynthesisPanelComponent, EditPanelComponent, AnalysisPanelComponent, MatIcon],
 })
 /**
  * The panel down the left: whatever the current mode has to say about the
@@ -83,6 +92,7 @@ const SLIDE_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
 export class LeftTabsComponent implements AfterViewInit, OnDestroy {
   tabs = inject(SelectedTabService);
   viewport = inject(ViewportService);
+  private active = inject(ActiveObjService);
   private tutorial = inject(TutorialService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   // `effect` is created in ngAfterViewInit, which is outside the injection
@@ -91,9 +101,42 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
 
   /** The sheet's state lives on the tab service: the canvas opens it too. */
   readonly sheetExpanded = this.tabs.sheetExpanded;
+  /** Wider analysis drawer on desktop for multi-curve comparison. */
+  readonly analysisWide = signal(false);
 
   toggleSheet(): void {
     this.sheetExpanded.update((open) => !open);
+  }
+
+  toggleAnalysisWidth(): void {
+    this.analysisWide.update((wide) => !wide);
+    setTimeout(() => CHROME_MOVED.next(), 180);
+  }
+
+  get panelAnimationState(): string {
+    if (!this.tabs.isTabVisible()) return 'closed';
+    if (this.tabs.isAnalysisMode() && !this.viewport.isPhone() && this.analysisWide()) {
+      return 'openExpanded';
+    }
+    return this.tabs.isWidePanel() ? 'openWide' : 'open';
+  }
+
+  /** Concise label on the collapsed mobile sheet pill so users know what opens. */
+  get sheetPeekLabel(): string {
+    const tab = this.tabs.getCurrentTab();
+    if (tab === TabID.SYNTHESIZE) return 'Synthesis';
+    const mode = tab === TabID.ANALYZE ? 'Kinematic' : tab === TabID.FORCE ? 'Force' : 'Edit';
+    const type = this.active.objType;
+    if (type === 'Joint' && this.active.selectedJoint) {
+      return `${mode} · Joint ${this.active.selectedJoint.name}`;
+    }
+    if (type === 'Link' && this.active.selectedLink) {
+      return `${mode} · Link ${this.active.selectedLink.name}`;
+    }
+    if (type === 'Force' && this.active.selectedForce) {
+      return `${mode} · ${this.active.selectedForce.name}`;
+    }
+    return `${mode} panel`;
   }
 
   /**

@@ -3,6 +3,10 @@
     <div class="setupTitle">{{ title }}</div>
     @if (emptyLine) {
       <p class="setupSummary">{{ emptyLine }}</p>
+      <div class="setupEmptyActions">
+        <button-block [filled]="true" (click)="startDrawingLink()">Draw a Link</button-block>
+        <button-block (click)="openLibrary()">Open Library</button-block>
+      </div>
     }
   </div>
 

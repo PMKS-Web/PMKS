@@ -4,13 +4,12 @@
      the canvas and so takes nothing. -->
 <div
   [attr.data-canvas-inset]="viewport.isPhone() ? 'bottom' : 'left'"
-  [@openClose]="
-    this.tabs.isTabVisible() ? (this.tabs.isWidePanel() ? 'openWide' : 'open') : 'closed'
-  "
+  [@openClose]="panelAnimationState"
   class="panel"
   [class.sheet]="viewport.isPhone()"
   [class.collapsed]="viewport.isPhone() && !sheetExpanded()"
   [class.analysis]="this.tabs.isAnalysisMode()"
+  [class.analysisWide]="this.tabs.isAnalysisMode() && !viewport.isPhone() && analysisWide()"
   [class.edit]="this.tabs.getCurrentTab() === TabID.EDIT"
   [class.behindDrawer]="drawerOpen"
 >
@@ -28,6 +27,19 @@
     <div class="page3">
       <app-analysis-panel></app-analysis-panel>
     </div>
+    @if (!viewport.isPhone()) {
+      <button
+        class="panelWidthToggle"
+        type="button"
+        (click)="toggleAnalysisWidth()"
+        [attr.aria-label]="
+          analysisWide() ? 'Restore default analysis panel width' : 'Widen analysis panel'
+        "
+        [attr.title]="analysisWide() ? 'Default width' : 'Widen graphs'"
+      >
+        <mat-icon>{{ analysisWide() ? 'chevron_left' : 'chevron_right' }}</mat-icon>
+      </button>
+    }
   }
 </div>
 
@@ -42,8 +54,17 @@
     type="button"
     (click)="toggleSheet()"
     [attr.aria-expanded]="sheetExpanded()"
-    [attr.aria-label]="sheetExpanded() ? 'Collapse the panel' : 'Expand the panel'"
+    [attr.aria-label]="sheetExpanded() ? 'Collapse the panel' : 'Expand ' + sheetPeekLabel"
   >
-    <span class="sheetGrip"></span>
+    <span class="sheetGrip" [class.sheetGrip--labeled]="!sheetExpanded()">
+      <span class="sheetPill">
+        @if (!sheetExpanded()) {
+          <mat-icon class="sheetChevron">expand_less</mat-icon>
+          <span class="sheetLabel">{{ sheetPeekLabel }}</span>
+        } @else {
+          <span class="sheetBar"></span>
+        }
+      </span>
+    </span>
   </button>
 }
