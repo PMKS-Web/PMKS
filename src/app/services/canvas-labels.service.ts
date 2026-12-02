@@ -461,7 +461,10 @@ export class CanvasLabelsService {
     // The letters are about a font tall, inside a padded box of 1.4: three
     // quarters of a font from the edge leaves a quarter-font gap to the glyphs.
     const across = half + (height / 1.4) * 0.75;
-    const reach = Math.max(0, (length - width) / 2);
+    // Even when a bar is shorter than its name (e.g. "Luffing crank" on KG),
+    // allow sliding along the bar so the label can steer clear of neighboring
+    // pins and joint letters instead of getting trapped dead-center.
+    const reach = Math.max(length * 0.45, (length - width) / 2);
     const points: Point[] = [];
     for (const t of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1]) {
       for (const side of [1, -1]) {
@@ -590,8 +593,8 @@ export class CanvasLabelsService {
           : jointLabelOffset(joint, font, scale, ref);
       return {
         ...offset(joint, delta.x, delta.y),
-        width: font * 0.75 * Math.max(1, joint.name.length),
-        height: font * 1.2,
+        width: font * 0.9 * Math.max(1, joint.name.length) + font * 0.25,
+        height: font * 1.35,
         angle: 0,
       };
     });

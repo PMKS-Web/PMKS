@@ -195,6 +195,14 @@ export class AppComponent implements DoCheck {
       'fit_motion',
       this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/fit_motion.svg')
     );
+    this.matIconRegistry.addSvgIcon(
+      'snap_grid',
+      this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/snap_grid.svg')
+    );
+    this.matIconRegistry.addSvgIcon(
+      'snap_grid_off',
+      this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/snap_grid_off.svg')
+    );
     // The right-click menu's last four glyphs, which were Material ligatures
     // (call_made, double_arrow, compare_arrows, delete_sweep) in a menu drawn
     // otherwise entirely in the app's own family. Velocity and acceleration

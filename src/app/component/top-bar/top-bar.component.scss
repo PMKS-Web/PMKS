@@ -250,6 +250,34 @@
   // Strictly smaller matters: when the chips lived in a media query, crossing
   // it freed enough room to bring the labels *back*, so shrinking the window
   // made the strip grow.
+  .tabStatusDot {
+    display: none;
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    border: 1.5px solid var(--card-surface);
+    pointer-events: none;
+
+    &--ready {
+      background: var(--success);
+    }
+
+    &--warning {
+      background: var(--warning);
+    }
+
+    &--issue {
+      background: var(--danger);
+    }
+
+    &--neutral {
+      background: var(--text-tertiary);
+    }
+  }
+
   .topStrip.fit2 {
     .tabButton .tabLabel.long {
       display: none;
@@ -257,6 +285,27 @@
 
     .tabButton .tabLabel.short {
       display: inline;
+    }
+
+    // Collapse secondary action words (Undo, Redo, Export Data) to crisp icon
+    // buttons before dropping primary mode tab labels, so 768px–1024px tablets
+    // keep labeled mode tabs consistently across Edit, Kinematic, and Force.
+    .historyCard .historyLabel {
+      display: none;
+    }
+
+    .historyButton {
+      padding: 0 8px;
+    }
+
+    .tabButton {
+      padding: 0 9px;
+      gap: 5px;
+      font-size: 14px;
+    }
+
+    .modeDivider {
+      margin: 0 4px;
     }
   }
 
@@ -275,6 +324,10 @@
   .topStrip.fit0 {
     .tabButton chip-block {
       display: none;
+    }
+
+    .tabStatusDot {
+      display: block;
     }
 
     .logo {

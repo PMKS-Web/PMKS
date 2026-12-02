@@ -364,13 +364,13 @@
       }
 
       &.incomplete:not(:disabled) {
-        background: var(--surface-well);
+        background: var(--surface-field);
         border-color: var(--border-control);
-        color: var(--text-secondary);
+        color: var(--text-tertiary);
 
         &:hover {
-          background: var(--surface-selected);
-          color: var(--text-primary);
+          background: var(--surface-well);
+          color: var(--text-secondary);
         }
       }
     }
@@ -617,10 +617,19 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 16px;
-      padding: 64px 24px;
+      justify-content: center;
+      min-height: 280px;
+      gap: 14px;
+      padding: 40px 24px;
       color: var(--text-secondary);
       text-align: center;
+
+      .emptyIcon {
+        width: 36px;
+        height: 36px;
+        font-size: 36px;
+        color: var(--text-muted);
+      }
 
       p {
         margin: 0;

@@ -2482,11 +2482,21 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
           length,
           this.settingsService.massUnit.value
         ),
-        comX: ((link.CoM.x - origin.x) / MODEL_SCALE).toFixed(2),
-        comY: ((link.CoM.y - origin.y) / MODEL_SCALE).toFixed(2),
+        comX: this.formatCoMValue((link.CoM.x - origin.x) / MODEL_SCALE),
+        comY: this.formatCoMValue((link.CoM.y - origin.y) / MODEL_SCALE),
       },
       { emitEvent: false }
     );
+  }
+
+  /** Active length unit abbreviation for bare coordinate inputs such as CoM X/Y. */
+  get lengthUnitLabel(): string {
+    return this.nup.unitLabel(this.settingsService.lengthUnit.value);
+  }
+
+  /** Format a center-of-mass coordinate without signed negative zero (-0.00). */
+  private formatCoMValue(value: number): string {
+    return Math.abs(value) < 0.005 ? '0.00' : value.toFixed(2);
   }
 
   /** A stored mass, in the reader's mass unit. */

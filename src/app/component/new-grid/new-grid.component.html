@@ -2317,26 +2317,38 @@
           [attr.d]="trace.d"
           fill="none"
           [attr.stroke]="trace.ink"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(trace.quantity === 'force' ? 1.8 : 1.4)"
           stroke-linecap="round"
-          opacity="0.45"
+          [attr.opacity]="trace.quantity === 'force' ? 0.58 : 0.32"
         ></path>
       }
-      <!-- The present instant: full strength, twice the weight, and a dot on
-           its tail, so it cannot be mistaken for one of the pale ones behind. -->
+      <!-- The present instant: full strength, twice the weight, crisp white
+           halo underneath, and a dot on its tail so it pops cleanly over links. -->
       @for (live of mechanismSrv.liveVectorArrows(); track live.key) {
+        <path
+          [attr.d]="live.d"
+          fill="none"
+          stroke="var(--canvas-halo)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(5.2)"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          opacity="0.88"
+        ></path>
         <path
           [attr.d]="live.d"
           fill="none"
           [attr.stroke]="live.ink"
           [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
           stroke-linecap="round"
+          stroke-linejoin="round"
         ></path>
         <circle
           [attr.cx]="live.x"
           [attr.cy]="live.y"
-          [attr.r]="svgGrid.scaleWithZoom(3)"
+          [attr.r]="svgGrid.scaleWithZoom(3.2)"
           [attr.fill]="live.ink"
+          stroke="var(--canvas-halo)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(1.2)"
         ></circle>
       }
     </g>
@@ -2792,7 +2804,7 @@
   <!-- The bar being drawn. Same capsule, same half-width as the link it will
        become, so the preview is the part rather than a line suggesting one. -->
   @if (linkPreview; as preview) {
-    <g modelFrame style="pointer-events: none" opacity="0.72">
+    <g modelFrame class="link-preview" style="pointer-events: none" opacity="0.72">
       <path
         [attr.d]="preview.bar"
         [attr.fill]="preview.fill"
@@ -2800,6 +2812,18 @@
         [attr.stroke]="preview.fill"
         [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
       ></path>
+      <circle
+        class="preview-pin"
+        [attr.cx]="preview.from.x"
+        [attr.cy]="preview.from.y"
+        [attr.r]="0.12 * settings.drawingScale"
+      ></circle>
+      <circle
+        class="preview-pin"
+        [attr.cx]="preview.to.x"
+        [attr.cy]="preview.to.y"
+        [attr.r]="0.12 * settings.drawingScale"
+      ></circle>
     </g>
   }
   <!-- The force being drawn. Same two paths the finished arrow is made of, so

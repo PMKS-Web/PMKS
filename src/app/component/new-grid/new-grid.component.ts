@@ -1871,11 +1871,10 @@ export class NewGridComponent implements OnDestroy {
    * capsule a two-joint link is drawn as, at the same half-width, so what is
    * under the cursor is the bar the click commits.
    */
-  get linkPreview(): { bar: string; from: Coord; fill: string } | undefined {
+  get linkPreview(): { bar: string; from: Coord; to: Coord; fill: string } | undefined {
     const from = this.linkCreateStart;
     if (!this.dragState.isCreatingLink || !from) return undefined;
     const to = this.creationLanding();
-    const half = barHalfWidth(this.settings.drawingScale);
     const span = Math.hypot(to.x - from.x, to.y - from.y);
     // Nothing to point along yet: the first pixel of the gesture would spin a
     // zero-length bar through every angle at once.
@@ -1887,9 +1886,10 @@ export class NewGridComponent implements OnDestroy {
             { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
             Math.atan2(to.y - from.y, to.x - from.x),
             span / 2,
-            half
+            barHalfWidth(this.settings.drawingScale)
           ),
       from,
+      to,
       fill: this.nextLinkColor,
     };
   }

@@ -48,7 +48,7 @@
 
   .graphTitle {
     display: inline-flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 4px;
     min-width: 0;
     font-weight: 400;
@@ -63,10 +63,9 @@
   .graphTitleText {
     min-width: 0;
     line-height: 1.25;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+    white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   // The help mark's size is a matter of the room a row has; its ink, cursor

@@ -90,9 +90,22 @@
       transition: box-shadow 0.15s ease-in-out;
     }
 
-    // Subtle thin scrollbar so overflowing cards stay visually light.
+    // Crisp thin scrollbar so overflowing cards stay visually light yet clearly scrollable.
     scrollbar-width: thin;
-    scrollbar-color: var(--surface-disabled) transparent;
+    scrollbar-color: var(--border-control-hover) transparent;
+
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background-color: var(--border-control-hover);
+      border-radius: 3px;
+    }
 
     // Something above, out of sight. The card scrolls under its own title, so
     // scrolled off its top it read as a card that simply started there: the
@@ -105,25 +118,23 @@
       box-shadow: var(--scroll-shadow);
     }
 
-    // Something below, out of sight: a crisp mist and subtle upward shadow at
-    // the card's bottom edge mirroring the sticky header shadow, so overflowing
-    // inspectors clearly hint scrollability even over white space.
+    // Something below, out of sight: a subtle bottom edge shadow and light mist
+    // so overflowing cards cue scrollability without washing out the last visible row.
     > .scrollFadeBottom {
       position: sticky;
       bottom: 0;
       z-index: 2;
-      height: 24px;
-      margin-top: -24px;
+      height: 12px;
+      margin-top: -12px;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.15s ease-in-out;
       background: linear-gradient(
         to bottom,
         rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0.78) 65%,
-        rgba(255, 255, 255, 0.96) 100%
+        rgba(255, 255, 255, 0.55) 100%
       );
-      box-shadow: inset 0 -10px 10px -8px rgba(15, 23, 42, 0.18);
+      box-shadow: inset 0 -6px 6px -5px rgba(15, 23, 42, 0.16);
     }
 
     &.can-scroll-down > .scrollFadeBottom {

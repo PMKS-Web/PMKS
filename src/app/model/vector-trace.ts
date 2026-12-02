@@ -27,7 +27,7 @@ export interface VectorArrow {
 }
 
 /** Spatial spacing is one swept span divided by this count; short paths get fewer arrows. */
-export const PATH_ARROW_COUNT = 24;
+export const PATH_ARROW_COUNT = 16;
 
 /**
  * The longest arrow of a cycle, as a fraction of what the machine sweeps.

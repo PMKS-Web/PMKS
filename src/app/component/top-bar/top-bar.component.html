@@ -85,6 +85,10 @@
           <chip-block [kind]="statusOf(TabID.ANALYZE).kind">{{
             statusOf(TabID.ANALYZE).text
           }}</chip-block>
+          <span
+            class="tabStatusDot tabStatusDot--{{ statusOf(TabID.ANALYZE).kind }}"
+            aria-hidden="true"
+          ></span>
         }
       </button>
 
@@ -110,6 +114,10 @@
           <chip-block [kind]="statusOf(TabID.FORCE).kind">{{
             statusOf(TabID.FORCE).text
           }}</chip-block>
+          <span
+            class="tabStatusDot tabStatusDot--{{ statusOf(TabID.FORCE).kind }}"
+            aria-hidden="true"
+          ></span>
         }
       </button>
     </div>

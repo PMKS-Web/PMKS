@@ -3,13 +3,14 @@
    from the #input-block styles it shares with input-block. */
 .state-input-host .customInputForm .mat-mdc-text-field-wrapper {
   width: 100%;
+  padding: 0 6px 0 8px;
 }
 
 .state-suffix {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-left: 4px;
+  gap: 3px;
+  margin-left: 2px;
 }
 
 .state-dot {

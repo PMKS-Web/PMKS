@@ -134,18 +134,18 @@
 
     &:disabled {
       pointer-events: none;
-      background: var(--surface-subtle);
-      border-color: var(--border-rule) !important;
-      color: var(--text-muted) !important;
+      background: var(--surface-sunken);
+      border-color: var(--border-control) !important;
+      color: var(--text-tertiary) !important;
 
       &.filled {
-        background: var(--surface-sunken);
-        border-color: transparent !important;
-        color: var(--text-muted) !important;
+        background: var(--surface-field);
+        border-color: var(--border-control) !important;
+        color: var(--text-tertiary) !important;
       }
 
       mat-icon {
-        color: var(--text-muted);
+        color: var(--text-tertiary);
 
         svg path {
           fill: currentColor;

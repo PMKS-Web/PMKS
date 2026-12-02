@@ -100,6 +100,7 @@
           </div>
         } @else {
           <div class="emptyState">
+            <mat-icon class="emptyIcon" aria-hidden="true">search_off</mat-icon>
             @if (category === 'all') {
               <p>Nothing in the library matches “{{ query }}”.</p>
             } @else {

@@ -76,5 +76,13 @@
         outline-color: var(--danger-dark);
       }
     }
+
+    &:disabled {
+      pointer-events: none;
+      cursor: default;
+      background: var(--surface-field);
+      border-color: var(--border-control);
+      color: var(--text-tertiary);
+    }
   }
 }

@@ -225,17 +225,18 @@
   // Pointed at from a list that names one part. Stronger than the whole-machine
   // hover above, because it has to answer "which of these eleven pins" across
   // the width of the window: the tint alone was a change a reader had to hunt
-  // for. Elevated as well as filled, so it lifts off whatever it overlaps.
+  // for. Uses a distinct vivid blue hover accent so it pops cleanly against both
+  // indigo and teal links without being confused with amber selection.
   .joint-pointed {
-    filter: url(#elevation-3);
+    filter: drop-shadow(0 0 2.5px rgba(2, 132, 199, 0.55));
     fill: var(--brand-tint);
-    stroke: var(--brand);
-    stroke-width: 0.06;
+    stroke: var(--canvas-hover);
+    stroke-width: 0.065;
   }
 
   .link-pointed {
-    stroke: var(--brand);
-    filter: url(#elevation-2);
+    stroke: var(--canvas-hover) !important;
+    filter: drop-shadow(0 0 2.5px rgba(2, 132, 199, 0.55));
   }
 
   // The grab-me ring around the selected link's CoM mark: dashed so it reads
@@ -261,7 +262,7 @@
   // panel's machine is the one on show (MechanismService.isMutedBySelectedMechanism).
   .link-muted,
   .joint-muted,
-  .muted {
+  #canvas .muted {
     opacity: 0.3;
   }
 
@@ -1069,7 +1070,8 @@
   }
 }
 
-.cylinder-preview .preview-pin {
+.cylinder-preview .preview-pin,
+.link-preview .preview-pin {
   fill: var(--accent-tint);
   stroke: var(--canvas-ink);
   stroke-width: calc(var(--drawing-scale) * 0.02px);

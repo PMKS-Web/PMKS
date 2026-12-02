@@ -47,7 +47,11 @@ export function jointLabelOffset(
   const halfHeight = fontSize * 0.55;
   const radius =
     scale *
-    (joint instanceof PrisJoint ? 0.62 : joint instanceof RealJoint && joint.input ? 0.4 : 0.15);
+    (joint instanceof PrisJoint
+      ? Math.hypot(x * 0.62, y * 0.44)
+      : joint instanceof RealJoint && joint.input
+        ? 0.4
+        : 0.15);
   const distance = radius + fontSize * 0.35 + Math.abs(x) * halfWidth + Math.abs(y) * halfHeight;
   return { x: x * distance, y: y * distance };
 }
@@ -142,13 +146,12 @@ export function bodyLabelAngle(link: Link, name: string, fontSize: number, scale
 
 /**
  * A text rotation, in screen degrees (clockwise positive), turned to read the
- * right way up: within [-100, 80). A steep name therefore always reads bottom
- * to top -- the drafting convention -- including a bar a few degrees past
- * vertical, which split names on one drawing into two reading directions when
- * the cut was exactly at 90.
+ * right way up: within [-105, 75). A steep name therefore always reads bottom
+ * to top -- the drafting convention -- including bars leaning up to 15 degrees
+ * past vertical, which previously read top-to-bottom when near 78 degrees.
  */
 export function uprightAngle(degrees: number): number {
-  return ((((degrees + 100) % 180) + 180) % 180) - 100;
+  return ((((degrees + 105) % 180) + 180) % 180) - 105;
 }
 
 /**

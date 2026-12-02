@@ -10,8 +10,6 @@ import {
 } from '@angular/forms';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatCheckbox } from '@angular/material/checkbox';
-import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
 import { AnalyticsService } from '../../services/analytics.service';
 import { HELP_ADDRESS, MailService, NO_MAIL_KEY } from '../../services/mail.service';
 import { NotificationService } from '../../services/notification.service';
@@ -55,10 +53,6 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
     ButtonComponent,
     FormsModule,
     ReactiveFormsModule,
-    MatFormField,
-    MatLabel,
-    MatInput,
-    MatError,
     MatCheckbox,
   ],
 })
