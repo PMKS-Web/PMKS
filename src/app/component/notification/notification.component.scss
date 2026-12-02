@@ -50,15 +50,26 @@ $accent: 5px;
       bottom: nav.$playback-clearance;
       max-width: min(780px, 94vw);
 
-      &:not(.isExpanded) {
+      // One message with the count docked to its right edge: the same height
+      // and frame as the card, so it reads as part of it rather than as a
+      // separate pill floating beside it.
+      &.isSingle:not(.isExpanded) {
         flex-direction: row;
-        align-items: center;
-        gap: 8px;
+        align-items: stretch;
+        gap: 0;
+
+        .notification {
+          border-top-right-radius: 0;
+          border-bottom-right-radius: 0;
+        }
 
         .notificationOverflow {
           order: 2;
-          height: 32px;
-          border-radius: 16px;
+          align-self: stretch;
+          height: auto;
+          border: 0;
+          border-left: 1px solid var(--border-rule);
+          border-radius: 0 $accent $accent 0;
         }
       }
     }

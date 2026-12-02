@@ -1054,9 +1054,9 @@ export class AnalysisGraphComponent
       held.low = Math.min(held.low, low);
       held.high = Math.max(held.high, high);
     }
-    // A phone's plot is 40px shorter, and four intervals there put the labels
-    // nearly on top of each other.
-    const intervals = this.isPhone ? 3 : 4;
+    // Three intervals: the plots are short enough, stacked three to a panel,
+    // that four or five put the labels nearly on top of each other.
+    const intervals = 3;
     const scale = values.length
       ? held
         ? niceAxisScale(Math.min(low, held.low), Math.max(high, held.high), intervals)
@@ -1117,10 +1117,6 @@ export class AnalysisGraphComponent
     return Array.from({ length: divisions + 1 }, (_, i) =>
       formatAxisEnd(start + (span * i) / divisions)
     );
-  }
-
-  private get isPhone(): boolean {
-    return typeof window !== 'undefined' && window.innerWidth <= 600;
   }
 
   private updateYAxis(): void {
