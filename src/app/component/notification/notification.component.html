@@ -1,13 +1,7 @@
 <!-- A manual popover, so it can be raised into the browser's top layer, which
      is where Angular's dialogs now open. See `raise`. -->
-<div
-  class="notificationStack"
-  [class.isExpanded]="expanded"
-  [class.withoutTransport]="withoutTransport"
-  popover="manual"
-  #stack
->
-  @if (hiddenCount > 0 || (expanded && notifications.live.length > 1)) {
+<div class="notificationStack" [class.withoutTransport]="withoutTransport" popover="manual" #stack>
+  @if (hiddenCount > 0 || (expanded && notifications.live.length > 2)) {
     <button
       class="notificationOverflow"
       type="button"
@@ -18,7 +12,7 @@
       "
     >
       <mat-icon>{{ expanded ? 'expand_more' : 'expand_less' }}</mat-icon>
-      <span>{{ expanded ? 'Show fewer' : '+' + hiddenCount + ' more' }}</span>
+      <span>{{ expanded ? 'Show fewer' : '+' + hiddenCount + ' more notifications' }}</span>
     </button>
   }
   @for (one of visibleNotifications; track one.key) {

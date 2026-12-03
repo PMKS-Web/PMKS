@@ -163,16 +163,14 @@
 
   @if (view !== 'browse') {
     <div class="suggestHead">
-      <button
-        class="iconButton"
-        type="button"
-        aria-label="Back to the library"
-        [disabled]="drafts.sending"
-        (click)="backToLibrary()"
-      >
-        <mat-icon aria-hidden="true">arrow_back</mat-icon>
-      </button>
-      <h1 id="suggestTitle" tabindex="-1">Suggest a Mechanism</h1>
+      <div class="suggestHeadText">
+        <back-link
+          label="Mechanism Library"
+          [disabled]="drafts.sending"
+          (pressed)="backToLibrary()"
+        ></back-link>
+        <h1 id="suggestTitle" tabindex="-1">Suggest a Mechanism</h1>
+      </div>
       <close-button
         label="Close the library"
         [disabled]="drafts.sending"

@@ -22,7 +22,7 @@ import { MechanismService } from '../../services/mechanism.service';
 import { AnalysisCompareService } from '../../services/analysis-compare.service';
 import {
   AnalysisPlotHeightService,
-  SOLE_PLOT_HEIGHT,
+  DESK_PLOT_HEIGHT,
 } from '../../services/analysis-plot-height.service';
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_TEMPLATE_IDS, TEMPLATE_LINKAGES } from '../MODALS/templates/template-linkages';
@@ -116,7 +116,7 @@ const PRODUCTION_FIXTURES = [
 /** No gesture, no record, the switch on: the state every fixture here is read in. */
 /** One plot open on a desk, whatever the fixture mounts. */
 function steadyPlotHeight(): Partial<AnalysisPlotHeightService> {
-  return { height: signal(SOLE_PLOT_HEIGHT).asReadonly(), opened: () => {}, closed: () => {} };
+  return { height: signal(DESK_PLOT_HEIGHT).asReadonly() };
 }
 
 function quietComparison(): Partial<AnalysisCompareService> {

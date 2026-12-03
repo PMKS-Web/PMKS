@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { BackLinkComponent } from '../BLOCKS/back-link/back-link.component';
 import { MatIcon } from '@angular/material/icon';
 import { RealJoint } from '../../model/joint';
 import { MOST_MACHINES } from '../../model/mechanism/mechanism-partition';
@@ -37,6 +38,7 @@ import { RightPanelComponent } from '../right-panel/right-panel.component';
   styleUrls: ['./mechanism-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    BackLinkComponent,
     MatIcon,
     ButtonComponent,
     ChipComponent,

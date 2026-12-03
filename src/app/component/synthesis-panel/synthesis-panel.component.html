@@ -46,10 +46,8 @@
   } @else {
     <div class="work">
       <div class="work__head">
-        <button type="button" class="iconBtn" (click)="backToChooser()" aria-label="Back">
-          <mat-icon>arrow_back</mat-icon>
-        </button>
         <div class="work__headText">
+          <back-link label="Synthesis" (pressed)="backToChooser()"></back-link>
           <div class="work__title">Motion Synthesis</div>
           <div class="work__note">{{ headerNote() }}</div>
         </div>

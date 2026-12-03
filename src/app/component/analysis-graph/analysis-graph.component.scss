@@ -3,9 +3,8 @@
 @use 'src/app/component/left-tabs/left-tabs.vars' as nav;
 
 // The floor before the first measurement lands. The plot's real height is
-// `AnalysisPlotHeightService`'s -- tall while it is the only plot open,
-// shorter while several are, shortest on a phone -- and the template sets it
-// on the host and the placeholder inline.
+// `AnalysisPlotHeightService`'s -- shorter on a phone -- and the template sets
+// it on the host and the placeholder inline.
 $plot-height: 128px;
 
 @mixin css($theme) {

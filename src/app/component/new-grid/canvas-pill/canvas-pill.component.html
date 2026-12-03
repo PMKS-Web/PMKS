@@ -1,0 +1,33 @@
+<svg:rect
+  class="canvasPillBody"
+  [attr.x]="left"
+  [attr.y]="-px(11)"
+  [attr.width]="width"
+  [attr.height]="px(22)"
+  [attr.rx]="px(11)"
+  [attr.stroke-width]="px(1)"
+/>
+@if (locked()) {
+  <svg:path class="canvasPillGlyph" [attr.d]="lockPath" [attr.transform]="lockTransform" />
+} @else if (badge() !== undefined) {
+  <svg:circle class="canvasPillBadge" [attr.cx]="left + px(12)" cy="0" [attr.r]="px(7.5)" />
+  <svg:text
+    class="canvasPillBadgeText"
+    [attr.x]="left + px(12)"
+    [attr.y]="px(0.5)"
+    [attr.font-size]="px(10.5)"
+    text-anchor="middle"
+    dominant-baseline="middle"
+  >
+    {{ badge() }}
+  </svg:text>
+}
+<svg:text
+  class="canvasPillText"
+  [attr.x]="textX"
+  [attr.y]="px(0.5)"
+  [attr.font-size]="px(12.5)"
+  dominant-baseline="middle"
+>
+  {{ label() }}
+</svg:text>

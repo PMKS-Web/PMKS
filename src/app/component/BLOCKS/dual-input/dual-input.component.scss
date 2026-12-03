@@ -32,27 +32,6 @@
       gap: 6px;
     }
 
-    // A value a Lock holds says so inside its own field, at the right end,
-    // where the link panel's Length and Angle put theirs.
-    .customInputForm .mat-mdc-form-field-infix {
-      position: relative;
-    }
-
-    // Out in the field's own right padding rather than at the end of the text
-    // box, which is where a value with its unit already ends: a lock there read
-    // as one more character of the number.
-    .fieldLock {
-      position: absolute;
-      right: -4px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 13px;
-      height: 13px;
-      font-size: 13px;
-      line-height: 13px;
-      color: var(--brand-dark);
-    }
-
     .row:last-child .spacer {
       flex: 0 0 6px;
     }

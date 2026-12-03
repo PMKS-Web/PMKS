@@ -46,11 +46,6 @@
           [attr.data-field]="dataField1()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field1'"
         />
-        @if (locked()) {
-          <mat-icon class="fieldLock" matTooltip="Locked in place" aria-label="Locked in place"
-            >lock</mat-icon
-          >
-        }
       </mat-form-field>
       <div class="spacer"></div>
       <span
@@ -80,11 +75,6 @@
           [attr.data-field]="dataField2()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field2'"
         />
-        @if (locked()) {
-          <mat-icon class="fieldLock" matTooltip="Locked in place" aria-label="Locked in place"
-            >lock</mat-icon
-          >
-        }
       </mat-form-field>
     }
     @if (!formSubGroup) {
@@ -111,11 +101,6 @@
           [attr.data-field]="dataField1()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field1'"
         />
-        @if (locked()) {
-          <mat-icon class="fieldLock" matTooltip="Locked in place" aria-label="Locked in place"
-            >lock</mat-icon
-          >
-        }
       </mat-form-field>
       <div class="spacer"></div>
       <span
@@ -144,11 +129,6 @@
           [attr.data-field]="dataField2()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field2'"
         />
-        @if (locked()) {
-          <mat-icon class="fieldLock" matTooltip="Locked in place" aria-label="Locked in place"
-            >lock</mat-icon
-          >
-        }
       </mat-form-field>
     }
   </div>

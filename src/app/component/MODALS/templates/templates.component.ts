@@ -1,4 +1,5 @@
 import { AnalyticsService } from '../../../services/analytics.service';
+import { BackLinkComponent } from '../../BLOCKS/back-link/back-link.component';
 import {
   Component,
   ChangeDetectionStrategy,
@@ -83,6 +84,7 @@ export interface TemplateGroup {
     '(select)': 'focusKeeper.note($event)',
   },
   imports: [
+    BackLinkComponent,
     MatDialogClose,
     MatIcon,
     MatDialogContent,

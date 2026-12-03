@@ -6,6 +6,7 @@ import {
   SlotDropCandidate,
 } from '../../model/drop-target';
 import { holdChips } from '../../model/hold-chips';
+import { pillWidthPx } from './canvas-pill/pill-width';
 import { Joint, PrisJoint, RealJoint, RevJoint } from '../../model/joint';
 import { barHalfWidth } from '../../model/joint-marks';
 import type { SvgGridService } from '../../services/svg-grid.service';
@@ -96,11 +97,6 @@ export function computeCreationDimensionPill(
       y: (from.y + to.y) / 2 + ny * offset,
     },
   };
-}
-
-/** How wide a canvas pill draws before zoom: its padding (and glyph) plus its text. `NewGridComponent.pillWidth` scales it. */
-export function pillWidthPx(text: string, withGlyph = false): number {
-  return (withGlyph ? 32 : 20) + text.length * 7.2;
 }
 
 /** What the slot hint says: a click while Place in Slot is armed, a release during a drag. */
@@ -252,7 +248,7 @@ export function buildHeldChips(opts: {
     if (ang.hold !== 'angle') continue;
     const len = chips.find((c) => c.id === ang.id && c.hold === 'length');
     if (!len) continue;
-    const px = ang.w / (32 + ang.text.length * 7.2);
+    const px = ang.w / pillWidthPx(ang.text, true);
     const minY = 28 * px;
     const minX = (len.w + ang.w) / 2 + 6 * px;
     if (Math.abs(ang.x - len.x) < minX && Math.abs(ang.y - len.y) < minY) {

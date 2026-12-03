@@ -1,4 +1,5 @@
 import { barHalfWidth } from '../../model/joint-marks';
+import { pillWidthPx } from './canvas-pill/pill-width';
 import '../../model/joint';
 import { Coord } from '../../model/coord';
 import { RealJoint, RevJoint } from '../../model/joint';
@@ -9,7 +10,6 @@ import {
   computeCreationDimensionPill,
   computeLinkEditEndpoints,
   computeSlotDropPill,
-  pillWidthPx,
   handleArmedCanvasClick,
   resolveArmedCanvasTool,
 } from './canvas-affordances';

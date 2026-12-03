@@ -81,7 +81,7 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
   private readonly stack = viewChild.required<ElementRef<HTMLElement>>('stack');
   /** The newest message the stack was raised for. */
   private raisedFor?: number;
-  private readonly maxVisible = 1;
+  private readonly maxVisible = 2;
   expanded = false;
 
   constructor() {
@@ -122,10 +122,6 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
     const indexed = live.map((item, idx) => ({ item, idx }));
     indexed.sort((a, b) => rank[b.item.kind] - rank[a.item.kind] || b.idx - a.idx);
     const keep = new Set(indexed.slice(0, this.maxVisible).map((entry) => entry.idx));
-    // A message with a way out stays in sight beside the most urgent one, so
-    // collapsing the stack never hides the button that fixes what it says.
-    const actionable = indexed.find((entry) => !keep.has(entry.idx) && entry.item.actions.length);
-    if (actionable) keep.add(actionable.idx);
     return live.filter((_, idx) => keep.has(idx));
   }
 

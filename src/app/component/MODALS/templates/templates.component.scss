@@ -407,30 +407,6 @@
       }
     }
 
-    .iconButton {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex: none;
-      width: 36px;
-      height: 36px;
-      padding: 0;
-      border: none;
-      border-radius: 50%;
-      background: transparent;
-      color: var(--text-secondary);
-      cursor: pointer;
-
-      &:hover:not(:disabled) {
-        background: var(--hover-wash);
-      }
-
-      &:disabled {
-        color: var(--text-disabled);
-        cursor: default;
-      }
-    }
-
     // ---- the scrolling list -------------------------------------------------
 
     .libraryBody {
@@ -681,11 +657,17 @@
       align-items: center;
       gap: 4px;
       min-height: 53px;
-      padding: 4px 12px;
+      padding: 8px 12px 8px 24px;
       border-bottom: 1px solid var(--border-rule);
 
-      h1 {
+      .suggestHeadText {
+        display: flex;
+        flex-direction: column;
         flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      h1 {
         margin: 0;
         @include mat.m2-typography-level($typography-config, 'headline-6');
         color: var(--text-strong);
@@ -1498,7 +1480,7 @@
       }
 
       .suggestHead {
-        padding: 4px;
+        padding: 6px 4px 6px 16px;
         min-height: 52px;
 
         h1 {

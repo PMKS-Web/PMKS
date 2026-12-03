@@ -67,35 +67,13 @@
     border-top: 1px solid var(--border-rule);
   }
 
-  // Back to the list: a text button in the primary ink, the way a part link
-  // reads, so it is plainly the way out rather than part of the title.
+  // Back to the list, above the machine's name (`back-link`).
   .mechBack {
     padding: 10px 15px 0;
   }
 
   .mechBack + .mechEditTitle #editable-title-block {
     padding-top: 2px;
-  }
-
-  .backLink {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: -2px;
-    padding: 2px;
-    border: none;
-    background: none;
-    color: mat.m2-get-color-from-palette($primary-palette, 500);
-    font-family: inherit;
-    font-size: 13px;
-    cursor: pointer;
-
-    mat-icon {
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
-      line-height: 16px;
-    }
   }
 
   .machineList {

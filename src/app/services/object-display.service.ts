@@ -1,10 +1,10 @@
 import { Injectable, NgZone, inject } from '@angular/core';
+import { pillWidthPx } from '../component/new-grid/canvas-pill/pill-width';
 import {
   CanvasPill,
   clampPillToFreeCanvas,
   displayCanvasLinkName,
   isAxisNumberClear,
-  pillWidthPx,
 } from '../component/new-grid/canvas-affordances';
 import { DRAWING_STYLES, storeDrawingStyle } from '../model/drawing-style';
 import { linkArtwork, schematicLink } from '../model/link-artwork';

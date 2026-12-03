@@ -51,7 +51,7 @@ function gripper(): { service: MechanismService; graph: AnalysisGraphComponent }
       // How tall a plot is drawn has nothing to say about what it plots.
       {
         provide: AnalysisPlotHeightService,
-        useValue: { height: () => 128, opened: () => undefined, closed: () => undefined },
+        useValue: { height: () => 128 },
       },
       // Nothing is under the hand here, so the comparison overlay has nothing
       // to say.

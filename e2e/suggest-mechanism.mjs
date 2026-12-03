@@ -231,7 +231,7 @@ await page.waitForTimeout(100);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(100);
 const held = {
-  backDisabled: await page.locator('.suggestHead .iconButton').isDisabled(),
+  backDisabled: await page.locator('.suggestHead .backLink').isDisabled(),
   closeDisabled: await page.locator('.suggestHead .closeButton').isDisabled(),
   stillOnForm: await page.locator('app-suggest-mechanism').isVisible(),
 };
@@ -322,7 +322,7 @@ check(
 await page.screenshot({ path: `${OUT}/04-pasted.png` });
 
 // --- the way back --------------------------------------------------------------
-await page.locator('.suggestHead .iconButton').click();
+await page.locator('.suggestHead .backLink').click();
 await page.waitForTimeout(400);
 const back = await page.evaluate(() => ({
   chosen: document.querySelector('.rail .category.on .name')?.textContent?.trim(),
@@ -367,7 +367,7 @@ check(
 await page.screenshot({ path: `${OUT}/05-narrow.png` });
 
 // --- the header at a small desktop window ----------------------------------------
-await page.locator('.suggestHead .iconButton').click();
+await page.locator('.suggestHead .backLink').click();
 await page.waitForTimeout(300);
 await page.setViewportSize({ width: 650, height: 800 });
 await page.waitForTimeout(500);
@@ -458,18 +458,18 @@ check(
   await page.inputValue('#suggest-title')
 );
 // And a focus that survived the turn is left where it is.
-await page.locator('.suggestHead .iconButton').focus();
+await page.locator('.suggestHead .backLink').focus();
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(700);
 check(
   'a turn leaves the focus on the Back arrow when that is where it was',
   await page.evaluate(
-    () => document.activeElement?.getAttribute('aria-label') === 'Back to the library'
+    () => document.activeElement?.getAttribute('aria-label') === 'Back to Mechanism Library'
   )
 );
 
 // The library's own search, across the same turn.
-await page.locator('.suggestHead .iconButton').click();
+await page.locator('.suggestHead .backLink').click();
 await page.waitForTimeout(400);
 await page.locator('#librarySearch').fill('Four');
 await page.setViewportSize({ width: 844, height: 390 });

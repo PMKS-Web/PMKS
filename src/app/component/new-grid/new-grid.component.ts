@@ -1,4 +1,5 @@
 import { ObjectDisplayService } from '../../services/object-display.service';
+import { pillWidthPx } from './canvas-pill/pill-width';
 import { forceInk } from '../../model/force-ink';
 import { ForceMarkComponent } from '../force-mark/force-mark.component';
 import { barLabelAxis } from '../../model/bar-label-axis';
@@ -27,7 +28,6 @@ import {
   computeLinkEditEndpoints,
   computeSlotAngleGuide,
   computeSlotDropPill,
-  pillWidthPx,
   handleArmedCanvasClick,
   HeldChip,
   LinkEditEndpoints,
@@ -40,6 +40,7 @@ import {
   svgPrimaryAxisSegment,
 } from './canvas-affordances';
 import { overlayBarEnds } from '../../model/hover-dimension';
+import { CanvasPillComponent } from './canvas-pill/canvas-pill.component';
 import {
   OnDestroy,
   Component,
@@ -249,6 +250,7 @@ const SELECTION_RING_PX = 3;
     ModelFrameDirective,
     NgTemplateOutlet,
     UprightDirective,
+    CanvasPillComponent,
   ],
 })
 export class NewGridComponent implements OnDestroy {
@@ -2533,7 +2535,7 @@ export class NewGridComponent implements OnDestroy {
       lengthUnit: this.settings.lengthUnit.getValue(),
       angleUnit: this.settings.angleUnit.getValue(),
       nup: this.nup,
-      pillWidth: (text, locked) => this.pillWidth(text, locked),
+      pillWidth: (text, locked) => this.svgGrid.scaleWithZoom(pillWidthPx(text, locked)),
       lengthLabelAt: (x1, y1, x2, y2) => this.lengthLabelAt(x1, y1, x2, y2),
       angleLabelAt: (x1, y1, x2, y2) => this.angleLabelAt(x1, y1, x2, y2),
       lengthChipPlace: (link, w) => this.lengthChipPlace(link, w),
@@ -2614,11 +2616,6 @@ export class NewGridComponent implements OnDestroy {
       this.getAngleBetweenOverlayPoints(),
       this.settings.angleUnit.getValue()
     );
-  }
-
-  /** A pill wide enough for its words, in screen pixels at the current zoom. */
-  pillWidth(text: string, withGlyph = false): number {
-    return this.svgGrid.scaleWithZoom(pillWidthPx(text, withGlyph));
   }
 
   private refuseLockedForce(force: Force): void {
@@ -5732,7 +5729,7 @@ export class NewGridComponent implements OnDestroy {
     const axis = this.barAxis(link);
     if (!axis) return undefined;
     // Sized for the chip, glyph and all, so the pill lands where the chip will.
-    const width = this.pillWidth(this.lengthOverlayLabel(), true);
+    const width = this.svgGrid.scaleWithZoom(pillWidthPx(this.lengthOverlayLabel(), true));
     const center = this.lengthChipPlace(link, width);
     if (!center) return undefined;
     return {

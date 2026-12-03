@@ -288,14 +288,14 @@ export class AnalysisGraphComponent
   private comparison = inject(AnalysisCompareService);
   private plotHeights = inject(AnalysisPlotHeightService);
 
-  /** The height the plot draws at, which depends on how many are open. */
+  /** The height the plot draws at: shorter on a phone. */
   get plotHeight(): number {
     return this.plotHeights.height();
   }
 
   /**
-   * A second plot opening gives this one's height back, and the last other one
-   * closing returns it: a new chart object, which the bridge redraws at. Asked
+   * Crossing the phone breakpoint changes the height: a new chart object,
+   * which the bridge redraws at. Asked
    * on every check rather than from an effect, which needs a scheduler the
    * graph's specs do not build; the comparison is one string.
    */
@@ -911,7 +911,6 @@ export class AnalysisGraphComponent
     );
     this.applySeriesVisibility();
     this.comparison.register(this);
-    this.plotHeights.opened();
 
     this.subscriptions.add(
       this.seriesCheckboxForm.valueChanges.subscribe(() => this.applySeriesVisibility())
@@ -1309,7 +1308,6 @@ export class AnalysisGraphComponent
   ngOnDestroy(): void {
     this.destroyed = true;
     this.comparison.unregister(this);
-    this.plotHeights.closed();
     if (this.chartSyncTimer) clearTimeout(this.chartSyncTimer);
     this.subscriptions.unsubscribe();
   }

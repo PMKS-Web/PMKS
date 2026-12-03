@@ -1,4 +1,5 @@
 import { AnalyticsService } from '../../services/analytics.service';
+import { BackLinkComponent } from '../BLOCKS/back-link/back-link.component';
 import { AngleUnit } from '../../model/unit-enums';
 import { NumberDragDirective } from '../../directives/number-drag.directive';
 import { SegmentedComponent } from '../BLOCKS/segmented/segmented.component';
@@ -116,6 +117,7 @@ export function niceRound(value: number): number {
   styleUrls: ['./synthesis-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    BackLinkComponent,
     NumberDragDirective,
     FormsModule,
     ReactiveFormsModule,

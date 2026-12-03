@@ -533,19 +533,6 @@
     stroke: mat.m2-get-color-from-palette($primary-palette, 900);
   }
 
-  .startGhostTag {
-    fill: var(--surface);
-    text-anchor: start;
-    font-family: Roboto, 'Helvetica Neue', sans-serif;
-  }
-
-  // The tag rides the pointer rather than the drawing: anchored to the one
-  // thing on screen the reader is definitely looking at, instead of floating
-  // over a linkage whose own marks it has to dodge.
-  .startGhostTagPill {
-    fill: var(--brand-dark);
-  }
-
   // Where the middle of the coupler goes over the whole of the travel.
   .synthTrace {
     fill: none;
@@ -602,40 +589,6 @@
 
   .synthStalk {
     stroke: mat.m2-get-color-from-palette($accent-palette, 500);
-  }
-
-  // What the chosen linkage does with each position, said beside it. A filled
-  // pill, because it is read against whatever the drawing happens to put behind
-  // it -- gray words over a link are words nobody can read.
-  .synthChip {
-    fill: var(--surface);
-    stroke: rgba(0, 0, 0, 0.12);
-
-    &--sel {
-      fill: mat.m2-get-color-from-palette($accent-palette, 500);
-      stroke: rgba(0, 0, 0, 0.2);
-    }
-  }
-
-  .synthChipDot {
-    stroke: var(--canvas-halo);
-  }
-
-  .synthChipNumber {
-    fill: var(--surface);
-    font-family: Roboto, sans-serif;
-    font-weight: 500;
-    text-anchor: middle;
-  }
-
-  .synthChipText {
-    fill: var(--text-secondary);
-    font-family: Roboto, sans-serif;
-    font-weight: 500;
-
-    &--sel {
-      fill: var(--text-strong);
-    }
   }
 
   // What the next click will do, beside the pointer that will do it.
@@ -756,26 +709,6 @@
     pointer-events: none;
   }
 
-  // A held value on its bar, and a hover dimension's number: one pill spec,
-  // white on a hairline outline with the panel's ink, sized in screen pixels.
-  .holdChip,
-  .dimensionPill {
-    rect {
-      fill: var(--surface);
-      stroke: rgba(0, 0, 0, 0.12);
-    }
-
-    text {
-      fill: var(--canvas-ink);
-      font-weight: 500;
-      stroke: none;
-    }
-
-    .holdChipGlyph {
-      fill: var(--canvas-ink);
-    }
-  }
-
   // The hover dimension itself: a hairline in a quiet gray, so the bar it
   // measures stays the thing being looked at. Solid black faded as a group,
   // not a translucent stroke: the arrowhead sits over the end of the line,
@@ -801,18 +734,6 @@
     cursor: crosshair;
   }
 
-  .slotDropPill {
-    rect {
-      fill: var(--accent-tint);
-      stroke: var(--warning);
-    }
-
-    text {
-      fill: var(--warning-text);
-      font-weight: 600;
-    }
-  }
-
   .linkEditEndpoints {
     .endpointAnchorRing {
       fill: none;
@@ -820,22 +741,12 @@
       opacity: 0.72;
     }
 
+    // The moving end wears the indigo its Moves pill does: both say what the
+    // edit is about to do.
     .endpointMovingRing {
       fill: none;
-      stroke: var(--warning);
+      stroke: var(--brand);
       opacity: 0.9;
-    }
-
-    .endpointPill.moving {
-      rect {
-        fill: var(--accent-tint);
-        stroke: var(--warning);
-      }
-
-      text {
-        fill: var(--warning-text);
-        font-weight: 600;
-      }
     }
   }
 

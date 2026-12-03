@@ -62,36 +62,6 @@ $accent: 5px;
           calc(100vw - 2 * (var(--view-controls-width, 400px) + #{2 * nav.$card-inset}))
         );
       }
-
-      // The count stands beside the top message, the same height as that card,
-      // rather than on a row of its own above it. A small gap and a frame of
-      // its own keep it a separate control: sharing the card's edge put it in
-      // the same corner as the card's close mark, and the two competed. Any
-      // message below the top one takes the whole width, so the stack keeps
-      // one right edge.
-      &:not(.isExpanded):has(.notificationOverflow) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        column-gap: 4px;
-        row-gap: 6px;
-
-        .notification {
-          grid-column: 1 / -1;
-        }
-
-        .notificationOverflow + .notification {
-          grid-column: 1;
-          grid-row: 1;
-        }
-
-        .notificationOverflow {
-          grid-column: 2;
-          grid-row: 1;
-          align-self: stretch;
-          height: auto;
-          border-radius: $accent;
-        }
-      }
     }
   }
 

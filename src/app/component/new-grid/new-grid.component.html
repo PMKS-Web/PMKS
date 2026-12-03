@@ -1722,24 +1722,14 @@
                drawn over the drawing in any state, so it says its piece plainly
                and gets out of the way; the verb carries the consequence, which
                is what letting go will do rather than what has gone wrong. -->
-          <g [upright]="ghostTagAt(ghost)">
-            <rect
-              class="startGhostTagPill"
-              x="0"
-              [attr.y]="svgGrid.scaleWithZoom(-11)"
-              [attr.width]="svgGrid.scaleWithZoom(196)"
-              [attr.height]="svgGrid.scaleWithZoom(22)"
-              [attr.rx]="svgGrid.scaleWithZoom(11)"
-            />
-            <text
-              class="startGhostTag"
-              [attr.x]="svgGrid.scaleWithZoom(12)"
-              [attr.y]="svgGrid.scaleWithZoom(4)"
-              [attr.font-size]="svgGrid.scaleWithZoom(12)"
-            >
-              Letting go moves the start here
-            </text>
-          </g>
+          <g
+            canvasPill
+            class="startGhostTag"
+            tone="consequence"
+            label="Letting go moves the start here"
+            [align]="dragState.isPointerDown ? 'start' : 'center'"
+            [upright]="ghostTagAt(ghost)"
+          ></g>
         }
       }
     </g>
@@ -2123,47 +2113,16 @@
         <g id="synthesisChips" pointer-events="none">
           @for (chip of synthCanvas.poseChips(); track chip.id) {
             <!-- Placed in model coordinates, then flipped back so the words read
-               the right way up inside the grid's own y-flip. A filled pill
-               rather than bare text: it is read against whatever the drawing
-               puts behind it, and gray words over a link are words nobody can
-               read. -->
-            <g [upright]="chip">
-              <rect
-                class="synthChip"
-                [class.synthChip--sel]="chip.selected"
-                [attr.x]="svgGrid.scaleWithZoom(-11)"
-                [attr.y]="svgGrid.scaleWithZoom(-16)"
-                [attr.width]="svgGrid.scaleWithZoom(chip.width)"
-                [attr.height]="svgGrid.scaleWithZoom(22)"
-                [attr.rx]="svgGrid.scaleWithZoom(11)"
-                [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-              />
-              <circle
-                class="synthChipDot"
-                [attr.cx]="0"
-                [attr.cy]="svgGrid.scaleWithZoom(-5)"
-                [attr.r]="svgGrid.scaleWithZoom(7.5)"
-                [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-                [attr.fill]="chip.dot"
-              />
-              <text
-                class="synthChipNumber"
-                [attr.x]="0"
-                [attr.y]="svgGrid.scaleWithZoom(-1.5)"
-                [style.font-size.px]="svgGrid.scaleWithZoom(10.5)"
-              >
-                {{ chip.id }}
-              </text>
-              <text
-                class="synthChipText"
-                [attr.x]="svgGrid.scaleWithZoom(12)"
-                y="0"
-                [style.font-size.px]="svgGrid.scaleWithZoom(13)"
-                [class.synthChipText--sel]="chip.selected"
-              >
-                {{ chip.text }}
-              </text>
-            </g>
+                 the right way up inside the grid's own y-flip. -->
+            <g
+              canvasPill
+              class="synthChip"
+              align="start"
+              [upright]="chip"
+              [label]="chip.text"
+              [badge]="chip.badge"
+              [tone]="chip.selected ? 'selected' : 'readout'"
+            ></g>
           }
         </g>
       }
@@ -2697,41 +2656,14 @@
     <g id="holdChipHolder" modelFrame style="pointer-events: none">
       @for (chip of heldChips(); track chip.id + chip.hold) {
         <g
+          canvasPill
           class="holdChip"
           [upright]="chip"
           [attr.data-hold-chip]="chip.id"
           [attr.data-hold-value]="chip.hold"
-        >
-          <rect
-            [attr.x]="-chip.w / 2"
-            [attr.y]="-svgGrid.scaleWithZoom(11)"
-            [attr.width]="chip.w"
-            [attr.height]="svgGrid.scaleWithZoom(22)"
-            [attr.rx]="svgGrid.scaleWithZoom(11)"
-            [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-          ></rect>
-          <path
-            class="holdChipGlyph"
-            [attr.d]="lockGlyphPath"
-            [attr.transform]="
-              'translate(' +
-              (-chip.w / 2 + svgGrid.scaleWithZoom(7)) +
-              ' ' +
-              -svgGrid.scaleWithZoom(7) +
-              ') scale(' +
-              svgGrid.scaleWithZoom(0.58) +
-              ')'
-            "
-          ></path>
-          <text
-            [attr.x]="-chip.w / 2 + svgGrid.scaleWithZoom(24)"
-            [attr.y]="svgGrid.scaleWithZoom(0.5)"
-            [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-            dominant-baseline="middle"
-          >
-            {{ chip.text }}
-          </text>
-        </g>
+          [label]="chip.text"
+          [locked]="true"
+        ></g>
       }
     </g>
   }
@@ -2893,24 +2825,12 @@
         ></path>
       </g>
       @if (!overlayValueLocked('length')) {
-        <g class="dimensionPill" [upright]="getSVGLengthOverlayTextPos()">
-          <rect
-            [attr.x]="-pillWidth(lengthOverlayLabel()) / 2"
-            [attr.y]="-svgGrid.scaleWithZoom(11)"
-            [attr.width]="pillWidth(lengthOverlayLabel())"
-            [attr.height]="svgGrid.scaleWithZoom(22)"
-            [attr.rx]="svgGrid.scaleWithZoom(11)"
-            [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-          ></rect>
-          <text
-            text-anchor="middle"
-            dominant-baseline="middle"
-            [attr.y]="svgGrid.scaleWithZoom(0.5)"
-            [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-          >
-            {{ lengthOverlayLabel() }}
-          </text>
-        </g>
+        <g
+          canvasPill
+          class="dimensionPill"
+          [upright]="getSVGLengthOverlayTextPos()"
+          [label]="lengthOverlayLabel()"
+        ></g>
       }
     </g>
   }
@@ -2932,71 +2852,31 @@
         ></path>
       </g>
       @if (!overlayValueLocked('angle')) {
-        <g class="dimensionPill" [upright]="getSVGAngleOverlayTextPos()">
-          <rect
-            [attr.x]="-pillWidth(angleOverlayLabel()) / 2"
-            [attr.y]="-svgGrid.scaleWithZoom(11)"
-            [attr.width]="pillWidth(angleOverlayLabel())"
-            [attr.height]="svgGrid.scaleWithZoom(22)"
-            [attr.rx]="svgGrid.scaleWithZoom(11)"
-            [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-          ></rect>
-          <text
-            text-anchor="middle"
-            dominant-baseline="middle"
-            [attr.y]="svgGrid.scaleWithZoom(0.5)"
-            [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-          >
-            {{ angleOverlayLabel() }}
-          </text>
-        </g>
+        <g
+          canvasPill
+          class="dimensionPill"
+          [upright]="getSVGAngleOverlayTextPos()"
+          [label]="angleOverlayLabel()"
+        ></g>
       }
     </g>
   }
   <!-- Live length and angle readout while placing a new link or cylinder. -->
   @if (creationDimensionPill; as pill) {
     <g modelFrame style="pointer-events: none">
-      <g class="dimensionPill creationPill" [upright]="pill.at">
-        <rect
-          [attr.x]="-pillWidth(pill.label) / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(11)"
-          [attr.width]="pillWidth(pill.label)"
-          [attr.height]="svgGrid.scaleWithZoom(22)"
-          [attr.rx]="svgGrid.scaleWithZoom(11)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-        >
-          {{ pill.label }}
-        </text>
-      </g>
+      <g canvasPill class="dimensionPill creationPill" [upright]="pill.at" [label]="pill.label"></g>
     </g>
   }
   <!-- Inline slot-target hint when dragging a joint over a link or using Place in Slot. -->
   @if (slotDropPill; as pill) {
     <g modelFrame style="pointer-events: none">
-      <g class="dimensionPill slotDropPill" [upright]="pill.at">
-        <rect
-          [attr.x]="-pillWidth(pill.label) / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(11)"
-          [attr.width]="pillWidth(pill.label)"
-          [attr.height]="svgGrid.scaleWithZoom(22)"
-          [attr.rx]="svgGrid.scaleWithZoom(11)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(12)"
-        >
-          {{ pill.label }}
-        </text>
-      </g>
+      <g
+        canvasPill
+        class="dimensionPill slotDropPill"
+        tone="consequence"
+        [upright]="pill.at"
+        [label]="pill.label"
+      ></g>
     </g>
   }
   <!-- Which joint stays fixed and which one moves when editing a binary link's
@@ -3019,47 +2899,18 @@
         [attr.stroke-dasharray]="svgGrid.scaleWithZoom(4) + ' ' + svgGrid.scaleWithZoom(3)"
       />
       <g
-        class="dimensionPill endpointPill anchor"
+        canvasPill
+        class="endpointPill anchor"
+        label="Fixed"
         [upright]="{ x: ends.anchor.x, y: ends.anchor.y - ends.pillOffset * 1.15 }"
-      >
-        <rect
-          [attr.x]="-pillWidth('Fixed') / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(9.5)"
-          [attr.width]="pillWidth('Fixed')"
-          [attr.height]="svgGrid.scaleWithZoom(19)"
-          [attr.rx]="svgGrid.scaleWithZoom(9.5)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(11)"
-        >
-          Fixed
-        </text>
-      </g>
+      ></g>
       <g
-        class="dimensionPill endpointPill moving"
+        canvasPill
+        class="endpointPill moving"
+        label="Moves"
+        tone="consequence"
         [upright]="{ x: ends.moving.x, y: ends.moving.y - ends.pillOffset * 1.15 }"
-      >
-        <rect
-          [attr.x]="-pillWidth('Moves') / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(9.5)"
-          [attr.width]="pillWidth('Moves')"
-          [attr.height]="svgGrid.scaleWithZoom(19)"
-          [attr.rx]="svgGrid.scaleWithZoom(9.5)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(11)"
-        >
-          Moves
-        </text>
-      </g>
+      ></g>
     </g>
   }
   <!-- The distance a CoM field states, drawn where it is measured: from the
@@ -3093,24 +2944,12 @@
            hairline where the number stands, which is what a dimension does and
            what saves a vertical measure from running its digits through the
            stroke. -->
-      <g class="dimensionPill" [upright]="comMeasureLabelPos(measure)">
-        <rect
-          [attr.x]="-pillWidth(comMeasureLabel(measure)) / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(11)"
-          [attr.width]="pillWidth(comMeasureLabel(measure))"
-          [attr.height]="svgGrid.scaleWithZoom(22)"
-          [attr.rx]="svgGrid.scaleWithZoom(11)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-        >
-          {{ comMeasureLabel(measure) }}
-        </text>
-      </g>
+      <g
+        canvasPill
+        class="dimensionPill"
+        [upright]="comMeasureLabelPos(measure)"
+        [label]="comMeasureLabel(measure)"
+      ></g>
     </g>
   }
   <!-- The cylinder's travel, as the stretch of ground its rod's end joint
@@ -3147,24 +2986,12 @@
           />
         }
       </g>
-      <g class="dimensionPill" [upright]="cylinderRangeLabelPos(range)">
-        <rect
-          [attr.x]="-pillWidth(range.label) / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(11)"
-          [attr.width]="pillWidth(range.label)"
-          [attr.height]="svgGrid.scaleWithZoom(22)"
-          [attr.rx]="svgGrid.scaleWithZoom(11)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-        >
-          {{ range.label }}
-        </text>
-      </g>
+      <g
+        canvasPill
+        class="dimensionPill"
+        [upright]="cylinderRangeLabelPos(range)"
+        [label]="range.label"
+      ></g>
     </g>
   }
   @if (slotAngleGuide; as guide) {
@@ -3197,24 +3024,7 @@
           marker-end="url(#hairlineArrow)"
         />
       </g>
-      <g class="dimensionPill" [upright]="guide.labelAt">
-        <rect
-          [attr.x]="-pillWidth(guide.label) / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(11)"
-          [attr.width]="pillWidth(guide.label)"
-          [attr.height]="svgGrid.scaleWithZoom(22)"
-          [attr.rx]="svgGrid.scaleWithZoom(11)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-        >
-          {{ guide.label }}
-        </text>
-      </g>
+      <g canvasPill class="dimensionPill" [upright]="guide.labelAt" [label]="guide.label"></g>
     </g>
   }
 </svg>
