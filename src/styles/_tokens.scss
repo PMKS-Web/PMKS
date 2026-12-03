@@ -123,11 +123,13 @@
 
   /* ---- Refusal: blocks, destroys or failed ------------------------------- */
 
-  --danger: #f44336;
+  /* Two reds and no more: one ink for every red mark, word and icon -- dark
+     enough to read as text on white (5:1) -- and one wash to put under it.
+     There were four, a bright one for icons and three near-identical darks
+     for text, and a drawer showing three of them at once read as a mistake. */
+  --danger: #d32f2f;
   --mat-warning-color: var(--danger);
-  --danger-dark: #c62828;
-  --refusal-text: #c5221f;
-  --refusal-bg: #fce8e6;
+  --danger-bg: #fdecea;
   /* A gesture refused on purpose: blue-gray, because nothing went wrong. */
   --refusal-neutral: #455a64;
 

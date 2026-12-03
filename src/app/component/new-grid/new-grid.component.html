@@ -2330,13 +2330,6 @@
       (pointerout)="force.showHighlight = false"
     >
       <g [attr.id]="force.id">
-        <!-- Crisp white halo so force shafts and arrowheads read cleanly over
-             the link they act on instead of merging into its fill and stroke. -->
-        <path
-          [attr.d]="force.createForceLine(force.startCoord, force.endCoord, settings.forceScale)"
-          class="forceHalo"
-          [attr.stroke-width]="(force.visualWidth + 0.08) * settings.forceScale"
-        ></path>
         <!-- Transpent thicker force to increase hitbox for the group for highliting-->
         <path
           [attr.d]="force.createForceLine(force.startCoord, force.endCoord, settings.forceScale)"
@@ -2353,7 +2346,6 @@
           [attr.d]="force.createForceArrow(force.startCoord, force.endCoord, settings.forceScale)"
           class="forceArrow"
           [style.fill]="forceInkOf(force)"
-          [attr.stroke-width]="0.08 * settings.forceScale"
         ></path>
         <g
           appForceMark

@@ -221,6 +221,10 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       // because of it, which is exactly the kind of gap this layout is supposed
       // not to have.
       this.write(panel);
+      // Only the phone's sheet takes the canvas by its height. Beside the
+      // canvas the card's height is its content, and a graph laying itself out
+      // after Widen announced a second settle a quarter second after the first.
+      if (!this.viewport.isPhone()) return;
       // The sheet is a card over the canvas that has just taken a different
       // amount of it, which is what `CHROME_MOVED` is for. Without it the inset
       // is correct and nothing acts on it: opening the sheet left the linkage

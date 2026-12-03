@@ -37,7 +37,9 @@ export class FieldLockComponent {
     const other = this.heldBy();
     return other
       ? `${other} is locked in place.`
-      : 'Locked in place. Unlock it with the Lock button above.';
+      : // One line: a tooltip that wraps keeps its full width, so a two-line
+        // one stood with a column of empty card down its right-hand side.
+        'Locked. Unlock it with the Lock above.';
   });
 
   protected press(event: Event): void {

@@ -285,7 +285,6 @@
 
     .forceArrow {
       fill: var(--canvas-inert);
-      stroke: var(--canvas-halo);
     }
   }
 
@@ -649,23 +648,15 @@
     stroke: var(--accent);
   }
 
-  .forceHalo {
-    fill: none;
-    stroke: var(--canvas-halo);
-    stroke-linecap: round;
-    opacity: 0.9;
-    pointer-events: none;
-  }
-
   .forceLine {
     stroke: mat.m2-get-color-from-palette($primary-palette, 900);
   }
 
+  // No white edge on the shaft or the head: the ring belongs to the base
+  // disc alone, where it says Grid. Outlined too, the arrow read as a sticker
+  // laid on the drawing rather than a load acting on it.
   .forceArrow {
     fill: mat.m2-get-color-from-palette($primary-palette, 900);
-    paint-order: stroke;
-    stroke: var(--canvas-halo);
-    stroke-linejoin: round;
   }
 
   .forceAnchor {

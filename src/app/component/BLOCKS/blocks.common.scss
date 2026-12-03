@@ -141,15 +141,19 @@
   }
 }
 
-// What a scrolling card draws at its foot while there is more below: a faint
-// 14px fade with a soft inset edge, and nothing else.
+// What a scrolling card draws at its foot while there is more below: a short
+// fade into the card's own surface, and nothing else.
 //
 // A band, a chevron chip, and a band holding a chevron were each tried
 // (rounds 16 to 19) and given back: every one of them was furniture over the
 // last row, hiding or crowding a reading, a curve or a control. The fade is
 // quiet enough to leave the row under it readable and live; the scroll bar and
 // the row cut off at the edge say the rest.
-$scroll-more-fade: 14px;
+//
+// It ends at the card's color, not part way there. Stopping at 40% white with
+// an inset shadow under it left the last row cut off at a hard gray line, with
+// the card's white foot below it -- a band of shading, not a fade.
+$scroll-more-fade: 18px;
 
 @mixin scroll-more-cue {
   height: $scroll-more-fade;
@@ -157,8 +161,7 @@ $scroll-more-fade: 14px;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.15s ease-in-out;
-  background: linear-gradient(to bottom, transparent 0%, rgba(255, 255, 255, 0.4) 100%);
-  box-shadow: inset 0 -5px 6px -4px rgba(15, 23, 42, 0.16);
+  background: linear-gradient(to bottom, transparent 0%, var(--card-surface) 100%);
 }
 
 @mixin css($theme) {

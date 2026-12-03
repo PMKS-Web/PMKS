@@ -351,8 +351,8 @@
       color: var(--danger);
 
       &:hover:not(:disabled) {
-        background: var(--refusal-bg);
-        color: var(--danger-dark);
+        background: var(--danger-bg);
+        color: var(--danger);
       }
     }
   }

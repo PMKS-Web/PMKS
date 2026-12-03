@@ -10,9 +10,9 @@
   @for (which of rows(); track which) {
     <div class="row field">
       @if (compact()) {
-        <!-- A mark in place of the word, carrying the help the word's (?)
-             did: the dimension line for the length, the angle glyph for the
-             angle -- the same two captions as the Dist pair beside it. -->
+        <!-- The word and then its mark, where the (?) was, carrying the help
+             the (?) did: the dimension line for the length, the angle glyph
+             for the angle -- the marks the Dist pair beside it uses. -->
         <span
           class="caption glyph"
           [matTooltip]="helpFor(which)"
@@ -21,6 +21,7 @@
           [matTooltipDisabled]="disabled()"
         >
           <span class="label" [class.dim]="disabled()" [numberDrag]="field">
+            {{ labelFor(which) }}
             @if (which === 'length') {
               <mat-icon class="glyphIcon" svgIcon="dimension" aria-hidden="true"></mat-icon>
             } @else {

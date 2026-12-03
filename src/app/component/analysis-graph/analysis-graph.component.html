@@ -25,7 +25,7 @@
       No series shown.
     </div>
   }
-  @if (!noDataSelected && (unit || stats.length > 1 || (stats.length === 1 && stats[0].before))) {
+  @if (!noDataSelected && (unit || (stats.length === 1 && stats[0].before))) {
     <div class="chartHeaderBar">
       @if (unit) {
         <div class="chartYUnit" aria-hidden="true">{{ unit }}</div>
@@ -50,15 +50,6 @@
             </svg>
             Before drag
           </span>
-        </div>
-      } @else if (stats.length > 1) {
-        <div class="compareLegend" aria-hidden="true">
-          @for (stat of stats; track stat.color) {
-            <span class="compareLegendItem">
-              <span class="statsSwatch" [style.background]="stat.color"></span>
-              {{ stat.label }}
-            </span>
-          }
         </div>
       }
     </div>
@@ -97,6 +88,7 @@
     <div class="statsTable" [class.singleSeries]="single" [class.comparing]="comparing">
       @if (single) {
         <div class="statsInlineRow">
+          <span></span>
           <span class="statsInlineItem">
             <span class="statsInlineLabel">Max</span>
             <span class="statsValue"

@@ -702,7 +702,7 @@ $red: var(--danger);
         cursor: pointer;
 
         &--on {
-          color: var(--danger-dark);
+          color: var(--danger);
         }
       }
 
@@ -1249,8 +1249,8 @@ $red: var(--danger);
 
       &:hover {
         border-color: var(--danger);
-        background: var(--refusal-bg);
-        color: var(--refusal-text);
+        background: var(--danger-bg);
+        color: var(--danger);
       }
     }
   }

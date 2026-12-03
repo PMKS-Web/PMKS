@@ -95,7 +95,7 @@ await open(payloads['4-Bar']);
 let text = await panelText();
 record(
   'a lone machine shows in detail, with nothing to go back to',
-  text.includes('Edit Mechanism 1') && !text.includes('All Mechanisms'),
+  text.includes('Mechanism 1') && !text.includes('All Mechanisms'),
   text
 );
 // Building, the panel is about what an edit changes: how free the machine is
@@ -115,7 +115,7 @@ const gutter = await page.evaluate(() => {
     Math.round(
       document.querySelector(`app-mechanism-panel ${selector}`).getBoundingClientRect().left
     );
-  return { title: left('.editModeRow'), section: left('.sectionHeader span') };
+  return { title: left('.compactHead__titleLine'), section: left('.sectionHeader span') };
 });
 record(
   'the title lines up with the sections under it, not indented twice',
@@ -250,10 +250,10 @@ await page.locator('.machineRow').nth(1).click();
 await page.waitForTimeout(400);
 text = await panelText();
 // By the name the library gives it: an unnamed second machine would read
-// `Edit Mechanism 2`.
+// `Mechanism 2`.
 record(
   'picking a row shows that machine',
-  text.includes('Edit Peaucellier (exact)') && text.includes('All Mechanisms'),
+  text.includes('Peaucellier (exact)') && text.includes('All Mechanisms'),
   text
 );
 const faded = await muted();
@@ -409,13 +409,11 @@ for (const [mode, modeId, tag] of [
 await open(payloads['Straight_Line_Pair']);
 await page.locator('.machineRow').nth(0).click();
 await page.waitForTimeout(300);
-await page
-  .locator('app-mechanism-panel editable-title-block button', { hasText: 'Rename' })
-  .click();
+await page.locator('app-mechanism-panel editable-title-block button[aria-label="Rename"]').click();
 await page.locator('#title-input-box').fill('Straight arm');
 await page.locator('#title-input-box').press('Enter');
 await page.waitForTimeout(500);
-record('rename names the machine', (await panelText()).includes('Edit Straight arm'));
+record('rename names the machine', (await panelText()).includes('Straight arm'));
 await page.locator('.backLink').click();
 await page.waitForTimeout(300);
 text = await panelText();
@@ -428,7 +426,9 @@ const named = await page.evaluate(() =>
   ng.getComponent(document.querySelector('app-top-bar')).urlGeneration.generateUrlQuery()
 );
 record('the name rides the URL', named.includes(',Straight arm'), named);
-await page.evaluate(() => ng.getComponent(document.querySelector('app-top-bar')).undo());
+// A real keystroke rather than a call poked in through \`ng\`: a poke runs
+// outside Angular's zone and the panel is read before it has redrawn.
+await page.keyboard.press('Control+z');
 await page.waitForTimeout(500);
 text = await panelText();
 record('one undo takes the name back', !text.includes('Straight arm'), text);
@@ -448,13 +448,11 @@ await page.waitForTimeout(600);
 const before = await roles();
 await tab('Edit').click();
 await page.waitForTimeout(600);
-await page
-  .locator('app-mechanism-panel editable-title-block button', { hasText: 'Rename' })
-  .click();
+await page.locator('app-mechanism-panel editable-title-block button[aria-label="Rename"]').click();
 await page.locator('#title-input-box').fill('Crank and rocker');
 await page.locator('#title-input-box').press('Enter');
 await page.waitForTimeout(500);
-await page.evaluate(() => ng.getComponent(document.querySelector('app-top-bar')).undo());
+await page.keyboard.press('Control+z');
 await page.waitForTimeout(500);
 await tab('Kinematic').click();
 await page.waitForTimeout(600);

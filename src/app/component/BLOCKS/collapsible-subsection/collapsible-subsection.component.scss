@@ -123,6 +123,20 @@
         overflow: visible;
       }
 
+      // The closed state as a class as well as an animation state. Angular
+      // holds a child's animations back while a parent's runs, and its state
+      // styles with them, so inside the right drawer's slide every section
+      // drew open until the drawer landed -- and then the closed ones snapped
+      // shut. A class applies the moment the section is drawn. Only at rest:
+      // added as a close begins, it would be the height the animation measured
+      // as its start, and the section would shut without moving.
+      &.collapsed {
+        height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        opacity: 0;
+      }
+
       &.hidden {
         transform: scaleY(0);
         height: 0;

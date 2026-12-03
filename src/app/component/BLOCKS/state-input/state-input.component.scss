@@ -27,19 +27,30 @@
   border-color: var(--brand);
 }
 
-/* The suffix rides the field's visible center, not the text baseline. The
-   app squeezes the 56px MDC flex row into a 30px wrapper, so centering in
-   the flex row lands below the field — anchor to the top like the input
-   does (6px in, 18px line) and center a ~14px suffix inside that band. */
-.state-input-host .mat-mdc-form-field-icon-suffix,
+/* The suffix is centered on the field itself, not on a line of text. The app
+   squeezes MDC's 56px flex row into a 30px wrapper, and every offset tuned to
+   that (6px down, an 18px band) landed a pixel or more low somewhere -- more
+   in fonts whose metrics differ. Out of the flow and on the field's middle,
+   it is centered whatever the font; the input keeps the room it took. */
+.state-input-host .mdc-text-field {
+  position: relative;
+}
+
+.state-input-host .mdc-text-field:has(.state-dot) .customInput {
+  padding-right: 14px;
+}
+
+.state-input-host .mdc-text-field:has(.state-clear) .customInput {
+  padding-right: 30px;
+}
+
 .state-input-host .mat-mdc-form-field-text-suffix {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
-  /* A fixed band the height and offset of the input's own line, so the
-     content centers whether it is a lone 7px dot or a dot with a 14px ✕. */
-  margin-top: 6px;
-  height: 18px;
 }
 
 .state-clear {
@@ -52,9 +63,6 @@
   border-radius: 50%;
   background: var(--surface-subtle);
   padding: 0;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1;
   color: var(--text-secondary);
   cursor: pointer;
 }

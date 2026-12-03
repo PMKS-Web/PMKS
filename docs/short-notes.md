@@ -3417,3 +3417,25 @@ grayed while playing. `edit-permission.spec.ts` holds the two strips to the same
 The strip, and the lock strip, stay on screen while the panel scrolls: `panel-section` puts its
 title and its `[panelAttached]` slot in one sticky `.sectionHead`, which is also what casts the
 scroll shadow now.
+
+### Motion that has to start with the thing that moves (2026-12-02)
+
+- **`CHROME_MOVED` is announced when a card starts moving, never when it has stopped.**
+  `AnalysisPanelStateService.toggleWidePanel` used to announce 180ms after Widen, by which time
+  the 160ms slide had ended: the canvas sampled the old and new rects already apart on its first
+  frame and the drawing jumped, then slid back. Announced at the toggle, the settle loop in
+  `SvgGridService.notifyChromeChanged` follows the card frame by frame. `LeftTabsComponent`'s
+  height observer announces only on a phone, where the sheet takes the canvas by its height; on a
+  desktop it was a second settle a quarter second after the first.
+- **A child's Angular animation states wait for its parent's animation.** Inside the right
+  drawer's slide, every `collapsible-subsection` drew open, because the `closed` state style was
+  held back with the animation, and the closed ones snapped shut when the drawer landed. The
+  block now also carries `.collapsed` while at rest, which applies on the first frame; only at
+  rest, because added as a close begins it is the height the animation measures as its start.
+- **Collapse a section's vertical padding only.** Its closed state took `padding` to zero on every
+  side, so opening Privacy widened the text box by 30px over the animation and re-wrapped every
+  line on every frame.
+- **The scroll cue fades into `--card-surface`, all the way.** Stopping at 40% white, with an
+  inset shadow under it, cut the last row off at a hard gray line above the card's white foot.
+- **Click or drag is decided by time and travel together** (`pastDragThreshold`): ten pixels at
+  once, or four held for 150ms. Time alone made a slow click that wobbled a pixel into a drag.

@@ -42,6 +42,7 @@
     <div
       class="scrubCard"
       [class.phoneCard]="viewport.isPhone()"
+      [style.max-width.px]="viewport.isPhone() ? null : scrubWidth"
       data-canvas-inset="bottom"
       @riseFromBottom
       (@riseFromBottom.start)="announceRise()"

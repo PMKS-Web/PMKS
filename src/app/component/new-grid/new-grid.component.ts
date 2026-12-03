@@ -2142,7 +2142,8 @@ export class NewGridComponent implements OnDestroy {
       !this.pressDidNotTravel($event)
     ) {
       this.heldGestureNotice();
-      this.heldGestureNotice = undefined;
+      // Said once, but still armed: the press goes on holding the canvas still.
+      this.heldGestureNotice = () => undefined;
     }
 
     switch (this.dragState.joint) {
@@ -2863,11 +2864,9 @@ export class NewGridComponent implements OnDestroy {
    * far enough overrides the hold, because by then the intent is unambiguous.
    */
   private pastDragThreshold($event: MouseEvent): boolean {
-    if (getDistance(new Coord(this.startX, this.startY), new Coord($event.x, $event.y)) > 10) {
-      this.timeMouseDown = 0;
-    }
+    const travel = getDistance(new Coord(this.startX, this.startY), new Coord($event.x, $event.y));
     // A finger that has not yet decided whether it is a press holds the drag
-    // off entirely, however long it has been down. The 100ms below is a mouse's
+    // off entirely, however long it has been down. The 150ms below is a mouse's
     // number: a press is a click or it is a drag, and neither takes half a
     // second. A long press does, and every tremor in that half second used to
     // move the joint the reader was trying to open a menu on -- about thirty
@@ -2875,7 +2874,13 @@ export class NewGridComponent implements OnDestroy {
     // the same on both sides, so exactly one of the two ever happens.
     const gestures = this.longPress();
     if (gestures?.pressPending || gestures?.pinching) return false;
-    return !(this.timeMouseDown !== undefined && Date.now() - this.timeMouseDown < 100);
+    // Time and distance together: time alone made a slow click that wobbled a
+    // pixel a drag, so selecting a joint nudged it. Ten pixels at once, or four
+    // held for 150ms; once decided it stays decided.
+    const held = Date.now() - this.timeMouseDown;
+    if (this.timeMouseDown !== 0 && travel <= 10 && (travel < 4 || held < 150)) return false;
+    this.timeMouseDown = 0;
+    return true;
   }
 
   /** How close a dragged joint has to get to another before it will merge. */
@@ -3880,7 +3885,9 @@ export class NewGridComponent implements OnDestroy {
 
   /** Either of the two, for the pan-zoom service (`CanvasHandle`). */
   isGestureLive(): boolean {
-    return this.synthCanvas.dragging || this.selectionGesture !== undefined;
+    // A press on a locked part holds the canvas too: the hand meant the part.
+    const held = this.heldGestureNotice !== undefined;
+    return this.synthCanvas.dragging || this.selectionGesture !== undefined || held;
   }
 
   private placeInSlotSource?: RealJoint;
@@ -5510,7 +5517,7 @@ export class NewGridComponent implements OnDestroy {
    * gray with the rest of the body it marks.
    */
   get orphanMarkInk(): string {
-    return this.tabService.isAnalysisMode() ? '#b6bac6' : '#F44336';
+    return this.tabService.isAnalysisMode() ? '#b6bac6' : '#d32f2f'; // --danger
   }
 
   /** The pale fill inside that mark, likewise. */

@@ -22,9 +22,10 @@
     cursor: pointer;
     pointer-events: auto;
 
+    // Darker ink and nothing else: a fill behind it read as a button to press
+    // for unlocking, which it is not -- it only points at the Lock above.
     &:hover {
       color: var(--brand-dark);
-      background: var(--brand-tint);
     }
 
     &:focus-visible {
@@ -43,7 +44,6 @@
 
     &:hover {
       color: var(--brand);
-      background: none;
     }
   }
 }

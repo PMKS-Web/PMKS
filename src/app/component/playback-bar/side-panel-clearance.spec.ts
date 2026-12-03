@@ -1,10 +1,10 @@
-import { giveWay, SCRUB_GIVES_PX } from './side-panel-clearance';
+import { fittedScrubWidth } from './side-panel-clearance';
 
 /** A row with a transport and a scrub card at the given boxes, jsdom having no layout. */
 function rowWith(
   transport: { left: number; bottom?: number },
   scrub: { width: number; bottom?: number }
-) {
+): HTMLElement {
   const row = document.createElement('div');
   const lead = document.createElement('div');
   lead.className = 'transportCard';
@@ -15,38 +15,25 @@ function rowWith(
   card.getBoundingClientRect = () =>
     ({ width: scrub.width, bottom: scrub.bottom ?? 800 }) as DOMRect;
   row.append(lead, card);
-  return { row, card };
+  return row;
 }
 
-describe('the scrub card giving way to the side panel', () => {
-  it('narrows by exactly the overlap when the overlap is small', () => {
-    const { row, card } = rowWith({ left: 400 }, { width: 520 });
-    giveWay(row, 428, 12);
-    expect(card.style.maxWidth).toBe('480px');
+describe('the width the scrub card keeps', () => {
+  it('narrows by the overlap with the analysis card and one gap', () => {
+    // The analysis card ends at 412; one gap past it is 424.
+    expect(fittedScrubWidth(rowWith({ left: 400 }, { width: 520 }), 12)).toBe(496);
   });
 
-  it('leaves the card alone once the overlap is more than it may give', () => {
-    const { row, card } = rowWith({ left: 440 - SCRUB_GIVES_PX - 1 }, { width: 520 });
-    giveWay(row, 428, 12);
-    expect(card.style.maxWidth).toBe('');
+  it('keeps its own width when the cluster is already clear', () => {
+    expect(fittedScrubWidth(rowWith({ left: 500 }, { width: 520 }), 12)).toBeNull();
   });
 
   it('never goes under the width the card is laid out for', () => {
-    const { row, card } = rowWith({ left: 400 }, { width: 280 });
-    giveWay(row, 428, 12);
-    expect(card.style.maxWidth).toBe('');
+    expect(fittedScrubWidth(rowWith({ left: 100 }, { width: 520 }), 12)).toBeNull();
   });
 
-  it('does nothing while the cluster is wrapped onto two lines', () => {
-    const { row, card } = rowWith({ left: 400, bottom: 800 }, { width: 520, bottom: 720 });
-    giveWay(row, 428, 12);
-    expect(card.style.maxWidth).toBe('');
-  });
-
-  it('takes an old cap off when the panel no longer reaches the cluster', () => {
-    const { row, card } = rowWith({ left: 600 }, { width: 480 });
-    card.style.maxWidth = '480px';
-    giveWay(row, 428, 12);
-    expect(card.style.maxWidth).toBe('');
+  it('waits while the cluster is wrapped onto two lines', () => {
+    const row = rowWith({ left: 400, bottom: 800 }, { width: 520, bottom: 720 });
+    expect(fittedScrubWidth(row, 12)).toBeUndefined();
   });
 });

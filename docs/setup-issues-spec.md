@@ -80,7 +80,7 @@ Migration notes:
 
 ## 4. Rendering
 
-Uses the existing drawer tokens: Roboto, primary `#3f51b5`, card top border 5px primary, section rule `#eceef5`, and the existing chips (`#fce8e6` / `#c5221f`, `#fef3e0` / `#b26a00`, `#e6f4ea` / `#137333`).
+Uses the existing drawer tokens: Roboto, primary `#3f51b5`, card top border 5px primary, section rule `#eceef5`, and the existing chips (`--danger-bg` / `--danger`, `#fef3e0` / `#b26a00`, `#e6f4ea` / `#137333`).
 
 **Section header (mechanism, Force Analysis, Not in any mechanism)**
 - 44px min-height, 15px/500, primary. The "Not in any mechanism" header uses `#5f6368`.

@@ -34,9 +34,11 @@
 }
 
 :host([data-tone='consequence']) {
+  // A white rim, so an indigo pill still has an edge where it lands on an
+  // indigo link -- "Moves" sits on the very bar it is about.
   .canvasPillBody {
     fill: var(--brand);
-    stroke: var(--brand);
+    stroke: var(--surface);
   }
 
   .canvasPillText {

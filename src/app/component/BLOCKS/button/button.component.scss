@@ -106,9 +106,9 @@
         color: var(--danger);
 
         &:hover {
-          background: var(--refusal-bg);
-          color: var(--danger-dark);
-          border-color: var(--danger-dark) !important;
+          background: var(--danger-bg);
+          color: var(--danger);
+          border-color: var(--danger) !important;
         }
 
         mat-icon > svg > path {

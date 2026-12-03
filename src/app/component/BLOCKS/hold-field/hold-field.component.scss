@@ -27,14 +27,15 @@
       width: 74px;
     }
 
-    // Compact: an 18px mark for a caption, the same as the Dist pair's, so
-    // the field takes the width the word used to.
+    // Compact: the word and its mark in the caption column, the help on the
+    // pair, so a list of bars carries no (?) per field.
     &.compact {
       gap: 5px;
 
-      .caption.glyph {
-        width: 18px;
-        justify-content: center;
+      .caption.glyph .label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
       }
 
       .glyphIcon {

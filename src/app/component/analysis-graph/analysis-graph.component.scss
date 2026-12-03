@@ -85,6 +85,80 @@ $plot-height: 128px;
   // A container Apex leaves in the DOM with a border on it whether or not there
   // is anything to say. Empty, it reads as a stray box floating over the plot,
   // and half of one while the row is opening.
+  // The card that follows the pointer (hover-card.ts): a card of the panel's
+  // own, where Apex's had a gray title bar, large round markers and its own
+  // corners and shadow.
+  .apexcharts-tooltip.apexcharts-theme-light {
+    border: 1px solid var(--border-divider);
+    border-radius: 8px;
+    background: var(--card-surface);
+    box-shadow: var(--menu-shadow);
+  }
+
+  .hoverCard {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    column-gap: 8px;
+    row-gap: 3px;
+    align-items: center;
+    padding: 7px 10px 8px;
+    font-family: Roboto, 'Helvetica Neue', sans-serif;
+    font-size: 12px;
+    color: var(--text-strong);
+  }
+
+  .hoverCardTime {
+    grid-column: 1 / -1;
+    margin-bottom: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Each row's cells take part in the card's columns, so every name and every
+  // number lines up however many curves there are.
+  .hoverCardRow {
+    display: contents;
+  }
+
+  // The same short stroke the table under the plot names a curve with.
+  .hoverCardMark {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--mark);
+
+    &.is-dashed {
+      background: repeating-linear-gradient(to right, var(--mark) 0 4px, transparent 4px 7px);
+    }
+  }
+
+  .hoverCardName {
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .hoverCardValue {
+    justify-self: end;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hoverCardUnit {
+    margin-left: 3px;
+    font-weight: 400;
+    color: var(--text-tertiary);
+  }
+
+  .hoverCardRow.is-before {
+    .hoverCardName,
+    .hoverCardValue {
+      font-weight: 400;
+      color: var(--text-tertiary);
+    }
+  }
+
   .apexcharts-tooltip:not(.apexcharts-active),
   .apexcharts-xaxistooltip:not(.apexcharts-active),
   .apexcharts-yaxistooltip:not(.apexcharts-active) {
@@ -206,13 +280,6 @@ $plot-height: 128px;
   font-variant-numeric: tabular-nums;
 }
 
-.statsInlineRow {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  align-items: baseline;
-}
-
 .statsInlineItem {
   display: inline-flex;
   align-items: baseline;
@@ -228,19 +295,17 @@ $plot-height: 128px;
   color: var(--text-tertiary);
 }
 
+// One set of columns for every plot's table, so a panel of three plots reads
+// its maxima down one line and its minima down another. The first column is
+// as wide as its longest name, "Before drag"; the single-series row leaves it
+// empty and puts Max and Min in the other two.
 .statsHead,
-.statsRow {
+.statsRow,
+.statsInlineRow {
   display: grid;
-  grid-template-columns: 62px 1fr 1fr;
+  grid-template-columns: 94px 1fr 1fr;
   gap: 2px 10px;
   align-items: baseline;
-}
-
-.statsTable.comparing {
-  .statsHead,
-  .statsRow {
-    grid-template-columns: 94px 1fr 1fr;
-  }
 }
 
 .statsTable.singleSeries {

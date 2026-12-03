@@ -1,5 +1,5 @@
 import { AnalyticsService } from '../../services/analytics.service';
-import { publishSidePanelClearance } from './side-panel-clearance';
+import { fittedScrubWidth, publishSidePanelClearance } from './side-panel-clearance';
 import { mechanismLabel, mechanismName } from '../../model/mechanism/mechanism-name';
 import {
   AfterViewChecked,
@@ -301,6 +301,8 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     CHROME_MOVED.next();
   }
   private lastClearance = -1;
+  /** The scrub card's width, decided once and then held: see `fittedScrubWidth`. */
+  protected scrubWidth: number | null | undefined;
   private readonly railWidthsPx = new Map<string, number>();
 
   private measureRailWidths(): void {
@@ -337,6 +339,10 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       Math.round(row.getBoundingClientRect().height) +
       cssPixels(style, BOTTOM_OFFSET_VAR, BOTTOM_OFFSET_FALLBACK) +
       cssPixels(style, CARD_GAP_VAR, CARD_GAP_FALLBACK);
+    if (this.scrubWidth === undefined && !this.viewport.isPhone()) {
+      this.scrubWidth = fittedScrubWidth(row, CARD_GAP_FALLBACK);
+      if (this.scrubWidth !== undefined) this.changeDetector.detectChanges();
+    }
     publishSidePanelClearance(row, clearance, CARD_GAP_FALLBACK);
     if (clearance === this.lastClearance) return;
     this.lastClearance = clearance;

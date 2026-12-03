@@ -27,8 +27,10 @@
       font-size: 22px;
       line-height: 1;
       // The glyph sits on its baseline, which in a 22px line is well below the
-      // middle of the field beside it.
-      transform: translateY(-2px);
+      // middle of the field beside it -- and it is shorter than the M across
+      // the pair, so sharing M's baseline still left it a pixel low. Centered
+      // on the M's ink instead.
+      transform: translateY(-3px);
     }
 
     .row {
@@ -125,7 +127,7 @@
       // A locked field gives its right padding to the padlock, so a value as
       // long as "-12.62 cm" still reads whole in the narrow pair.
       &.locked .mat-mdc-text-field-wrapper {
-        padding-right: 1px;
+        padding-right: 5px;
       }
 
       &.locked .mat-mdc-form-field-text-suffix field-lock .fieldLock {

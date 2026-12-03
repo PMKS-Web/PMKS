@@ -93,15 +93,15 @@
       }
 
       &.invalid {
-        border-color: var(--danger-dark);
-        box-shadow: 0 0 0 1px var(--danger-dark);
+        border-color: var(--danger);
+        box-shadow: 0 0 0 1px var(--danger);
       }
     }
 
     .fieldError {
       font-size: 12px;
       line-height: 16px;
-      color: var(--danger-dark);
+      color: var(--danger);
     }
 
     // Room for a message at the size one is written, without dragging the

@@ -1,4 +1,12 @@
-import { Component, Input, ChangeDetectionStrategy, OnChanges, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Input,
+  OnChanges,
+  SimpleChanges,
+  input,
+  output,
+} from '@angular/core';
 import { animate, AUTO_STYLE, state, style, transition, trigger } from '@angular/animations';
 import { MatIcon } from '@angular/material/icon';
 
@@ -22,7 +30,11 @@ import { MatIcon } from '@angular/material/icon';
         style({
           opacity: '0',
           height: '0px',
-          padding: '0px',
+          // Top and bottom only. Taking the sides to zero as well made the
+          // text box widen by thirty pixels as the section opened, and every
+          // line re-wrapped on every frame of it.
+          paddingTop: '0px',
+          paddingBottom: '0px',
         })
       ),
       transition(':enter', []),
@@ -53,7 +65,10 @@ export class CollapsibleSubsectionComponent implements OnChanges {
     this.settling = setTimeout(() => (this.settled = true), 200);
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges): void {
+    // The first value is drawn, not moved to: at rest from the start, so a
+    // closed section is closed on its first frame.
+    if (changes['expanded']?.firstChange) return;
     this.unsettle();
   }
   readonly titleLabel = input<string>('');

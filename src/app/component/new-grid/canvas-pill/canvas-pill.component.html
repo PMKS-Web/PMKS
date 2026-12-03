@@ -5,7 +5,7 @@
   [attr.width]="width"
   [attr.height]="px(22)"
   [attr.rx]="px(11)"
-  [attr.stroke-width]="px(1)"
+  [attr.stroke-width]="px(tone() === 'consequence' ? 1.5 : 1)"
 />
 @if (locked()) {
   <svg:path class="canvasPillGlyph" [attr.d]="lockPath" [attr.transform]="lockTransform" />

@@ -269,10 +269,10 @@
 
       // Chosen, and not valid as it stands.
       .cm-choice__cell--fault {
-        color: var(--refusal-text);
+        color: var(--danger);
 
         mat-icon {
-          color: var(--refusal-text);
+          color: var(--danger);
         }
       }
 

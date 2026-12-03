@@ -91,7 +91,7 @@
 
       // Chosen, and not valid as it stands.
       &.invalid {
-        color: var(--refusal-text);
+        color: var(--danger);
       }
     }
 
@@ -116,7 +116,7 @@
     }
 
     button.invalid .glyph {
-      color: var(--refusal-text);
+      color: var(--danger);
     }
 
     &.compact button {

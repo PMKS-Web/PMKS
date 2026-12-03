@@ -60,10 +60,10 @@
 }
 
 .panelNotice--error {
-  --notice-bg: var(--refusal-bg);
-  --notice-accent: var(--refusal-text);
-  --notice-fg: var(--refusal-text);
-  --notice-icon: var(--refusal-text);
+  --notice-bg: var(--danger-bg);
+  --notice-accent: var(--danger);
+  --notice-fg: var(--danger);
+  --notice-icon: var(--danger);
 }
 
 .panelNotice__row {

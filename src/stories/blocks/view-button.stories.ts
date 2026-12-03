@@ -110,7 +110,7 @@ export const Labelled: Story = {
         <app-view-button grow caption="Velocity" noun="Velocity" svg="vector_velocity"
           ink="#0b8043"></app-view-button>
         <app-view-button grow caption="Acceleration" noun="Acceleration" svg="vector_acceleration"
-          ink="#c5221f"></app-view-button>
+          ink="#d32f2f"></app-view-button>
         <app-view-button grow caption="Force" noun="Force" svg="vector_force"
           [disabled]="true" tooltip="Force analysis is not ready"></app-view-button>
       </div>

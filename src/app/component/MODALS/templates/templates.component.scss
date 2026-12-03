@@ -812,7 +812,7 @@
       }
 
       &.bad {
-        border-color: var(--refusal-text);
+        border-color: var(--danger);
       }
 
       &:disabled {
@@ -857,7 +857,7 @@
       color: var(--text-secondary);
 
       &.bad {
-        color: var(--refusal-text);
+        color: var(--danger);
       }
     }
 
@@ -867,7 +867,7 @@
       font-variant-numeric: tabular-nums;
 
       &.over {
-        color: var(--refusal-text);
+        color: var(--danger);
       }
     }
 
@@ -889,7 +889,7 @@
         }
 
         &.err {
-          color: var(--refusal-text);
+          color: var(--danger);
         }
 
         &.busy {
@@ -1192,7 +1192,7 @@
       }
 
       &.problem {
-        color: var(--refusal-text);
+        color: var(--danger);
       }
     }
 

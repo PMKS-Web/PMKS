@@ -16,7 +16,11 @@ export class AnalysisPanelStateService {
 
   toggleWidePanel(): void {
     this.widePanel.update((wide) => !wide);
-    setTimeout(() => CHROME_MOVED.next(), 180);
+    // Announced now, while the card is still the width it was, so the canvas
+    // samples the panel from where it starts and follows it frame by frame.
+    // Announced once the card had finished its slide, the canvas found the old
+    // and new rects already apart on its first frame and the drawing jumped.
+    CHROME_MOVED.next();
   }
 
   /** Read the held graph subject at draw time. Component destruction happens

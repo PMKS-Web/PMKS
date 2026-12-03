@@ -37,6 +37,7 @@ import { FormBuilder } from '@angular/forms';
 import { MechanismService } from '../../services/mechanism.service';
 import { SettingsService } from '../../services/settings.service';
 import { NumberUnitParserService } from '../../services/number-unit-parser.service';
+import { hoverCard, HoverContext } from './hover-card';
 import { AnalysisSampleService } from '../../services/analysis-sample.service';
 import { AnalysisCompareService, ComparisonHolder } from '../../services/analysis-compare.service';
 import { skip, Subscription } from 'rxjs';
@@ -359,22 +360,8 @@ export class AnalysisGraphComponent
     },
     colors: [ANALYSIS_SERIES_COLORS.X, ANALYSIS_SERIES_COLORS.Y, ANALYSIS_SERIES_COLORS.Z],
     tooltip: {
-      x: {
-        // Two decimals, like every reading on the panel.
-        formatter: (val) => `T = ${Number(val).toFixed(2)} s`,
-      },
-      y: {
-        // Two decimals whatever the number -- "2" and "2.00" in one column
-        // read as two kinds of number -- and no name for a magnitude: X and
-        // Y say which component, while "Z" said nothing a reader could use.
-        formatter: (val) => (Number.isFinite(val) ? Number(val).toFixed(2) : ''),
-        title: {
-          formatter: (seriesName) => {
-            const name = String(seriesName ?? '').replace(/^Z ?/, '');
-            return name ? `${name}:` : '';
-          },
-        },
-      },
+      // A card of the panel's own, not Apex's: see hover-card.ts.
+      custom: (context: HoverContext) => hoverCard(context, this.unit),
     },
     grid: {
       position: 'back',

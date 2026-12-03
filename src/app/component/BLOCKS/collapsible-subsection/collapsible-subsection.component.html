@@ -21,6 +21,7 @@
     [@openClose]="expanded ? 'open' : 'closed'"
     class="panel-content"
     [class.settled]="expanded && settled"
+    [class.collapsed]="!expanded && settled"
   >
     <ng-content></ng-content>
   </div>
