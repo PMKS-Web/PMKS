@@ -2101,8 +2101,8 @@ export class MechanismService {
     this.notify.refusal(refusal.code, refusal.long);
   }
 
-  /** Connect the two pins, adding any newly drawn endpoints to the drawing. */
-  joinWithBar(first: RealJoint, second: RealJoint, fresh: Joint[] = []): RealLink | undefined {
+  /** The wiring both of the above share: connect, name, merge, re-solve. */
+  private joinWithBar(first: RealJoint, second: RealJoint, fresh: Joint[]): RealLink | undefined {
     // Before a single array is touched. Wiring it *is* the damage: once the
     // bar is on the joint's `links` the cylinder is already gone, and
     // `finishStructuralEdit` has nothing left to recognize.

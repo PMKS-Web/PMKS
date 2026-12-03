@@ -22,7 +22,6 @@ import { Coord } from '../../model/coord';
 import { SvgGridService } from '../../services/svg-grid.service';
 import { TutorialService } from '../../services/tutorial.service';
 import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
-import { TutorialEntryService } from '../../services/tutorial-entry.service';
 import { AnalysisSetupComponent } from '../analysis-setup/analysis-setup.component';
 import { ExportPanelComponent } from '../export-panel/export-panel.component';
 import { TutorialPanelComponent } from '../tutorial-panel/tutorial-panel.component';
@@ -115,7 +114,6 @@ export class RightPanelComponent implements DoCheck {
    */
   private tutorial = inject(TutorialService);
   protected readonly lessons = inject(TutorialLessonsService);
-  protected readonly tutorialEntry = inject(TutorialEntryService);
   private readonly lessonPanel = viewChild(TutorialLessonsComponent);
 
   /**
@@ -241,11 +239,6 @@ export class RightPanelComponent implements DoCheck {
       this.shownShape = shape;
       CHROME_MOVED.next();
     }
-    // The Edit panel's resume line is offered only when the card is not up, and
-    // a closed drawer still *renders* the page it was last showing -- it parks
-    // off the edge rather than being torn down -- so the card cannot answer
-    // this from its own lifecycle.
-    this.tutorial.onScreen = this.tutorial.isRunning();
     if (RightPanelComponent.attentionCount !== this.shownAttention && !this.attention) {
       this.shownAttention = RightPanelComponent.attentionCount;
       this.attention = true;

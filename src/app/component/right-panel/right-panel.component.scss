@@ -274,18 +274,4 @@
   .max-width {
     width: 100%;
   }
-
-  .practiceTools {
-    position: absolute;
-    z-index: var(--layer-drawer);
-    top: nav.$panel-top;
-    right: nav.$card-inset;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px;
-    border-radius: var(--border-radius);
-    background: var(--card-surface);
-    box-shadow: var(--card-shadow);
-  }
 }

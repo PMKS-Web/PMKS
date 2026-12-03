@@ -34,7 +34,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
-await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+await page.goto(BASE, { waitUntil: 'networkidle' });
 await waitForReady(page);
 
 // The overlay tour this replaced. It dimmed the whole app to name four regions
@@ -54,7 +54,6 @@ check(
 check('the tutorial invitation is visible', await page.locator('.offer').isVisible());
 await page.screenshot({ path: `${OUT}/01-offer.png` });
 await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
-await page.getByRole('button', { name: /^Build a four-bar/ }).click();
 check(
   'the panel still says what right-click is for',
   (await page.locator('.helpHints').innerText()).includes('Right-click the grid')
@@ -194,12 +193,15 @@ check(
   !!read && rowTime.startsWith(read[4]),
   `${read?.[4]} vs ${rowTime}`
 );
-check('three doors out', (await page.locator('.door').count()) === 3);
+check(
+  'three doors out',
+  (await page.locator('app-tutorial-panel .doors').getByRole('button').count()) === 3
+);
 await page.screenshot({ path: `${OUT}/05-done.png` });
 
 // Running it again clears the grid. That is the one destructive thing the
 // tutorial does, so it is the one thing it stops to ask about.
-await page.getByRole('button', { name: 'Run Tutorial Again', exact: true }).click();
+await page.locator('.quietButton').click();
 await page.waitForTimeout(700);
 check('running again warns first', await page.getByText('Start the tutorial again?').isVisible());
 check(
@@ -216,7 +218,10 @@ check(
 // Export is one of the two secondary doors, and the tutorial is pinned rather
 // than paged, so opening it stacks the two instead of putting the tutorial
 // away. The primary door is checked after these, because that one does close it.
-await page.locator('.door.secondaryDoor').first().click();
+await page
+  .locator('app-tutorial-panel')
+  .getByRole('button', { name: /^Export Data/ })
+  .click();
 await page.waitForTimeout(900);
 check('Export Data opens', await page.locator('.exportCard').isVisible());
 check('the tutorial stays with it', await page.locator('.tutorialCard').isVisible());
@@ -254,7 +259,7 @@ check(
 // a mechanism you have just finished. It is the one door that puts the
 // finished card away, because a spent tutorial stacked over the library is in
 // the way of the thing it just sent you to.
-await page.locator('.door.libraryDoor').click();
+await page.getByRole('button', { name: /^Open the Mechanism Library/ }).click();
 await page.waitForTimeout(1000);
 check('the primary door opens the Mechanism Library', await page.locator('#templates').isVisible());
 check(
@@ -267,7 +272,7 @@ await page.waitForTimeout(700);
 
 // ---- dismissed for good, and still reachable ----
 
-await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+await page.goto(BASE, { waitUntil: 'networkidle' });
 await waitForReady(page);
 check('a finished tutorial stops offering itself', (await page.locator('.offer').count()) === 0);
 
@@ -277,36 +282,53 @@ check('the project menu keeps a way back in', await page.locator('#tutorialButto
 await page.locator('#tutorialButton').click();
 await page
   .locator('app-tutorial-lessons')
-  .getByRole('button', { name: /^Build a four-bar/ })
+  .getByRole('button', { name: /^(Build a|Resume Guided) Four-Bar/i })
   .click();
 await page.waitForTimeout(700);
 check('it reopens at step 1 on a bare grid', (await stepNow())?.step === 1);
 await page.screenshot({ path: `${OUT}/06-reopened.png` });
 
-// A practice drawing is an explicit choice on exit.
+// Walking out leaves the drawing alone and leaves a thread back. The × asks
+// first: the offer in the Edit panel is spent by now, so an accidental press
+// would otherwise lose the tutorial with no visible way back.
 await page.locator('.doItButton').click();
-await page.locator('[id^="joint_"]').first().waitFor();
+await page.waitForTimeout(3600);
 await page.locator('.closeCard').click();
-const exitTitle = page.getByText('Leave the tutorial?', { exact: true });
-check('leaving asks which drawing to use', await exitTitle.isVisible());
+await page.waitForTimeout(700);
+// A dialog asking permission was too heavy for something that costs nothing:
+// the drawing is untouched either way. It closes, and then says where it went.
+check(
+  'closing does not stop to ask',
+  (await page.locator('.mat-mdc-dialog-container').count()) === 0
+);
+check(
+  'and a message names where it went',
+  /project menu/i.test(
+    await page
+      .locator('app-notification-stack')
+      .innerText()
+      .catch(() => '')
+  )
+);
+// Closed rather than removed: the drawer parks off the edge, so the card is
+// still in the document and only `isVisible` can tell the difference. It now
+// leaves on an animation rather than vanishing, so wait it out instead of
+// reading the frame the click landed on.
 await page
-  .getByRole('dialog')
-  .getByRole('button', { name: 'Keep practicing', exact: true })
-  .click();
-await exitTitle.waitFor({ state: 'hidden' });
+  .locator('.tutorialCard')
+  .waitFor({ state: 'hidden', timeout: 4000 })
+  .catch(() => {});
+check('exiting closes the drawer', !(await page.locator('.tutorialCard').isVisible()));
+// The thread back has to survive a selection. It used to live inside the Edit
+// panel's *empty* state, and closing the tutorial past step two leaves a joint
+// selected -- so it vanished at the moment it became the only way back.
+check('the Edit panel keeps a resume line', await page.locator('.resumeCard').isVisible());
 check(
-  'the exit dialog close icon leaves the guide open',
-  await page.locator('.tutorialCard').isVisible()
+  'the resume line says where it stopped',
+  /step \d of 5/.test(await page.locator('.resumeCard').innerText()),
+  (await page.locator('.resumeCard').innerText()).trim().replace(/\s+/g, ' ')
 );
-await page.locator('.closeCard').click();
-await page.getByRole('button', { name: 'Use Tutorial Drawing' }).click();
-await page.locator('.tutorialCard').waitFor({ state: 'hidden' });
-check('keeping the drawing closes the guide', !(await page.locator('.tutorialCard').isVisible()));
-check(
-  'the first practice bar stays on the grid',
-  (await page.locator('[id^="joint_"]').count()) === 2
-);
-await page.screenshot({ path: `${OUT}/07-kept-practice.png` });
+await page.screenshot({ path: `${OUT}/07-resume.png` });
 
 // ---- a narrow window, where the placement has gone wrong twice ----
 //
@@ -317,10 +339,9 @@ await page.screenshot({ path: `${OUT}/07-kept-practice.png` });
 {
   const narrow = await browser.newContext({ viewport: { width: 800, height: 760 } });
   const small = await narrow.newPage();
-  await small.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await small.goto(BASE, { waitUntil: 'networkidle' });
   await waitForReady(small);
   await small.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
-  await small.getByRole('button', { name: /^Build a four-bar/ }).click();
   await small.waitForTimeout(600);
   for (let i = 0; i < 3; i++) {
     await small.locator('.doItButton').click();
@@ -348,14 +369,14 @@ await page.screenshot({ path: `${OUT}/07-kept-practice.png` });
 {
   const declining = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const shy = await declining.newPage();
-  await shy.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await shy.goto(BASE, { waitUntil: 'networkidle' });
   await waitForReady(shy);
   check('it offers a choice', await shy.locator('.offer').isVisible());
   await shy.getByRole('button', { name: 'No thanks', exact: true }).click();
   await shy.waitForTimeout(700);
   check('closing it takes it away', (await shy.locator('.tutorialCard').count()) === 0);
   check('and does not leave the offer behind either', (await shy.locator('.offer').count()) === 0);
-  await shy.reload({ waitUntil: 'domcontentloaded' });
+  await shy.reload({ waitUntil: 'networkidle' });
   await waitForReady(shy);
   check('and it stays gone next time', (await shy.locator('.tutorialCard').count()) === 0);
   check('including the offer', (await shy.locator('.offer').count()) === 0);
@@ -373,7 +394,7 @@ await page.screenshot({ path: `${OUT}/07-kept-practice.png` });
 {
   const visiting = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const guest = await visiting.newPage();
-  await guest.goto(`${BASE}/?${FOUR_BAR}`, { waitUntil: 'domcontentloaded' });
+  await guest.goto(`${BASE}/?${FOUR_BAR}`, { waitUntil: 'networkidle' });
   await waitForReady(guest);
   check('a shared link is not interrupted', (await guest.locator('.tutorialCard').count()) === 0);
   await visiting.close();

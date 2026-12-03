@@ -84,15 +84,18 @@
       <!-- The offer hangs off the panel rather than replacing it: a student who
              ignores it has still read the sentence about right-click, and the
              tutorial then uses that same gesture rather than a third of its own. -->
-      @if (tutorial.offerVisible()) {
+      @if (tutorial.offerVisible() && !tutorialLessons.visible()) {
         <div class="helpRule"></div>
         <div class="offer">
           <mat-icon>school</mat-icon>
           <div class="offerText">
             <div class="offerTitle">First time here?</div>
-            <p class="offerWhy">Choose a mechanism to build on an empty practice grid.</p>
+            <p class="offerWhy">
+              Build a four-bar mechanism on this grid, play it, and read a joint’s velocity. Five
+              steps, about three minutes.
+            </p>
             <div class="offerButtons">
-              <button class="offerButton" (click)="browseTutorials()">Start Tutorial</button>
+              <button class="offerButton" (click)="startTutorial()">Start Tutorial</button>
               <button class="offerDismiss" (click)="dismissTutorial()">No thanks</button>
             </div>
           </div>
@@ -209,7 +212,6 @@
           @if (jointTypeChoice; as choice) {
             <segmented-block
               class="jointType"
-              data-tutorial-control="joint-type"
               label="Joint Type"
               tooltip="How the bodies meeting at this joint move against each other."
               wrap
@@ -268,7 +270,6 @@
               dataField="sliderAngle"
               [emitterOutputID]="-1"
               (fieldEntry)="setSlotAngleOverlay($event !== -2)"
-              data-tutorial-control="slider-angle"
               tooltip="The direction the slot runs. Counter-clockwise is positive."
               >Slider Angle
             </input-block>
@@ -496,7 +497,6 @@
           @if (!selectedCylinder) {
             @let attachmentRefusal = permission.linkAttachmentRefusal(activeSrv.selectedLink);
             <dual-button
-              data-tutorial-control="add-force"
               but1Text="Add Tracer Point"
               but1Icon="add_tracer"
               but2Text="Add Force"
@@ -758,7 +758,6 @@
             formControl1="magnitude"
             formControl2="angle"
             [formGroup]="forceForm"
-            data-tutorial-control="force-settings"
             tooltip="The magnitude and angle in this force’s reference frame. Counter-clockwise is positive."
             [emitterOutputID]="0"
             (field2Entry)="setForceAngleGuide($event !== -2)"
@@ -815,7 +814,7 @@
        state is only drawn when nothing is selected, and closing the tutorial
        part-way through leaves a joint selected, so the offer vanished at
        exactly the moment it became the only way back. -->
-    @if (tutorial.resumeVisible()) {
+    @if (tutorial.resumeVisible() && !tutorialLessons.visible()) {
       <button class="resumeCard" (click)="startTutorial()">
         <mat-icon>school</mat-icon>
         <span>{{ tutorial.resumeLabel() }}</span>

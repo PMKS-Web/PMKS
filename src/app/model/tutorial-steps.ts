@@ -1,4 +1,4 @@
-import { Joint, RealJoint } from './joint';
+import { Joint, PrisJoint, RealJoint } from './joint';
 import { Link } from './link';
 import { canDrive } from './actuator';
 import { cylindersIn, cylindersOfLinkIn } from './cylinder';
@@ -36,6 +36,8 @@ export interface TutorialProgress {
    * failing them.
    */
   offScript?: string;
+  /** The chain is at full extension and has no useful motion to read. */
+  straightChain?: boolean;
 }
 
 const real = (joints: Joint[]): RealJoint[] =>
@@ -199,7 +201,14 @@ export function progressAt(joints: Joint[], drawn: Link[], step: TutorialStepId)
   const grounded = groundedAnchors(own, ends);
   const input = own.find((joint) => joint.input);
 
-  const offScript = chain ? chainTrouble(chain, own, ends) : looseTrouble(links);
+  const straightChain = !!chain && straightAtFullExtension(chain, ends);
+  const offScript = chain
+    ? (chainTrouble(chain, own, ends) ??
+      middleGrounded(own, ends) ??
+      (straightChain
+        ? 'The links are stretched into a straight line. In Edit, drag either middle joint off the line so the chain has room to move.'
+        : undefined))
+    : looseTrouble(links);
 
   switch (step) {
     case 1:
@@ -220,7 +229,8 @@ export function progressAt(joints: Joint[], drawn: Link[], step: TutorialStepId)
         target: named[0],
         alsoTarget: named[1],
         achieved: 'Three links chained',
-        offScript: offScript ?? middleGrounded(own, ends),
+        offScript,
+        straightChain,
       };
     }
     case 4: {
@@ -228,6 +238,7 @@ export function progressAt(joints: Joint[], drawn: Link[], step: TutorialStepId)
       return {
         step: 4,
         offScript,
+        straightChain,
         target: input ?? drivable[0] ?? grounded[0],
         achieved:
           grounded.length > 0
@@ -240,6 +251,7 @@ export function progressAt(joints: Joint[], drawn: Link[], step: TutorialStepId)
         step: 5,
         achieved: input ? `Joint ${nameOf(input)} is the input` : undefined,
         offScript,
+        straightChain,
       };
   }
 }
@@ -264,6 +276,28 @@ function chainTrouble(chain: Link[], own: RealJoint[], ends: RealJoint[]): strin
     return `This chain branches${hub ? ` at joint ${nameOf(hub)}` : ''}. A four-bar needs its three links end to end, so delete the odd one out and attach it to the far end instead.`;
   }
   return undefined;
+}
+
+/**
+ * A fully stretched open chain has no room to move once its two ends are fixed.
+ * Compare the span with the three segments between the working joints. Extra
+ * tracer points contribute no segment. A folded or nearly straight chain can
+ * still move, so this only catches full extension within rounding tolerance.
+ */
+function straightAtFullExtension(chain: Link[], ends: RealJoint[]): boolean {
+  if (chain.length !== 3 || ends.length !== 2) return false;
+  const inChain = new Set(chain);
+  const distance = (a: RealJoint, b: RealJoint) => Math.hypot(b.x - a.x, b.y - a.y);
+  let reach = 0;
+  for (const link of chain) {
+    const pins = real(link.joints).filter(
+      (joint) =>
+        ends.includes(joint) || joint.links.some((other) => other !== link && inChain.has(other))
+    );
+    if (pins.length !== 2 || pins.some((joint) => joint instanceof PrisJoint)) return false;
+    reach += distance(pins[0], pins[1]);
+  }
+  return reach > 0 && Math.abs(distance(ends[0], ends[1]) - reach) <= reach * 1e-5;
 }
 
 /**
@@ -383,7 +417,7 @@ export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {})
     case 2:
       return {
         title: 'Extend it into a chain of three',
-        body: `${g.Open} the joint at the far end of the bar and choose Link, under Attach, then ${g.set} where the new bar should end. Do that twice, each time from the newest end, so the three links make a chain.`,
+        body: `${g.Open} the joint at the far end of the bar and choose Link, under Attach, then ${g.set} where the new bar should end. Do that twice from the newest end, leaving a bend in the chain so it has room to move.`,
         hint: 'On the grid the group is Add, and the new bar stands on its own. On a joint it is Attach, and the new bar joins the joint that is already there.',
         hintGlyph: 'link',
       };

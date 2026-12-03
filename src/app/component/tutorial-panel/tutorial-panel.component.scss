@@ -1,3 +1,4 @@
+@use 'tutorial-card' as card;
 @use 'sass:map';
 @use '@angular/material' as mat;
 @use 'src/app/component/left-tabs/left-tabs.vars' as nav;
@@ -11,21 +12,7 @@
   // than filling the drawer: the tutorial is a paragraph and two buttons, and
   // a card stretched to the window height reads as a page that failed to load.
   .tutorialCard {
-    position: relative;
-    box-sizing: border-box;
-    width: 100%;
-    // Pinned above a drawer page it has to share the height with, so when
-    // the two do not fit it scrolls inside itself rather than pushing the
-    // page under the view controls. Its own shadow is outside its box and is
-    // not clipped by this.
-    flex: 0 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 12px 15px 14px;
-    background: var(--card-surface);
-    border-top: 5px solid $indigo;
-    border-radius: var(--border-radius);
-    box-shadow: var(--card-shadow);
+    @include card.frame;
   }
 
   // On a phone the card floats over the canvas across its whole width, and at
@@ -72,42 +59,12 @@
   // The `.flush` variant that used to live here -- static, 28px, for the
   // completion card -- had no call site left and went with the rest.
   .closeCard {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-  }
-
-  .stepHead {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-right: 34px;
-  }
-
-  .buildsLink {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 32px;
-    padding: 0 4px;
-    border: 0;
-    background: transparent;
-    color: var(--brand-dark);
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
-  }
-
-  .buildsLink:hover {
-    text-decoration: underline;
+    @include card.close;
   }
 
   .cardTitle {
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 32px;
-    color: var(--text-strong);
+    @include card.title;
+    padding-right: 34px;
   }
 
   .cardLead {
@@ -411,13 +368,6 @@
     color: var(--success-text);
   }
 
-  .doneTitle {
-    flex: 1 1 auto;
-    font-size: 18px;
-    font-weight: 500;
-    color: var(--text-strong);
-  }
-
   .doneLine {
     margin: 9px 0 0;
     font-size: 13px;
@@ -445,79 +395,6 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-  }
-
-  .door {
-    display: flex;
-    align-items: flex-start;
-    gap: 11px;
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid var(--border-divider);
-    border-radius: 4px;
-    background: var(--card-surface);
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-
-    &:hover {
-      background: var(--surface-sunken);
-    }
-
-    mat-icon {
-      flex: 0 0 auto;
-      font-size: 20px;
-      width: 20px;
-      height: 20px;
-      line-height: 20px;
-      color: $indigo;
-    }
-  }
-
-  .libraryDoor {
-    align-items: center;
-    padding: 13px 14px;
-    border-color: rgba(63, 81, 181, 0.35);
-    background: var(--brand-wash);
-
-    .doorName {
-      color: $indigo;
-      font-size: 14px;
-    }
-
-    .doorGo {
-      margin-left: auto;
-      font-size: 19px;
-    }
-  }
-
-  .secondaryDoor {
-    gap: 8px;
-    padding: 8px 9px;
-
-    mat-icon {
-      font-size: 17px;
-    }
-  }
-
-  .doorText {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .doorName {
-    display: block;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-strong);
-  }
-
-  .doorWhy {
-    display: block;
-    margin-top: 2px;
-    font-size: 12px;
-    line-height: 17px;
-    color: var(--text-secondary);
   }
 
   .doneActions {

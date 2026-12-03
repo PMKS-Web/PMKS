@@ -6133,7 +6133,7 @@ export class NewGridComponent implements OnDestroy {
    * Nothing to say when nothing is held: this runs on every Escape anywhere in
    * the window, including the ones closing a dialog.
    */
-  private abandonGesture(): void {
+  abandonGesture(): void {
     const armed =
       this.dragState.isCreatingLink ||
       this.dragState.grid === gridStates.createCylinder ||

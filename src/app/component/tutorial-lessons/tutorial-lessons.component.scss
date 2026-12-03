@@ -1,4 +1,5 @@
 @use '../left-tabs/left-tabs.vars' as nav;
+@use '../tutorial-panel/tutorial-card' as card;
 
 :host {
   display: flex;
@@ -7,108 +8,43 @@
 }
 
 .lessonCard {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-top: 5px solid var(--brand);
-  border-radius: var(--border-radius);
-  background: var(--card-surface);
-  box-shadow: var(--card-shadow);
+  @include card.frame;
 }
 
-.lessonHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border-rule);
-}
-
-.lessonHeaderTitle {
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--text-strong);
-}
-
-.lessonBody {
-  min-height: 0;
-  overflow-y: auto;
-  padding: 14px 12px 16px;
-  color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1.45;
+.closeCard {
+  @include card.close;
 }
 
 h2 {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: 21px;
-  font-weight: 500;
-  line-height: 1.25;
+  @include card.title;
+  width: fit-content;
+  max-width: calc(100% - 34px);
+  margin-bottom: 8px;
 }
 
-h2:focus {
-  outline: none;
-}
-
-.lessonLead {
-  margin: 6px 0 14px;
-  color: var(--text-secondary);
-}
-
-.lessonChoice {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  padding: 9px 10px;
-  border: 1px solid var(--border-divider);
-  border-radius: var(--border-radius);
-  background: var(--card-surface);
-  color: var(--text-strong);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.lessonChoice:hover {
-  background: var(--brand-tint);
-}
-
-.lessonChoice:focus-visible {
+h2:focus-visible {
   outline: 2px solid var(--brand);
-  outline-offset: -2px;
-}
-
-.choiceDescription {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-chip-block {
-  margin-top: 5px;
-}
-
-@media (max-width: nav.$phone-max-width) {
-  .lessonCard {
-    max-height: 55dvh;
-  }
+  outline-offset: 2px;
 }
 
 .buildChoices {
   display: grid;
   gap: 6px;
 }
-.lessonChoice.buildChoice {
-  grid-template-columns: 80px minmax(0, 1fr);
-  padding: 7px;
+
+.buildDetails {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
 }
-.buildChoice img {
-  width: 100%;
-  border-radius: 4px;
+
+.completed {
+  color: var(--success-text);
+}
+
+@media (max-width: nav.$phone-max-width) {
+  .lessonCard {
+    max-height: 55dvh;
+  }
 }

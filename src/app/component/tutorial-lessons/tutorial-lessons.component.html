@@ -1,36 +1,31 @@
 <section class="lessonCard" aria-labelledby="lesson-panel-title">
-  <header class="lessonHeader">
-    <div class="lessonHeaderTitle" id="lesson-panel-title">Tutorials</div>
-    @if (entry.workspace.active()) {
-      <chip-block size="small" kind="on">Practice workspace</chip-block>
-    }
-    <close-button
-      [label]="entry.workspace.active() ? 'Leave tutorial' : 'Close tutorials'"
-      [tooltip]="entry.workspace.active() ? 'Leave Tutorial' : 'Close'"
-      (pressed)="close()"
-    ></close-button>
-  </header>
+  <h2 #heading id="lesson-panel-title" tabindex="-1">Guided Builds</h2>
+  <close-button
+    class="closeCard"
+    label="Close tutorials"
+    tooltip="Close"
+    (pressed)="lessons.hide()"
+  />
 
-  <div class="lessonBody" #body>
-    <h2 #heading tabindex="-1">Guided builds</h2>
-    <p class="lessonLead">Choose a mechanism to build on the practice grid.</p>
-    <div class="buildChoices">
-      @for (build of builds; track build.id) {
-        <button class="lessonChoice buildChoice" type="button" (click)="openBuild(build)">
-          <img
-            [src]="
-              build.id === 'crosshead'
-                ? 'assets/gifs/hydraulic-crosshead.png'
-                : 'assets/tutorial/' + build.id + '.svg'
-            "
-            alt=""
-          />
-          <span
-            ><strong>{{ label(build) }}</strong>
-            <span class="choiceDescription">{{ build.description }}</span></span
-          >
-        </button>
-      }
-    </div>
+  <div class="buildChoices">
+    @for (build of builds; track build.id) {
+      <action-card
+        class="buildChoice"
+        [thumbnail]="build.thumbnail"
+        [label]="label(build)"
+        [description]="build.description"
+        (pressed)="openBuild(build)"
+      >
+        <span class="buildDetails">
+          {{ build.stepCount }} steps
+          @if (build.id === 'four-bar') {
+            <span>· Start Here</span>
+          }
+          @if (lessons.completed(build.id)) {
+            <span class="completed">· ✓ Completed</span>
+          }
+        </span>
+      </action-card>
+    }
   </div>
 </section>

@@ -11,7 +11,6 @@ import {
   isDevMode,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
@@ -30,7 +29,6 @@ import { TemplatesComponent } from '../MODALS/templates/templates.component';
 import { NotificationService } from '../../services/notification.service';
 import { TutorialService } from '../../services/tutorial.service';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
-import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
 import { LOGO_URL } from '../../model/brand';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatIcon } from '@angular/material/icon';
@@ -175,13 +173,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   private exportFlow = inject(ExportFlowService);
   private notify = inject(NotificationService);
   private tutorial = inject(TutorialService);
-  protected tutorialEntry = inject(TutorialEntryService);
-
-  constructor() {
-    inject(TutorialLessonsService)
-      .modeRequested.pipe(takeUntilDestroyed())
-      .subscribe((tab) => this.select(tab));
-  }
+  private tutorialEntry = inject(TutorialEntryService);
 
   TabID = TabID;
   menuOpen = false;
@@ -843,9 +835,9 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
 
   openTemplates(): void {
     this.closeMenu();
-    // Opening a worked mechanism is the next task, including when the library
-    // is reached while the tutorial is still pinned in the drawer.
-    this.tutorial.exit();
+    // An unfinished build stays open if the student only browses. Loading a
+    // mechanism closes it through the drawing-replaced event.
+    if (this.tutorial.done) this.tutorial.exit();
     TemplatesComponent.openIn(this.dialog);
   }
 

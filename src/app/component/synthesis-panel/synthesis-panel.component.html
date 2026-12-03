@@ -344,9 +344,7 @@
                  already says, at greater length. -->
               @if (showGallery || !hasSolution) {
                 <div class="sect__head">
-                  <div class="sect__title" data-tutorial-control="solution">
-                    {{ candidateHeading() }}
-                  </div>
+                  <div class="sect__title">{{ candidateHeading() }}</div>
                 </div>
               }
 
@@ -410,7 +408,7 @@
 
           @if (hasSolution) {
             <section class="sect sect--last">
-              <div class="sect__title" data-tutorial-control="solution">{{ solutionHeading }}</div>
+              <div class="sect__title">{{ solutionHeading }}</div>
 
               @if (solutionWarning()) {
                 <div class="note note--warn" role="status">
@@ -419,7 +417,7 @@
                 </div>
               }
 
-              <div class="row" data-tutorial-control="assembly">
+              <div class="row">
                 <span class="row__label">Assembly Branch</span>
                 <mat-icon class="label-help" [matTooltip]="help.branch" [matTooltipShowDelay]="400">
                   help_outline
@@ -568,7 +566,6 @@
           <button
             type="button"
             class="cta cta--insert"
-            [attr.data-tutorial-control]="primaryIsGenerate ? 'generate' : 'insert'"
             [class.cta--busy]="solution.generating"
             [disabled]="primaryDisabled"
             (click)="primaryAction()"

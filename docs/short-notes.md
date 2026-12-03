@@ -3353,3 +3353,9 @@ as a leftover. `weldJoint` now says so as news (`model/weld-hold-notice.ts`): wh
 which hold, and that it is changed from Distance to Joints on one of the bar's joints. It speaks
 only for bars the weld put inside a body: a compound already welded was told about before, and a
 Slide on one rider makes no body.
+
+## Tutorial progress and the grid's target ring
+
+The drawer's `ngDoCheck` queues progress synchronization because the grid has already rendered
+its ring in that check. History restoration can invalidate a completed reading before the next
+render, so a catalog open during Undo still offers Resume for the active build.

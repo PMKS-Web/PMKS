@@ -6,13 +6,6 @@ import { rememberDrawing } from './last-drawing';
 import { MechanismService, PausedPlaybackPose } from './mechanism.service';
 import { SelectedTabService } from '../selected-tab.service';
 
-interface SuspendedHistory {
-  drawing: string;
-  history: string[];
-  ids: number[];
-  index: number;
-}
-
 /*
  * This service is responsible for saving the history of the mechanism
  * as an ordered list of URLs representing the full mechanism state.
@@ -42,38 +35,6 @@ export class SaveHistoryService {
 
   // index of the current state in the history
   private index: number = -1;
-  private suspended?: SuspendedHistory;
-
-  get inPractice(): boolean {
-    return this.suspended !== undefined;
-  }
-
-  /** Practice gets its own Undo stack. Reload recovery still points to the real project. */
-  beginPractice(): string {
-    if (this.suspended) return this.suspended.drawing;
-    const drawing = this.urlGenerationService.generateUrlQuery();
-    this.suspended = { drawing, history: this.history, ids: this.ids, index: this.index };
-    rememberDrawing(drawing);
-    this.history = [];
-    this.ids = [];
-    this.index = -1;
-    return drawing;
-  }
-
-  finishPractice(keep: boolean): void {
-    const original = this.suspended;
-    if (!original) return;
-    this.history = original.history;
-    this.ids = original.ids;
-    this.index = original.index;
-    this.suspended = undefined;
-    this.historySteps++;
-    if (keep) {
-      this.save();
-    } else {
-      rememberDrawing(original.drawing);
-    }
-  }
 
   /*
    * Add a new state to the history.
@@ -107,7 +68,7 @@ export class SaveHistoryService {
 
   /** Keep the state the reader is standing on, for the next page load. */
   private remember(): void {
-    if (!this.suspended) rememberDrawing(this.history[this.index]);
+    rememberDrawing(this.history[this.index]);
   }
 
   /**

@@ -1,3 +1,5 @@
+import { BackLinkComponent } from '../BLOCKS/back-link/back-link.component';
+import { ActionCardComponent } from '../BLOCKS/action-card/action-card.component';
 import { ChangeDetectionStrategy, Component, DoCheck, inject } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { MatDialog } from '@angular/material/dialog';
@@ -39,7 +41,7 @@ import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.compon
       transition(':decrement', arrive(-26)),
     ]),
   ],
-  imports: [MatIcon, ChipComponent, CloseButtonComponent],
+  imports: [MatIcon, ChipComponent, CloseButtonComponent, BackLinkComponent, ActionCardComponent],
 })
 export class TutorialPanelComponent implements DoCheck {
   tutorial = inject(TutorialService);
@@ -76,6 +78,10 @@ export class TutorialPanelComponent implements DoCheck {
     }));
   }
 
+  get needsCorrection(): boolean {
+    return this.tutorial.viewedStep === this.tutorial.step() && this.tutorial.requiresCorrection();
+  }
+
   get lead(): string {
     return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}. Build ${this.tutorial.mechanismName} and read a velocity.`;
   }
@@ -109,8 +115,11 @@ export class TutorialPanelComponent implements DoCheck {
   }
 
   close(): void {
-    if (this.entry.workspace.active()) this.entry.exit();
-    else this.tutorial.exit();
+    this.tutorial.exit();
+    this.notify.success(
+      'tutorial.closed',
+      'Tutorial closed. Reopen it from Tutorials in the Project menu.'
+    );
   }
 
   /**

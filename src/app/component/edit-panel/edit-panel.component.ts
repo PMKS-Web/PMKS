@@ -1,3 +1,4 @@
+import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
 import { PartLinkComponent } from '../BLOCKS/part-link/part-link.component';
 import { forceFrameAngle, forceFrameDirection } from '../../model/force-frame';
 import { ForceGuideService } from '../../services/force-guide.service';
@@ -2829,12 +2830,10 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   }
 
   /** Open the tutorial, or resume it, asking first if that clears the grid. */
+  protected readonly tutorialLessons = inject(TutorialLessonsService);
+
   startTutorial(): void {
     this.tutorialEntry.open();
-  }
-
-  browseTutorials(): void {
-    this.tutorialEntry.browse();
   }
 
   /** Turn the offer down for good, and say where it went. */

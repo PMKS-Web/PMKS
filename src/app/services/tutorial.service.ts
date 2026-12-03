@@ -1,8 +1,10 @@
-import { TutorialBuild, achievedBuildStep } from '../model/tutorial-lessons/builds';
+import { canvasHandle } from './canvas-handle';
+import { BUILDS, BuildId, TutorialBuild, buildCopy } from '../model/tutorial-lessons/builds';
+import { TutorialLessonsService } from './tutorial-lessons.service';
 import { TutorialConstructionService } from './tutorial-construction.service';
 import { AnalyticsService } from './analytics.service';
 import { Injectable, inject } from '@angular/core';
-import { Joint, RealJoint } from '../model/joint';
+import { Joint, PrisJoint, RealJoint } from '../model/joint';
 import { Link } from '../model/link';
 import { Coord } from '../model/coord';
 import { MODEL_SCALE } from '../model/render-scale';
@@ -67,9 +69,10 @@ const IN_PROGRESS_KEY = 'tutorialInProgress';
 @Injectable({ providedIn: 'root' })
 export class TutorialService {
   build?: TutorialBuild;
+  private readonly lessons = inject(TutorialLessonsService);
   private construction = inject(TutorialConstructionService);
   get mechanismName(): string {
-    return this.build?.title.replace(/^Build /, '') ?? 'a four-bar';
+    return this.build?.title.replace(/^Build /, '').toLowerCase() ?? 'a four-bar';
   }
 
   private viewport = inject(ViewportService);
@@ -143,6 +146,7 @@ export class TutorialService {
 
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private knownStep = 1;
+  private stepSyncPending = false;
 
   constructor() {
     // `animating` also turns on for a scrubbed pose, so it is a cue to look,
@@ -168,7 +172,11 @@ export class TutorialService {
       this.stepAside('Tutorial closed, because a different drawing was opened.');
     });
     this.history.restored.subscribe(() => {
-      if (!this.isRunning() || this.ownsDrawing()) return;
+      if (this.ownsDrawing()) {
+        if (this.done) this.syncStep(this.step());
+        return;
+      }
+      if (!this.isRunning()) return;
       // A finished card is about the four-bar it read, and is as wrong beside
       // somebody else's drawing as a step card is.
       this.stepAside(
@@ -183,7 +191,7 @@ export class TutorialService {
 
   /** A tutorial under way, and its drawing, came back with the page. */
   private pickUpAfterReload(): void {
-    let kept: { exited?: boolean } | undefined;
+    let kept: { exited?: boolean; build?: BuildId } | undefined;
     try {
       const raw = sessionStorage.getItem(IN_PROGRESS_KEY);
       sessionStorage.removeItem(IN_PROGRESS_KEY);
@@ -192,6 +200,10 @@ export class TutorialService {
       kept = undefined;
     }
     if (!kept || !this.urlProcessor.restoredOnReturn) return;
+    this.build =
+      kept.build && kept.build !== 'four-bar' && Object.hasOwn(BUILDS, kept.build)
+        ? BUILDS[kept.build]
+        : undefined;
     this.started = true;
     this.exited = kept.exited === true;
     this.baseline = this.history.currentEntry();
@@ -202,8 +214,11 @@ export class TutorialService {
 
   private keepForReload(): void {
     try {
-      if (this.canResume() && !this.history.inPractice) {
-        sessionStorage.setItem(IN_PROGRESS_KEY, JSON.stringify({ exited: this.exited }));
+      if (this.canResume()) {
+        sessionStorage.setItem(
+          IN_PROGRESS_KEY,
+          JSON.stringify({ exited: this.exited, build: this.build?.id })
+        );
       } else {
         sessionStorage.removeItem(IN_PROGRESS_KEY);
       }
@@ -244,7 +259,28 @@ export class TutorialService {
    * elsewhere in the app key on `poseRevision` instead.
    */
   noticeStep(): void {
-    const now = this.step();
+    if (this.stepSyncPending) return;
+    if (this.step() === this.knownStep && (!this.done || !this.requiresCorrection())) return;
+
+    // The grid reads the same step to draw its ring before the drawer is checked.
+    // Move them together on the next check rather than changing the ring mid-render.
+    this.stepSyncPending = true;
+    queueMicrotask(() => {
+      this.stepSyncPending = false;
+      this.syncStep(this.step());
+    });
+  }
+
+  private syncStep(now: number): void {
+    if (this.done && (now < this.stepCount() || this.requiresCorrection())) {
+      // A saved reading no longer describes the drawing after an edit undoes a step.
+      this.done = false;
+      this.reading = undefined;
+      this.hasPlayed = false;
+      this.knownStep = now;
+      this.landOn(now);
+      return;
+    }
     if (now === this.knownStep) return;
     const wasOn = this.knownStep;
     this.knownStep = now;
@@ -290,39 +326,82 @@ export class TutorialService {
 
   step(): number {
     if (this.build) {
-      const missing = this.build.steps.findIndex((step) => !this.construction.satisfied(step));
-      return missing < 0 ? this.stepCount() : missing + 1;
+      return this.construction.progress(this.build).step;
     }
     return stepOf(this.mechanism.joints, this.mechanism.links);
   }
 
   stepCount(): number {
-    return this.build ? this.build.steps.length + 1 : TUTORIAL_STEP_COUNT;
+    return this.build ? this.build.stepCount : TUTORIAL_STEP_COUNT;
   }
 
   /** What the card is showing, which may be a step the drawing is past. */
   viewedProgress(): Omit<TutorialProgress, 'step'> {
     if (this.build) {
       const step = this.build.steps[this.viewedStep - 1];
-      const previous = this.build.steps[this.viewedStep - 2];
+      const progress = this.construction.progress(this.build);
+      const correction = this.viewedStep === progress.step ? progress.correction : undefined;
       return {
-        achieved: previous ? achievedBuildStep(previous) : undefined,
-        offScript: step && this.construction.conflict(step),
-        target: step && this.construction.joint(step.at),
+        offScript: correction?.message,
+        target: correction?.joint ?? (step && progress.joints[step.at]),
       };
     }
-    return progressAt(
+    const progress = progressAt(
       this.mechanism.joints,
       this.mechanism.links,
       this.viewedStep as TutorialStepId
     );
+    if (!progress.offScript && this.viewedStep === this.stepCount()) {
+      const input = this.slowFourBarInput();
+      if (input) {
+        return {
+          ...progress,
+          target: input,
+          offScript: `This four-bar takes more than a minute to move through its cycle. Select joint ${input.name} in Edit and increase Input Speed (try 10 RPM).`,
+        };
+      }
+    }
+    return progress;
   }
 
   copy(): TutorialCopy {
     const step = this.build?.steps[this.viewedStep - 1];
-    if (step) return { title: step.title, body: step.instruction };
+    if (step && this.build) {
+      const progress = this.construction.progress(this.build);
+      const label = (role: string) => this.construction.label(progress, role);
+      const touch = this.viewport.isTouch();
+      const pin = progress.joints[step.at];
+      if (
+        step.action === 'slot' &&
+        pin instanceof PrisJoint &&
+        !pin.rotates &&
+        pin.carrier?.joints.includes(progress.joints['C']!) &&
+        pin.carrier.joints.includes(progress.joints['D']!)
+      ) {
+        return {
+          title: 'Let the Pin Rotate',
+          body: `Select joint ${pin.name} and set Joint Type to Pin-in-slot so it can rotate as it slides.`,
+        };
+      }
+      return {
+        title: buildCopy(step.title, label, touch),
+        body: buildCopy(step.instruction, label, touch),
+      };
+    }
+    if (this.build) {
+      const motion =
+        this.build.id === 'crosshead' || this.build.id === 'cylinder'
+          ? ' Watch the cylinder open and close.'
+          : '';
+      return {
+        title: 'Play and Read a Velocity',
+        body:
+          'Press Play, then Pause. Open Kinematic Analysis and select a moving joint to read its velocity.' +
+          motion,
+      };
+    }
     return copyFor(
-      { ...this.viewedProgress(), step: this.build ? 5 : (this.viewedStep as TutorialStepId) },
+      { ...this.viewedProgress(), step: this.viewedStep as TutorialStepId },
       {
         touch: this.viewport.isTouch(),
         sheetPanel: this.viewport.isPhone(),
@@ -369,6 +448,7 @@ export class TutorialService {
    */
   stuckReason(): string | undefined {
     if (this.done || this.step() !== this.stepCount()) return undefined;
+    if (this.requiresCorrection()) return undefined;
     const input = this.chainInput();
     if (!input) return undefined;
     const machine = this.mechanism.mechanismContaining(input);
@@ -376,6 +456,21 @@ export class TutorialService {
     const readiness = this.mechanism.readinessOfPart(input);
     const blocker = readiness?.checks.find((check) => check.severity === 'blocker');
     return blocker ? blocker.title : 'The mechanism cannot run yet';
+  }
+
+  requiresCorrection(): boolean {
+    if (this.build) return !!this.construction.progress(this.build).correction;
+    return (
+      this.step() === this.stepCount() &&
+      (!!this.progress().straightChain || !!this.slowFourBarInput())
+    );
+  }
+
+  /** Fitting the drive while the links are straight can leave the bent four-bar barely moving. */
+  private slowFourBarInput(): RealJoint | undefined {
+    const input = this.chainInput();
+    const machine = input && this.mechanism.mechanismContaining(input);
+    return machine?.isMechanismValid() && machine.cyclePeriod > 60 ? input : undefined;
   }
 
   /** The chain of links the tutorial is reading, if there is one yet. */
@@ -391,7 +486,11 @@ export class TutorialService {
       return machine
         ? this.mechanism
             .visibleJoints()
-            .filter((j) => !j.ground && this.mechanism.mechanismContaining(j) === machine)
+            .filter(
+              (joint) =>
+                (!joint.ground || joint instanceof PrisJoint) &&
+                this.mechanism.mechanismContaining(joint) === machine
+            )
         : [];
     }
     const joints = new Set<RealJoint>();
@@ -415,7 +514,7 @@ export class TutorialService {
   private chainInput(): RealJoint | undefined {
     if (this.build) {
       const drive = this.build.steps.find((step) => step.action === 'input');
-      const joint = drive && this.construction.joint(drive.at);
+      const joint = drive && this.construction.progress(this.build).joints[drive.at];
       return joint?.input ? joint : undefined;
     }
     const chain = this.chain();
@@ -458,7 +557,7 @@ export class TutorialService {
    * held up to read, the move it asked for is already made.
    */
   ringJoint(): RealJoint | undefined {
-    if (!this.isRunning() || this.done) return undefined;
+    if (!this.isRunning() || this.done || this.lessons.visible()) return undefined;
     if (this.viewingCompleted()) return undefined;
     return this.viewedProgress().target;
   }
@@ -475,15 +574,6 @@ export class TutorialService {
   }
 
   /**
-   * Whether the tutorial's own card is on screen. Set by the card itself.
-   *
-   * The panel knows this and the service cannot: the drawer shows one page at
-   * a time, so opening Settings or Export puts the tutorial away without
-   * anything here being told.
-   */
-  onScreen = false;
-
-  /**
    * The one line the Edit panel keeps while the card is not showing.
    *
    * Deliberately not gated on the tutorial still running: walking out is the
@@ -492,7 +582,7 @@ export class TutorialService {
    * then, and the project menu is a thing you have to already know about.
    */
   resumeVisible(): boolean {
-    return this.canResume() && !this.onScreen;
+    return this.canResume() && !this.isRunning();
   }
 
   /**
@@ -502,14 +592,6 @@ export class TutorialService {
    */
   canResume(): boolean {
     return this.started && !this.done && this.ownsDrawing();
-  }
-
-  /**
-   * Whether starting the tutorial now would clear somebody's work: it would
-   * start afresh, and the grid is not empty.
-   */
-  startWouldDiscard(): boolean {
-    return !this.canResume() && this.restartWouldDiscard();
   }
 
   resumeLabel(): string {
@@ -522,7 +604,7 @@ export class TutorialService {
    * Open the tutorial: carry on where it was, or begin it on a bare grid.
    *
    * Beginning clears whatever is drawn, so a caller with a drawing on the grid
-   * asks first -- see `startWouldDiscard` and `TutorialEntryService`. It never
+   * asks first through `TutorialEntryService`. It never
    * begins on a drawing it did not build: every step is read off the drawing,
    * and somebody else's mechanism reads as steps they never took.
    */
@@ -566,14 +648,6 @@ export class TutorialService {
     this.remember();
   }
 
-  endPractice(): void {
-    if (!this.started) return;
-    this.exit();
-    this.started = false;
-    this.build = undefined;
-    this.clearSettle();
-  }
-
   /** Whether restarting would throw away work the student has done. */
   restartWouldDiscard(): boolean {
     return (
@@ -585,6 +659,7 @@ export class TutorialService {
 
   /** Back to a bare grid and step one. The only thing that discards work. */
   restart(): void {
+    canvasHandle()?.abandonGesture();
     this.analytics.track('tutorial_begin');
     // Stopped first: a drawing cleared while it plays leaves the transport
     // running over an empty grid, and the first bar drawn is then mid-play.
@@ -631,11 +706,11 @@ export class TutorialService {
    * looking at its graphs.
    */
   private checkForFinish(): void {
-    if (this.done || !this.isRunning()) return;
+    if (this.done || !this.isRunning() || this.lessons.visible()) return;
     if (this.tabs.getCurrentTab() !== TabID.ANALYZE) return;
-    if (!this.hasPlayed || this.step() !== this.stepCount()) return;
+    if (!this.hasPlayed || this.step() !== this.stepCount() || this.requiresCorrection()) return;
     const joint = this.activeObj.selectedJoint;
-    if (!joint || this.activeObj.objType !== 'Joint' || joint.ground) return;
+    if (!joint || this.activeObj.objType !== 'Joint') return;
     // A joint of the four-bar the student built. A bar of its own elsewhere,
     // given an input and played, finished the tutorial on its velocity.
     if (!this.chainMovers().includes(joint)) return;
@@ -647,6 +722,7 @@ export class TutorialService {
     if (!reading) return;
     this.reading = reading;
     this.done = true;
+    this.lessons.markCompleted(this.build?.id ?? 'four-bar');
     this.analytics.track('tutorial_complete');
     this.remember();
   }
@@ -689,7 +765,7 @@ export class TutorialService {
       // *bearing*, not how far through the cycle it is, so a card saying "90
       // degrees" beside a readout saying "360" is two right answers to
       // questions the student did not know were different.
-      time: this.nup.formatValueAndUnit(this.mechanism.timeAtStep(index), TimeUnit.SECOND),
+      time: this.nup.formatValueAndUnit(this.mechanism.secondsOf(at), TimeUnit.SECOND),
     };
   }
 
@@ -716,6 +792,8 @@ export class TutorialService {
     // The drawing's step, never the viewed one: the button offers to make the
     // move that is actually outstanding, even if the card has been turned back
     // to re-read something finished.
+    if (this.requiresCorrection()) return true;
+    canvasHandle()?.abandonGesture();
     const before = this.step();
     if (before < this.stepCount()) {
       // Made where the student would make it, and on a still drawing: the
@@ -731,7 +809,7 @@ export class TutorialService {
     }
     const action = this.build?.steps[before - 1];
     if (action && this.build) {
-      if (!this.construction.conflict(action)) this.construction.assist(this.build, action);
+      this.construction.assist(this.build, action);
     } else if (this.build) this.playAndRead();
     else this.makeStep(before);
     if (before < this.stepCount() && this.step() === before) {
