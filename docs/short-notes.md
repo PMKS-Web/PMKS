@@ -292,8 +292,17 @@ descendants for the same reason, so the live section keeps its ink.
 `template-linkages.ts`; the entries above it and everything in `dev-templates.ts` are typed in.
 A default that lives in the URL's settings flags (joint labels, say) therefore has to be flipped
 in those strings too: the first two characters are the packed bool settings in the URL's
-base-64 alphabet, and the checksum on the end is a function of the length alone, so a flipped
-bit needs no other change.
+base-64 alphabet. The length character on the end does not notice a flipped bit, but the
+six-character digest after the `*` does: decode with `StringTranscoder`, change the data, keep the
+original's first four `.` sections (the settings prefix, which a re-encode would widen), splice in
+the re-encoded rest and `Checksum.stamp` it. Compare the two strings character by character before
+committing: only the characters you meant should differ.
+
+A fixture link is built custom -- center of mass and inertia flagged as chosen -- so its MATLAB
+numbers survive. A library payload must hand that back (`followShape` in `fixture-payload.ts`), or
+Mass Settings reads "Custom" over a center on the centroid and a mass a reader gives the bar keeps
+the zero inertia it was published with. `template-payloads.spec.ts` fails on any massless body
+that still says Custom.
 
 ### `LIBRARY_TEMPLATE_SIZES` draws a template larger than the fixture it comes from
 
