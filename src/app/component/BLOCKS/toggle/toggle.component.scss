@@ -147,8 +147,8 @@
       }
 
       .mdc-text-field--filled.mdc-text-field--disabled {
-        background-color: var(--surface-sunken);
-        border: 1px solid transparent;
+        background-color: var(--surface-field);
+        border: 1px solid var(--border-divider);
         border-radius: 5px;
       }
 

@@ -102,10 +102,9 @@
         }
 
         &.mdc-text-field--disabled {
+          // Same outline and corners as when it is editable, only quieter.
           background-color: var(--surface-field);
-          border-color: transparent;
-          border-bottom-color: var(--border-control);
-          border-radius: 5px 5px 0 0;
+          border-color: var(--border-divider);
 
           .customInput {
             color: var(--text-secondary);
