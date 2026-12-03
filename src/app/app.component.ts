@@ -1,6 +1,7 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  DestroyRef,
   DoCheck,
   afterNextRender,
   inject,
@@ -8,6 +9,7 @@ import {
 import { MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { NewGridComponent } from './component/new-grid/new-grid.component';
+import { fitTooltipsToText } from './component/BLOCKS/tooltip-fit';
 import { TopBarComponent } from './component/top-bar/top-bar.component';
 import { BottombarComponent } from './component/bottombar/bottombar.component';
 import { LeftTabsComponent } from './component/left-tabs/left-tabs.component';
@@ -48,6 +50,7 @@ export class AppComponent implements DoCheck {
   private domSanitizer = inject(DomSanitizer);
   private comparison = inject(AnalysisCompareService);
   private grid = inject(SvgGridService);
+  private destroyRef = inject(DestroyRef);
 
   /**
    * The tuning gesture is polled, and polled here first: the status strip, the
@@ -257,6 +260,8 @@ export class AppComponent implements DoCheck {
     // so the splash waits for it, and the first frame the reader sees is the
     // drawing already framed. The timer is for a canvas that never frames at
     // all, which would otherwise leave the splash over the app for good.
+    // Every wrapped tooltip to its longest line (BLOCKS/tooltip-fit.ts).
+    afterNextRender(() => this.destroyRef.onDestroy(fitTooltipsToText()));
     afterNextRender(() => {
       const giveUp = new Promise<void>((resolve) => setTimeout(resolve, SPLASH_LONGEST_MS));
       void Promise.race([this.grid.firstFramed, giveUp]).then(() => this.hideBootSplash());

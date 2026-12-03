@@ -31,7 +31,44 @@ export class ScrollShadowDirective implements AfterViewInit, OnDestroy {
     box.classList.toggle('scrolled', box.scrollTop > 1);
     const remaining = box.scrollHeight - box.clientHeight - box.scrollTop;
     box.classList.toggle('can-scroll-down', remaining > 2);
+    if (remaining > 2) this.matchFadeToWhatIsUnderIt(box);
   };
+
+  private fadeTo = '';
+
+  /**
+   * The color the "more below" fade ends in: whatever its foot is over.
+   *
+   * The fade is painted over the content, so it has to name a color to fade
+   * into, and the card's white was wrong over an open graph, whose section is
+   * tinted: it drew a pale band across the readings. A mask would fade into
+   * whatever is there without naming it, but the scrolling box is the card
+   * itself here, and a mask fades the card's own background and shadow too.
+   * So the fade is told, on each scroll, the background of the row it covers.
+   * The fade takes no pointer, so the point under it answers with the row.
+   */
+  private matchFadeToWhatIsUnderIt(box: HTMLElement): void {
+    const rect = box.getBoundingClientRect();
+    // The fade stands on the box's bottom padding, so the row it covers is
+    // just above that.
+    const foot = rect.bottom - parseFloat(getComputedStyle(box).paddingBottom) - 4;
+    const under = document.elementFromPoint(rect.left + rect.width / 2, foot);
+    if (!under || !box.contains(under)) return;
+    // Layers from the row outward, until one is opaque: a section's tint is a
+    // wash over the card, and fading into the wash alone would let the
+    // readings show through it.
+    const layers: Rgba[] = [];
+    for (let at: Element | null = under; at; at = at.parentElement) {
+      const layer = parseRgba(getComputedStyle(at).backgroundColor);
+      if (layer && layer[3] > 0) layers.push(layer);
+      if ((layer && layer[3] >= 1) || at === box) break;
+    }
+    if (!layers.length) return;
+    const color = composite(layers);
+    if (!color || color === this.fadeTo) return;
+    this.fadeTo = color;
+    box.style.setProperty('--scroll-fade-to', color);
+  }
 
   private readonly scheduleUpdate = () => {
     if (this.rafId) return;
@@ -70,4 +107,28 @@ export class ScrollShadowDirective implements AfterViewInit, OnDestroy {
     this.resizeObserver?.disconnect();
     this.mutationObserver?.disconnect();
   }
+}
+
+type Rgba = [number, number, number, number];
+
+/** A computed `rgb()` or `rgba()` as four numbers; anything else is unread. */
+function parseRgba(color: string): Rgba | null {
+  const parts = /^rgba?\(([^)]+)\)$/
+    .exec(color)?.[1]
+    .split(/[\s,/]+/)
+    .filter(Boolean);
+  if (!parts || parts.length < 3) return null;
+  const [r, g, b, a = '1'] = parts;
+  return [+r, +g, +b, parseFloat(a)];
+}
+
+/** The layers, innermost first, laid over each other and over white. */
+function composite(layers: Rgba[]): string {
+  let [r, g, b] = [255, 255, 255];
+  for (const [lr, lg, lb, la] of [...layers].reverse()) {
+    r = lr * la + r * (1 - la);
+    g = lg * la + g * (1 - la);
+    b = lb * la + b * (1 - la);
+  }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 }

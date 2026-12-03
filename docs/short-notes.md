@@ -3435,7 +3435,19 @@ scroll shadow now.
 - **Collapse a section's vertical padding only.** Its closed state took `padding` to zero on every
   side, so opening Privacy widened the text box by 30px over the animation and re-wrapped every
   line on every frame.
-- **The scroll cue fades into `--card-surface`, all the way.** Stopping at 40% white, with an
-  inset shadow under it, cut the last row off at a hard gray line above the card's white foot.
+- **The scroll cue fades all the way.** Stopping at 40% white, with an inset shadow under it, cut
+  the last row off at a hard gray line above the card's white foot.
 - **Click or drag is decided by time and travel together** (`pastDragThreshold`): ten pixels at
   once, or four held for 150ms. Time alone made a slow click that wobbled a pixel into a drag.
+- **A wrapped tooltip is measured on a copy.** CSS sizes a box whose text wraps to its max-width,
+  however short the lines come out, so `BLOCKS/tooltip-fit.ts` reads the lines and sets the width.
+  Material grows a tooltip in from `scale(0)`, so the one on screen measures zero on arrival: the
+  first version measured that, saw one line, and fitted nothing. It now measures an invisible,
+  untransformed clone in the same overlay pane, and ignores that clone's own mutations.
+- **`radio-block` asks its form control, not only its input.** A panel freezes a pick-one the way it
+  freezes a field, by disabling the control, and the pill heard only `[disabled]`, so a force's
+  Reference Frame at a paused mid-cycle pose drew live, took the press and changed nothing.
+- **The scroll cue fades into the row under it.** The fade is painted, so it has to name a color;
+  white drew a pale band over an open graph, whose section is tinted. A mask was tried and is
+  wrong here: the scroller is the card, and a mask fades its own background and shadow too.
+  `ScrollShadowDirective` composites the backgrounds under the cue into `--scroll-fade-to`.

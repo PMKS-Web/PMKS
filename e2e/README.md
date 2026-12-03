@@ -427,6 +427,8 @@ Not suites — import them from one.
   `PMKS_ONLY=4-Bar,Slider_Crank` narrows it.
 - `panel-folds.mjs` — a joint's Edit sections and its kinematics graphs keep what the reader folded
   across mode switches and selections.
+- `tooltip-fit.mjs` — every wrapped tooltip in the Edit and Kinematic panels ends within 3px of its
+  longest line, and none is wider than the 280px cap (`BLOCKS/tooltip-fit.ts`).
 - `mechanism-panel.mjs` — the machines with nothing selected: the All mechanisms list, picking one
   (from a row, the setup drawer's name), the others fading, the drawer folding to it and opening
   on arrival when a machine cannot run, part links keeping either analysis mode and playback, with the setup drawer staying open, and a

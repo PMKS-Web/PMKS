@@ -73,7 +73,9 @@ the pane lets the pointer through when a small window flips a tooltip back over 
 ### Tooltips
 
 **Every tooltip is left-aligned, at one width (280px).** `styles.scss` says it once for all of
-them; do not give a tooltip a `matTooltipClass` to change either. There is no choice to make
+them; do not give a tooltip a `matTooltipClass` to change either. 280px is the cap, not the
+width: a tooltip whose text wraps is shrunk to its longest line by `BLOCKS/tooltip-fit.ts`, which
+CSS alone cannot do, so no bubble carries an empty gutter down its right-hand side. There is no choice to make
 per tooltip, because alignment only shows once the text wraps. A one-line tooltip (`Undo`,
 `Zoom in`) shrinks to its text and looks the same either way. A tooltip that wraps is a sentence,
 and centered wrapped text starts every line at a different place, which is the hardest way to read

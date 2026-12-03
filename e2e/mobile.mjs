@@ -696,8 +696,29 @@ const moved = (a, c) => Math.hypot(c.x - a.x, c.y - a.y);
 }
 
 // A pinch that happens to start on a joint is about the view, not the joint.
+//
+// Both fingers have to be on the canvas for this to ask anything. It used to
+// put the second 120px below and right of B, and once the phone layout gave the
+// sheet more room that point was on the sheet: the canvas saw one finger, which
+// is a drag, and before that both fingers were on the panel and the check
+// passed without touching the drawing at all. So the second finger goes above
+// and right, and the check first says where both landed.
 {
   const target = await jointBOnScreen();
+  const second = { x: target.x + 120, y: target.y - 120 };
+  const onCanvas = (point) =>
+    page.evaluate(({ x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      return !!hit && !!hit.closest('app-new-grid') && !hit.closest('app-left-tabs');
+    }, point);
+  record(
+    'both fingers of the pinch land on the drawing',
+    (await onCanvas(target)) && (await onCanvas(second)),
+    {
+      target,
+      second,
+    }
+  );
   const before = await jointB();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', {
@@ -709,7 +730,7 @@ const moved = (a, c) => Math.hypot(c.x - a.x, c.y - a.y);
     type: 'touchStart',
     touchPoints: [
       { x: target.x, y: target.y, id: 1 },
-      { x: target.x + 120, y: target.y + 120, id: 2 },
+      { x: second.x, y: second.y, id: 2 },
     ],
   });
   for (let step = 1; step <= 6; step += 1) {
@@ -717,8 +738,8 @@ const moved = (a, c) => Math.hypot(c.x - a.x, c.y - a.y);
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
       touchPoints: [
-        { x: target.x - step * 8, y: target.y - step * 8, id: 1 },
-        { x: target.x + 120 + step * 8, y: target.y + 120 + step * 8, id: 2 },
+        { x: target.x - step * 8, y: target.y + step * 8, id: 1 },
+        { x: second.x + step * 8, y: second.y - step * 8, id: 2 },
       ],
     });
   }
