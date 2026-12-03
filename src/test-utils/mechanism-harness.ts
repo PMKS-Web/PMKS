@@ -1,4 +1,5 @@
 import { LinkTraceService } from '../app/services/link-trace.service';
+import { AnalysisPanelStateService } from '../app/services/analysis-panel-state.service';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { PrisJoint, RealJoint, RevJoint } from '../app/model/joint';
 import { ActiveObjService } from '../app/services/active-obj.service';
@@ -57,6 +58,8 @@ export function createMechanismHarness(): MechanismHarness {
   };
   const injector = Injector.create({
     providers: [
+      // Every URL written asks it which links have their path drawn.
+      { provide: AnalysisPanelStateService, deps: [] },
       { provide: LinkTraceService, deps: [] },
       { provide: SettingsService, deps: [] },
       { provide: NumberUnitParserService, deps: [] },

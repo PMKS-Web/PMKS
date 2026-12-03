@@ -418,7 +418,9 @@ const memberMenu = await page.evaluate((mountId) => {
   const c = ng.getComponent(document.querySelector('app-new-grid'));
   const barrel = c.mechanismSrv.links.find((l) => l.joints.some((j) => j.id === mountId));
   c.setLastRightClick(barrel);
-  return c.cMenu.groups.flatMap((g) => g.rows).map((r) => r.label);
+  // The lock is the header's padlock now, not a row; it counts as offered.
+  const rows = c.cMenu.groups.flatMap((g) => g.rows).map((r) => r.label);
+  return c.cMenu.header?.lock ? [...rows, 'Locked'] : rows;
 }, barrelFar);
 const slideMenu = await page.evaluate(() => {
   const c = ng.getComponent(document.querySelector('app-new-grid'));
@@ -471,7 +473,7 @@ await inAngular(page, () => {
 await page.waitForTimeout(500);
 checkThat(
   'selecting the slide opens its joint panel, with Starts At and no Grounded row',
-  /Edit Joint /.test(await page.locator('app-edit-panel').innerText()) &&
+  /\bJoint /.test(await page.locator('app-edit-panel').innerText()) &&
     /Starts At/.test(await page.locator('app-edit-panel').innerText()) &&
     !/Grounded/.test(await page.locator('app-edit-panel').innerText())
 );

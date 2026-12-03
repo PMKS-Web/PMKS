@@ -37,6 +37,7 @@ import { GridUtilsService } from '../../services/grid-utils.service';
 import { DrawingExportComponent } from '../MODALS/drawing-export/drawing-export.component';
 import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.directive';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
+import { EditPermissionService } from '../../services/edit-permission.service';
 
 /** A mode's chip: whether that analysis can be entered, and what is missing. */
 interface TabStatus {
@@ -183,6 +184,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   shortcuts = inject(KeyboardShortcutsService);
   private gridUtils = inject(GridUtilsService);
   private viewport = inject(ViewportService);
+  private permission = inject(EditPermissionService);
 
   readonly tabStrip = viewChild<ElementRef<HTMLElement>>('tabStrip');
   readonly strip = viewChild<ElementRef<HTMLElement>>('strip');
@@ -661,6 +663,22 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
 
   canRedo(): boolean {
     return this.gridUtils.canRestoreHistory() && this.history.canRedo();
+  }
+
+  /** Why Undo is disabled, or its plain label when available. */
+  undoTooltip(): string {
+    if (this.canUndo()) return 'Undo';
+    return this.permission.refusal('history')?.long ?? 'Nothing to undo yet.';
+  }
+
+  /** Why Redo is disabled, or its plain label when available. */
+  redoTooltip(): string {
+    if (this.canRedo()) return 'Redo';
+    return this.permission.refusal('history')?.long ?? 'Nothing to redo.';
+  }
+
+  isHelpOpen(): boolean {
+    return RightPanelComponent.isOpen && RightPanelComponent.openTab === 3;
   }
 
   /**

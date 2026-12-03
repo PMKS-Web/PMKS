@@ -5,7 +5,12 @@ import type { SettingsService } from './settings.service';
 import { selectableLinks } from '../model/selection';
 import type { MechanismService } from './mechanism.service';
 
-/** Transient view choices, like vector traces: kept across undo, cleared for a new document. */
+/**
+ * Which links have their center-of-mass path drawn.
+ *
+ * Saved in the URL with the vector switches as 'V' entries (`transcoding/view-traces.ts`),
+ * so it comes back with a shared link and through undo.
+ */
 @Injectable({ providedIn: 'root' })
 export class LinkTraceService {
   private readonly panelState = inject(AnalysisPanelStateService);
@@ -19,6 +24,18 @@ export class LinkTraceService {
 
   toggle(link: Link): void {
     if (!this.enabled.delete(link.id)) this.enabled.add(link.id);
+    this.revision = -1;
+  }
+
+  /** The links switched on, by id, for the URL. */
+  ids(): string[] {
+    return [...this.enabled];
+  }
+
+  /** Exactly these switched on, for a URL being read back. */
+  restore(ids: string[]): void {
+    this.enabled.clear();
+    ids.forEach((id) => this.enabled.add(id));
     this.revision = -1;
   }
 

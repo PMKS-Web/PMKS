@@ -144,7 +144,9 @@ record(
     const c = ng.getComponent(document.querySelector('app-new-grid'));
     return (
       c.activeObjService.objType === 'BackgroundImage' &&
-      !!document.querySelector('app-edit-panel .bgTitle')
+      (document.querySelector('app-edit-panel editable-title-block')?.textContent ?? '').includes(
+        'Background Image'
+      )
     );
   })
 );
@@ -731,7 +733,8 @@ await page.mouse.click(emptyGrid.x, emptyGrid.y, { button: 'right' });
 await page.waitForTimeout(300);
 await page.locator('#contextMenu .cm-row', { hasText: 'Background Image' }).first().click();
 await page.waitForTimeout(400);
-await page.locator('app-edit-panel button-block', { hasText: 'Delete' }).locator('button').click();
+// The trash in the panel's header, where every part's panel keeps it.
+await page.locator('app-edit-panel button[aria-label="Delete Background Image"]').click();
 await page.waitForTimeout(500);
 record('Delete takes the picture off the canvas', (await image()) === null);
 

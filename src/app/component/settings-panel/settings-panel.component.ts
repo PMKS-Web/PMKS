@@ -177,6 +177,11 @@ export class SettingsPanelComponent implements OnDestroy {
         }
       )
     );
+    this.settingsSubscriptions.add(
+      this.settingsService.isSnapToGrid.subscribe((snapToGrid) => {
+        this.settingsForm.patchValue({ snapToGrid }, { emitEvent: false });
+      })
+    );
   }
 
   ngOnDestroy(): void {

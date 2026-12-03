@@ -156,6 +156,10 @@ export class ViewControlsComponent implements AfterViewInit, OnDestroy {
     return this.settingsService.isShowTraces.value;
   }
 
+  isSnappingToGrid(): boolean {
+    return this.settingsService.isSnapToGrid.value;
+  }
+
   /**
    * Nothing on the grid would change, so the switch is grayed.
    *
@@ -197,6 +201,12 @@ export class ViewControlsComponent implements AfterViewInit, OnDestroy {
 
   onShowIDPressed(): void {
     this.settingsService.isShowID.next(!this.settingsService.isShowID.value);
+  }
+
+  onToggleSnapToGrid(): void {
+    const on = !this.settingsService.isSnapToGrid.value;
+    this.settingsService.isSnapToGrid.next(on);
+    writeStoredFlag('snapToGrid', on);
   }
 
   onZoomInPressed(): void {

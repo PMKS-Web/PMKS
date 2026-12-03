@@ -1,0 +1,56 @@
+// The place this sits in gives it its gutter; the block itself is only the
+// heading and the row of chips.
+:host {
+  display: block;
+}
+
+.drawingSwitches {
+  container-type: inline-size;
+}
+
+.drawingSwitchesHead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.drawingSwitchesHelp {
+  width: 18px;
+  height: 18px;
+  font-size: 15px;
+  line-height: 18px;
+  color: var(--text-disabled);
+  cursor: help;
+}
+
+// The switches are `app-view-button` at its labelled size; what is left here
+// is the row they sit in. Two by two in a card too narrow for four, which is
+// the Edit panel's 250px.
+.drawingChips {
+  display: grid;
+  grid-template-columns: 0.75fr 1fr 1.4fr 0.85fr;
+  gap: 6px;
+}
+
+.drawingChips.threeChips {
+  grid-template-columns: 0.75fr 1fr 1.4fr;
+}
+
+@container (max-width: 360px) {
+  .drawingChips:not(.threeChips) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+// Three fit on a phone's row, but not in the Edit panel's 250px card: there a
+// link's chips sit where the same chips sit for a joint, with the gap where
+// Force would be.
+@container (max-width: 260px) {
+  .drawingChips.threeChips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

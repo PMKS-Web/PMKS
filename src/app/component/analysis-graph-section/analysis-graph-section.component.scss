@@ -26,7 +26,7 @@
   // takes the rest, so a long name wraps before it pushes the number about.
   .graphHeader {
     display: grid;
-    grid-template-columns: 1fr auto 20px;
+    grid-template-columns: 1fr 56px auto 20px;
     align-items: center;
     gap: 0 8px;
     width: 100%;
@@ -71,6 +71,59 @@
     font-size: 15px;
     line-height: 1;
     pointer-events: auto;
+  }
+
+  // The small chart: a thin line, and the playhead as a dot on it. A little
+  // muted until the row is pointed at, so a column of them reads as curves
+  // beside the numbers rather than in place of them.
+  .graphSpark {
+    display: flex;
+    align-items: center;
+    width: 56px;
+    height: 18px;
+    opacity: 0.9;
+    transition: opacity 0.15s ease;
+
+    svg {
+      display: block;
+      overflow: visible;
+    }
+
+    .graphHeader:hover &,
+    .graphHeader:focus-visible & {
+      opacity: 1;
+    }
+  }
+
+  .sparkLine {
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sparkDot {
+    stroke: var(--card-surface);
+    stroke-width: 1;
+  }
+
+  // The number and, under it in the same cell, an invisible copy of the widest
+  // it reads in the cycle: the cell is as wide as the wider of the two, so the
+  // chart to its left does not move while the mechanism plays.
+  .graphReading {
+    display: grid;
+    justify-items: end;
+
+    > * {
+      grid-area: 1 / 1;
+    }
+  }
+
+  // Not a `.graphValue`, so what reads the row's number finds only the real one.
+  .graphValueRoom {
+    visibility: hidden;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   // Every digit the same width, so the number does not shuffle in its column

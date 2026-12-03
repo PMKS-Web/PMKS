@@ -451,6 +451,19 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     return this.permission.transportHint();
   }
 
+  get transportDisabledTip(): string {
+    return (
+      this.hint ??
+      this.permission.refusal('transport')?.long ??
+      'Add a valid mechanism with an input to animate.'
+    );
+  }
+
+  get stopDisabledTip(): string {
+    if (!this.canPlay) return this.transportDisabledTip;
+    return 'Already at the start pose.';
+  }
+
   /**
    * The rows this screen shows.
    *
@@ -566,6 +579,18 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       this.mechanism.toggleMechanismPlaying(row.index);
     }
     this.mechanism.seekMechanism(row.index, 0);
+  }
+
+  /**
+   * The key a row's Return to Start answers to, where it has one.
+   *
+   * R returns every machine, so it is the same press as a row's button only
+   * when that row speaks for all of them: the combined row, or the only row
+   * there is. Unsynced, a row's button returns that machine alone, and a tip
+   * offering R there would offer a different action.
+   */
+  startShortcut(row: PlaybackRow): ShortcutId | undefined {
+    return row.index === -1 || this.rows.length === 1 ? 'playback.stop' : undefined;
   }
 
   toggleStartMenu(row: PlaybackRow): void {
@@ -1125,7 +1150,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    */
   selectMechanism(row: PlaybackRow, event?: Event): void {
     const from = event?.target as HTMLElement | null;
-    if (from?.closest?.('button, a, input, select, app-view-controls')) return;
+    if (from?.closest?.('button, a, input, select, app-view-controls, .transportTipWrap')) return;
     if (row.index >= 0) {
       this.activeObj.selectMechanism(row.index);
     }

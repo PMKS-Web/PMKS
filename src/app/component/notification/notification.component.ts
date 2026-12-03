@@ -14,6 +14,7 @@ import {
   NotificationService,
 } from '../../services/notification.service';
 import { MatIcon } from '@angular/material/icon';
+import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.directive';
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -61,7 +62,7 @@ const ICONS: Record<NotificationKind, string> = {
   templateUrl: './notification.component.html',
   styleUrls: ['./notification.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MatIcon],
+  imports: [MatIcon, ShortcutTipDirective],
 })
 export class NotificationComponent implements AfterViewInit, DoCheck {
   notifications = inject(NotificationService);

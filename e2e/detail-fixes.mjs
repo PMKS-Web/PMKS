@@ -199,7 +199,10 @@ await page.locator('.tabButton', { hasText: 'Kinematic' }).click({ force: true }
 await page.waitForTimeout(700);
 await page.locator('#joint_B').first().click({ force: true });
 await page.waitForTimeout(700);
-await page.locator('.graphHeader', { hasText: 'Velocity' }).first().click({ force: true });
+const velocityHeader = page.locator('.graphHeader', { hasText: 'Velocity' }).first();
+if ((await velocityHeader.getAttribute('aria-expanded')) !== 'true') {
+  await velocityHeader.click({ force: true });
+}
 await page.waitForTimeout(1800);
 const legend = await page.evaluate(() => {
   const section = [...document.querySelectorAll('app-analysis-graph-section')].find((node) =>
@@ -603,8 +606,8 @@ const pressedState = await page.evaluate(() =>
 );
 record(
   'each switch says whether it is on, and the plain actions say nothing',
-  pressedState.slice(0, 3).every((b) => b.pressed === String(b.on)) &&
-    pressedState.slice(3).every((b) => b.pressed === null),
+  pressedState.slice(0, 4).every((b) => b.pressed === String(b.on)) &&
+    pressedState.slice(4).every((b) => b.pressed === null),
   pressedState
 );
 
@@ -630,17 +633,18 @@ const split = await page.evaluate(() => {
   return { divider, count: kids.length };
 });
 record(
-  // Four actions now: zoom out, zoom in, Fit to view and Fit full motion.
-  'a divider splits the three switches from the view actions',
-  split.divider === 3 && split.count === 8,
+  // Four switches (center of mass, joint names, traced paths, snap to grid)
+  // before the divider, then four actions (zoom out, zoom in, Fit to view, Fit full motion).
+  'a divider splits the four switches from the view actions',
+  split.divider === 4 && split.count === 9,
   split
 );
 
-// --- an empty grid: nothing for any of the three to act on ------------------
+// --- an empty grid: nothing for any of the three drawing switches to act on --
 await load();
 const onEmpty = await buttons();
 record(
-  'with nothing drawn, all three switches are grayed and the view actions are not',
+  'with nothing drawn, the three drawing switches are grayed and snap plus view actions are not',
   onEmpty.slice(0, 3).every((b) => b.disabled) && onEmpty.slice(3).every((b) => !b.disabled),
   onEmpty.map((b) => `${b.name}=${b.disabled}`)
 );
@@ -676,7 +680,7 @@ await page.evaluate(() => ng.getComponent(document.querySelector('app-top-bar'))
 await page.waitForTimeout(900);
 // A window too short for the list, so the drawer is at its full extent and the
 // gap below it is the one being kept rather than wherever the content ended.
-await page.setViewportSize({ width: 1500, height: 700 });
+await page.setViewportSize({ width: 1500, height: 620 });
 // Only the folded ones, and by a real press: a section that starts open would
 // fold at one, and a click dispatched from here was never rendered.
 // Each once, and each must open: a header that took the click and stayed shut
@@ -737,8 +741,11 @@ await page.waitForTimeout(700);
 await page.locator('#joint_B').first().click({ force: true });
 await page.waitForTimeout(700);
 for (const card of ['Position', 'Velocity']) {
-  await page.locator('.graphHeader', { hasText: card }).first().click({ force: true });
-  await page.waitForTimeout(1200);
+  const header = page.locator('.graphHeader', { hasText: card }).first();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') {
+    await header.click({ force: true });
+    await page.waitForTimeout(1200);
+  }
 }
 // Off timestep 0, where there is no playhead to label.
 await page.evaluate(() => {
@@ -876,12 +883,9 @@ await page.waitForTimeout(900);
 const headShadow = () =>
   page.evaluate(() => {
     const card = document.querySelector('app-edit-panel #normalPanel');
-    // Through the freeze wrapper, which has no box of its own: `panel-section`
-    // wraps the title so the card's contents can be made inert without taking
-    // the refusal strip beside them with it.
-    const head = card?.querySelector(
-      ':scope > .sectionBody > editable-title-block, :scope > .sectionBody > title-block'
-    );
+    // The head `panel-section` keeps at the top: the title, and the refusal
+    // and lock strips attached under it.
+    const head = card?.querySelector(':scope > .sectionHead');
     if (!card || !head) return null;
     const shadow = getComputedStyle(head).boxShadow;
     // "rgba(0, 0, 0, 0)" is the resting state: declared, so it fades in.

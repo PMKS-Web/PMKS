@@ -1,4 +1,7 @@
 import type { RealJoint } from '../model/joint';
+import type { DistanceRowEnds } from '../model/joint-distances';
+
+export type { DistanceRowEnds };
 
 /**
  * The canvas, as the pan-zoom service and the Edit panel need it.
@@ -38,9 +41,23 @@ export interface CanvasHandle {
   setComMeasureOverlay(measure: ComMeasure | undefined): void;
   setSlotAngleOverlay(showing: boolean): void;
   setStartsAtOverlay(showing: boolean): void;
-  /** -1 for the selected link, an index into `others` for one of the selected joint's neighbors, -2 for none. */
-  setLinkLengthOverlay(index: number, others: readonly RealJoint[]): void;
-  setLinkAngleOverlay(index: number, others: readonly RealJoint[]): void;
+  /**
+   * -1 for the selected link, an index into `others` for one of the selected
+   * joint's neighbors, -2 for none. `ends` is what a neighbor's row would fix
+   * and move, drawn as Fixed and Moves.
+   */
+  setLinkLengthOverlay(index: number, others: readonly RealJoint[], ends?: DistanceRowEnds): void;
+  setLinkAngleOverlay(index: number, others: readonly RealJoint[], ends?: DistanceRowEnds): void;
+
+  /* Panel-triggered canvas placement and target-picking modes. */
+  beginAddLink(): void;
+  beginAddCylinder(): void;
+  beginAttachLink(joint: RealJoint): void;
+  beginAttachCylinder(joint: RealJoint): void;
+  beginPlaceInSlot(joint: RealJoint): void;
+  cancelCanvasTool(): void;
+  armedCanvasTool():
+    'addLink' | 'addCylinder' | 'attachLink' | 'attachCylinder' | 'placeInSlot' | undefined;
 }
 
 let canvas: CanvasHandle | undefined;

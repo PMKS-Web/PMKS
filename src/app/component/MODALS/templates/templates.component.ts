@@ -463,7 +463,7 @@ export class TemplatesComponent {
     // arrive spells its joints with the same letters as the one being replaced.
     // Left alone, a velocity vector switched on for one mechanism's B reappears
     // on a completely different mechanism's B.
-    this.mechanismSrv.clearVectorTraces();
+    this.mechanismSrv.replaceTraceSwitches();
     // Closed first, so the wait is watched over the grid rather than over the
     // library the reader has already finished with.
     this.dialogRef?.close();

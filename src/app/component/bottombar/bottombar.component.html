@@ -5,7 +5,19 @@
 @if (!viewport.isPhone()) {
   <div data-canvas-inset="bottom" id="bottomBar">
     <span class="mode">{{ modeName }}</span>
-    <span class="status" [class.tuning]="statusIsTuning">{{ status }}</span>
+    @if (statusOpensSetup) {
+      <button
+        type="button"
+        class="status statusAction"
+        title="Open mechanism setup."
+        [attr.aria-label]="status + '. Open mechanism setup.'"
+        (click)="openKinematicSetup()"
+      >
+        {{ status }}
+      </button>
+    } @else {
+      <span class="status" [class.tuning]="statusIsTuning">{{ status }}</span>
+    }
     <span class="spacer"></span>
     <!-- Mobility, said in the one place that already reports what the drawing is
        rather than what it is doing. It is the number every refusal in this app
@@ -14,12 +26,15 @@
        a linkage with nothing grounded has no mobility, and a dash under a
        heading is worse than no heading. -->
     @if (degreesOfFreedom !== '—') {
-      <span
+      <button
+        type="button"
         class="dof"
-        title="Degrees of freedom. PMKS drives one input per mechanism, which requires one degree of freedom."
+        title="Degrees of freedom. PMKS drives one input per mechanism, which requires one degree of freedom. Click to inspect mechanism setup."
+        [attr.aria-label]="'Degrees of freedom: ' + degreesOfFreedom + '. Open mechanism setup.'"
+        (click)="openKinematicSetup()"
       >
         Degrees of freedom: {{ degreesOfFreedom }}
-      </span>
+      </button>
     }
     @if (cursor) {
       <span class="cursor">Cursor: {{ cursor }}</span>

@@ -59,14 +59,17 @@ describe('always-on force and weld UI', () => {
       (option: Element) => option.textContent?.trim()
     );
     expect(types).toEqual(['Revolute', 'Prismatic', 'Pin-in-slot', 'Welded']);
-    // Grounded and Trace path are the switches a joint has left.
+    // Grounded and Driven Input are the switches a joint has left. Its path is
+    // a chip in Show on Drawing, beside the vectors, as in the analysis panels.
     expect(fixture.nativeElement.querySelectorAll('mat-slide-toggle').length).toBe(2);
+    expect(fixture.nativeElement.querySelector('app-drawing-switches')).not.toBeNull();
 
     active.objType = 'Link';
     active.selectedLink = bc;
     active.fakeUpdateSelectedObj();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Add Force');
+    // The Attach strip labels it "Force"; its accessible name is the full action.
+    expect(fixture.nativeElement.querySelector('button[aria-label="Add Force"]')).not.toBeNull();
 
     active.objType = 'Force';
     active.selectedForce = new Force(
@@ -80,7 +83,7 @@ describe('always-on force and weld UI', () => {
     );
     active.fakeUpdateSelectedObj();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Edit Force');
+    expect(fixture.nativeElement.textContent).toContain('Load & Direction');
     expect(fixture.nativeElement.textContent).toContain('Force Components');
     expect(fixture.nativeElement.textContent).toContain('Reference Frame');
 

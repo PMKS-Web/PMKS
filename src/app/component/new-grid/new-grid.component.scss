@@ -762,6 +762,44 @@
     }
   }
 
+  #canvas.armedCanvas {
+    cursor: crosshair;
+  }
+
+  .slotDropPill {
+    rect {
+      stroke: var(--accent);
+    }
+
+    text {
+      fill: var(--accent);
+    }
+  }
+
+  .linkEditEndpoints {
+    .endpointAnchorRing {
+      fill: none;
+      stroke: var(--ink);
+      opacity: 0.72;
+    }
+
+    .endpointMovingRing {
+      fill: none;
+      stroke: var(--accent);
+      opacity: 0.9;
+    }
+
+    .endpointPill.moving {
+      rect {
+        stroke: var(--accent);
+      }
+
+      text {
+        fill: var(--accent);
+      }
+    }
+  }
+
   // One-shot feedback on release. Both translate against the joint's own
   // bounding box rather than in pixels, so the motion holds its proportions at
   // every zoom level instead of growing with the canvas transform.

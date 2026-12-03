@@ -1,6 +1,7 @@
 <svg
   id="canvas"
   [class.schematic]="settings.isSchematic"
+  [class.armedCanvas]="isCanvasToolArmed()"
   [style.--drawing-scale]="settings.drawingScale"
   [attr.data-drawing-style]="settings.drawingStyle.value"
   display="block"
@@ -2868,6 +2869,115 @@
           </text>
         </g>
       }
+    </g>
+  }
+  <!-- Live length and angle readout while placing a new link or cylinder. -->
+  @if (creationDimensionPill; as pill) {
+    <g modelFrame style="pointer-events: none">
+      <g class="dimensionPill creationPill" [upright]="pill.at">
+        <rect
+          [attr.x]="-pillWidth(pill.label) / 2"
+          [attr.y]="-svgGrid.scaleWithZoom(11)"
+          [attr.width]="pillWidth(pill.label)"
+          [attr.height]="svgGrid.scaleWithZoom(22)"
+          [attr.rx]="svgGrid.scaleWithZoom(11)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
+        ></rect>
+        <text
+          text-anchor="middle"
+          dominant-baseline="middle"
+          [attr.y]="svgGrid.scaleWithZoom(0.5)"
+          [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
+        >
+          {{ pill.label }}
+        </text>
+      </g>
+    </g>
+  }
+  <!-- Inline slot-target hint when dragging a joint over a link or using Place in Slot. -->
+  @if (slotDropPill; as pill) {
+    <g modelFrame style="pointer-events: none">
+      <g class="dimensionPill slotDropPill" [upright]="pill.at">
+        <rect
+          [attr.x]="-pillWidth(pill.label) / 2"
+          [attr.y]="-svgGrid.scaleWithZoom(11)"
+          [attr.width]="pillWidth(pill.label)"
+          [attr.height]="svgGrid.scaleWithZoom(22)"
+          [attr.rx]="svgGrid.scaleWithZoom(11)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
+        ></rect>
+        <text
+          text-anchor="middle"
+          dominant-baseline="middle"
+          [attr.y]="svgGrid.scaleWithZoom(0.5)"
+          [attr.font-size]="svgGrid.scaleWithZoom(12)"
+        >
+          {{ pill.label }}
+        </text>
+      </g>
+    </g>
+  }
+  <!-- Which joint stays fixed and which one moves when editing a binary link's
+       length or angle in the Edit panel. -->
+  @if (linkEditEndpoints; as ends) {
+    <g modelFrame class="linkEditEndpoints" style="pointer-events: none">
+      <circle
+        class="endpointAnchorRing"
+        [attr.cx]="ends.anchor.x"
+        [attr.cy]="ends.anchor.y"
+        [attr.r]="ends.radius"
+        [attr.stroke-width]="svgGrid.scaleWithZoom(2)"
+      />
+      <circle
+        class="endpointMovingRing"
+        [attr.cx]="ends.moving.x"
+        [attr.cy]="ends.moving.y"
+        [attr.r]="ends.radius"
+        [attr.stroke-width]="svgGrid.scaleWithZoom(2)"
+        [attr.stroke-dasharray]="svgGrid.scaleWithZoom(4) + ' ' + svgGrid.scaleWithZoom(3)"
+      />
+      <g
+        class="dimensionPill endpointPill anchor"
+        [upright]="{ x: ends.anchor.x, y: ends.anchor.y + ends.pillOffset }"
+      >
+        <rect
+          [attr.x]="-pillWidth('Fixed') / 2"
+          [attr.y]="-svgGrid.scaleWithZoom(9.5)"
+          [attr.width]="pillWidth('Fixed')"
+          [attr.height]="svgGrid.scaleWithZoom(19)"
+          [attr.rx]="svgGrid.scaleWithZoom(9.5)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
+        ></rect>
+        <text
+          text-anchor="middle"
+          dominant-baseline="middle"
+          [attr.y]="svgGrid.scaleWithZoom(0.5)"
+          [attr.font-size]="svgGrid.scaleWithZoom(11)"
+        >
+          Fixed
+        </text>
+      </g>
+      <g
+        class="dimensionPill endpointPill moving"
+        [upright]="{ x: ends.moving.x, y: ends.moving.y + ends.pillOffset }"
+      >
+        <rect
+          [attr.x]="-pillWidth('Moves') / 2"
+          [attr.y]="-svgGrid.scaleWithZoom(9.5)"
+          [attr.width]="pillWidth('Moves')"
+          [attr.height]="svgGrid.scaleWithZoom(19)"
+          [attr.rx]="svgGrid.scaleWithZoom(9.5)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
+        ></rect>
+        <text
+          text-anchor="middle"
+          dominant-baseline="middle"
+          [attr.y]="svgGrid.scaleWithZoom(0.5)"
+          [attr.font-size]="svgGrid.scaleWithZoom(11)"
+        >
+          Moves
+        </text>
+      </g>
     </g>
   }
   <!-- The distance a CoM field states, drawn where it is measured: from the

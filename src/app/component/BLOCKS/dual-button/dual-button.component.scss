@@ -25,6 +25,11 @@
       border-color: var(--border-divider) !important;
     }
 
+    .buttonActive {
+      background: var(--brand-tint) !important;
+      border-color: var(--brand) !important;
+    }
+
     // Each button is as wide as its own words, and the two share what is
     // left in proportion. Two equal columns gave "Add tracer point" the same
     // room as "Add force", so the long label sat hard against its edges while
@@ -37,6 +42,12 @@
       display: grid;
       flex: 1 1 auto;
       min-width: 0;
+      border-radius: 4px;
+
+      &:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
     }
 
     button {
@@ -97,10 +108,20 @@
         height: 24px;
       }
 
-      border-color: mat.m2-get-color-from-palette($primary-palette, 500) !important;
+      border-radius: var(--border-radius);
+      border-color: var(--brand-pale) !important;
+      background: var(--surface);
+      transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+
+      &:hover:not(:disabled) {
+        background: var(--brand-wash);
+        border-color: var(--brand) !important;
+      }
 
       path {
-        fill: mat.m2-get-color-from-palette($primary-palette, 500) !important;
+        fill: var(--brand) !important;
       }
     }
   }

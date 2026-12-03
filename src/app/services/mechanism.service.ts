@@ -1704,14 +1704,13 @@ export class MechanismService {
   /**
    * Which parts carry which vector, as `${quantity}:${part id}`.
    *
-   * Held here rather than on the part, and deliberately not written into the
-   * URL. The codec is a compatibility surface -- every shared link ever
-   * produced decodes through it -- and a switch about how the mechanism is
-   * *looked at* is not worth spending a flag bit on in the pass that
-   * introduces it. Keyed by id, it also survives undo and redo, which rebuild
-   * every Joint and Link from the URL: a field on the part would not.
+   * Held here rather than on the part, because undo and redo rebuild every
+   * Joint and Link from the URL. Readable because the URL writer spells it out
+   * as 'V' entries (`transcoding/view-traces.ts`); `UrlProcessorService` puts a
+   * URL's back through `replaceTraceSwitches`, so a shared link opens with the
+   * arrows its author was looking at.
    */
-  private vectorTraceKeys = new Set<string>();
+  vectorTraceKeys = new Set<string>();
 
   /** True where anything at all is switched on, for the canvas's own guard. */
   get anyVectorTrace(): boolean {
@@ -1726,27 +1725,29 @@ export class MechanismService {
     return this.vectorTraceKeys.has(this.vectorKey(part, quantity));
   }
 
+  /**
+   * Flip one vector switch, as one undo entry: a switch in the URL and out of
+   * the history is switched back off by the next undo of anything else.
+   */
   toggleVectorTrace(part: Joint | Link, quantity: VectorQuantity): void {
     const key = this.vectorKey(part, quantity);
     if (!this.vectorTraceKeys.delete(key)) this.vectorTraceKeys.add(key);
     this.vectorTraceRevision++;
+    this.save();
   }
 
   /**
-   * Forget every vector switch, for a drawing that is not this one any more.
+   * Exactly these switches and no others: what a URL carries once it is built,
+   * or nothing, for a drawing that is not this one any more.
    *
-   * The keys are joint and link *ids*, which is what lets them survive undo and
-   * redo — those rebuild every part from the URL, so a flag stored on the part
-   * would not come back. The same property is a bug across documents: open a
-   * template while a velocity vector is on joint B and the new drawing's own
-   * B inherits it, having never been asked for. Undo still keeps its switches,
-   * because undo is the same drawing a moment ago; opening a project is a
-   * different drawing that happens to spell its joints with the same letters.
+   * Replaced, not merged: undo replays an older URL, and a switch turned on
+   * since has to go with it. The keys are joint and link *ids*, so without the
+   * empty call a template opened while a velocity vector is on joint B would
+   * hand it to the new drawing's own B, which never asked for it.
    */
-  clearVectorTraces(): void {
-    this.injector.get(LinkTraceService).clear();
-    if (this.vectorTraceKeys.size === 0) return;
-    this.vectorTraceKeys.clear();
+  replaceTraceSwitches(vectorKeys: string[] = [], pathLinkIds: string[] = []): void {
+    this.injector.get(LinkTraceService).restore(pathLinkIds);
+    this.vectorTraceKeys = new Set(vectorKeys);
     this.vectorTraceRevision++;
   }
 

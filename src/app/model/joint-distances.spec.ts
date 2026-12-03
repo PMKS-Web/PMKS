@@ -1,6 +1,6 @@
 import { RevJoint } from './joint';
 import { RealLink } from './link';
-import { distanceNeighbors } from './joint-distances';
+import { distanceNeighbors, distanceRowEnds } from './joint-distances';
 import { heldBars } from './link-holds';
 import { holdChips } from './hold-chips';
 import { pickLink } from './link-pick';
@@ -86,5 +86,35 @@ describe('picking a welded body', () => {
     expect(pickLink([compound], bar, undefined, () => true, member)).toBe(compound);
     expect(pickLink([compound], compound, compound, (one) => one === bar, member)).toBe(bar);
     expect(pickLink([compound], triangle, bar, () => true, member)).toBe(compound);
+  });
+});
+
+describe('Fixed and Moves for a Distance to Joints row', () => {
+  const a = new RevJoint('A', 0, 0);
+  const b = new RevJoint('B', 4, 0);
+  const bar = new RealLink('AB', [a, b]);
+  const none = new Set<string>();
+
+  it('fixes the selected joint and moves the one the row names', () => {
+    expect(distanceRowEnds(a, { joint: b, bar }, 'unheld', none)).toEqual({ anchor: a, moving: b });
+    // A neighbor on a plate has no bar of its own, and moves the same way.
+    expect(distanceRowEnds(a, { joint: b }, 'unheld', none)).toEqual({ anchor: a, moving: b });
+  });
+
+  it('follows the hold solver where it decides which end gives', () => {
+    expect(distanceRowEnds(a, { joint: b, bar }, new Set(['A']), none)).toEqual({
+      anchor: b,
+      moving: a,
+    });
+    expect(distanceRowEnds(a, { joint: b, bar }, new Set(['B']), none)).toEqual({
+      anchor: a,
+      moving: b,
+    });
+    // Both ends may move, so neither is fixed.
+    expect(distanceRowEnds(a, { joint: b, bar }, new Set(['A', 'B']), none)).toBeUndefined();
+  });
+
+  it('marks nothing on a row whose joint is locked, which cannot be typed into', () => {
+    expect(distanceRowEnds(a, { joint: b, bar }, 'unheld', new Set(['B']))).toBeUndefined();
   });
 });

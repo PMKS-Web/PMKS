@@ -84,6 +84,10 @@ export class ViewButtonComponent {
 
   /** True when pressing this would change nothing on the grid. */
   readonly disabled = input(false);
+  /** Why this button is disabled, shown on hover and keyboard focus. */
+  readonly disabledTooltip = input<string>();
+  /** Explicit stable accessible name when tooltip text varies with state. */
+  readonly ariaLabel = input<string>();
   readonly pressed = output<void>();
 
   /**
@@ -97,7 +101,7 @@ export class ViewButtonComponent {
    * one. The plain actions have no state and no such attribute.
    */
   protected readonly label = computed(
-    () => this.caption() ?? this.tooltip() ?? `Show ${this.noun()}`
+    () => this.ariaLabel() ?? this.caption() ?? this.tooltip() ?? `Show ${this.noun()}`
   );
 
   /**
@@ -106,14 +110,16 @@ export class ViewButtonComponent {
    * Prose only: the shortcut is drawn as a key cap by `appShortcutTip`, at the
    * end, rather than written into this sentence in brackets.
    */
-  protected readonly tip = computed(
-    () =>
-      // An explicit tooltip wins. The generated sentence is for a switch whose
-      // whole story is its noun; a caller that has something else to say --
-      // the analysis panel says *why* a switch is refused -- was having it
-      // thrown away, because passing a noun used to be enough to silence it.
+  protected readonly tip = computed(() => {
+    if (this.disabled() && this.disabledTooltip()) return this.disabledTooltip()!;
+    // An explicit tooltip wins. The generated sentence is for a switch whose
+    // whole story is its noun; a caller that has something else to say --
+    // the analysis panel says *why* a switch is refused -- was having it
+    // thrown away, because passing a noun used to be enough to silence it.
+    return (
       this.tooltip() ?? (this.noun() ? `${this.shown() ? 'Hide' : 'Show'} ${this.noun()}` : '')
-  );
+    );
+  });
 
   /** The glyph draws the grid as it is: the crossed-out one means hidden. */
   protected readonly glyph = computed(

@@ -10,6 +10,8 @@ import {
   DecimalSetting,
 } from './transcoding/stored-settings';
 import { StringTranscoder } from './transcoding/string-transcoder';
+import { writeViewTraces } from './transcoding/view-traces';
+import { LinkTraceService } from './link-trace.service';
 import { Force } from '../model/force';
 import { anchorToWrite } from '../model/force-anchor-name';
 import { Joint, RealJoint, RevJoint, PrisJoint } from '../model/joint';
@@ -46,6 +48,8 @@ export class UrlGenerationService {
   private mechanism = inject(MechanismService);
   private settings = inject(SettingsService);
   private synthesis = inject(SynthesisBuilderService);
+  /** Which links have their center-of-mass path drawn; absent where the codec is tested alone. */
+  private linkTraces = inject(LinkTraceService, { optional: true });
 
   _addJointToEncoder(encoder: StringTranscoder, joint: Joint) {
     if (joint instanceof RevJoint) {
@@ -226,6 +230,20 @@ export class UrlGenerationService {
           .flatMap((link) =>
             heldValues(link.hold).map((which) => 'H' + (which === 'length' ? 'l' : 'a') + link.id)
           )
+      );
+
+      // What the reader asked to see drawn on each part beyond its own path,
+      // which is the joint's flag. Optional all the way down, because the codec
+      // is also tested against stub drawings that have no switches.
+      encoder.setViewTraces(
+        writeViewTraces(
+          this.mechanism.vectorTraceKeys ?? [],
+          this.linkTraces?.ids() ?? [],
+          (id) => {
+            const part = this.mechanism.partById?.(id);
+            return part instanceof Joint ? 'J' : part instanceof Link ? 'L' : undefined;
+          }
+        )
       );
 
       // Where a hand-placed center of mass is held. Only the links that answer

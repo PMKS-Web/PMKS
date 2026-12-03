@@ -6,10 +6,12 @@
  * because every mode switch mounts a new panel. The machine panel already kept
  * its folds for the session; the part panels now do too.
  *
+ * A joint's Edit panel is bands that are always open now, so the Edit fold is a
+ * link's Mass Settings, which still folds.
+ *
  * - A folded Edit section stays folded after a trip through Kinematic Analysis.
  * - A folded graph stays folded after a trip through Edit.
- * - A section opened that starts closed (Visual Settings) stays open.
- * - Selecting another joint keeps the same folds.
+ * - Selecting another link keeps the same fold.
  *
  *   PMKS_PLAYWRIGHT_DIR=<dir> PMKS_BASE_URL=<origin> node e2e/panel-folds.mjs
  */
@@ -40,9 +42,10 @@ const select = (id) =>
     page,
     (id) => {
       const grid = ng.getComponent(document.querySelector('app-new-grid'));
-      grid.activeObjService.updateSelectedObj(
-        grid.mechanismSrv.joints.find((one) => one.id === id)
-      );
+      const part =
+        grid.mechanismSrv.joints.find((one) => one.id === id) ??
+        grid.mechanismSrv.links.find((one) => one.id === id);
+      grid.activeObjService.updateSelectedObj(part);
     },
     id
   );
@@ -66,35 +69,44 @@ const graphOpen = async (label) =>
 
 await select('A');
 await page.waitForTimeout(400);
-const startOpen = await sectionOpen('Basic Settings');
-await section('Basic Settings').locator('.panel-header__toggle').click();
-await section('Visual Settings').locator('.panel-header__toggle').click();
+const linkA = await inAngular(page, () =>
+  ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.links.map((l) => l.id)
+);
+const [first, second] = linkA;
+await select(first);
+await page.waitForTimeout(400);
+const startOpen = await sectionOpen('Mass Settings');
+await section('Mass Settings').locator('.panel-header__toggle').click();
 await page.waitForTimeout(300);
 
 await tab('Kinematic');
 await page.waitForTimeout(800);
-const graphStartsOpen = await graphOpen('Position');
-await graphToggle('Position').click();
+await select('A');
+await page.waitForTimeout(400);
+const graphStartsOpen = await graphOpen('Velocity');
+await graphToggle('Velocity').click();
 await page.waitForTimeout(300);
 
 await tab('Edit');
 await page.waitForTimeout(800);
-const basicAfterTrip = await sectionOpen('Basic Settings');
-const visualAfterTrip = await sectionOpen('Visual Settings');
-
-await select('B');
+await select(first);
 await page.waitForTimeout(400);
-const basicOnB = await sectionOpen('Basic Settings');
+const massAfterTrip = await sectionOpen('Mass Settings');
+
+await select(second);
+await page.waitForTimeout(400);
+const massOnSecond = await sectionOpen('Mass Settings');
 
 await tab('Kinematic');
 await page.waitForTimeout(800);
-const graphAfterTrip = await graphOpen('Position');
+await select('A');
+await page.waitForTimeout(400);
+const graphAfterTrip = await graphOpen('Velocity');
 
 const results = [
-  ['Basic Settings starts open, and the Position graph too', startOpen && graphStartsOpen],
-  ['a folded Edit section stays folded after Kinematic Analysis', basicAfterTrip === false],
-  ['a section opened that starts closed stays open', visualAfterTrip === true],
-  ['another joint keeps the same folds', basicOnB === false],
+  ['Mass Settings starts open, and the Velocity graph too', startOpen && graphStartsOpen],
+  ['a folded Edit section stays folded after Kinematic Analysis', massAfterTrip === false],
+  ['another link keeps the same fold', massOnSecond === false],
   ['a folded graph stays folded after Edit', graphAfterTrip === false],
   ['nothing threw', errors.length === 0],
 ];
@@ -103,11 +115,11 @@ if (results.some(([, ok]) => !ok)) {
   console.log(
     JSON.stringify(
       {
+        links: [first, second],
         startOpen,
         graphStartsOpen,
-        basicAfterTrip,
-        visualAfterTrip,
-        basicOnB,
+        massAfterTrip,
+        massOnSecond,
         graphAfterTrip,
         errors,
       },

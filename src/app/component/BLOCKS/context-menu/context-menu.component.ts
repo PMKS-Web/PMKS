@@ -24,6 +24,7 @@ import {
   MenuChoice,
   MenuChoiceOption,
   MenuCrossing,
+  MenuHeaderLock,
   MenuRow,
   lastContextMenuPointer,
   lastContextMenuWasKeyboard,
@@ -240,6 +241,16 @@ export class ContextMenuComponent {
    */
   protected reasonSide(index: number): TooltipPosition {
     return index % CHOICE_COLUMNS === 0 ? 'left' : 'right';
+  }
+
+  protected lockLabel(lock: MenuHeaderLock): string {
+    return lock.locked ? 'Unlock' : 'Lock';
+  }
+
+  toggleHeaderLock(lock: MenuHeaderLock): void {
+    if (lock.refusal) return;
+    lock.action();
+    this.stack?.closeAll();
   }
 
   cross(crossing: MenuCrossing): void {

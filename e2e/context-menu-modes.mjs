@@ -219,11 +219,12 @@ await page.locator('#BC').click({ modifiers: ['Meta'] });
 const deleteFits = await page
   .getByRole('button', { name: 'Delete', exact: true })
   .evaluate((button) => {
+    // Icon-only in the compact header: what can go wrong is the card clipping it.
     const box = button.getBoundingClientRect();
-    const label = button.querySelector('.mdc-button__label').getBoundingClientRect();
-    return label.left >= box.left && label.right <= box.right;
+    const card = button.closest('panel-section').getBoundingClientRect();
+    return box.width > 0 && box.left >= card.left && box.right <= card.right;
   });
-check('bulk: short Delete label fits beside Lock', deleteFits);
+check('bulk: Delete fits beside Lock', deleteFits);
 
 await page.evaluate(() => {
   const m = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;

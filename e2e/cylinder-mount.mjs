@@ -647,7 +647,7 @@ const namedAt = async (selector) => {
 const bodyNames = await namedAt(`#${ids.compound}`);
 check(
   'the welded body is named as itself, in the panel and in the menu',
-  bodyNames.panel === `Edit Link ${ids.compound}` &&
+  bodyNames.panel === `Link ${ids.compound}` &&
     bodyNames.header === `Link ${ids.compound}` &&
     bodyNames.del.startsWith('Delete Link'),
   JSON.stringify(bodyNames)
@@ -657,7 +657,7 @@ check(
   'and the ram is still named as the ram',
   // The panel is the member's own too (D12), named by the two joints it runs
   // between, with a trash can that still takes the whole part.
-  /^Edit (Barrel|Rod) /.test(ramNames.panel) &&
+  /^(Barrel|Rod) /.test(ramNames.panel) &&
     // A member's card is the member's since Stage 2c: it says which half of the
     // part it is, and names the part under it. Either half satisfies this --
     // the two skin paths overlap, so which one the box's centre lands on is

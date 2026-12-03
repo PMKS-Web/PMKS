@@ -127,6 +127,22 @@
       }
     }
 
+    .deleteTipWrap {
+      display: inline-flex;
+      flex: 1 1 auto;
+      min-width: 0;
+      border-radius: 4px;
+
+      &.iconOnlyWrap {
+        flex: 0 0 auto;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+    }
+
     // The trash can carries Delete alone, so it stays a compact square
     // instead of stretching with the labeled two.
     .mini-buttons.iconOnly {
@@ -136,6 +152,163 @@
 
       .mat-icon {
         margin: 0;
+      }
+    }
+
+    .mini-buttons.red:disabled {
+      pointer-events: none;
+    }
+
+    &.editable-title--compact {
+      padding: 10px 15px;
+      border-bottom: 1px solid var(--border-rule);
+    }
+
+    .compactHead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .compactHead__main {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .compactHead__titleLine {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 28px;
+    }
+
+    .compactHead__title {
+      @include blocks.panel-title;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .compactHead__actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 0 0 auto;
+    }
+
+    .compactRenameRow {
+      min-height: 28px;
+      height: 28px;
+      gap: 4px;
+
+      .customInputForm {
+        margin-top: 0;
+        height: 28px;
+        display: flex;
+        align-items: center;
+
+        .mat-mdc-text-field-wrapper {
+          height: 28px;
+        }
+
+        .mat-mdc-form-field-flex {
+          height: 28px;
+          align-items: center;
+        }
+
+        .mat-mdc-form-field-infix {
+          min-height: 28px;
+          padding: 0;
+          display: flex;
+          align-items: center;
+        }
+      }
+    }
+
+    .compactIconBtn {
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex: 0 0 auto;
+      transition:
+        background 120ms ease,
+        color 120ms ease,
+        border-color 120ms ease;
+
+      mat-icon {
+        width: 17px;
+        height: 17px;
+        font-size: 17px;
+        line-height: 17px;
+
+        svg {
+          display: block;
+          width: 17px;
+          height: 17px;
+        }
+
+        svg path {
+          fill: currentColor;
+        }
+      }
+
+      &:hover:not(:disabled) {
+        background: var(--surface-hover);
+        color: var(--text-strong);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 1px;
+      }
+
+      &:disabled {
+        color: var(--text-disabled);
+        cursor: default;
+        pointer-events: none;
+      }
+    }
+
+    .compactIconBtn--rename {
+      width: 22px;
+      height: 22px;
+      color: var(--text-muted);
+
+      mat-icon,
+      mat-icon svg {
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+      }
+    }
+
+    .compactIconBtn--active {
+      background: var(--brand-tint);
+      border-color: var(--brand-pale);
+      color: var(--brand);
+
+      &:hover:not(:disabled) {
+        background: var(--selection-hover);
+        color: var(--brand-dark);
+      }
+    }
+
+    .compactIconBtn--danger {
+      color: var(--danger);
+
+      &:hover:not(:disabled) {
+        background: var(--refusal-bg);
+        color: var(--danger-dark);
       }
     }
   }

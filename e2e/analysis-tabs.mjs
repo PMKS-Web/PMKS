@@ -50,9 +50,9 @@ try {
   await page.getByRole('button', { name: /Kinematic Analysis/ }).click();
   await page.locator('.apexcharts-canvas').waitFor();
   check(
-    'Rotation is the default and opens Angle only',
+    'Rotation is the default and opens Angular Velocity only',
     (await tab('Rotation').getAttribute('aria-selected')) === 'true' &&
-      JSON.stringify(await expansion()) === '["true","false","false"]',
+      JSON.stringify(await expansion()) === '["false","true","false"]',
     await expansion()
   );
   check(
@@ -70,9 +70,9 @@ try {
     )) && JSON.stringify(await geometry()) === JSON.stringify(before)
   );
   check(
-    'Center of mass opens Position and names its three quantities',
+    'Center of mass opens Velocity and names its three quantities',
     (await cleanNames()).join('|') === 'Position|Velocity|Acceleration' &&
-      JSON.stringify(await expansion()) === '["true","false","false"]'
+      JSON.stringify(await expansion()) === '["false","true","false"]'
   );
   check(
     'CoM drawing controls offer only Path, Velocity and Acceleration',
@@ -94,8 +94,8 @@ try {
   await rows.nth(0).click();
   await rows.nth(1).click();
   await tab('Center of Mass').press('Home');
-  check('Home returns to Rotation and preserves its open graph', (await expansion())[0] === 'true');
-  await rows.nth(0).click();
+  check('Home returns to Rotation and preserves its open graph', (await expansion())[1] === 'true');
+  await rows.nth(1).click();
   const film = filmstrip(page, `${OUT}/switch-film`, { x: 0, y: 40, width: 445, height: 720 });
   await film.during(75, 8, 'tabs', async () => {
     await tab('Rotation').press('End');
@@ -105,12 +105,12 @@ try {
     await tab('Rotation').press('ArrowLeft');
   });
   check(
-    'CoM remembers its expanded Velocity and collapsed Position',
-    JSON.stringify(await expansion()) === '["false","true","false"]',
+    'CoM remembers its expanded Position and collapsed Velocity',
+    JSON.stringify(await expansion()) === '["true","false","false"]',
     await expansion()
   );
   await tab('Center of Mass').press('Home');
-  check('Rotation remembers its collapsed Angle', (await expansion())[0] === 'false');
+  check('Rotation remembers its collapsed Angular Velocity', (await expansion())[1] === 'false');
   await tab('Rotation').press('End');
   await shot('center-of-mass');
   await contactSheet(`${OUT}/switch-film/*-tabs.png`, `${OUT}/switch-film.png`, 4);
@@ -286,6 +286,35 @@ try {
     'joint kinematics remain one group, with no tab strip',
     (await page.locator('app-analysis-panel [role=tablist]').count()) === 0 &&
       (await rows.count()) === 3
+  );
+  // The small charts sit just left of the number, which changes width as it
+  // plays: a minus sign comes and goes, and a value passing zero once printed
+  // 0.0036. The row keeps room for its widest reading, so the charts stay put.
+  const sparkLefts = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('app-analysis-panel .graphSpark svg')]
+        .map((svg) => Math.round(svg.getBoundingClientRect().left))
+        .join(',')
+    );
+  const readings = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('app-analysis-panel .graphValue')]
+        .map((value) => value.textContent.trim())
+        .join('|')
+    );
+  await page.locator('app-playback-bar button[aria-label="Play"]').first().click();
+  const lefts = new Set();
+  const seen = new Set();
+  for (let frame = 0; frame < 30; frame++) {
+    await page.waitForTimeout(100);
+    lefts.add(await sparkLefts());
+    seen.add(await readings());
+  }
+  await page.locator('app-playback-bar button[aria-label="Pause"]').first().click();
+  check(
+    'the small charts hold still while the readings play',
+    lefts.size === 1 && seen.size > 10 && [...lefts][0] !== '',
+    { lefts: [...lefts], readings: seen.size }
   );
   check('no browser exceptions', errors.length === 0, errors);
 } finally {

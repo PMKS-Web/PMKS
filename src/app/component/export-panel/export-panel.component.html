@@ -168,7 +168,6 @@
               class="label-help"
               [matTooltip]="help['decimals']"
               matTooltipPosition="left"
-              matTooltipClass="exportTip"
               matTooltipShowDelay="400"
               >help_outline</mat-icon
             >
@@ -190,7 +189,6 @@
               class="label-help"
               [matTooltip]="help['files']"
               matTooltipPosition="left"
-              matTooltipClass="exportTip"
               matTooltipShowDelay="400"
               >help_outline</mat-icon
             >
@@ -212,7 +210,6 @@
               class="label-help"
               [matTooltip]="help['sheets']"
               matTooltipPosition="left"
-              matTooltipClass="exportTip"
               matTooltipShowDelay="400"
               >help_outline</mat-icon
             >
@@ -234,7 +231,6 @@
               class="label-help"
               [matTooltip]="help['images']"
               matTooltipPosition="left"
-              matTooltipClass="exportTip"
               matTooltipShowDelay="400"
               >help_outline</mat-icon
             >
@@ -255,7 +251,6 @@
             class="label-help"
             [matTooltip]="help['name']"
             matTooltipPosition="left"
-            matTooltipClass="exportTip"
             matTooltipShowDelay="400"
             >help_outline</mat-icon
           >
@@ -300,7 +295,6 @@
             class="label-help"
             [matTooltip]="help['analysis']"
             matTooltipPosition="above"
-            matTooltipClass="exportTip"
             matTooltipShowDelay="400"
             >help_outline</mat-icon
           >
@@ -322,7 +316,6 @@
             class="label-help"
             [matTooltip]="help['components']"
             matTooltipPosition="above"
-            matTooltipClass="exportTip"
             matTooltipShowDelay="400"
             >help_outline</mat-icon
           >
@@ -344,7 +337,6 @@
             class="label-help"
             [matTooltip]="help['timeSteps']"
             matTooltipPosition="above"
-            matTooltipClass="exportTip"
             matTooltipShowDelay="400"
             >help_outline</mat-icon
           >
@@ -381,19 +373,33 @@
       <span class="footNote">{{ footNote }}</span>
     }
     <span class="spacer"></span>
-    <button class="nextButton" [disabled]="!canGoOn() || working" (click)="next()">
-      @if (!flow.nextStep()) {
-        @if (working) {
-          <span class="spinner" aria-hidden="true"></span>
-          Writing…
+    <span
+      class="nextButtonWrap"
+      [attr.tabindex]="!canGoOn() || working ? 0 : null"
+      [matTooltip]="nextDisabledReason"
+      [matTooltipDisabled]="!nextDisabledReason"
+      matTooltipPosition="above"
+      [matTooltipShowDelay]="300"
+    >
+      <button
+        class="nextButton"
+        [disabled]="!canGoOn() || working"
+        [attr.aria-description]="nextDisabledReason || null"
+        (click)="next()"
+      >
+        @if (!flow.nextStep()) {
+          @if (working) {
+            <span class="spinner" aria-hidden="true"></span>
+            Writing…
+          } @else {
+            <mat-icon>download</mat-icon>
+            Export
+          }
         } @else {
-          <mat-icon>download</mat-icon>
-          Export
+          Next
+          <mat-icon>arrow_forward</mat-icon>
         }
-      } @else {
-        Next
-        <mat-icon>arrow_forward</mat-icon>
-      }
-    </button>
+      </button>
+    </span>
   </div>
 </div>

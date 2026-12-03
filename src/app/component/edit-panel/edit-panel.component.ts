@@ -2,7 +2,12 @@ import { PartLinkComponent } from '../BLOCKS/part-link/part-link.component';
 import { forceFrameAngle, forceFrameDirection } from '../../model/force-frame';
 import { ForceGuideService } from '../../services/force-guide.service';
 import { NumberDragDirective } from '../../directives/number-drag.directive';
-import { DistanceNeighbor, distanceNeighbors } from '../../model/joint-distances';
+import {
+  DistanceNeighbor,
+  DistanceRowEnds,
+  distanceNeighbors,
+  distanceRowEnds,
+} from '../../model/joint-distances';
 import { describeActuatorRefusal } from '../../model/actuator';
 import {
   DriveKind,
@@ -52,6 +57,7 @@ import { EditRefusal } from '../../model/edit-permission';
 import { GridUtilsService } from '../../services/grid-utils.service';
 import { Link, RealLink } from '../../model/link';
 import { canvasHandle } from '../../services/canvas-handle';
+import { refusePlaceInSlot } from '../../model/drop-target';
 import { registerEditPanel } from '../../services/edit-panel-handle';
 import { MODEL_SCALE } from '../../model/render-scale';
 import { EditBannerComponent } from '../BLOCKS/banner/edit-banner.component';
@@ -79,11 +85,13 @@ import { ToggleComponent } from '../BLOCKS/toggle/toggle.component';
 import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { InputComponent } from '../BLOCKS/input/input.component';
 import { ColorPickerComponent } from '../BLOCKS/color-picker/color-picker.component';
-import { DualButtonComponent } from '../BLOCKS/dual-button/dual-button.component';
 import { RadioComponent } from '../BLOCKS/radio/radio.component';
 import { MatTooltip } from '@angular/material/tooltip';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MultiEditPanelComponent } from '../multi-edit-panel/multi-edit-panel.component';
 import { SegmentedComponent } from '../BLOCKS/segmented/segmented.component';
+import { DrawingSwitchesComponent } from '../drawing-switches/drawing-switches.component';
+import { PanelNoticeComponent } from '../BLOCKS/panel-notice/panel-notice.component';
 import { JointTypeService } from '../../services/joint-type.service';
 import { SplitJointService } from '../../services/split-joint.service';
 import {
@@ -114,9 +122,12 @@ const INPUT_SPEED_UNITS = [
   // panel; a tooltip the pointer passes through cannot hold a press on it.
   providers: [TOOLTIPS_ARE_LABELS],
   imports: [
+    DrawingSwitchesComponent,
     NumberDragDirective,
     EditBannerComponent,
+    PanelNoticeComponent,
     MatTooltip,
+    MatSlideToggle,
     MatIcon,
     StateInputComponent,
     MechanismPanelComponent,
@@ -133,7 +144,6 @@ const INPUT_SPEED_UNITS = [
     ButtonComponent,
     InputComponent,
     ColorPickerComponent,
-    DualButtonComponent,
     RadioComponent,
     MultiEditPanelComponent,
     SegmentedComponent,
@@ -302,6 +312,150 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   /** A force's size and Flip Force are the load, the same at every pose. */
   forceLoadRefused(): boolean {
     return !this.permission.may('load');
+  }
+
+  /** Why the selected joint's Delete button is disabled, if it is. */
+  jointDeleteReason(): string | undefined {
+    const joint = this.activeSrv.selectedJoint;
+    return joint ? this.permission.deleteJointRefusal(joint)?.long : undefined;
+  }
+
+  /** Why the selected force's Delete button is disabled, if it is. */
+  forceDeleteReason(): string | undefined {
+    return this.permission.menuRefusal('annotation')?.long;
+  }
+
+  /** Why creating a new link or cylinder is currently unavailable, if it is. */
+  createRefusal(): string | undefined {
+    return this.permission.refusal('create')?.long;
+  }
+
+  /** Whether the canvas currently has the given placement or picking tool armed. */
+  isArmedTool(
+    tool: 'addLink' | 'addCylinder' | 'attachLink' | 'attachCylinder' | 'placeInSlot'
+  ): boolean {
+    return canvasHandle()?.armedCanvasTool() === tool;
+  }
+
+  toggleAddLink = (): void => {
+    if (this.isArmedTool('addLink')) canvasHandle()?.cancelCanvasTool();
+    else canvasHandle()?.beginAddLink();
+  };
+
+  toggleAddCylinder = (): void => {
+    if (this.isArmedTool('addCylinder')) canvasHandle()?.cancelCanvasTool();
+    else canvasHandle()?.beginAddCylinder();
+  };
+
+  toggleAttachLink = (): void => {
+    const joint = this.activeSrv.selectedJoint;
+    if (!joint) return;
+    if (this.isArmedTool('attachLink')) canvasHandle()?.cancelCanvasTool();
+    else canvasHandle()?.beginAttachLink(joint);
+  };
+
+  toggleAttachCylinder = (): void => {
+    const joint = this.activeSrv.selectedJoint;
+    if (!joint) return;
+    if (this.isArmedTool('attachCylinder')) canvasHandle()?.cancelCanvasTool();
+    else canvasHandle()?.beginAttachCylinder(joint);
+  };
+
+  attachDisabled(): boolean {
+    const joint = this.activeSrv.selectedJoint;
+    return !this.permission.may('create') || !joint || !!this.mechanismService.attachRefusal(joint);
+  }
+
+  attachTooltip(kind: 'link' | 'cylinder'): string {
+    const createWhy = this.permission.refusal('create')?.long;
+    if (createWhy) return createWhy;
+    const joint = this.activeSrv.selectedJoint;
+    const attachWhy = joint ? this.mechanismService.attachRefusal(joint)?.long : undefined;
+    if (attachWhy) return attachWhy;
+    const armed = this.isArmedTool(kind === 'link' ? 'attachLink' : 'attachCylinder');
+    if (armed) return 'Click where the far end goes, or press again to cancel.';
+    return kind === 'link'
+      ? 'Draw a new link starting at this joint.'
+      : 'Draw a new cylinder starting at this joint.';
+  }
+
+  private placeInSlotRefusal(): { short: string; long: string } | undefined {
+    if (!this.permission.may('structure')) {
+      return {
+        short: 'unavailable',
+        long: this.structureReason() ?? 'Cannot place in a slot right now.',
+      };
+    }
+    const joint = this.activeSrv.selectedJoint;
+    if (!joint) return undefined;
+    return refusePlaceInSlot(
+      joint,
+      this.mechanismService.links,
+      this.mechanismService.sealedStructures(),
+      this.mechanismService.isLockedTarget(joint)
+    );
+  }
+
+  placeInSlotDisabled(): boolean {
+    return !!this.placeInSlotRefusal();
+  }
+
+  placeInSlotTooltip(): string {
+    const refusal = this.placeInSlotRefusal();
+    if (refusal) return refusal.long;
+    if (this.isArmedTool('placeInSlot')) {
+      return 'Click a link on the grid to place this joint in a slot, or press again to cancel.';
+    }
+    return 'Choose a link on the grid to cut a slot for this joint.';
+  }
+
+  togglePlaceInSlot(): void {
+    const joint = this.activeSrv.selectedJoint;
+    if (!joint) return;
+    if (this.isArmedTool('placeInSlot')) canvasHandle()?.cancelCanvasTool();
+    else canvasHandle()?.beginPlaceInSlot(joint);
+  }
+
+  drivenInputDisabled(): boolean {
+    const joint = this.activeSrv.selectedJoint;
+    return !joint || this.structureRefused() || !this.canToggleInput(joint);
+  }
+
+  toggleDrivenInput(): void {
+    if (this.drivenInputDisabled()) return;
+    this.mechanismService.adjustInput();
+  }
+
+  splitDisabled(): boolean {
+    const joint = this.activeSrv.selectedJoint;
+    return !joint || this.structureRefused() || !!this.splitJoints.choiceFor(joint).refusal;
+  }
+
+  inputDirectionTooltip(): string {
+    if (this.driveIsFrozen()) {
+      return (
+        this.permission.refusal('drive')?.long ??
+        'Return to the start pose to change the input direction.'
+      );
+    }
+    if (this.cylinderDirectionForced) {
+      return 'This cylinder is at its travel stop, so it can only move in one direction.';
+    }
+    return 'Reverse the input direction.';
+  }
+
+  flipForceTooltip(): string {
+    if (this.activeSrv.selectedForce?.locked) {
+      return 'Unlock this force first to flip it.';
+    }
+    if (this.forceLoadRefused()) {
+      return this.permission.refusal('load')?.long ?? 'Cannot flip this force right now.';
+    }
+    return 'Reverse the force at the same endpoints, keeping its application point in place.';
+  }
+
+  comFrameDisabledReason(): string | undefined {
+    return this.permission.refusal('properties')?.long;
   }
 
   /**
@@ -594,7 +748,6 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
       // straight onto the joint and rebuilding without an undo entry.
       // No slider or weld control: the two are the joint's type, which the
       // Joint Type choice reads and changes through JointTypeService.
-      curve: [false, { updateOn: 'change' }],
       // Input Settings. The unit picker commits on change; the speed field commits
       // on blur like every other numeric field. Direction is a button, not a control.
       inputSpeed: [''],
@@ -1279,30 +1432,27 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     ).name;
   }
 
-  /**
-   * What the Visual Settings color field is called: Barrel Color, Rod Color or
-   * Link Color, which is the title's own noun again.
-   *
-   * The rod had no field at all while the skin painted it from the barrel — a
-   * control that would have changed the barrel too or changed nothing. It has
-   * one of its own now (S15), and the two are independent in either order.
-   */
-  get bodyColorLabel(): string {
-    return `${this.bodyNoun} Color`;
-  }
-
   /** What the Length row's help says on a member, where "two joints" names one nobody sees. */
   get memberLengthHelp(): string | undefined {
     const sealed = this.selectedCylinder;
-    if (!sealed) return undefined;
-    return this.activeSrv.selectedLink === sealed.barrel
-      ? 'How long the barrel is. The stroke, and where the rod starts in it, follow.'
-      : 'How long the rod is. The joint at its far end moves.';
+    if (sealed) {
+      return this.activeSrv.selectedLink === sealed.barrel
+        ? 'How long the barrel is. The stroke, and where the rod starts in it, follow.'
+        : 'How long the rod is. The joint at its far end moves.';
+    }
+    if (this.activeSrv.selectedLink?.joints.length === 2) {
+      return 'Distance between this link’s two joints. Lock a joint to keep that end fixed while the other end moves.';
+    }
+    return undefined;
   }
 
   /** And the Angle row's: one bearing for the whole part, not this member's own (D10). */
   get memberAngleHelp(): string | undefined {
-    return this.selectedCylinder ? 'The direction the cylinder points, joint to joint.' : undefined;
+    if (this.selectedCylinder) return 'The direction the cylinder points, joint to joint.';
+    if (this.activeSrv.selectedLink?.joints.length === 2) {
+      return 'Angle of this link from horizontal. Lock a joint to keep that end fixed while the other end moves.';
+    }
+    return undefined;
   }
 
   onChanges(): void {
@@ -1608,15 +1758,6 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
         // Changing the unit re-expresses the same speed; it does not alter it.
         this.settingsService.inputSpeedUnit.next(INPUT_SPEED_UNITS[Number(val)].unit);
         this.patchInputSpeedField();
-      })
-    );
-
-    this.onDestroySubscriptions.push(
-      this.jointForm.controls['curve'].valueChanges.subscribe((val) => {
-        if (this.permission.menuRefusal('view')) {
-          return;
-        }
-        this.gridUtils.toggleCurve(this.activeSrv.selectedJoint);
       })
     );
 
@@ -2033,7 +2174,6 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
               // panel selected, so reading the pin shows every grounded guide
               // as ungrounded.
               ground: this.selectedSlider?.ground ?? this.activeSrv.selectedJoint.ground,
-              curve: this.activeSrv.selectedJoint.showCurve,
               sliderMass: this.sliderMassJoint ? this.formatMass(this.sliderMassJoint.mass) : '',
             },
             { emitEvent: false }
@@ -2609,11 +2749,25 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   }
 
   setShowLinkLengthOverlay($event: number) {
-    canvasHandle()?.setLinkLengthOverlay($event, this.listOfOtherJoints);
+    const ends = this.distanceEnds($event, 'length');
+    canvasHandle()?.setLinkLengthOverlay($event, this.listOfOtherJoints, ends);
   }
 
   setShowLinkAngleOverlay($event: number) {
-    canvasHandle()?.setLinkAngleOverlay($event, this.listOfOtherJoints);
+    const ends = this.distanceEnds($event, 'angle');
+    canvasHandle()?.setLinkAngleOverlay($event, this.listOfOtherJoints, ends);
+  }
+
+  /**
+   * Which joint a Distance to Joints row's number keeps still and which it
+   * moves, for the Fixed and Moves marks the Link panel's fields raise too.
+   */
+  private distanceEnds(index: number, which: 'length' | 'angle'): DistanceRowEnds | undefined {
+    const row = this.distanceRows[index];
+    const selected = this.activeSrv.selectedJoint;
+    if (!row || !(selected instanceof RealJoint)) return undefined;
+    const movers = row.bar ? this.gridUtils.typedBarMovers(row.bar, which) : 'unheld';
+    return distanceRowEnds(selected, row, movers, this.gridUtils.frozenJointIds());
   }
 
   /** Show what a grounded slot's angle is measured from, while it is pointed at. */

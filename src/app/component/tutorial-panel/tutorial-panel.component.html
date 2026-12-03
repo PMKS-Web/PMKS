@@ -15,15 +15,23 @@
          stands for, so a student who wants to re-read step two presses step
          two rather than the back arrow twice. -->
     <div class="stepBars">
-      <button
-        class="stepArrow"
-        (click)="tutorial.goBack()"
-        [disabled]="!tutorial.canGoBack()"
-        aria-label="Previous step"
-        title="Previous step"
+      <span
+        class="stepArrowWrap"
+        [attr.tabindex]="!tutorial.canGoBack() ? 0 : null"
+        [matTooltip]="tutorial.canGoBack() ? 'Previous step' : 'Already on the first step.'"
+        matTooltipPosition="above"
+        [matTooltipShowDelay]="300"
       >
-        <mat-icon>chevron_left</mat-icon>
-      </button>
+        <button
+          class="stepArrow"
+          (click)="tutorial.goBack()"
+          [disabled]="!tutorial.canGoBack()"
+          aria-label="Previous step"
+          [attr.aria-description]="!tutorial.canGoBack() ? 'Already on the first step.' : null"
+        >
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+      </span>
       @for (bar of bars; track $index) {
         <button
           class="stepBar"
@@ -34,15 +42,29 @@
           [attr.aria-label]="'Step ' + ($index + 1)"
         ></button>
       }
-      <button
-        class="stepArrow"
-        (click)="tutorial.goForward()"
-        [disabled]="!tutorial.canGoForward()"
-        aria-label="Next step"
-        title="Next step"
+      <span
+        class="stepArrowWrap"
+        [attr.tabindex]="!tutorial.canGoForward() ? 0 : null"
+        [matTooltip]="
+          tutorial.canGoForward()
+            ? 'Next step'
+            : 'Complete the current step to unlock the next one.'
+        "
+        matTooltipPosition="above"
+        [matTooltipShowDelay]="300"
       >
-        <mat-icon>chevron_right</mat-icon>
-      </button>
+        <button
+          class="stepArrow"
+          (click)="tutorial.goForward()"
+          [disabled]="!tutorial.canGoForward()"
+          aria-label="Next step"
+          [attr.aria-description]="
+            !tutorial.canGoForward() ? 'Complete the current step to unlock the next one.' : null
+          "
+        >
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </span>
     </div>
 
     <!-- Keyed on the step, so moving between them is a movement rather than a
@@ -77,22 +99,19 @@
       <!-- Off the script: the drawing still moves the steps on, but this is
            what will stop it later, said now rather than at Play. -->
       @if (tutorial.wrongMode()) {
-        <div class="hint warnHint">
-          <mat-icon>swap_horiz</mat-icon>
-          <span>This step is made in Edit, the second mode in the strip along the top.</span>
-        </div>
+        <app-panel-notice class="warnHint" tone="warning" icon="swap_horiz">
+          This step is made in Edit, the second mode in the strip along the top.
+        </app-panel-notice>
       }
       @if (!tutorial.viewingCompleted() && tutorial.viewedProgress().offScript; as offScript) {
-        <div class="hint warnHint">
-          <mat-icon>warning</mat-icon>
-          <span>{{ offScript }}</span>
-        </div>
+        <app-panel-notice class="warnHint" tone="warning" icon="warning">
+          {{ offScript }}
+        </app-panel-notice>
       }
       @if (tutorial.viewedStep === 5 && tutorial.stuckReason(); as stuck) {
-        <div class="hint warnHint">
-          <mat-icon>warning</mat-icon>
-          <span>It can’t run yet: {{ stuck }}. Show What’s Missing lists the fix.</span>
-        </div>
+        <app-panel-notice class="warnHint" tone="warning" icon="warning">
+          It can’t run yet: {{ stuck }}. Show What’s Missing lists the fix.
+        </app-panel-notice>
       }
 
       <!-- The one lesson about the app rather than about linkages, and it is a

@@ -43,6 +43,7 @@
          over another option: see `sideFor`. -->
     <span
       class="cell"
+      [attr.tabindex]="isDisabledAt($index) && reasonAt($index) ? 0 : null"
       [matTooltip]="reasonAt($index) ?? ''"
       [matTooltipDisabled]="!reasonAt($index)"
       matTooltipShowDelay="400"

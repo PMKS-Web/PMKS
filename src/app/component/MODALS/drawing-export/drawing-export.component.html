@@ -230,6 +230,7 @@
             <div
               class="checkRow"
               [class.blocked]="blocked('includeTracedPaths')"
+              [attr.tabindex]="blocked('includeTracedPaths') ? 0 : null"
               [matTooltip]="reasonFor('includeTracedPaths')"
               [matTooltipDisabled]="!blocked('includeTracedPaths')"
               matTooltipPosition="above"
@@ -283,6 +284,7 @@
             <div
               class="checkRow"
               [class.blocked]="layerBlocked(row)"
+              [attr.tabindex]="layerBlocked(row) ? 0 : null"
               [matTooltip]="layerReason(row)"
               [matTooltipDisabled]="!layerReason(row)"
               matTooltipPosition="above"
@@ -353,14 +355,24 @@
 
   <div mat-dialog-actions align="end">
     <button mat-button mat-dialog-close>Cancel</button>
-    <button
-      mat-flat-button
-      color="primary"
-      [disabled]="isEmpty || !!pinDiameterError"
-      (click)="download()"
+    <span
+      class="exportBtnWrap"
+      [attr.tabindex]="isEmpty || !!pinDiameterError ? 0 : null"
+      [matTooltip]="exportDisabledReason"
+      [matTooltipDisabled]="!exportDisabledReason"
+      matTooltipPosition="above"
+      [matTooltipShowDelay]="300"
     >
-      <mat-icon>download</mat-icon>
-      {{ exportLabel }}
-    </button>
+      <button
+        mat-flat-button
+        color="primary"
+        [disabled]="isEmpty || !!pinDiameterError"
+        [attr.aria-description]="exportDisabledReason || null"
+        (click)="download()"
+      >
+        <mat-icon>download</mat-icon>
+        {{ exportLabel }}
+      </button>
+    </span>
   </div>
 </div>

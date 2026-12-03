@@ -53,9 +53,15 @@ the screen; pressing Undo moves the mechanism. `Deleted Selected Object.` and
 done on purpose. The snackbar is the one channel for saying something they
 *could not* see, so spending it on confirmations is expensive.
 
-**Two sentences is a tooltip's ceiling.** It is read one-handed with the pointer
-held still. If a third sentence is needed, the control needs a better label or
-the canvas needs to show it.
+**Two sentences and 140 characters is a tooltip's ceiling.** It is read
+one-handed with the pointer held still, and 140 characters is three lines at the
+tooltip's width. If more is needed, the control needs a better label or the
+canvas needs to show it. Lead with the sentence that answers the question; a
+second sentence is for the exception or the way out.
+
+**Do not repeat the label.** The reader is pointing at it. `Trace Path. Draws
+the path...` spends its first words on the name already printed under the
+pointer; `Draws the path...` starts with the answer.
 
 **A tooltip explains the one or two things the reader cannot tell from what is
 already on screen.** Everything else is padding, and padding is what pushes the

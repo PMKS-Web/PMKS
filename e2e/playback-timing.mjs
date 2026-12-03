@@ -151,8 +151,8 @@ async function openKinematic() {
   await page.waitForTimeout(400);
 }
 
-// Input speed now belongs to the input joint, so it lives in the Edit panel's
-// Input Settings section rather than the global Settings panel.
+// Input speed now belongs to the input joint, so it lives in the Edit panel,
+// under its Driven Input switch, rather than the global Settings panel.
 async function openInputSettings() {
   if (
     !(await speedField()
@@ -168,7 +168,7 @@ async function openInputSettings() {
       await tab('Edit').click();
       await page.waitForTimeout(600);
     }
-    // Selecting the input joint is what reveals its Input Settings.
+    // Selecting the input joint is what reveals its drive settings.
     await page
       .locator('svg circle')
       .first()
@@ -181,6 +181,12 @@ async function openInputSettings() {
 
 async function setInputSpeed(rpm) {
   await openInputSettings();
+  // A pause after a measured revolution leaves the drawing just past its
+  // start, where a speed waits for the start like any other typed geometry.
+  if (await speedField().isDisabled()) {
+    await page.locator('app-edit-panel button', { hasText: 'Return to Start' }).first().click();
+    await page.waitForTimeout(500);
+  }
   const speed = speedField();
   await speed.scrollIntoViewIfNeeded();
   await speed.click();

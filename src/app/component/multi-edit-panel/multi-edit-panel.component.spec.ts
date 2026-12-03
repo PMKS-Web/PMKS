@@ -64,7 +64,7 @@ describe('MultiEditPanelComponent', () => {
   /** The header's padlock, which is the group's Lock. */
   function headerLock(element: HTMLElement): HTMLButtonElement | null {
     return ([...element.querySelectorAll('editable-title-block button')].find((button) =>
-      /lock/i.test(button.textContent ?? '')
+      /lock/i.test(`${button.textContent ?? ''} ${button.getAttribute('aria-label') ?? ''}`)
     ) ?? null) as HTMLButtonElement | null;
   }
 
@@ -101,7 +101,7 @@ describe('MultiEditPanelComponent', () => {
     expect(headerDelete(element)).not.toBeNull();
     const x = element.querySelector('[data-field="x"]') as HTMLInputElement;
     const y = element.querySelector('[data-field="y"]') as HTMLInputElement;
-    expect(element.textContent.replace(/\u00a0/g, ' ')).toContain('Edit 2 Joints');
+    expect(element.textContent.replace(/\u00a0/g, ' ')).toContain('2 Joints');
     expect(x.value).toBe('');
     expect(x.placeholder).toBe('Mixed');
     expect(y.value).not.toBe('');
@@ -176,7 +176,7 @@ describe('MultiEditPanelComponent', () => {
     // Part-locked reads as unlocked on the header padlock, because pressing it
     // locks the rest -- which is the useful half of the gesture here.
     const lock = headerLock(element)!;
-    expect(lock.textContent).toContain('Lock');
+    expect(lock.getAttribute('aria-label')).toBe('Lock');
     lock.click();
     fixture.detectChanges();
     expect(multi.setLocked).toHaveBeenCalledWith(active.selectedPartRefs, true);

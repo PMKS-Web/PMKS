@@ -13,11 +13,13 @@ import { MechanismReadiness } from '../../model/mechanism/readiness';
 import { SetupIssue } from '../../model/mechanism/setup-issue';
 import { IssueComponent } from '../BLOCKS/issue/issue.component';
 import { MatIcon } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
 import { ScrollShadowDirective } from '../../scroll-shadow.directive';
 import { NotificationService } from '../../services/notification.service';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { InputComponent } from '../BLOCKS/input/input.component';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
+import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { PartLinkComponent } from '../BLOCKS/part-link/part-link.component';
 import { MassPartLinksDirective } from './mass-part-links.directive';
 import { Subscription } from 'rxjs';
@@ -71,6 +73,7 @@ export const POINT_MASS_NOTE =
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     MatIcon,
+    MatTooltip,
     ScrollShadowDirective,
     ReactiveFormsModule,
     InputComponent,
@@ -78,6 +81,7 @@ export const POINT_MASS_NOTE =
     IssueComponent,
     PartLinkComponent,
     MassPartLinksDirective,
+    ButtonComponent,
   ],
 })
 export class AnalysisSetupComponent {

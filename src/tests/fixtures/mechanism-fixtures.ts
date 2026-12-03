@@ -191,6 +191,8 @@ export function buildMechanismFixture(payload: string): MechanismFixture {
   service.forceSetupIssues = () => [];
   service.isVectorTraceOn = MechanismService.prototype.isVectorTraceOn.bind(service);
   service.toggleVectorTrace = MechanismService.prototype.toggleVectorTrace.bind(service);
+  // A flip is saved, as every switch in the URL is; there is no history here.
+  service.save = () => undefined;
   service.vectorTraceRefusal = MechanismService.prototype.vectorTraceRefusal.bind(service);
   service.jointHasReactionVector = MechanismService.prototype.jointHasReactionVector.bind(service);
   (service as unknown as Record<string, unknown>)['vectorKey'] = (

@@ -6,9 +6,10 @@ import { NumberUnitParserService } from '../../services/number-unit-parser.servi
 import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
 import { RightPanelComponent } from '../right-panel/right-panel.component';
 import { SettingsFocusService } from '../../services/settings-focus.service';
-import { AngleUnit, GlobalUnit } from '../../model/utils';
+import { AngleUnit, GlobalUnit, gridStates } from '../../model/utils';
 import { SettingsService } from '../../services/settings.service';
 import { MechanismService } from '../../services/mechanism.service';
+import { DragStateService } from '../../services/drag-state.service';
 import { environment } from '../../../environments/environment';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ViewportService } from '../../services/viewport.service';
@@ -34,11 +35,17 @@ export class BottombarComponent {
   private solution = inject(SynthesisSolutionService);
   private comparison = inject(AnalysisCompareService);
   private settingsFocus = inject(SettingsFocusService);
+  private dragState = inject(DragStateService);
 
   /** Open Settings at its unit choices, without closing it if it is already open. */
   openUnitSettings(): void {
     RightPanelComponent.insistOn(1);
     this.settingsFocus.showUnits();
+  }
+
+  /** Open Kinematic Analysis setup without closing it if it is already open. */
+  openKinematicSetup(): void {
+    RightPanelComponent.insistOn(RightPanelComponent.KINEMATIC_SETUP_TAB);
   }
 
   /**
@@ -61,11 +68,39 @@ export class BottombarComponent {
     }
   }
 
+  private armedToolStatus(): string | undefined {
+    if (this.tabs.getCurrentTab() !== TabID.EDIT) return undefined;
+    switch (this.dragState.grid) {
+      case gridStates.pickLinkStart:
+        return 'Click the grid for the start of the link · Esc to cancel';
+      case gridStates.createJointFromGrid:
+      case gridStates.createJointFromJoint:
+      case gridStates.createJointFromLink:
+        return 'Click where the link ends · Esc to cancel';
+      case gridStates.pickCylinderStart:
+        return 'Click the grid for the start of the cylinder · Esc to cancel';
+      case gridStates.createCylinder:
+        return 'Click where the cylinder ends · Esc to cancel';
+      case gridStates.placeInSlot:
+        return 'Click a link to place the joint in a slot · Esc to cancel';
+      case gridStates.createForce:
+        return 'Click to set the force direction · Esc to cancel';
+      default:
+        return undefined;
+    }
+  }
+
+  /** Whether clicking the status line opens the Kinematic Analysis setup list. */
+  get statusOpensSetup(): boolean {
+    if (this.tabs.getCurrentTab() !== TabID.EDIT) return false;
+    if (this.armedToolStatus()) return false;
+    const selected = this.activeObj.objType === 'Link' ? this.activeObj.selectedLink : undefined;
+    if (selected && holdOf(selected) && !this.mechanismSrv.isLockedTarget(selected)) return false;
+    return this.mechanismSrv.mechanisms.length > 0 && this.mechanismSrv.blockerCount() > 0;
+  }
+
   /**
    * What the mode means for the mechanism right now.
-   *
-   * Read-only, like the rest of this strip. It reports; the drawer is where
-   * anything is done about it.
    */
   get status(): string {
     if (this.tabs.isAnalysisMode()) {
@@ -83,6 +118,8 @@ export class BottombarComponent {
     if (this.tabs.getCurrentTab() === TabID.SYNTHESIZE) {
       return this.synthesisStatus();
     }
+    const armed = this.armedToolStatus();
+    if (armed) return armed;
     // A selected bar that holds a value says so here: the hold is a rule the
     // canvas is playing by, and the strip is where the canvas states its rules.
     const selected = this.activeObj.objType === 'Link' ? this.activeObj.selectedLink : undefined;
@@ -109,6 +146,7 @@ export class BottombarComponent {
 
   /** The one status that is about the reader's hand, set in the accent ink. */
   get statusIsTuning(): boolean {
+    if (this.armedToolStatus()) return true;
     return this.tabs.isAnalysisMode() && this.comparison.live && !!this.comparison.record;
   }
 

@@ -115,6 +115,15 @@ export interface EditRefusal {
   tail?: string;
   /** What pressing that word does. */
   actionKind?: 'backToStart' | 'toEdit';
+  /**
+   * What the panel's strip says instead, where it needs more than the tooltip.
+   *
+   * The strip sits above everything in the panel, so a change in its height
+   * moves the whole card. Playing and paused alternate under the reader's
+   * hand, and the two strips used to be two lines and five lines with a
+   * button -- so every press of Play made the panel jump.
+   */
+  banner?: EditRefusal;
 }
 
 /**
@@ -216,6 +225,17 @@ const PLAYING: EditRefusal = refusal({
   // The same button clears it: stopping is pausing plus the walk home, which
   // is what a reader who wants to edit is going to press next anyway.
   backToStartHelps: true,
+  // Worded and shaped as the paused strip (`DISPLACED_TYPING`) is, button and
+  // all, so pressing Play or Pause changes a few words and moves nothing.
+  banner: refusal({
+    short: 'animation running',
+    glyph: 'play_circle',
+    lead: 'Pause to drag parts, or',
+    action: 'return to the start',
+    tail: 'for other edits.',
+    actionKind: 'backToStart',
+    backToStartHelps: true,
+  }),
 });
 
 /** Displaced, and the transport agrees it is displaced. */
@@ -286,9 +306,9 @@ function displacedUnsynced(name: string | undefined): EditRefusal {
 const DISPLACED_TYPING: EditRefusal = refusal({
   short: 'shown at pose',
   glyph: 'motion_photos_paused',
-  lead: 'Values at this pose. Drag to move parts, or',
+  lead: 'Drag to move parts, or',
   action: 'return to the start',
-  tail: 'to change anything else.',
+  tail: 'for other edits.',
   actionKind: 'backToStart',
   backToStartHelps: true,
 });

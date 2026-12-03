@@ -534,7 +534,7 @@ for (const [part, selector] of [
   // members, and the square between them is joint S.
   checkThat(
     `and selects that piece (its own panel)`,
-    /Edit (Barrel|Rod|Joint) /.test(await page.locator('app-edit-panel').innerText())
+    /\b(Barrel|Rod|Joint) /.test(await page.locator('app-edit-panel').innerText())
   );
 }
 await page.screenshot({ path: `${OUT}/16-sealed-always-skinned.png` });

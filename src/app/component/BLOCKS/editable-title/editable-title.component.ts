@@ -84,6 +84,8 @@ export class EditableTitleComponent {
    * this row has no space for a third one beside Rename and Lock.
    */
   readonly deleteHint = input<string>();
+  /** Why Delete is disabled, shown on hover and focus when `deleteDisabled()` is true. */
+  readonly deleteReason = input<string>();
 
   /**
    * A lock that is not one object's — a group's, where some members may be held
@@ -92,6 +94,9 @@ export class EditableTitleComponent {
    */
   readonly lockState = input<boolean | 'mixed'>();
   readonly toggleLockAction = input<() => void>();
+
+  /** Compact single-row header mode used by the Edit panel (title + inline rename + lock & trash icons). */
+  readonly headerMode = input<'classic' | 'compact'>('classic');
 
   protected editMode = false;
 
@@ -222,6 +227,12 @@ export class EditableTitleComponent {
    */
   private lockTarget(): RealJoint | Link | Force | undefined {
     if (this.renameTo()) return undefined;
+    // `getSelectedObj` throws for anything that is not a part, and the
+    // background image's panel wears this header too.
+    const type = this.activeObjService.objType;
+    if (type !== 'Joint' && type !== 'Link' && type !== 'Force' && type !== 'MultiSelection') {
+      return undefined;
+    }
     const obj = this.activeObjService.getSelectedObj();
     if (obj instanceof RealJoint || obj instanceof Link || obj instanceof Force) return obj;
     return undefined;

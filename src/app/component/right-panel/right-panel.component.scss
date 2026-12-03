@@ -199,7 +199,10 @@
     display: flex;
     flex-direction: column;
     flex: 0 1 auto;
-    min-height: 200px;
+    // The floor is the card's, so the slot adds the shadow room it pads the
+    // card with. A bare 200px let the card itself shrink to 168px under a long
+    // export page.
+    min-height: 200px + nav.$shadow-room * 2;
   }
 
   #rightPanel > .tutorialSlot > app-tutorial-panel {

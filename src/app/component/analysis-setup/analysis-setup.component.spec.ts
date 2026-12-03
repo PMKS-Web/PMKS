@@ -73,7 +73,7 @@ async function createSetup(mode: 'kinematic' | 'force', tab: TabID, state: Setup
 }
 
 function enterButton(fixture: ComponentFixture<AnalysisSetupComponent>): HTMLButtonElement | null {
-  return fixture.nativeElement.querySelector('.enterButton');
+  return fixture.nativeElement.querySelector('.enterButton button');
 }
 
 describe('AnalysisSetupComponent way in', () => {

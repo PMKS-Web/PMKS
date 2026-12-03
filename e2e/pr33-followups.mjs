@@ -134,7 +134,7 @@ check(
 check(
   'CoM tab uses the same aligned graph rows and drawing controls',
   analysis.heading.startsWith('Kinematics for Link') &&
-    analysis.headingSize === 20 &&
+    analysis.headingSize === 17 &&
     analysis.rowNames.join('|') === 'Position|Velocity|Acceleration' &&
     analysis.fullNames.every((name) => name.startsWith('Center of Mass ')) &&
     analysis.leftSpread < 1.5 &&

@@ -325,10 +325,9 @@
              them, it is what they have jointly done. -->
         @if (requirementsBlocking) {
           <div class="sect sect--note">
-            <div class="note note--warn">
-              <mat-icon>rule</mat-icon>
-              <span>{{ requirementsBlockingNote() }}</span>
-            </div>
+            <app-panel-notice class="note" tone="warning" icon="rule">
+              {{ requirementsBlockingNote() }}
+            </app-panel-notice>
           </div>
         }
 
@@ -349,10 +348,9 @@
               }
 
               @if (showNoCandidateReason) {
-                <div class="note note--bad">
-                  <mat-icon>error_outline</mat-icon>
-                  <span>{{ noCandidateReason() }}</span>
-                </div>
+                <app-panel-notice class="note" tone="error" icon="error_outline">
+                  {{ noCandidateReason() }}
+                </app-panel-notice>
               }
 
               @if (showGallery) {
@@ -411,10 +409,9 @@
               <div class="sect__title">{{ solutionHeading }}</div>
 
               @if (solutionWarning()) {
-                <div class="note note--warn" role="status">
-                  <mat-icon>warning</mat-icon>
-                  <span>{{ solutionWarning() }}</span>
-                </div>
+                <app-panel-notice class="note" tone="warning" icon="warning">
+                  {{ solutionWarning() }}
+                </app-panel-notice>
               }
 
               <div class="row">
@@ -447,14 +444,22 @@
               </div>
 
               <div class="row">
-                <button
-                  type="button"
-                  class="row__label row__label--btn"
-                  [disabled]="!!driverRefusal"
-                  (click)="toggleDriver()"
+                <span
+                  class="row__labelWrap"
+                  [matTooltip]="driverRefusal ?? ''"
+                  [matTooltipDisabled]="!driverRefusal"
+                  [matTooltipShowDelay]="200"
+                  matTooltipPosition="above"
                 >
-                  Add Input Link (Six-Bar)
-                </button>
+                  <button
+                    type="button"
+                    class="row__label row__label--btn"
+                    [disabled]="!!driverRefusal"
+                    (click)="toggleDriver()"
+                  >
+                    Add Input Link (Six-Bar)
+                  </button>
+                </span>
                 <mat-icon class="label-help" [matTooltip]="help.driver" [matTooltipShowDelay]="400">
                   help_outline
                 </mat-icon>
@@ -465,6 +470,7 @@
                      `button-block` uses for the same reason. -->
                 <span
                   class="row__switch"
+                  [attr.tabindex]="driverRefusal ? 0 : null"
                   [matTooltip]="driverRefusal ?? ''"
                   [matTooltipDisabled]="!driverRefusal"
                   [matTooltipShowDelay]="200"
@@ -563,26 +569,35 @@
           </div>
         }
         <div class="foot__buttons">
-          <button
-            type="button"
-            class="cta cta--insert"
-            [class.cta--busy]="solution.generating"
-            [disabled]="primaryDisabled"
-            (click)="primaryAction()"
+          <span
+            class="ctaWrap"
+            [attr.tabindex]="primaryDisabled ? 0 : null"
+            [matTooltip]="primaryDisabledReason"
+            [matTooltipDisabled]="!primaryDisabledReason"
+            matTooltipPosition="above"
+            [matTooltipShowDelay]="300"
           >
-            <mat-icon>{{ primaryIcon }}</mat-icon>
-            {{ primaryLabel }}
-          </button>
+            <button
+              type="button"
+              class="cta cta--insert"
+              [class.cta--busy]="solution.generating"
+              [disabled]="primaryDisabled"
+              [attr.aria-description]="primaryDisabledReason || null"
+              (click)="primaryAction()"
+            >
+              <mat-icon>{{ primaryIcon }}</mat-icon>
+              {{ primaryLabel }}
+            </button>
+          </span>
           <button type="button" class="danger" (click)="deleteAll()">
             <mat-icon>delete_outline</mat-icon>Delete All Positions
           </button>
         </div>
         @if (solution.inserted) {
-          <div class="note note--good">
-            <mat-icon>check_circle</mat-icon>
-            <span>{{ insertedNote() }}</span>
+          <app-panel-notice class="note" tone="success" icon="check_circle">
+            {{ insertedNote() }}
             <button type="button" class="note__undo" (click)="undoInsert()">Undo</button>
-          </div>
+          </app-panel-notice>
         }
       </div>
     </div>

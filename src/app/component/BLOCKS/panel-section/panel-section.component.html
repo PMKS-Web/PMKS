@@ -5,10 +5,15 @@
        the one word that clears it. `inert` cannot be un-inherited, so the
        attached slot has to sit outside it -- while the title's own Rename, Lock
        and Delete are as much out of reach as anything below them. -->
-  <div class="sectionBody" [attr.inert]="frozen() || null">
-    <ng-content select="title-block, editable-title-block"></ng-content>
+  <!-- The title and what is attached to it stay at the top together while the
+       rest scrolls: the strip saying why the panel is out of reach is no use
+       scrolled away above the field it is about. -->
+  <div class="sectionHead">
+    <div class="sectionBody" [attr.inert]="frozen() || null">
+      <ng-content select="title-block, editable-title-block"></ng-content>
+    </div>
+    <ng-content select="[panelAttached]"></ng-content>
   </div>
-  <ng-content select="[panelAttached]"></ng-content>
   <!-- `display: contents`, so the children stay flex items of the card itself:
        a real box here would break the height chain the card scrolls on. -->
   <div class="sectionBody" [attr.inert]="frozen() || null">

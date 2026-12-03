@@ -566,6 +566,20 @@ $rule: var(--border-rule);
     margin: 0;
   }
 
+  .exportBtnWrap {
+    display: inline-flex;
+    border-radius: 4px;
+
+    &:focus-visible {
+      outline: 2px solid var(--brand-mid);
+      outline-offset: 2px;
+    }
+
+    > button:disabled {
+      pointer-events: none;
+    }
+  }
+
   // On a phone the sections are what make this survive: the cards stack, the
   // summaries keep their ellipsis, and nothing scrolls sideways.
   @media (max-width: nav.$phone-max-width) {
