@@ -8,7 +8,10 @@
       tooltip="Close"
       (pressed)="close()"
     ></close-button>
-    <div class="cardTitle">Tutorial</div>
+    @if (tutorial.build) {
+      <back-link (pressed)="entry.browse()">Guided Builds</back-link>
+    }
+    <h2 class="cardTitle">Tutorial</h2>
     <p class="cardLead">{{ lead }}</p>
 
     <!-- The measure, and the way back through it. Each segment is the step it
@@ -61,7 +64,9 @@
           <mat-icon class="stepTick" [class.justNow]="tutorial.settling">check_circle</mat-icon>
         }
       </div>
-      <p class="stepText">{{ tutorial.copy().body }}</p>
+      @if (!needsCorrection) {
+        <p class="stepText">{{ tutorial.copy().body }}</p>
+      }
 
       @if (tutorial.copy().hint; as hint) {
         <div class="hint">
@@ -88,7 +93,7 @@
           <span>{{ offScript }}</span>
         </div>
       }
-      @if (tutorial.viewedStep === 5 && tutorial.stuckReason(); as stuck) {
+      @if (tutorial.viewedStep === tutorial.stepCount() && tutorial.stuckReason(); as stuck) {
         <div class="hint warnHint">
           <mat-icon>warning</mat-icon>
           <span>It can’t run yet: {{ stuck }}. Show What’s Missing lists the fix.</span>
@@ -114,22 +119,22 @@
       <!-- Offered only where there is something outstanding to offer. On a step
            already behind the student it would be a button to do something that
            is done. -->
-      @if (!tutorial.viewingCompleted()) {
+      @if (!tutorial.viewingCompleted() && !needsCorrection) {
         <button class="doItButton" (click)="doStepForMe()">
           {{
-            tutorial.viewedStep === 5 && tutorial.stuckReason()
+            tutorial.viewedStep === tutorial.stepCount() && tutorial.stuckReason()
               ? 'Show What’s Missing'
               : 'Do This Step For Me'
           }}
         </button>
-      } @else {
+      } @else if (tutorial.viewingCompleted()) {
         <span class="doneNote">{{ tutorial.settling ? 'Done' : 'Already done' }}</span>
       }
       @if (tutorial.canGoForward()) {
         <button class="nextButton" (click)="tutorial.goForward()">
-          Next step<mat-icon>chevron_right</mat-icon>
+          Next Step<mat-icon>chevron_right</mat-icon>
         </button>
-      } @else if (tutorial.step() > 1) {
+      } @else if (tutorial.step() > 1 || tutorial.viewedProgress().offScript) {
         <!-- The way back from a drawing that has gone wrong. Do This Step For
              Me cannot untangle somebody's branch or triangle, and without this
              the only route to a clean start was the done card's own button,
@@ -140,14 +145,15 @@
   </div>
 } @else {
   <div class="tutorialCard doneCard">
+    <back-link (pressed)="entry.browse()">Guided Builds</back-link>
     <div class="doneHead">
       <mat-icon class="doneMark">check_circle</mat-icon>
-      <span class="doneTitle">Tutorial complete</span>
+      <h2 class="cardTitle">Tutorial Complete</h2>
     </div>
 
     @if (tutorial.reading; as reading) {
       <p class="doneLine">
-        You built a four-bar and read joint {{ reading.joint }} at
+        You built {{ tutorial.mechanismName }} and read joint {{ reading.joint }} at
         <strong>{{ reading.magnitude }} {{ reading.unit }}</strong
         >, {{ reading.time }} into the cycle.
       </p>
@@ -160,32 +166,26 @@
          the decision-sized control. Export and Share stay available as the
          smaller utility choices they are at this point in the journey. -->
     <div class="doors">
-      <button class="door libraryDoor" (click)="openTemplates()">
-        <mat-icon>apps</mat-icon>
-        <span class="doorText">
-          <span class="doorName">Open the Mechanism Library</span>
-          <span class="doorWhy">
-            Explore worked mechanisms, including a Watt six-bar, Scotch yoke, Jansen leg, and
-            pumpjack.
-          </span>
-        </span>
-        <mat-icon class="doorGo">arrow_forward</mat-icon>
-      </button>
+      <action-card
+        label="Open the Mechanism Library"
+        description="Explore worked mechanisms, including a Watt six-bar, Scotch yoke, Jansen leg, and pumpjack."
+        icon="apps"
+        [featured]="true"
+        (pressed)="openTemplates()"
+      />
       <div class="secondaryDoors">
-        <button class="door secondaryDoor" (click)="openExport()">
-          <mat-icon>download</mat-icon>
-          <span class="doorText">
-            <span class="doorName">Export Data</span>
-            <span class="doorWhy">Save the motion for a report.</span>
-          </span>
-        </button>
-        <button class="door secondaryDoor" (click)="shareProject()">
-          <mat-icon>link</mat-icon>
-          <span class="doorText">
-            <span class="doorName">Share Project</span>
-            <span class="doorWhy">Copy a shareable link to this project.</span>
-          </span>
-        </button>
+        <action-card
+          label="Export Data"
+          description="Save the motion for a report."
+          icon="download"
+          (pressed)="openExport()"
+        />
+        <action-card
+          label="Share Project"
+          description="Copy a shareable link to this project."
+          icon="link"
+          (pressed)="shareProject()"
+        />
       </div>
     </div>
 

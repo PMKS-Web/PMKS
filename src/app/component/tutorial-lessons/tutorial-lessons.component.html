@@ -1,0 +1,31 @@
+<section class="lessonCard" aria-labelledby="lesson-panel-title">
+  <h2 #heading id="lesson-panel-title" tabindex="-1">Guided Builds</h2>
+  <close-button
+    class="closeCard"
+    label="Close tutorials"
+    tooltip="Close"
+    (pressed)="lessons.hide()"
+  />
+
+  <div class="buildChoices">
+    @for (build of builds; track build.id) {
+      <action-card
+        class="buildChoice"
+        [thumbnail]="build.thumbnail"
+        [label]="label(build)"
+        [description]="build.description"
+        (pressed)="openBuild(build)"
+      >
+        <span class="buildDetails">
+          {{ build.stepCount }} steps
+          @if (build.id === 'four-bar') {
+            <span>· Start Here</span>
+          }
+          @if (lessons.completed(build.id)) {
+            <span class="completed">· ✓ Completed</span>
+          }
+        </span>
+      </action-card>
+    }
+  </div>
+</section>

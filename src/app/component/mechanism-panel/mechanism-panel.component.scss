@@ -139,27 +139,6 @@
     padding-top: 2px;
   }
 
-  .backLink {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: -2px;
-    padding: 2px;
-    border: none;
-    background: none;
-    color: mat.m2-get-color-from-palette($primary-palette, 500);
-    font-family: inherit;
-    font-size: 13px;
-    cursor: pointer;
-
-    mat-icon {
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
-      line-height: 16px;
-    }
-  }
-
   .machineList {
     display: flex;
     flex-direction: column;

@@ -1,3 +1,5 @@
+import { BackLinkComponent } from '../BLOCKS/back-link/back-link.component';
+import { ActionCardComponent } from '../BLOCKS/action-card/action-card.component';
 import { ChangeDetectionStrategy, Component, DoCheck, inject } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { MatDialog } from '@angular/material/dialog';
@@ -39,7 +41,7 @@ import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.compon
       transition(':decrement', arrive(-26)),
     ]),
   ],
-  imports: [MatIcon, ChipComponent, CloseButtonComponent],
+  imports: [MatIcon, ChipComponent, CloseButtonComponent, BackLinkComponent, ActionCardComponent],
 })
 export class TutorialPanelComponent implements DoCheck {
   tutorial = inject(TutorialService);
@@ -48,7 +50,7 @@ export class TutorialPanelComponent implements DoCheck {
   private notify = inject(NotificationService);
   private exportFlow = inject(ExportFlowService);
   private dialog = inject(MatDialog);
-  private entry = inject(TutorialEntryService);
+  protected readonly entry = inject(TutorialEntryService);
 
   /**
    * Ask the drawing whether the step has changed, once per cycle.
@@ -76,8 +78,12 @@ export class TutorialPanelComponent implements DoCheck {
     }));
   }
 
+  get needsCorrection(): boolean {
+    return this.tutorial.viewedStep === this.tutorial.step() && this.tutorial.requiresCorrection();
+  }
+
   get lead(): string {
-    return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}. Build a four-bar and read a velocity.`;
+    return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}. Build ${this.tutorial.mechanismName} and read a velocity.`;
   }
 
   /**
@@ -105,22 +111,14 @@ export class TutorialPanelComponent implements DoCheck {
 
   /** Step four is the one lesson about the app rather than about linkages. */
   get showsChipHint(): boolean {
-    return this.tutorial.viewedStep === 4;
+    return this.tutorial.viewedStep === this.tutorial.stepCount() - 1;
   }
 
-  /**
-   * Closing happens, and then says where the tutorial went.
-   *
-   * A dialog asking permission first was too heavy for a thing that costs
-   * nothing: the drawing is untouched either way, and the only real question —
-   * "how do I get it back?" — is answered better after the fact than as a
-   * question the reader has to dismiss before they can act.
-   */
   close(): void {
     this.tutorial.exit();
     this.notify.success(
       'tutorial.closed',
-      'Tutorial closed. Reopen it anytime from the top-left project menu.'
+      'Tutorial closed. Reopen it from Tutorials in the Project menu.'
     );
   }
 

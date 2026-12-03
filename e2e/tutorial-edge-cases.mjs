@@ -66,6 +66,10 @@ async function menuTutorial(page) {
   await page.locator('.brandCard .iconButton').click();
   await page.waitForTimeout(350);
   await page.locator('#tutorialButton').click();
+  await page
+    .locator('app-tutorial-lessons')
+    .getByRole('button', { name: /^(Build a|Resume Guided) Four-Bar/i })
+    .click();
   await page.waitForTimeout(700);
 }
 

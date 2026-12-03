@@ -28,6 +28,8 @@ export interface CanvasHandle {
   handleTap(): void;
   /** Let go of every gesture, on a release the canvas did not hear or a cancel nobody finished. */
   releaseCanvasGestures(event?: PointerEvent): void;
+  /** Cancel an unfinished placement or drag before another control edits the grid. */
+  abandonGesture(): void;
   /** Run once the panel has finished sliding, so a fit lands where the panel ends up. */
   afterGlide(run: () => void): void;
   enableGridAnimationForThisAction(): void;

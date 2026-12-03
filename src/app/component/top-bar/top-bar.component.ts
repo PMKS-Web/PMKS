@@ -835,9 +835,9 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
 
   openTemplates(): void {
     this.closeMenu();
-    // Opening a worked mechanism is the next task, including when the library
-    // is reached while the tutorial is still pinned in the drawer.
-    this.tutorial.exit();
+    // An unfinished build stays open if the student only browses. Loading a
+    // mechanism closes it through the drawing-replaced event.
+    if (this.tutorial.done) this.tutorial.exit();
     TemplatesComponent.openIn(this.dialog);
   }
 
@@ -856,15 +856,9 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     RightPanelComponent.tabClicked(3);
   }
 
-  /**
-   * The way back to the tutorial once its offer has been dismissed for good.
-   *
-   * A tutorial under way carries on; otherwise it starts on a bare grid,
-   * asking first when that would clear the drawing.
-   */
   openTutorial(): void {
     this.closeMenu();
-    this.tutorialEntry.open();
+    this.tutorialEntry.browse();
   }
 
   openDebug(): void {

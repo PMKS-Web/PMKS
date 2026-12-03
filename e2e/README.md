@@ -505,13 +505,18 @@ Not suites — import them from one.
 - `whats-new.mjs` — which welcome a reader gets (`?library`, release notes, tutorial invitation),
   the boot splash, and the loading cover for templates and `.pmks` files.
 - `tutorial.mjs` — the guided first build from a bare grid to a velocity, with the step read off
-  the drawing.
-- `tutorial-edge-cases.mjs` — the tutorial driven by a student who does not follow it: started
-  over somebody else's mechanism (it asks to clear the grid), undone past its start, a template
-  opened mid-way, loose bars, a chain of four, a ground in the middle, a mechanism that cannot run,
-  the wrong mode, a finished tutorial started again (#375); and from a second pass, a tracer point
-  on the coupler, two templates and one undo, a separate machine's velocity, a reload, undo past a
-  finished tutorial, a lone cylinder, a scrub instead of Play, and a 390 x 650 phone.
+  the drawing, and closing and resuming the guide.
+- `tutorial-lessons.mjs` — the guided-build catalog, Clear and Start and Undo, shared step navigation and velocity readings, and the hydraulic crosshead welds. Set `PMKS_CAPTURE_TUTORIAL_STILLS=1` to capture each completed build from its own drawing URL. The five PNGs in `artifacts/tutorial-lessons/` can then replace their counterparts in `src/assets/tutorial/`.
+- `tutorial-edge-cases.mjs` — undo back to the original drawing, reload recovery, a template opened
+  mid-way, loose bars, a chain of four, a ground in the middle, a mechanism that cannot run, the
+  wrong mode, a finished tutorial started again (#375), a tracer point, two templates and one undo,
+  a separate machine's velocity, a lone cylinder, a scrub instead of Play, and a 390 x 650 phone.
+- `tutorial-fourbar-recovery.mjs` — a straight four-bar assembled with the canvas menus, the
+  guide's recovery hint, and a velocity reading after bending the chain.
+- `tutorial-rocker-recovery.mjs` — a missed cylinder attachment, assistance during a pending
+  placement, an accidental endpoint merge, and an undoable change from Prismatic to Pin-in-slot.
+- `tutorial-slider-recovery.mjs` — grounding the wrong joint or in the opposite order, repairing the
+  slot type and angle, and reading velocity from a grounded joint that still slides.
 - `background-image.mjs` — placing, moving, resizing, fading and deleting a background image, which
   cannot be clicked or dragged and follows the grid's zoom.
 - `brand.mjs` — the logo, favicons and icons as a browser receives them: every icon the page head

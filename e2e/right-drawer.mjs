@@ -54,6 +54,10 @@ const openTutorial = async () => {
     .locator('.menuItem', { hasText: /Tutorial/ })
     .first()
     .click();
+  await page
+    .locator('app-tutorial-lessons')
+    .getByRole('button', { name: /^(Build a|Resume Guided) Four-Bar/i })
+    .click();
   // Over a drawing the tutorial asks before clearing the grid.
   const clear = page.getByRole('button', { name: 'Clear and Start' });
   if (await clear.isVisible({ timeout: 1500 }).catch(() => false)) await clear.click();

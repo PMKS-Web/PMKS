@@ -53,10 +53,7 @@
     } @else {
       @if (overview.count() > 1) {
         <div class="mechBack">
-          <button type="button" class="backLink" (click)="showAll()">
-            <mat-icon>arrow_back</mat-icon>
-            All Mechanisms
-          </button>
+          <back-link (pressed)="showAll()">All Mechanisms</back-link>
         </div>
       }
       <!-- The name and, in Edit, its two actions: nothing else. Whether it runs

@@ -284,8 +284,15 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   to actually reach the glass, and only then runs the work. Anything that replaces the whole
   drawing goes through `during` -- undo and redo deliberately do not, because a cover flashing on
   every undo is worse than the wait.
-- Onboarding is the **tutorial**: `services/tutorial.service.ts` with `model/tutorial-steps.ts`, shown by `component/tutorial-panel/` as a card *pinned* in the right drawer above whatever page is open (it is not one of the numbered pages). Its step is derived from the drawing by `progressFor`, never counted, which is what lets it follow an undo backwards. **It always begins on a bare grid**: every way in goes through `TutorialEntryService`, which asks before clearing a drawing (`MODALS/tutorial-clear`), and the tutorial believes only the drawing it watched being built (`ownsDrawing`, keyed on `SaveHistoryService` entry ids), stepping aside when a template, a file or an undo past its start replaces it. It is offered from the Edit panel's empty state, reopened from the project menu, and remembers in `localStorage` (`tutorialSeen`) that it has been finished, dismissed or walked out of. The `intro.js` overlay tour it replaced is gone, dependency and all.
-- The tutorial card asks the drawing for its step from `ngDoCheck`, not a subscription: every edit ends in `updateMechanism`, which publishes on nothing that could be listened to — `onMechUpdateState` carries the *analysis* state, which is why caches elsewhere key on `poseRevision` instead.
+- Onboarding is the **tutorial**. **Start Tutorial** in the empty Edit panel goes straight to the
+  five-step four-bar. **Tutorials** in the Project menu and **Guided Builds** on a completion card
+  open the catalog. Selecting a new build over an existing drawing asks for **Clear and Start**.
+  Undo brings the old drawing back. Closing a build leaves its work on the grid and it can be resumed.
+- `TutorialService` reads the step from the drawing. The four-bar uses `model/tutorial-steps.ts`.
+  The other builds use `model/tutorial-lessons/builds.ts` for copy and layout and
+  `build-progress.ts` to identify the roles in the drawing. Undo can take any build back a step.
+  The card asks for progress from `ngDoCheck`, since the analysis update subject does not fire on
+  every edit. The offer remembers dismissal or completion in `localStorage` (`tutorialSeen`).
 
 ### Editor interaction rules
 

@@ -1,3 +1,4 @@
+import { BackLinkComponent } from '../BLOCKS/back-link/back-link.component';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { RealJoint } from '../../model/joint';
@@ -33,7 +34,7 @@ import { RightPanelComponent } from '../right-panel/right-panel.component';
   templateUrl: './mechanism-panel.component.html',
   styleUrls: ['./mechanism-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MatIcon, ChipComponent, EditableTitleComponent, PartLinkComponent],
+  imports: [BackLinkComponent, MatIcon, ChipComponent, EditableTitleComponent, PartLinkComponent],
 })
 export class MechanismPanelComponent {
   protected overview = inject(MechanismOverviewService);

@@ -193,7 +193,10 @@ check(
   !!read && rowTime.startsWith(read[4]),
   `${read?.[4]} vs ${rowTime}`
 );
-check('three doors out', (await page.locator('.door').count()) === 3);
+check(
+  'three doors out',
+  (await page.locator('app-tutorial-panel .doors').getByRole('button').count()) === 3
+);
 await page.screenshot({ path: `${OUT}/05-done.png` });
 
 // Running it again clears the grid. That is the one destructive thing the
@@ -215,7 +218,10 @@ check(
 // Export is one of the two secondary doors, and the tutorial is pinned rather
 // than paged, so opening it stacks the two instead of putting the tutorial
 // away. The primary door is checked after these, because that one does close it.
-await page.locator('.door.secondaryDoor').first().click();
+await page
+  .locator('app-tutorial-panel')
+  .getByRole('button', { name: /^Export Data/ })
+  .click();
 await page.waitForTimeout(900);
 check('Export Data opens', await page.locator('.exportCard').isVisible());
 check('the tutorial stays with it', await page.locator('.tutorialCard').isVisible());
@@ -253,7 +259,7 @@ check(
 // a mechanism you have just finished. It is the one door that puts the
 // finished card away, because a spent tutorial stacked over the library is in
 // the way of the thing it just sent you to.
-await page.locator('.door.libraryDoor').click();
+await page.getByRole('button', { name: /^Open the Mechanism Library/ }).click();
 await page.waitForTimeout(1000);
 check('the primary door opens the Mechanism Library', await page.locator('#templates').isVisible());
 check(
@@ -274,6 +280,10 @@ await page.locator('.brandCard .iconButton').click();
 await page.waitForTimeout(400);
 check('the project menu keeps a way back in', await page.locator('#tutorialButton').isVisible());
 await page.locator('#tutorialButton').click();
+await page
+  .locator('app-tutorial-lessons')
+  .getByRole('button', { name: /^(Build a|Resume Guided) Four-Bar/i })
+  .click();
 await page.waitForTimeout(700);
 check('it reopens at step 1 on a bare grid', (await stepNow())?.step === 1);
 await page.screenshot({ path: `${OUT}/06-reopened.png` });

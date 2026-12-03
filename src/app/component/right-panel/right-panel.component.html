@@ -11,6 +11,7 @@
           : 'openWide'
         : 'closed'
     "
+    (@openClose.done)="focusTutorialLesson()"
     id="rightPanel"
     data-canvas-inset="right"
     [class.insisting]="attention"
@@ -25,7 +26,11 @@
            it has to fade on its own; alone in the frame, it travels with the
            frame and only has to stay in the document long enough to do it. -->
       <div class="tutorialSlot" [@drawerCard]="getIsOpen() ? 'held' : 'sole'">
-        <app-tutorial-panel></app-tutorial-panel>
+        @if (lessons.visible()) {
+          <app-tutorial-lessons></app-tutorial-lessons>
+        } @else {
+          <app-tutorial-panel></app-tutorial-panel>
+        }
       </div>
     }
     <!-- One box for whichever page is open, so the close button can be

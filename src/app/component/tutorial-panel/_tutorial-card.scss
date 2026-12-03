@@ -1,0 +1,27 @@
+@mixin frame {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 15px 14px;
+  background: var(--card-surface);
+  border-top: 5px solid var(--brand);
+  border-radius: var(--border-radius);
+  box-shadow: var(--card-shadow);
+}
+
+@mixin title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 32px;
+  color: var(--text-strong);
+}
+
+@mixin close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}

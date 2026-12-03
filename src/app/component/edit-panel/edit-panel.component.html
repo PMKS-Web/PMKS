@@ -84,7 +84,7 @@
       <!-- The offer hangs off the panel rather than replacing it: a student who
              ignores it has still read the sentence about right-click, and the
              tutorial then uses that same gesture rather than a third of its own. -->
-      @if (tutorial.offerVisible()) {
+      @if (tutorial.offerVisible() && !tutorialLessons.visible()) {
         <div class="helpRule"></div>
         <div class="offer">
           <mat-icon>school</mat-icon>
@@ -814,7 +814,7 @@
        state is only drawn when nothing is selected, and closing the tutorial
        part-way through leaves a joint selected, so the offer vanished at
        exactly the moment it became the only way back. -->
-    @if (tutorial.resumeVisible()) {
+    @if (tutorial.resumeVisible() && !tutorialLessons.visible()) {
       <button class="resumeCard" (click)="startTutorial()">
         <mat-icon>school</mat-icon>
         <span>{{ tutorial.resumeLabel() }}</span>

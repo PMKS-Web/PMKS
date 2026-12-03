@@ -32,7 +32,13 @@ const MODE = { synthesis: 0, edit: 1, kinematic: 2, force: 3 };
 const openTutorial = async (page) => {
   await page.locator('.brandCard .iconButton').click();
   await page.locator('#tutorialButton').click();
-  await page.locator('app-tutorial-panel').waitFor({ state: 'visible' });
+  const catalog = page.locator('app-tutorial-lessons');
+  const tutorial = page.locator('app-tutorial-panel');
+  await catalog.or(tutorial).waitFor({ state: 'visible' });
+  if (await catalog.isVisible()) {
+    await catalog.getByRole('button', { name: /^(Build a|Resume Guided) Four-Bar/i }).click();
+  }
+  await tutorial.waitFor({ state: 'visible' });
 };
 
 const clickMode = (page, which) => page.locator('.tabStrip .tabButton').nth(MODE[which]).click();
