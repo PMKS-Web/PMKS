@@ -62,8 +62,8 @@ export const PlainActions: Story = {
   render: () => ({
     template: `
       <div class="sb-view-controls">
-        <app-view-button icon="zoom_out" tooltip="Zoom Out"></app-view-button>
-        <app-view-button icon="zoom_in" tooltip="Zoom In"></app-view-button>
+        <app-view-button icon="zoom_out" ariaLabel="Zoom Out" tooltip="Zoom out."></app-view-button>
+        <app-view-button icon="zoom_in" ariaLabel="Zoom In" tooltip="Zoom in."></app-view-button>
         <app-view-button svg="fit_linkage" tooltip="Fit to view"></app-view-button>
         <app-view-button svg="fit_motion" tooltip="Fit to full motion"></app-view-button>
       </div>
@@ -79,8 +79,8 @@ export const TheStrip: Story = {
         <app-view-button noun="Center of Mass" shownIcon="com" hiddenIcon="com_off" [shown]="false"></app-view-button>
         <app-view-button noun="Joint and force names" shownIcon="abc" hiddenIcon="abc_off" [shown]="true"></app-view-button>
         <app-view-button noun="Traced Paths" shownIcon="show_path" hiddenIcon="hide_path" [shown]="false"></app-view-button>
-        <app-view-button icon="zoom_out" tooltip="Zoom Out"></app-view-button>
-        <app-view-button icon="zoom_in" tooltip="Zoom In"></app-view-button>
+        <app-view-button icon="zoom_out" ariaLabel="Zoom Out" tooltip="Zoom out."></app-view-button>
+        <app-view-button icon="zoom_in" ariaLabel="Zoom In" tooltip="Zoom in."></app-view-button>
         <app-view-button svg="fit_linkage" tooltip="Fit to view"></app-view-button>
         <app-view-button svg="fit_motion" tooltip="Fit to full motion"></app-view-button>
       </div>

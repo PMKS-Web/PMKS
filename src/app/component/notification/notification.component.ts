@@ -17,6 +17,7 @@ import { MatIcon } from '@angular/material/icon';
 import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.directive';
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SelectedTabService, TabID } from '../../selected-tab.service';
 
 /**
  * The glyph that says which of the four this is before the sentence is read.
@@ -66,6 +67,16 @@ const ICONS: Record<NotificationKind, string> = {
 })
 export class NotificationComponent implements AfterViewInit, DoCheck {
   notifications = inject(NotificationService);
+  private readonly tabs = inject(SelectedTabService);
+
+  /**
+   * Synthesis has no transport, so there is nothing for the stack to stand on
+   * at the transport's clearance: it hung in mid-canvas. There it takes the
+   * transport's own place on the bottom line instead.
+   */
+  get withoutTransport(): boolean {
+    return this.tabs.getCurrentTab() === TabID.SYNTHESIZE;
+  }
 
   private readonly stack = viewChild.required<ElementRef<HTMLElement>>('stack');
   /** The newest message the stack was raised for. */

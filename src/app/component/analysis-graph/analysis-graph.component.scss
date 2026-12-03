@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use 'src/app/component/left-tabs/left-tabs.vars' as nav;
 
 // The floor before the first measurement lands. The plot's real height is
 // `AnalysisPlotHeightService`'s -- tall while it is the only plot open,
@@ -62,7 +63,7 @@ $plot-height: 128px;
     margin-bottom: -2px;
   }
 
-  @media (max-width: 600px) {
+  @media (max-width: nav.$phone-max-width) {
     app-analysis-apex-chart {
       min-height: 118px;
     }

@@ -116,8 +116,8 @@ import { SelectedTabService, TabID } from '../selected-tab.service';
 import { AnalysisSampleService } from './analysis-sample.service';
 import { ForceAnalysisSeries, ForceAnalysisMode } from '../model/mechanism/force-solver';
 import {
-  arrowPath,
   buildVectorTrace,
+  liveArrowPath,
   sweptSpanOf,
   DrawnVectorTrace,
   LiveVectorArrow,
@@ -1903,15 +1903,15 @@ export class MechanismService {
     tab: TabID;
     mode: ForceAnalysisMode;
     list: DrawnVectorTrace[];
-    scales: Map<string, number>;
+    scales: Map<string, VectorTraceShape['sizing']>;
   };
 
   private buildVectorTraces(
     tab: TabID,
     mode: ForceAnalysisMode
-  ): { list: DrawnVectorTrace[]; scales: Map<string, number> } {
+  ): { list: DrawnVectorTrace[]; scales: Map<string, VectorTraceShape['sizing']> } {
     const list: DrawnVectorTrace[] = [];
-    const scales = new Map<string, number>();
+    const scales = new Map<string, VectorTraceShape['sizing']>();
     for (const key of [...this.vectorTraceKeys]) {
       const quantity = key.slice(0, key.indexOf(':')) as VectorQuantity;
       const part = this.partById(key.slice(key.indexOf(':') + 1));
@@ -1928,7 +1928,7 @@ export class MechanismService {
       const shape = this.vectorShapeOf(part, quantity, mode);
       if (!shape) continue;
       list.push({ key, quantity, ink: VECTOR_INK[quantity], d: shape.d });
-      scales.set(key, shape.scale);
+      scales.set(key, shape.sizing);
     }
     return { list, scales };
   }
@@ -2018,14 +2018,14 @@ export class MechanismService {
 
   private buildLiveVectors(paths: DrawnVectorTrace[]): LiveVectorArrow[] {
     const mode = this.settingsService.forceAnalysisMode.value;
-    const scales = this.vectorTraceCache?.scales ?? new Map<string, number>();
+    const scales = this.vectorTraceCache?.scales ?? new Map<string, VectorTraceShape['sizing']>();
     return paths.flatMap((trace) => {
       const part = this.partById(trace.key.slice(trace.key.indexOf(':') + 1));
       if (!part || part instanceof Force) return [];
       const index = this.indexOfMechanismContaining(part);
       const solved = this.mechanisms[index];
-      const scale = scales.get(trace.key);
-      if (!solved || scale === undefined) return [];
+      const sizing = scales.get(trace.key);
+      if (!solved || sizing === undefined) return [];
       const value = this.vectorSamplerFor(
         solved,
         part,
@@ -2037,8 +2037,11 @@ export class MechanismService {
       // detach from the joint it belongs to.
       const tail = part instanceof Joint ? part : part instanceof RealLink ? part.CoM : undefined;
       if (!value || !tail) return [];
-      const arrow = { x: tail.x, y: tail.y, dx: value.x * scale, dy: value.y * scale };
-      return [{ key: trace.key, ink: trace.ink, x: tail.x, y: tail.y, d: arrowPath([arrow]) }];
+      // Eased against the trace's own yardstick, so a drag through a dead
+      // point -- which the held, pre-drag path cannot know about -- grows the
+      // arrow toward the cap and marks it, rather than across the drawing.
+      const d = liveArrowPath(tail, value, sizing);
+      return d ? [{ key: trace.key, ink: trace.ink, x: tail.x, y: tail.y, d }] : [];
     });
   }
 

@@ -118,9 +118,12 @@ export class ViewButtonComponent {
     // whole story is its noun; a caller that has something else to say --
     // the analysis panel says *why* a switch is refused -- was having it
     // thrown away, because passing a noun used to be enough to silence it.
-    return (
-      this.tooltip() ?? (this.noun() ? `${this.shown() ? 'Hide' : 'Show'} ${this.noun()}` : '')
-    );
+    // A sentence, like every other tooltip: "Show center of mass." The noun is
+    // a control's name and so Title Case, which mid-sentence it is not.
+    const noun = this.noun();
+    if (this.tooltip() !== undefined) return this.tooltip()!;
+    if (!noun) return '';
+    return `${this.shown() ? 'Hide' : 'Show'} ${noun.charAt(0).toLowerCase()}${noun.slice(1)}.`;
   });
 
   /** The glyph draws the grid as it is: the crossed-out one means hidden. */

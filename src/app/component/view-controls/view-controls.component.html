@@ -93,7 +93,10 @@
   </ng-template>
 } @else {
   <div data-canvas-inset="bottom" class="viewControls">
-    <!-- The switches. Each says what it is about; how a switch looks and reads
+    <!-- Every tooltip in this row is one sentence that starts with what a press
+       does: Show, Hide, Turn on, Zoom, Fit. The names screen readers and tests
+       find the buttons by stay as they were.
+       The switches. Each says what it is about; how a switch looks and reads
        is app-view-button's business, so the switches cannot drift apart again. -->
     <app-view-button
       noun="Center of mass"
@@ -101,7 +104,7 @@
       hiddenIcon="com_off"
       [shown]="isShowingCoM()"
       [disabled]="noMassiveLink()"
-      disabledTooltip="Add mass to a link to show centers of mass."
+      disabledTooltip="Add mass to a link to show its center of mass."
       shortcut="view.centerOfMass"
       tooltipPosition="above"
       (pressed)="showCenterOfMass()"
@@ -125,7 +128,7 @@
       hiddenIcon="hide_path"
       [shown]="isShowingTraces()"
       [disabled]="noTracedJoint()"
-      disabledTooltip="Turn on Trace Path on a joint or link to show traced paths."
+      disabledTooltip="Turn on Trace Path for a joint or link to show its path."
       shortcut="view.paths"
       tooltipPosition="above"
       (pressed)="onShowTracesPressed()"
@@ -136,11 +139,7 @@
       shownIcon="snap_grid"
       hiddenIcon="snap_grid_off"
       [shown]="isSnappingToGrid()"
-      [tooltip]="
-        isSnappingToGrid()
-          ? 'Snap to Grid is on. Click to turn off.'
-          : 'Snap to Grid is off. Click to turn on.'
-      "
+      [tooltip]="isSnappingToGrid() ? 'Turn off Snap to Grid.' : 'Turn on Snap to Grid.'"
       tooltipPosition="above"
       (pressed)="onToggleSnapToGrid()"
     />
@@ -152,14 +151,16 @@
        whether or not there is anything drawn in it. -->
     <app-view-button
       icon="zoom_out"
-      tooltip="Zoom Out"
+      ariaLabel="Zoom Out"
+      tooltip="Zoom out."
       shortcut="view.zoomOut"
       tooltipPosition="above"
       (pressed)="onZoomOutPressed()"
     />
     <app-view-button
       icon="zoom_in"
-      tooltip="Zoom In"
+      ariaLabel="Zoom In"
+      tooltip="Zoom in."
       shortcut="view.zoomIn"
       tooltipPosition="above"
       (pressed)="onZoomInPressed()"
@@ -170,14 +171,16 @@
          ring that point sweeps through. -->
     <app-view-button
       svg="fit_linkage"
-      tooltip="Fit to View"
+      ariaLabel="Fit to View"
+      tooltip="Fit the drawing in view."
       shortcut="view.reset"
       tooltipPosition="above"
       (pressed)="onReframePressed()"
     />
     <app-view-button
       svg="fit_motion"
-      tooltip="Fit Full Motion"
+      ariaLabel="Fit Full Motion"
+      tooltip="Fit the whole motion in view."
       tooltipPosition="above"
       (pressed)="onFitFullMotionPressed()"
     />

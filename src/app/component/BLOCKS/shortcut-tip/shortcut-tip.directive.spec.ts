@@ -79,7 +79,7 @@ describe('the shortcut tooltip', () => {
       .query(By.directive(ShortcutTipDirective))
       .injector.get(ShortcutTipDirective)
       .appShortcutTip();
-    expect(tip).toBe('Show Joint IDs');
+    expect(tip).toBe('Show joint IDs.');
     expect(tip).not.toContain('(');
   });
 });

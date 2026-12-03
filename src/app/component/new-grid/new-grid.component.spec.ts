@@ -19,7 +19,7 @@ import { NotificationService } from '../../services/notification.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { Coord } from '../../model/coord';
 import { SaveHistoryService } from '../../services/save-history.service';
-import { LONGEST_ARROW_FRACTION } from '../../model/vector-trace';
+import { REFERENCE_ARROW_FRACTION } from '../../model/vector-trace';
 import { CYLINDER, MARK, slideMarkPath } from '../../model/joint-marks';
 import { ColorService } from '../../services/color.service';
 import { CanvasLabelsService } from '../../services/canvas-labels.service';
@@ -1433,7 +1433,7 @@ describe('NewGridComponent vector traces', () => {
     // swept box has a diagonal of 4 * sqrt(50) / sqrt(2) -- and the longest
     // arrow is the agreed fraction of that.
     const span = Math.hypot(2 * Math.hypot(5, 5), 2 * Math.hypot(5, 5));
-    expect(longest).toBeCloseTo(span * LONGEST_ARROW_FRACTION, 3);
+    expect(longest).toBeCloseTo(span * REFERENCE_ARROW_FRACTION, 3);
   });
 
   it('carries a rate across Edit and both analysis modes', () => {

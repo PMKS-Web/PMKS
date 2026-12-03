@@ -69,7 +69,7 @@ export const WHATS_NEW: ReleaseNote[] = [
     title: 'Export data, reports, and CAD drawings',
     body:
       'Export CSV or Excel tables, printable PDF reports, and DXF/SVG drawings for ' +
-      'fabrication\u2060—plus browse an expanded library of ready-to-run mechanisms.',
+      'fabrication\u2060—plus browse an expanded 48-mechanism library.',
   },
 ];
 

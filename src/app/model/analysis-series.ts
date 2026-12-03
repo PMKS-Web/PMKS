@@ -10,7 +10,11 @@ import { AngleUnit } from './unit-enums';
 export const ANALYSIS_SERIES_COLORS = {
   X: '#313aa7',
   Y: '#ea2b29',
-  Z: '#d97706',
+  // Gold, as near the brand's amber as a thin line on white can stand. The
+  // brand's own #ffc107 (1.6:1) and the first series yellow (#fdb50e, 1.8:1)
+  // all but vanished as a curve; #d97706 (3.2:1) was legible but read as
+  // orange-brown beside the logo. This keeps the brand's hue at 2.6:1.
+  Z: '#d19704',
 } as const;
 
 /**

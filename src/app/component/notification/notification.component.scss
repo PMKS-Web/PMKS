@@ -50,6 +50,19 @@ $accent: 5px;
       bottom: nav.$playback-clearance;
       max-width: min(780px, 94vw);
 
+      // Synthesis draws no transport, so the clearance above it left the stack
+      // floating over an empty strip. It takes the transport's own line, the
+      // one the view controls stand on, and stays narrow enough to pass
+      // between them and the left panel, which are about the same width.
+      &.withoutTransport {
+        // The playback row's own `--playback-bottom`.
+        bottom: 40px;
+        max-width: min(
+          780px,
+          calc(100vw - 2 * (var(--view-controls-width, 400px) + #{2 * nav.$card-inset}))
+        );
+      }
+
       // The count stands beside the top message, the same height as that card,
       // rather than on a row of its own above it. A small gap and a frame of
       // its own keep it a separate control: sharing the card's edge put it in
