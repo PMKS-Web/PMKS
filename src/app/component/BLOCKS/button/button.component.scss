@@ -11,51 +11,146 @@
   $background: map.get($theme, background);
   $foreground: map.get($theme, foreground);
 
+  /* An inline button's row shrinks to it. Left at the panel's full width, the
+     row is a band of nothing beside a short button -- and the middle of that
+     band, which is where a pointer aimed at the control lands, is not the
+     button. "Go To Joint A" is 132px in a 283px row: every press past its
+     right edge did nothing, and the drawer's own suite caught it. The host
+     shrinks with the row, or the band simply moves out one level. */
+  button-block:has(> .row.inlineRow) {
+    display: inline-flex;
+  }
+
+  button-block .row.inlineRow {
+    display: inline-flex;
+    width: auto;
+  }
+
   #button-block {
     width: 100%;
-    //height: 30px;
-    //color: white;
-    //background-color: mat.get-color-from-palette($primary-palette, 400);
-    //@include mat.typography-level($typography-config, 'body-2');
-    //color: rgba(0, 0, 0, 0.6);
-    //font-size: 14px !important;
-    //font-weight: 200 !important;
+    min-width: 0;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: var(--border-radius);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    background: var(--surface);
+    white-space: nowrap;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+
+    // Sized to its own label: the analysis setup drawer's action inside a
+    // check, the synthesis panel's pill beside a heading.
+    &.inline {
+      width: auto;
+      min-width: 0;
+    }
+
+    // The one action a panel is steering towards. Stroked is the default and
+    // stays the default: a panel with two filled buttons has told the reader
+    // nothing.
+    &.filled {
+      background: var(--brand);
+      color: var(--text-on-accent);
+
+      &:not([disabled]):not(.warn) {
+        border-color: var(--brand) !important;
+      }
+
+      &:hover:not([disabled]):not(.warn) {
+        background: var(--brand-dark);
+        border-color: var(--brand-dark) !important;
+      }
+
+      mat-icon {
+        color: var(--text-on-accent);
+
+        svg path {
+          fill: currentColor;
+        }
+      }
+    }
+
+    // Center the icon drawing inside its box and keep a crisp, consistent gap.
+    mat-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      font-size: 17px;
+      line-height: 17px;
+      margin-left: 0;
+      margin-right: 6px;
+
+      svg {
+        display: block;
+        width: 17px;
+        height: 17px;
+      }
+    }
 
     #spacer {
       flex: 10 0 auto;
     }
 
-    //If not disabled
+    // Unified outline style: crisp light indigo border on white surface,
+    // strengthening to brand indigo on hover.
     &:not([disabled]) {
-      &.warn > mat-icon > svg > path {
-        fill: #f44336;
-      }
+      &.warn {
+        border-color: var(--danger) !important;
+        color: var(--danger);
 
-      border-color: #f44336;
-
-      &:not(.warn) {
-        border-color: mat.m2-get-color-from-palette($primary-palette, 500) !important;
+        &:hover {
+          background: var(--refusal-bg);
+          color: var(--danger-dark);
+          border-color: var(--danger-dark) !important;
+        }
 
         mat-icon > svg > path {
-          fill: mat.m2-get-color-from-palette($primary-palette, 500);
+          fill: currentColor;
+        }
+      }
+
+      &:not(.warn):not(.filled) {
+        border-color: var(--brand-pale) !important;
+        color: var(--brand);
+
+        &:hover {
+          background: var(--brand-wash);
+          border-color: var(--brand) !important;
+          color: var(--brand-dark);
+        }
+
+        mat-icon > svg > path {
+          fill: currentColor;
         }
       }
     }
 
     &:disabled {
-      //background-color: grey;
-      //cursor: not-allowed;
+      pointer-events: none;
+      background: var(--surface-subtle);
+      border-color: var(--border-divider) !important;
+      color: var(--text-disabled) !important;
+
       mat-icon {
-        svg {
-          path {
-            //fill: rgba(0, 0, 0, 0.6);
-            //fill: white;
-            //Indigo
-            fill: grey;
-            //fill: #F44336;
-          }
+        color: var(--text-disabled);
+
+        svg path {
+          fill: currentColor;
         }
       }
     }
+  }
+
+  button-block .row:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
 }

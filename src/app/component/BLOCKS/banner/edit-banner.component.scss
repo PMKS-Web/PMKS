@@ -1,0 +1,52 @@
+:host {
+  display: block;
+}
+
+/* Matches app-panel-notice verbatim: inset card with --border-radius clipping
+   the outer left corners while ::before draws a straight-edged 4px highlight bar. */
+.editBanner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 15px 4px;
+  padding: 9px 11px 9px 14px;
+  box-sizing: border-box;
+  border-radius: var(--border-radius);
+  background: var(--brand-tint);
+  color: var(--brand-dark);
+  font-size: 12px;
+  line-height: 17px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--brand);
+    pointer-events: none;
+  }
+}
+
+.editBanner__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.bannerGlyph {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 16px;
+  margin-top: 1px;
+  color: var(--brand);
+}
+
+.bannerText {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-wrap: pretty;
+}

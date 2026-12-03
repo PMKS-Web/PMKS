@@ -2,33 +2,76 @@
 @use '@angular/material' as mat;
 
 @mixin css($theme) {
-  // Get the color config from the theme.
   $color-config: mat.m2-get-color-config($theme);
-  // Get the primary color palette from the color-config.
-  $primary-palette: map.get($color-config, 'primary');
-  $accent-palette: map.get($color-config, 'accent');
   $typography-config: mat.m2-get-typography-config($theme);
-  $background: map.get($theme, background);
-  $foreground: map.get($theme, foreground);
 
   .color-picker {
-    justify-content: start;
+    width: 100%;
 
-    /* Use a material design style for the color swatches */
-    .swatch {
-      width: 28px;
-      height: 28px;
-      border-radius: var(--border-radius);
-      //margin: 10px;
-      cursor: pointer;
+    .color-picker__row {
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 28px;
     }
 
-    /* Use a white check mark for the selected color */
-    mat-icon {
-      color: white;
+    .color-picker__labelGroup {
+      display: inline-flex;
+      align-items: center;
+      min-width: 0;
+      flex: 0 1 auto;
+
+      .label {
+        @include mat.m2-typography-level($typography-config, 'body-2');
+        color: var(--text-secondary);
+        white-space: nowrap;
+      }
+    }
+
+    // Six 20px swatches, their gaps and the chosen ring's 3.5px reach on either
+    // end come to 153px, which leaves "Color" and its help mark room on one
+    // line in the 250px Edit card's 220px row. Measure before widening any of
+    // these: a seventh pixel wraps or clips the label.
+    .color-picker__swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex: 0 0 auto;
+      padding: 4px;
+    }
+
+    /* Plan B circular swatches: subtle hairline ring so pale swatches read
+       clearly on white, and a crisp double-ring indigo halo on the chosen color. */
+    .swatch {
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 1px var(--swatch-edge);
+      cursor: pointer;
+      flex: 0 0 auto;
+      transition:
+        transform 120ms ease,
+        box-shadow 120ms ease;
+
+      &:hover {
+        transform: scale(1.14);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+
+      &.swatch--selected {
+        box-shadow:
+          inset 0 0 0 1px var(--swatch-edge),
+          0 0 0 2px var(--surface),
+          0 0 0 3.5px var(--brand);
+      }
     }
   }
 }
