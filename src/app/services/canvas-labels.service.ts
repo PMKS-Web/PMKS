@@ -99,6 +99,43 @@ function inkPoints(box: Box): Point[] {
   return points;
 }
 
+/** A straight stroke in model units, and the box it lies in. */
+type Stroke = { x1: number; y1: number; x2: number; y2: number };
+/**
+ * The lines a name should not be printed across: the rails as plain segments,
+ * and, in Schematic, every body's own line as a path.
+ */
+interface Scenery {
+  strokes: Stroke[];
+  bounds: { left: number; right: number; bottom: number; top: number };
+  lines?: Path2D;
+}
+
+/**
+ * Whether a point lies on any of these strokes drawn `width` wide, with the
+ * butt ends a canvas gives an open segment.
+ *
+ * Asked of the canvas, through `isPointInStroke`, this was most of the cost of
+ * placing the names: fifteen points a place, dozens of places a name, every
+ * name on every edit, each against every rail and every hatch tick of every
+ * slider. A segment is two subtractions and a dot product.
+ */
+function onStroke(point: Point, strokes: Stroke[], width: number): boolean {
+  const half = width / 2;
+  for (const s of strokes) {
+    const dx = s.x2 - s.x1;
+    const dy = s.y2 - s.y1;
+    const length = Math.hypot(dx, dy);
+    if (length < 1e-12) continue;
+    const px = point.x - s.x1;
+    const py = point.y - s.y1;
+    const along = (px * dx + py * dy) / length;
+    if (along < 0 || along > length) continue;
+    if (Math.abs(px * dy - py * dx) / length <= half) return true;
+  }
+  return false;
+}
+
 /**
  * Model-sized typography and clearance, chosen once per edit, carried by each
  * body in motion.
@@ -364,8 +401,7 @@ export class CanvasLabelsService {
         const onOwnLine =
           schematic &&
           letters.some((p, k) => k % 3 === 1 && canvas.isPointInStroke(ownLine, p.x, p.y));
-        canvas.lineWidth = font * 0.3;
-        const ruled = letters.some((p) => canvas.isPointInStroke(scenery, p.x, p.y));
+        const ruled = this.ruled(rect, letters, scenery, font * 0.3, canvas);
         // Wholly on the body or wholly off it. Half on the fill and half on the
         // grid is the one placement that reads worst, so it is all but refused.
         // A schematic body is a line, which the own-line test already keeps
@@ -613,22 +649,70 @@ export class CanvasLabelsService {
   }
 
   /** Lines a name should not be printed across: the rails, and in Schematic every body. */
-  private scenery(links: Link[], marks: SliderMark[]): Path2D {
-    const path = new Path2D();
-    if (this.settings.isSchematic) {
-      for (const link of links) path.addPath(new Path2D(this.lineFor(link)));
-    }
+  private scenery(links: Link[], marks: SliderMark[]): Scenery {
+    const strokes: Stroke[] = [];
     for (const mark of marks) {
       const rails = mark.rails;
       if (!rails) continue;
-      const local = new Path2D(
-        [...rails.rails, ...rails.dashedRails, ...rails.ticks]
-          .map((s) => `M ${s.x1} ${s.y1} L ${s.x2} ${s.y2}`)
-          .join(' ')
-      );
-      path.addPath(local, new DOMMatrix().translate(rails.x, rails.y).rotate(rails.rotation));
+      const turn = (rails.rotation * Math.PI) / 180;
+      const cos = Math.cos(turn);
+      const sin = Math.sin(turn);
+      const place = (x: number, y: number) => ({
+        x: rails.x + x * cos - y * sin,
+        y: rails.y + x * sin + y * cos,
+      });
+      for (const s of [...rails.rails, ...rails.dashedRails, ...rails.ticks]) {
+        const a = place(s.x1, s.y1);
+        const b = place(s.x2, s.y2);
+        strokes.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+      }
     }
-    return path;
+    const xs = strokes.flatMap((s) => [s.x1, s.x2]);
+    const ys = strokes.flatMap((s) => [s.y1, s.y2]);
+    const bounds = strokes.length
+      ? {
+          left: Math.min(...xs),
+          right: Math.max(...xs),
+          bottom: Math.min(...ys),
+          top: Math.max(...ys),
+        }
+      : { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity };
+    if (!this.settings.isSchematic) return { strokes, bounds };
+    const lines = new Path2D();
+    for (const link of links) lines.addPath(new Path2D(this.lineFor(link)));
+    return { strokes, bounds, lines };
+  }
+
+  /** Whether any of a name's letters falls across the scenery's lines. */
+  private ruled(
+    rect: Box,
+    letters: Point[],
+    scenery: Scenery,
+    width: number,
+    canvas: CanvasRenderingContext2D
+  ): boolean {
+    const reach = Math.hypot(rect.width, rect.height) / 2 + width;
+    const { left, right, bottom, top } = scenery.bounds;
+    const nearRails =
+      rect.x + reach >= left &&
+      rect.x - reach <= right &&
+      rect.y + reach >= bottom &&
+      rect.y - reach <= top;
+    if (nearRails) {
+      // Only the strokes that come within reach of this name at all.
+      const near = scenery.strokes.filter(
+        (s) =>
+          Math.max(s.x1, s.x2) >= rect.x - reach &&
+          Math.min(s.x1, s.x2) <= rect.x + reach &&
+          Math.max(s.y1, s.y2) >= rect.y - reach &&
+          Math.min(s.y1, s.y2) <= rect.y + reach
+      );
+      if (near.length && letters.some((p) => onStroke(p, near, width))) return true;
+    }
+    const lines = scenery.lines;
+    if (!lines) return false;
+    canvas.lineWidth = width;
+    return letters.some((p) => canvas.isPointInStroke(lines, p.x, p.y));
   }
 
   private lineFor(link: Link): string {

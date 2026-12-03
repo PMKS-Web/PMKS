@@ -656,42 +656,55 @@ export function hasFullColumnRank(
   const rows = jacobian(system, positions, columnOf, command);
   if (rows.length < width) return false;
 
-  const norm = (vector: number[]) => Math.sqrt(vector.reduce((sum, v) => sum + v * v, 0));
-  const remaining: number[][] = [];
+  const height = rows.length;
+  const remaining: Float64Array[] = [];
   for (let column = 0; column < width; column++) {
-    const values = rows.map((row) => row[column]);
+    const values = new Float64Array(height);
+    for (let i = 0; i < height; i++) values[i] = rows[i][column];
     const length = norm(values);
     // A column of zeros is an unknown no constraint mentions at all.
     if (length < RANK_TOLERANCE) return false;
-    remaining.push(values.map((value) => value / length));
+    for (let i = 0; i < height; i++) values[i] = values[i] / length;
+    remaining.push(values);
   }
 
-  const basis: number[][] = [];
+  // Each remaining column is kept as its residual against the basis so far, and
+  // only the newest direction is projected out of it on each pass. That is the
+  // same subtractions, in the same order, as projecting every direction out of
+  // the original column again each time -- so the same answer to the last bit
+  // -- without redoing all of them on every pass. Redoing them made this cubic
+  // in the joint count, and it runs at every sample a live chart draws: on a
+  // gripper with two cylinders it was most of a second per pointer move.
   while (remaining.length > 0) {
     let bestIndex = -1;
     let bestLength = 0;
-    let best: number[] = [];
     for (let index = 0; index < remaining.length; index++) {
-      let residual = remaining[index];
-      for (const direction of basis) {
-        const projection = residual.reduce((sum, value, i) => sum + value * direction[i], 0);
-        residual = residual.map((value, i) => value - projection * direction[i]);
-      }
-      const length = norm(residual);
+      const length = norm(remaining[index]);
       if (length > bestLength) {
         bestIndex = index;
         bestLength = length;
-        best = residual;
       }
     }
     // Taking the longest remaining column each time is what makes the smallest
     // pivot meaningful: any other order can make a full-rank matrix look
     // deficient by unlucky elimination.
     if (bestIndex < 0 || bestLength < RANK_TOLERANCE) return false;
-    basis.push(best.map((value) => value / bestLength));
+    const direction = remaining[bestIndex];
+    for (let i = 0; i < height; i++) direction[i] = direction[i] / bestLength;
     remaining.splice(bestIndex, 1);
+    for (const residual of remaining) {
+      let projection = 0;
+      for (let i = 0; i < height; i++) projection += residual[i] * direction[i];
+      for (let i = 0; i < height; i++) residual[i] = residual[i] - projection * direction[i];
+    }
   }
   return true;
+}
+
+function norm(vector: Float64Array): number {
+  let sum = 0;
+  for (let i = 0; i < vector.length; i++) sum += vector[i] * vector[i];
+  return Math.sqrt(sum);
 }
 
 /** Solve `A x = b` by Gaussian elimination with partial pivoting. */

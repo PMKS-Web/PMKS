@@ -1360,12 +1360,22 @@ export class ForceSolver {
         [scales[column], scales[pivotRow]] = [scales[pivotRow], scales[column]];
       }
       rank++;
+      // A body's equations name only the reactions at its own joints, so most
+      // of every row is zero and stays zero. Only the pivot row's nonzero
+      // entries can change another row, and a row with nothing under the pivot
+      // is not changed at all: skipping both is the same arithmetic as the
+      // full sweep, without the work. Done in full it was cubic in the number
+      // of bodies, at every one of a cycle's samples -- a quarter of a second
+      // on the horse each time the readiness chip asked.
+      const pivot = matrix[column];
+      const live: number[] = [];
+      for (let next = column + 1; next <= n; next++) if (pivot[next] !== 0) live.push(next);
       for (let row = column + 1; row < n; row++) {
-        const factor = matrix[row][column] / matrix[column][column];
-        matrix[row][column] = 0;
-        for (let next = column + 1; next <= n; next++) {
-          matrix[row][next] -= factor * matrix[column][next];
-        }
+        const target = matrix[row];
+        if (target[column] === 0) continue;
+        const factor = target[column] / pivot[column];
+        target[column] = 0;
+        for (const next of live) target[next] -= factor * pivot[next];
       }
     }
 
