@@ -475,43 +475,21 @@
 .distance-plate {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-bottom: 10px;
+  gap: 3px;
 
-  &:last-child {
-    padding-bottom: 2px;
-  }
-
-  &:not(:first-child) {
-    padding-top: 10px;
-    border-top: 1px solid var(--border-rule);
+  & + & {
+    margin-top: 10px;
   }
 }
 
-.distance-bar > .row .label,
-.distance-plate #dual-input-block > .row:first-child .label {
+.distanceName {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-strong);
 }
 
-.distance-plate #dual-input-block {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-
-  .customInputForm .mat-mdc-text-field-wrapper {
-    width: 74px;
-  }
-}
-
-.distance-plate #dual-input-block > .row:first-child {
-  gap: 4px;
-  min-height: 20px;
-}
-
 .distance-bar #hold-field-block {
-  gap: 7px;
+  gap: 5px;
 }
 
 /* ==========================================================================

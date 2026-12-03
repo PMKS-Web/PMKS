@@ -206,7 +206,7 @@ Pure computation, mostly static classes: `loop-solver` (finds kinematic loops), 
 | Region | Component | Holds |
 | --- | --- | --- |
 | Top strip | `app-top-bar` | project menu + logo · the four **mode tabs**, the two analysis tabs each carrying a readiness chip · a corner card that is Undo/Redo in Synthesis/Edit and swaps to **Export Data** in the analysis modes |
-| Left card (below the strip, `left: 0`) | `app-left-tabs` | the current mode's panel — Synthesis form, Edit properties, or Analysis graphs. 250px, widening to 400px in analysis |
+| Left card (below the strip, `left: 0`) | `app-left-tabs` | the current mode's panel — Synthesis form, Edit properties, or Analysis graphs. 270px, widening to 400px in analysis |
 | Canvas (full bleed, behind everything) | `app-new-grid` | grid, right-click context menus, drag |
 | Bottom center | `app-playback-bar` | transport card (speed · play/pause · stop-to-start) and a scrub card with **one row per machine**. Present in Edit and both analyses, including over an empty grid; hidden only in Synthesis. **On a phone the two merge into one card** and the view controls join its transport line |
 | Bottom right | `app-view-controls` | center of mass · joint IDs · traced paths ‖ zoom out · zoom in · reset view. **On a phone all six collapse behind one `visibility` button** that raises a drawer of named rows |

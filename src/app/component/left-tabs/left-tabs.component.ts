@@ -47,12 +47,12 @@ const SLIDE_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
       // and the room its shadow needs on the other -- `$card-inset` and
       // `$shadow-room` in left-tabs.vars.scss. An animation state is a style
       // written onto the element, so it beats the stylesheet and these two have
-      // to be kept in step by hand: 250 + 12 + 16, and 400 + 12 + 16.
+      // to be kept in step by hand: 270 + 12 + 16, and 400 + 12 + 16.
       state(
         'open',
         style({
           transform: 'translateX(0)',
-          width: '278px', //Be careful, there are multiple places to change this value
+          width: '298px', //Be careful, there are multiple places to change this value
         })
       ),
       state(

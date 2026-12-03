@@ -322,7 +322,7 @@
       bottom: var(--controls-top, env(safe-area-inset-bottom, 0px));
       left: 0;
       right: 0;
-      // Beating the animation, which writes 278px or 428px straight onto the
+      // Beating the animation, which writes 298px or 428px straight onto the
       // element and would otherwise leave a phone-width sheet standing in a
       // desktop-width column. The file says so where the states are declared;
       // this is the other end of that warning.
@@ -428,7 +428,7 @@
     }
 
     .page2 {
-      width: 250px; //Be careful, there are multiple places to change this value
+      width: 270px; //Be careful, there are multiple places to change this value
     }
 
     .page3 {

@@ -76,6 +76,21 @@ export class DualInputComponent {
    * picker, so the pair beneath carries only the fields).
    */
   readonly noHeader = input<boolean, unknown>(false, { transform: booleanAttribute });
+  /**
+   * An icon in place of the first field's word, for a pair too narrow to
+   * spend room on one: Distance to Joints, where "Dist" took the width the
+   * unit needed. `label1` stays the field's spoken name.
+   */
+  readonly icon1 = input<string>();
+
+  /**
+   * The help, on the captions themselves when the first one is an icon: a
+   * glyph says less than a word, so pointing at it is where the explanation
+   * belongs, and a row headed by its own caption has no header to hold one.
+   */
+  protected captionHelp(): string {
+    return this.icon1() && !this.disabled() ? this.tooltip() : '';
+  }
 
   readonly disabled = input<boolean>(false);
   /**

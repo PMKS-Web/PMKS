@@ -22,9 +22,20 @@
   <span hidden [id]="labelId + '-field2'">{{ fieldName(label2()) }}</span>
   <div class="row" [formGroup]="formGroup()" style="gap: 5px">
     @if (formSubGroup) {
-      <span class="label {{ disabled() ? 'disabled' : '' }}" [numberDrag]="field1">{{
-        label1()
-      }}</span>
+      <span
+        class="label {{ disabled() ? 'disabled' : '' }}"
+        [class.iconLabel]="!!icon1()"
+        [numberDrag]="field1"
+        [matTooltip]="captionHelp()"
+        [matTooltipDisabled]="!captionHelp()"
+        matTooltipShowDelay="400"
+      >
+        @if (icon1()) {
+          <mat-icon class="labelIcon" [svgIcon]="icon1()!" aria-hidden="true"></mat-icon>
+        } @else {
+          {{ label1() }}
+        }
+      </span>
       <mat-form-field
         class="customInputForm"
         formGroupName="{{ formSubGroup }}"
@@ -56,6 +67,9 @@
         class="label {{ disabled() ? 'disabled' : '' }}"
         [class.angle-label]="label2() === '⊾' || label2() === '∠'"
         [numberDrag]="field2"
+        [matTooltip]="captionHelp()"
+        [matTooltipDisabled]="!captionHelp()"
+        matTooltipShowDelay="400"
         >{{ label2() }}</span
       >
       <mat-form-field
@@ -86,9 +100,20 @@
       </mat-form-field>
     }
     @if (!formSubGroup) {
-      <span class="label {{ disabled() ? 'disabled' : '' }}" [numberDrag]="field1">{{
-        label1()
-      }}</span>
+      <span
+        class="label {{ disabled() ? 'disabled' : '' }}"
+        [class.iconLabel]="!!icon1()"
+        [numberDrag]="field1"
+        [matTooltip]="captionHelp()"
+        [matTooltipDisabled]="!captionHelp()"
+        matTooltipShowDelay="400"
+      >
+        @if (icon1()) {
+          <mat-icon class="labelIcon" [svgIcon]="icon1()!" aria-hidden="true"></mat-icon>
+        } @else {
+          {{ label1() }}
+        }
+      </span>
       <mat-form-field
         class="customInputForm"
         [class.locked]="locked1()"
@@ -119,6 +144,9 @@
         class="label {{ disabled() ? 'disabled' : '' }}"
         [class.angle-label]="label2() === '⊾' || label2() === '∠'"
         [numberDrag]="field2"
+        [matTooltip]="captionHelp()"
+        [matTooltipDisabled]="!captionHelp()"
+        matTooltipShowDelay="400"
         >{{ label2() }}</span
       >
       <mat-form-field

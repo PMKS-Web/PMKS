@@ -26,10 +26,30 @@
       overflow: visible;
       font-size: 22px;
       line-height: 1;
+      // The glyph sits on its baseline, which in a 22px line is well below the
+      // middle of the field beside it.
+      transform: translateY(-2px);
     }
 
     .row {
       gap: 6px;
+    }
+
+    // The dimension mark standing in for "Dist", the size of the angle glyph
+    // beside it so the two captions read as a pair.
+    .row .iconLabel {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 18px;
+      min-width: 18px;
+
+      .labelIcon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+      }
     }
 
     .row:last-child .spacer {

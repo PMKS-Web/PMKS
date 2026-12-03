@@ -451,12 +451,15 @@
             (closed)="sectionExpanded['JDistToJ'] = false"
           >
             @for (joint of listOfOtherJoints; track joint; let i = $index) {
+              <!-- One name over each joint's fields and nothing between them:
+                   the names already part the list. The captions are marks, the
+                   dimension line and the angle, with the help on the mark, so
+                   the fields keep the width the unit needs. -->
               @if (distanceRows[i]?.bar && distanceBarForms[i]) {
                 <div class="distance-bar" [attr.data-distance-bar]="distanceRows[i].bar!.id">
-                  <div class="row">
-                    <span class="label">Joint {{ joint!.name }}</span>
-                  </div>
+                  <span class="distanceName">Joint {{ joint!.name }}</span>
                   <hold-field-block
+                    [compact]="true"
                     [formGroup]="distanceBarForms[i]!"
                     [link]="distanceRows[i].bar!"
                     [lengthHelp]="distanceBarHelp(distanceRows[i])"
@@ -467,7 +470,10 @@
                 </div>
               } @else {
                 <div class="distance-plate">
+                  <span class="distanceName" aria-hidden="true">Joint {{ joint!.name }}</span>
                   <dual-input-block
+                    noHeader
+                    icon1="dimension"
                     label1="Dist"
                     label2="∠"
                     tooltip="Distance and angle to the connected joint. Editing either moves that joint."

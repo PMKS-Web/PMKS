@@ -40,6 +40,7 @@ const APP_ICONS: Record<string, string> = {
   edit_outline: 'edit',
   background_image: 'background_image',
   synthesis: 'synthesis',
+  dimension: 'dimension',
   lock: 'lock',
   unlock: 'unlock',
   fit_linkage: 'fit_linkage',

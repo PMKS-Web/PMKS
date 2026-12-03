@@ -1,23 +1,49 @@
-<div id="hold-field-block" [formGroup]="formGroup()" [class.disabled]="disabled()">
+<div
+  id="hold-field-block"
+  [formGroup]="formGroup()"
+  [class.disabled]="disabled()"
+  [class.compact]="compact()"
+>
   <!-- A row per value: its word and its help, then the field with the padlock
        inside it at the right. The words share one column, so the two fields
        line up. -->
   @for (which of rows(); track which) {
     <div class="row field">
-      <span class="caption">
-        <span class="label" [class.dim]="disabled()" [numberDrag]="field">{{
-          labelFor(which)
-        }}</span>
-        <mat-icon
-          class="label-help"
+      @if (compact()) {
+        <!-- A mark in place of the word, carrying the help the word's (?)
+             did: the dimension line for the length, the angle glyph for the
+             angle -- the same two captions as the Dist pair beside it. -->
+        <span
+          class="caption glyph"
           [matTooltip]="helpFor(which)"
           matTooltipPosition="right"
           matTooltipShowDelay="400"
-          [class.inert]="disabled()"
           [matTooltipDisabled]="disabled()"
-          >help_outline</mat-icon
         >
-      </span>
+          <span class="label" [class.dim]="disabled()" [numberDrag]="field">
+            @if (which === 'length') {
+              <mat-icon class="glyphIcon" svgIcon="dimension" aria-hidden="true"></mat-icon>
+            } @else {
+              <span class="angleGlyph" aria-hidden="true">∠</span>
+            }
+          </span>
+        </span>
+      } @else {
+        <span class="caption">
+          <span class="label" [class.dim]="disabled()" [numberDrag]="field">{{
+            labelFor(which)
+          }}</span>
+          <mat-icon
+            class="label-help"
+            [matTooltip]="helpFor(which)"
+            matTooltipPosition="right"
+            matTooltipShowDelay="400"
+            [class.inert]="disabled()"
+            [matTooltipDisabled]="disabled()"
+            >help_outline</mat-icon
+          >
+        </span>
+      }
       <!-- Hover or focus draws this value's dimension on the canvas, the same
            signal the pair of fields used to send. The padlock is laid over the
            field's right end rather than given to Material as a suffix: the

@@ -170,6 +170,10 @@ export class AppComponent implements DoCheck {
       this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/background_image.svg')
     );
     this.matIconRegistry.addSvgIcon(
+      'dimension',
+      this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/dimension.svg')
+    );
+    this.matIconRegistry.addSvgIcon(
       'synthesis',
       this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/synthesis.svg')
     );

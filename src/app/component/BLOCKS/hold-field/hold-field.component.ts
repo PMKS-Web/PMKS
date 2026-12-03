@@ -63,6 +63,12 @@ export class HoldFieldComponent {
   readonly link = input.required<RealLink>();
   /** True for a link whose length and angle are not single numbers -- a body of three or more joints. */
   readonly disabled = input<boolean>(false);
+  /**
+   * Marks for captions instead of words, with the help on the mark: for a
+   * list of many bars, where "Length" and "Angle" with a (?) each took the
+   * width and the height the list needed (Distance to Joints).
+   */
+  readonly compact = input<boolean>(false);
   /** What the length row's help says, when this is not a plain bar. */
   readonly lengthHelp = input<string | undefined>(undefined);
   /** What the angle row's help says, when this is not a plain bar. */

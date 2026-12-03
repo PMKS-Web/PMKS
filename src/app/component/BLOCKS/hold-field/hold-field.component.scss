@@ -27,6 +27,31 @@
       width: 74px;
     }
 
+    // Compact: an 18px mark for a caption, the same as the Dist pair's, so
+    // the field takes the width the word used to.
+    &.compact {
+      gap: 5px;
+
+      .caption.glyph {
+        width: 18px;
+        justify-content: center;
+      }
+
+      .glyphIcon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        vertical-align: middle;
+      }
+
+      .angleGlyph {
+        display: inline-block;
+        font-size: 22px;
+        line-height: 1;
+        transform: translateY(-2px);
+      }
+    }
+
     .label.dim,
     .label-help.inert {
       opacity: 0.72;

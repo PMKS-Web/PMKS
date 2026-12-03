@@ -1,4 +1,5 @@
 import { AnalyticsService } from '../../services/analytics.service';
+import { publishSidePanelClearance } from './side-panel-clearance';
 import { mechanismLabel, mechanismName } from '../../model/mechanism/mechanism-name';
 import {
   AfterViewChecked,
@@ -336,7 +337,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       Math.round(row.getBoundingClientRect().height) +
       cssPixels(style, BOTTOM_OFFSET_VAR, BOTTOM_OFFSET_FALLBACK) +
       cssPixels(style, CARD_GAP_VAR, CARD_GAP_FALLBACK);
-    this.publishEditClearance(row, clearance);
+    publishSidePanelClearance(row, clearance, CARD_GAP_FALLBACK);
     if (clearance === this.lastClearance) return;
     this.lastClearance = clearance;
     document.documentElement.style.setProperty('--playback-clearance', `${clearance}px`);
@@ -372,19 +373,6 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // -- unsyncing gives every machine a row of its own -- and the drawing used
     // to stay where it was while the scrub card came up over it.
     CHROME_MOVED.next();
-  }
-
-  /** Only shorten the left desktop panel when a playback card actually overlaps its width. */
-  private publishEditClearance(row: HTMLElement, clearance: number): void {
-    const panel = document.querySelector('app-left-tabs .panel:not(.sheet)');
-    const right = panel?.getBoundingClientRect().right ?? 0;
-    const collides = Array.from(row.querySelectorAll('.transportCard, .scrubCard')).some((card) => {
-      const box = card.getBoundingClientRect();
-      return box.width > 0 && box.left < right + 12;
-    });
-    const root = document.documentElement.style;
-    if (collides) root.setProperty('--edit-panel-clearance', `${clearance}px`);
-    else root.removeProperty('--edit-panel-clearance');
   }
 
   /**
