@@ -334,6 +334,8 @@ export interface TutorialCopy {
   body: string;
   hint?: string;
   hintGlyph?: string;
+  /** A registered SVG icon drawn in place of `hintGlyph`, for a shape the font has no glyph for. */
+  hintSvgIcon?: string;
 }
 
 /**
@@ -417,9 +419,11 @@ export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {})
     case 2:
       return {
         title: 'Extend it into a chain of three',
-        body: `${g.Open} the joint at the far end of the bar and choose Link, under Attach, then ${g.set} where the new bar should end. Do that twice from the newest end, leaving a bend in the chain so it has room to move.`,
-        hint: 'On the grid the group is Add, and the new bar stands on its own. On a joint it is Attach, and the new bar joins the joint that is already there.',
-        hintGlyph: 'link',
+        body: `${g.Open} the joint at the far end of the bar and choose Link, under Attach, then ${g.set} where the new bar should end. Do that twice, each time from the newest end, so the three links make a chain.`,
+        // A chain drawn in one straight line is the classic first mistake: once
+        // both ends are grounded it sits at a dead point and cannot move.
+        hint: 'Bend the chain at each joint rather than drawing it in one straight line.',
+        hintSvgIcon: 'four_bar',
       };
     case 3: {
       const also = progress.alsoTarget ? nameOf(progress.alsoTarget) : '';
@@ -429,7 +433,7 @@ export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {})
           `${g.Open} joint ${target} (highlighted), and turn on Grounded. A grounded joint is fixed to the frame.` +
           (also ? ` Then do the same at joint ${also}, at the other end.` : ''),
         hint: 'A mechanism with nothing grounded floats away.',
-        hintGlyph: 'push_pin',
+        hintSvgIcon: 'add_ground',
       };
     }
     case 4:

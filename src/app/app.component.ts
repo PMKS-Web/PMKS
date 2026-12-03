@@ -62,6 +62,10 @@ export class AppComponent implements DoCheck {
 
   constructor() {
     this.matIconRegistry.addSvgIcon(
+      'four_bar',
+      this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/four_bar.svg')
+    );
+    this.matIconRegistry.addSvgIcon(
       'com',
       this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/com.svg')
     );

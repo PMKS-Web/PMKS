@@ -70,7 +70,11 @@
 
       @if (tutorial.copy().hint; as hint) {
         <div class="hint">
-          <mat-icon>{{ tutorial.copy().hintGlyph }}</mat-icon>
+          @if (tutorial.copy().hintSvgIcon; as svgIcon) {
+            <mat-icon [svgIcon]="svgIcon"></mat-icon>
+          } @else {
+            <mat-icon>{{ tutorial.copy().hintGlyph }}</mat-icon>
+          }
           <span>{{ hint }}</span>
         </div>
       }
