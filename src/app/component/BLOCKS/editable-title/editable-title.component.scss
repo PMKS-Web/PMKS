@@ -303,6 +303,25 @@
       }
     }
 
+    // A locked field's padlock was pressed: the button that releases the lock
+    // says where it is. Two names for one shake, so each press restarts it.
+    .lockWiggleA {
+      animation: lockWiggleA 0.45s ease-in-out;
+    }
+
+    .lockWiggleB {
+      animation: lockWiggleB 0.45s ease-in-out;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .lockWiggleA,
+      .lockWiggleB {
+        animation: none;
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 1px;
+      }
+    }
+
     .compactIconBtn--rename {
       width: 22px;
       height: 22px;
@@ -336,5 +355,43 @@
         color: var(--danger-dark);
       }
     }
+  }
+}
+
+@keyframes lockWiggleA {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-14deg);
+  }
+  40% {
+    transform: rotate(12deg);
+  }
+  60% {
+    transform: rotate(-8deg);
+  }
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes lockWiggleB {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-14deg);
+  }
+  40% {
+    transform: rotate(12deg);
+  }
+  60% {
+    transform: rotate(-8deg);
+  }
+  80% {
+    transform: rotate(4deg);
   }
 }

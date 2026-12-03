@@ -122,7 +122,7 @@ full-width wrapper leaves a band of empty row beside it that swallows presses: "
   the base branch too — so this is written up as the divergence it is, not as a bug fix.
   `e2e/field-overlay-reassert.mjs` guards the rule for the one block it can drive.
 - **The four shared components moved into `BLOCKS/`**, where the rest of the gallery lives:
-  `app-edit-banner` + `app-lock-banner` (from `edit-panel/`, now `BLOCKS/banner/`), `app-view-button`
+  `app-edit-banner` (from `edit-panel/`, now `BLOCKS/banner/`; its sibling `app-lock-banner` was removed when a locked field took a `field-lock` padlock), `app-view-button`
   (from `view-controls/`), `app-context-menu` with its `menu-model.ts` (from `context-menu/`), and
   `ShortcutTipDirective` / `app-shortcut-tip` (from the app root). Their stories moved from
   `src/stories/shared/` to `src/stories/blocks/` with them, and the shortcut tip — the one of the

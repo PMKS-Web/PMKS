@@ -80,7 +80,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { CollapsibleSubsectionComponent } from '../BLOCKS/collapsible-subsection/collapsible-subsection.component';
 import { DualInputComponent } from '../BLOCKS/dual-input/dual-input.component';
 import { HoldFieldComponent } from '../BLOCKS/hold-field/hold-field.component';
-import { LockBannerComponent } from '../BLOCKS/banner/lock-banner.component';
+import { FieldLockComponent } from '../BLOCKS/field-lock/field-lock.component';
 import { ToggleComponent } from '../BLOCKS/toggle/toggle.component';
 import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { InputComponent } from '../BLOCKS/input/input.component';
@@ -137,7 +137,7 @@ const INPUT_SPEED_UNITS = [
     CollapsibleSubsectionComponent,
     DualInputComponent,
     HoldFieldComponent,
-    LockBannerComponent,
+    FieldLockComponent,
     FormsModule,
     ReactiveFormsModule,
     ToggleComponent,
@@ -297,6 +297,14 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   jointDeleteRefused(): boolean {
     const joint = this.activeSrv.selectedJoint;
     return !!joint && this.permission.deleteJointRefusal(joint) !== null;
+  }
+
+  /**
+   * A Lock holds this joint, the selected one by default: its position fields
+   * wear the padlock that points at the title bar's Lock.
+   */
+  jointLockedInPlace(joint = this.activeSrv.selectedJoint): boolean {
+    return !!joint && this.gridUtils.frozenJointIds().has(joint.id);
   }
 
   /** Why the selected force's Delete is grayed: a force is an annotation. */
@@ -910,7 +918,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
         // part re-lays itself from whatever is still free -- so one held joint
         // is the ordinary case, exactly as a bar with one pinned end. All four
         // held is the real refusal: there is nothing left for either to move,
-        // which is also the state `app-lock-banner` puts a sentence under.
+        // which is also the state whose fields wear `field-lock`.
         const movable = [sealed.mountA, sealed.mountB, sealed.seal, sealed.inner].some(
           (joint) => !frozenIds.has(joint.id)
         );

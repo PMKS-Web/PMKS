@@ -10,7 +10,8 @@ import {
 import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
-import { MatFormField } from '@angular/material/form-field';
+import { MatFormField, MatSuffix } from '@angular/material/form-field';
+import { FieldLockComponent } from '../field-lock/field-lock.component';
 import { MatInput } from '@angular/material/input';
 import { FieldOverlay } from '../field-overlay';
 import { selectAll } from '../select-all';
@@ -29,7 +30,9 @@ let nextInputId = 0;
     FormsModule,
     ReactiveFormsModule,
     MatFormField,
+    MatSuffix,
     MatInput,
+    FieldLockComponent,
   ],
 })
 export class DualInputComponent {
@@ -75,6 +78,15 @@ export class DualInputComponent {
   readonly noHeader = input<boolean, unknown>(false, { transform: booleanAttribute });
 
   readonly disabled = input<boolean>(false);
+  /**
+   * A Lock holds the first or the second value: its field wears the blue
+   * padlock, which points at the title bar's Lock when pressed. A force's
+   * direction is locked and its magnitude is not, so the two are separate.
+   */
+  readonly locked1 = input<boolean>(false);
+  readonly locked2 = input<boolean>(false);
+  /** The part whose Lock it is, when it is not the selected one (see `field-lock`). */
+  readonly lockedBy = input<string | undefined>(undefined);
   readonly field1Entry = output<number>();
   readonly field2Entry = output<number>();
   readonly emitterOutputID = input<number>(-2);

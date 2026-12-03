@@ -304,7 +304,8 @@ Use the component that does the job:
 | --- | --- |
 | A labeled number | `input-block` |
 | A pair of numbers | `dual-input-block` |
-| A length or angle with a padlock to hold it | `hold-field-block`. The blue padlock in a field means that one value is Fixed, and pressing it releases it; a value a Lock holds says Locked in gray, with no padlock, because a Lock is released from the panel's title bar |
+| A length or angle with a padlock to hold it | `hold-field-block`: the padlock with the word Fixed holds that one value, and pressing it releases it |
+| A value a Lock holds | `field-lock` in the field: a blue padlock with no word, whose press wiggles the title bar's Lock (the one control that releases it). No banner |
 | A bare field with a derived-or-typed mark | `state-input` |
 | A hand-written `<input>` | add `appStandardField` |
 | A color | `color-picker` |
@@ -319,7 +320,7 @@ Use the component that does the job:
 | The way out of a sub-view | `back-link`, above the title, named for where it goes ("← All Mechanisms"); not a wizard's Back step |
 | A pill floating on the drawing | `g[canvasPill]` (`new-grid/canvas-pill`): `readout` for a value, `consequence` (indigo) for what letting go or clicking will do, `selected` for the chosen item |
 | The editable name at the top of a panel | `editable-title-block` (`headerMode="compact"` for inspector and mechanism headers) |
-| An inline note, state notice, or actionable refusal inside a card | `app-panel-notice` (`info`, `status`, `error`), `app-edit-banner`, `app-lock-banner` |
+| An inline note, state notice, or actionable refusal inside a card | `app-panel-notice` (`info`, `status`, `error`), `app-edit-banner` |
 | A message to the reader | `NotificationService`, never a snackbar of your own |
 | An action on a part | a row in `ContextMenuBuilderService` |
 

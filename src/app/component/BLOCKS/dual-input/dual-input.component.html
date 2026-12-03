@@ -28,6 +28,7 @@
       <mat-form-field
         class="customInputForm"
         formGroupName="{{ formSubGroup }}"
+        [class.locked]="locked1()"
         (click)="selectAll(field1)"
         (mouseenter)="hover(1, true)"
         (mouseleave)="hover(1, false)"
@@ -46,6 +47,9 @@
           [attr.data-field]="dataField1()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field1'"
         />
+        @if (locked1()) {
+          <field-lock matTextSuffix [heldBy]="lockedBy()"></field-lock>
+        }
       </mat-form-field>
       <div class="spacer"></div>
       <span
@@ -57,6 +61,7 @@
       <mat-form-field
         class="customInputForm"
         formGroupName="{{ formSubGroup }}"
+        [class.locked]="locked2()"
         (click)="selectAll(field2)"
         (mouseenter)="hover(2, true)"
         (mouseleave)="hover(2, false)"
@@ -75,6 +80,9 @@
           [attr.data-field]="dataField2()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field2'"
         />
+        @if (locked2()) {
+          <field-lock matTextSuffix [heldBy]="lockedBy()"></field-lock>
+        }
       </mat-form-field>
     }
     @if (!formSubGroup) {
@@ -83,6 +91,7 @@
       }}</span>
       <mat-form-field
         class="customInputForm"
+        [class.locked]="locked1()"
         (click)="selectAll(field1)"
         (mouseenter)="hover(1, true)"
         (mouseleave)="hover(1, false)"
@@ -101,6 +110,9 @@
           [attr.data-field]="dataField1()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field1'"
         />
+        @if (locked1()) {
+          <field-lock matTextSuffix [heldBy]="lockedBy()"></field-lock>
+        }
       </mat-form-field>
       <div class="spacer"></div>
       <span
@@ -111,6 +123,7 @@
       >
       <mat-form-field
         class="customInputForm"
+        [class.locked]="locked2()"
         (click)="selectAll(field2)"
         (mouseenter)="hover(2, true)"
         (mouseleave)="hover(2, false)"
@@ -129,6 +142,9 @@
           [attr.data-field]="dataField2()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field2'"
         />
+        @if (locked2()) {
+          <field-lock matTextSuffix [heldBy]="lockedBy()"></field-lock>
+        }
       </mat-form-field>
     }
   </div>

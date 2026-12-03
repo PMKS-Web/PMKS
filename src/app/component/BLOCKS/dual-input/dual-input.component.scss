@@ -101,6 +101,16 @@
         padding: 0 8px;
         box-sizing: border-box;
       }
+
+      // A locked field gives its right padding to the padlock, so a value as
+      // long as "-12.62 cm" still reads whole in the narrow pair.
+      &.locked .mat-mdc-text-field-wrapper {
+        padding-right: 1px;
+      }
+
+      &.locked .mat-mdc-form-field-text-suffix field-lock .fieldLock {
+        padding: 2px 1px;
+      }
     }
   }
 }

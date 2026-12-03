@@ -189,7 +189,6 @@
           >Joint</editable-title-block
         >
         <app-edit-banner panelAttached />
-        <app-lock-banner panelAttached />
 
         <div class="panelBand">
           <div class="bandOverline">Geometry</div>
@@ -200,6 +199,8 @@
               formControl1="xPos"
               formControl2="yPos"
               [formGroup]="jointForm"
+              [locked1]="jointLockedInPlace()"
+              [locked2]="jointLockedInPlace()"
               tooltip="Where this joint sits on the grid."
             >
               Joint Position
@@ -248,6 +249,9 @@
                 (fieldEntry)="setSlotAngleOverlay($event !== -2)"
                 tooltip="The direction the slot runs. Counter-clockwise is positive."
                 >Slider Angle
+                @if (jointLockedInPlace()) {
+                  <field-lock fieldSuffix></field-lock>
+                }
               </input-block>
             }
             @if (sealCylinder) {
@@ -260,6 +264,9 @@
                 (fieldEntry)="setCylinderStartOverlay($event !== -2)"
                 tooltip="Where the rod begins its cycle, as a share of the stroke."
                 >Starts At
+                @if (jointLockedInPlace()) {
+                  <field-lock fieldSuffix></field-lock>
+                }
               </input-block>
             }
           </div>
@@ -468,6 +475,9 @@
                     formSubGroup="otherJoints"
                     [formControl1]="(i * 2).toString()"
                     [formControl2]="(i * 2 + 1).toString()"
+                    [locked1]="jointLockedInPlace(joint)"
+                    [locked2]="jointLockedInPlace(joint)"
+                    [lockedBy]="'Joint ' + joint!.name"
                     (field1Entry)="setShowLinkLengthOverlay($event)"
                     (field2Entry)="setShowLinkAngleOverlay($event)"
                     [emitterOutputID]="i"
@@ -497,7 +507,6 @@
           >{{ bodyNoun }}</editable-title-block
         >
         <app-edit-banner panelAttached />
-        <app-lock-banner panelAttached />
 
         <div class="panelBand">
           <div class="bandOverline">Geometry</div>
@@ -765,7 +774,6 @@
           >Force</editable-title-block
         >
         <app-edit-banner panelAttached />
-        <app-lock-banner panelAttached />
 
         <div class="panelBand">
           <div class="bandOverline">Load &amp; Direction</div>
@@ -776,6 +784,7 @@
               formControl1="magnitude"
               formControl2="angle"
               [formGroup]="forceForm"
+              [locked2]="!!activeSrv.selectedForce.locked"
               tooltip="The magnitude and angle in this force’s reference frame. Counter-clockwise is positive."
               [emitterOutputID]="0"
               (field2Entry)="setForceAngleGuide($event !== -2)"
@@ -797,6 +806,8 @@
               formControl1="xComp"
               formControl2="yComp"
               [formGroup]="forceForm"
+              [locked1]="!!activeSrv.selectedForce.locked"
+              [locked2]="!!activeSrv.selectedForce.locked"
               tooltip="Components along the global grid X and Y axes, in {{
                 forceUnitLabel
               }}, regardless of the Reference Frame above."
