@@ -1195,4 +1195,79 @@ describe('editing at a displaced pose', () => {
     expect(service.startPoseGhosts().every((ghost) => ghost.reachable)).toBe(true);
     expect(service.anchorOf(0)).toBeDefined();
   });
+
+  /**
+   * The crank-rocker with seven dyads hung from the crank pin, eighteen joints
+   * in all: past the fifteen at which a drag solves a coarse preview.
+   */
+  function largeBar() {
+    const harness = createMechanismHarness();
+    const parts = fourBar(harness.service, 'A', 0);
+    const crankPin = parts.joints[1];
+    for (let k = 0; k < 7; k++) {
+      const turn = (2 * Math.PI * k) / 7;
+      const ground = new RevJoint(
+        String.fromCharCode(69 + 2 * k),
+        5 * Math.cos(turn),
+        5 * Math.sin(turn)
+      );
+      ground.ground = true;
+      // Where two bars of length 4, from the crank pin and from the ground pin, meet.
+      const dx = ground.x - crankPin.x;
+      const dy = ground.y - crankPin.y;
+      const half = Math.hypot(dx, dy) / 2;
+      const rise = Math.sqrt(16 - half * half) / (2 * half);
+      const elbow = new RevJoint(
+        String.fromCharCode(70 + 2 * k),
+        crankPin.x + dx / 2 - dy * rise,
+        crankPin.y + dy / 2 + dx * rise
+      );
+      for (const [a, b] of [
+        [crankPin, elbow],
+        [elbow, ground],
+      ]) {
+        const link = new RealLink(a.id + b.id, [a, b]);
+        a.links.push(link);
+        b.links.push(link);
+        a.connectedJoints.push(b);
+        b.connectedJoints.push(a);
+        harness.service.links.push(link);
+      }
+      harness.service.joints.push(ground, elbow);
+    }
+    harness.service.updateMechanism();
+    expect(harness.service.mechanisms[0].isMechanismValid()).toBe(true);
+    return { ...harness, ...parts };
+  }
+
+  for (const ending of ['commit', 'cancel'] as const) {
+    it(`keeps the start through the refine of a coarse drag (${ending})`, () => {
+      // The start pose is looked up in a full-resolution cycle, so a coarse
+      // preview is solved again first. Solved with the staging already closed,
+      // that rebuild took the pose under the hand as the machine's start.
+      const { service, joints, injector } = largeBar();
+      const drag = injector.get(DragStateService);
+      displace(service);
+      const anchored = startCoordinate(service, 0);
+
+      drag.press();
+      expect(service.beginPosedEdit(joints[2])).toBe(true);
+      joints[2].x += 0.05;
+      service.updateMechanism();
+      expect(service.mechanisms[0].stride).toBeGreaterThan(1);
+      if (ending === 'commit') {
+        drag.release();
+        service.committingPosedEdit = true;
+        expect(service.finishPosedEdit().reanchored).toBe(true);
+        service.committingPosedEdit = false;
+      } else {
+        drag.cancel();
+        service.updateMechanism();
+      }
+
+      expect(service.mechanisms[0].stride).toBe(1);
+      expect(service.isAtStartPose()).toBe(false);
+      expect(startCoordinate(service, 0)).toBeCloseTo(anchored, 1);
+    });
+  }
 });

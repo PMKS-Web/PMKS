@@ -6784,9 +6784,11 @@ export class MechanismService {
     key: string,
     committing: boolean
   ): { reanchored: boolean; lost?: string } {
-    // The start pose is looked up in the frames, and a preview's are a stride
-    // apart: the pose saved would be the nearest coarse sample, not the anchor.
+    // A preview's frames are a stride apart, so solve them again first, still
+    // staged, or sample 0 (the pose under the hand) would replace the anchor.
+    this.seedFromDisplay = key;
     this.solveFullResolution();
+    this.seedFromDisplay = null;
     const index = this.stagedPartitionIndex(key);
     const frames = this.mechanisms[index];
     // Under the machine's key as it is *now*: a gesture that changed the
