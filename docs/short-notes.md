@@ -338,8 +338,15 @@ Schematic, froze Playwright's headless Chromium most times: the compositor stuck
 frame, no `requestAnimationFrame`, every click timing out (`drawing-styles.mjs`). The trigger was
 the slider block's entrance animation, a `transform: scale` on an SVG child; headed Chrome
 recovered, and the staging-sized flywheel never tripped it. The slider entrances in
-`new-grid.component.scss` are opacity alone now. A suite that suddenly cannot click anything on a
-large drawing is worth checking for a transform animation before blaming the drawing.
+`new-grid.component.scss` were made opacity alone, and that was not enough: once the Dev Object
+Gallery was solved in Edit (the solve-in-edit limit rose from 24 joints to 45), its first load froze
+the same way in about two loads out of five, `--disable-gpu` or not. A trace showed the renderer's
+compositor thread stuck in `LayerTreeHostImpl::ActivateSyncTree`, and its main thread waiting on it
+in `ProxyMain::Stop`, so not even a debugger pause got an answer. With the slider and cylinder
+entrances turned off, 0 of 48 loads froze, against 21 of 48 with them, and moving them off the
+compositor did not help (20 of 48). Those marks have no entrance animation now. A suite that
+suddenly cannot click anything, or whose page will not answer `page.evaluate`, is worth checking
+for an animation on an SVG element before blaming the drawing.
 
 ### A context menu is one menu per kind of thing
 
