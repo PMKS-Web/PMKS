@@ -286,7 +286,15 @@ export class AnalysisGraphSectionComponent {
     ].join('|');
     const held = this.sparkCache;
     const stale = held?.key !== key || held.mechanism !== mechanism;
-    if (!held || (stale && !this.drag.isDragging)) {
+    // Held a little longer after an edit, until the rates at every sample
+    // have been worked out between frames. Read here, the whole cycle was
+    // solved in the frame the hand came up, a tenth of a second on a large
+    // drawing.
+    const waiting =
+      stale &&
+      this.samples.readsRates(this.analysis(), this.mechProp()) &&
+      this.mechanismService.kinematicsPending(mechanism);
+    if (!held || (stale && !this.drag.isDragging && !waiting)) {
       this.sparkCache = { key, mechanism, ...this.cycleOf(mechanism) };
     }
     return this.sparkCache;

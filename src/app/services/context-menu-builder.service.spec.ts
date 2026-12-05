@@ -2,6 +2,7 @@ import { AnalysisPanelStateService } from './analysis-panel-state.service';
 import { LinkTraceService } from './link-trace.service';
 import { Injector } from '@angular/core';
 import { ContextMenuBuilderService, MenuHandlers } from './context-menu-builder.service';
+import { VectorTraceService } from './vector-trace.service';
 import { ContextMenuModel, MenuRow } from '../component/BLOCKS/context-menu/menu-model';
 import { ActiveObjService } from './active-obj.service';
 import { ColorService } from './color.service';
@@ -84,6 +85,7 @@ function createBuilderHarness() {
       { provide: MechanismService, deps: [] },
       { provide: KeyboardShortcutsService, useValue: keysStub },
       { provide: ContextMenuBuilderService, deps: [] },
+      { provide: VectorTraceService, deps: [] },
       { provide: SelectionBatchService, deps: [MechanismService] },
       { provide: MultiEditService, deps: [] },
       { provide: JointTypeService, deps: [] },

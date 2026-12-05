@@ -276,7 +276,7 @@ export class ExportCatalogService {
    */
   forcesSolve(index: number): boolean {
     const solved = this.mechanism.mechanisms[index];
-    if (!solved?.isMechanismValid() || !this.mechanism.forceAnalysisReady()) return false;
+    if (!solved?.isMechanismValid() || !this.mechanism.forceAnalysisReadyNow()) return false;
     const mode = this.settings.forceAnalysisMode.value;
     return solved.getForceAnalysis(mode).successfulFrames > 0;
   }

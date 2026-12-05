@@ -600,6 +600,8 @@ export class AnalysisGraphComponent
     const live = this.comparison.live;
     if (live && !this.gestureLive) {
       this.gestureLive = true;
+      // A new gesture settles on its own release.
+      this.waitingToSettle = false;
       // Hand the live curves to the overlay for the length of the gesture:
       // the chart keeps the earlier curves and the held axis, and stands still.
       // The overlay is drawn first, in this very pass, so no frame shows the
@@ -622,6 +624,27 @@ export class AnalysisGraphComponent
       this.gestureLive = false;
       this.settleAfterGesture();
     }
+    if (this.waitingToSettle && !this.gestureLive && !this.waitingForRates()) {
+      this.waitingToSettle = false;
+      this.settleAfterGesture();
+    }
+  }
+
+  /**
+   * Set while the plot keeps what it shows until this machine's rates have
+   * been worked out between frames (`MechanismService.kinematicsPending`).
+   */
+  private waitingToSettle = false;
+
+  /**
+   * Whether the whole cycle this plot reads is still being solved in idle
+   * time. Only a plot of rates waits: a force plot's analysis is its own, and
+   * a joint's position is read off the poses.
+   */
+  private waitingForRates(): boolean {
+    if (!this.mechPart || !this.samples.readsRates(this.analysis, this.mechProp)) return false;
+    const mechanism = this.mechanismService.mechanismForId(this.mechPart);
+    return !!mechanism && this.mechanismService.kinematicsPending(mechanism);
   }
 
   /**
@@ -734,6 +757,13 @@ export class AnalysisGraphComponent
     if (this.liveRedraw !== undefined) {
       cancelAnimationFrame(this.liveRedraw);
       this.liveRedraw = undefined;
+    }
+    // The curve from under the hand stays on the plot until the full cycle is
+    // in hand: solved here, in the frame the hand came up, a large drawing's
+    // rates held the page for a tenth of a second or more.
+    if (this.waitingForRates()) {
+      this.waitingToSettle = true;
+      return;
     }
     this.chart?.showLive(null);
     this.updateChartData();
@@ -868,6 +898,12 @@ export class AnalysisGraphComponent
    */
   updateChartData() {
     if (!this.analysis || !this.mechProp || !this.mechPart) return;
+    // A plot already showing a curve keeps it while the edit's rates are
+    // worked out between frames, and settles once they are in.
+    if (this.chartOptions.series?.length && this.waitingForRates()) {
+      this.waitingToSettle = true;
+      return;
+    }
     this.determineChart(this.analysis, this.analysisType, this.mechProp, this.mechPart);
     this.applySeriesVisibility();
   }

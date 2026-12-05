@@ -466,6 +466,12 @@ export class PositionSolver {
    */
   static drivenSampleStep?: number;
   /**
+   * How many samples a driven cylinder's stroke is cut into: `SAMPLES_PER_STROKE`,
+   * or fewer for the coarse preview a large drawing is solved at while a
+   * gesture is in flight (`Mechanism`'s `stride`).
+   */
+  static strokeSamples = SAMPLES_PER_STROKE;
+  /**
    * Sample spacing for a revolute input, in radians. One degree, the spacing a
    * crank has always had -- except when a rocking input turns out to cover
    * only a few degrees of arc, and the mechanism asks for the same arc cut
@@ -587,6 +593,7 @@ export class PositionSolver {
     this.solvedPoses = [];
     this.pendingSpan = undefined;
     this.drivenSampleStep = undefined;
+    this.strokeSamples = SAMPLES_PER_STROKE;
     this.revoluteSampleStep = Math.PI / 180;
     this.stepCount = 0;
     this.unsolvableJoints = [];
@@ -1649,7 +1656,7 @@ export class PositionSolver {
     if (!(stroke > DEGENERATE_SLOT_TOLERANCE)) {
       return false;
     }
-    this.drivenSampleStep = stroke / SAMPLES_PER_STROKE;
+    this.drivenSampleStep = stroke / this.strokeSamples;
     this.drivenCylinder = cylinder;
     return true;
   }

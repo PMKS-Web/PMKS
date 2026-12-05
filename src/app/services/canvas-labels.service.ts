@@ -8,6 +8,7 @@ import {
   labelRoom,
   uprightAngle,
 } from '../model/label-placement';
+import { DragStateService } from './drag-state.service';
 import { MechanismService } from './mechanism.service';
 import { ObjectDisplayService } from './object-display.service';
 import { SettingsService } from './settings.service';
@@ -66,6 +67,13 @@ function bodyOrigin(link: Link): Point {
   return (link instanceof RealLink && link.discCenter()) || link.joints[0];
 }
 function hits(box: Box, pin: Obstacle): boolean {
+  // Farther from the middle than half the diagonal and the radius together,
+  // a pin cannot reach the box: decided without the rotation below, which
+  // placing every name runs against every pin for every place it tries.
+  const far = Math.hypot(box.width, box.height) / 2 + pin.radius;
+  if (Math.abs(pin.x - box.x) > far * (1 + 1e-9) || Math.abs(pin.y - box.y) > far * (1 + 1e-9)) {
+    return false;
+  }
   const local = rotate({ x: pin.x - box.x, y: pin.y - box.y }, -box.angle);
   return (
     Math.hypot(
@@ -75,6 +83,12 @@ function hits(box: Box, pin: Obstacle): boolean {
   );
 }
 function overlaps(a: Box, b: Box): boolean {
+  // Two boxes whose middles are farther apart than their half-diagonals
+  // together cannot touch, whichever way they are turned.
+  const far = (Math.hypot(a.width, a.height) + Math.hypot(b.width, b.height)) / 2;
+  if (Math.abs(a.x - b.x) > far * (1 + 1e-9) || Math.abs(a.y - b.y) > far * (1 + 1e-9)) {
+    return false;
+  }
   // Separating axes of both rectangles, rather than their large axis-aligned
   // boxes: two parallel names on diagonal rods can be quite close and clear.
   for (const angle of [a.angle, a.angle + Math.PI / 2, b.angle, b.angle + Math.PI / 2]) {
@@ -97,6 +111,103 @@ function inkPoints(box: Box): Point[] {
     }
   }
   return points;
+}
+
+/**
+ * The place with the lowest score, the earliest of equals, or `fallback` when
+ * no place scores below Infinity.
+ *
+ * A score is a cheap part (pins, names, distance, order) and a dear one (path
+ * tests against the furniture, the rails and the other bodies), and the dear
+ * part is never negative, so a place whose cheap part already loses is not
+ * tested. Tried in order of the cheap part, the winner is usually among the
+ * first few tried and every place after it is dismissed unopened; tried in
+ * list order, as this used to, a good place late in the list cost the path
+ * tests of every place before it. Lowest score and then lowest index is the
+ * same choice either way.
+ */
+function bestPlace(
+  fallback: Point,
+  candidates: Point[],
+  cheapScore: (point: Point, i: number) => number,
+  penalty: (point: Point, cheap: number) => number
+): Point {
+  const cheap = candidates.map((point, i) => cheapScore(point, i));
+  let best = fallback;
+  let bestScore = Infinity;
+  let bestIndex = -1;
+  // A score that is not a number would not sort; take the places as listed.
+  const order = cheap.every(Number.isFinite)
+    ? candidates.map((_, i) => i).sort((a, b) => cheap[a] - cheap[b] || a - b)
+    : candidates.map((_, i) => i);
+  for (const i of order) {
+    if (!(cheap[i] < bestScore || (cheap[i] === bestScore && i < bestIndex))) continue;
+    const score = penalty(candidates[i], cheap[i]);
+    if (score < bestScore || (score === bestScore && i < bestIndex)) {
+      best = candidates[i];
+      bestScore = score;
+      bestIndex = i;
+    }
+  }
+  return best;
+}
+
+/**
+ * Obstacles in order along x, so a place is tested only against the ones that
+ * could reach it.
+ *
+ * `hits` and `overlaps` already answer false, before any rotation, for a pair
+ * farther apart along x than their two reaches together; this leaves those
+ * pairs out without asking, with a margin far wider than any rounding, so the
+ * count is the count the whole list gave. Every name was tested against every
+ * pin and every name placed before it, at every place it tried.
+ */
+class AlongX<T extends Point> {
+  private readonly items: T[] = [];
+  /** Anything without a finite place, which no order can hold: always tested. */
+  private readonly unplaced: T[] = [];
+  private widest = 0;
+
+  constructor(
+    items: T[],
+    private readonly reachOf: (item: T) => number
+  ) {
+    items.forEach((item) => this.add(item));
+  }
+
+  add(item: T): void {
+    if (!Number.isFinite(item.x)) {
+      this.unplaced.push(item);
+      return;
+    }
+    let low = 0;
+    let high = this.items.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (this.items[middle].x <= item.x) low = middle + 1;
+      else high = middle;
+    }
+    this.items.splice(low, 0, item);
+    this.widest = Math.max(this.widest, this.reachOf(item));
+  }
+
+  /** How many of the items within `reach` (plus their own) of `x` pass `test`. */
+  count(x: number, reach: number, test: (item: T) => boolean): number {
+    const span = (reach + this.widest) * (1 + 1e-6);
+    let low = 0;
+    let high = this.items.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (this.items[middle].x < x - span) low = middle + 1;
+      else high = middle;
+    }
+    let found = 0;
+    for (const item of this.unplaced) if (test(item)) found++;
+    for (let i = low; i < this.items.length && this.items[i].x <= x + span; i++) {
+      if (test(this.items[i])) found++;
+    }
+    return found;
+  }
 }
 
 /** A straight stroke in model units, and the box it lies in. */
@@ -152,9 +263,20 @@ export class CanvasLabelsService {
   private mechanism = inject(MechanismService);
   private settings = inject(SettingsService);
   private display = inject(ObjectDisplayService);
+  private drag = inject(DragStateService);
   private fontRevision = -1;
   private extent = 0;
   private layoutKey = '';
+  /**
+   * The drawing the layout was made for, without its pose: what a layout held
+   * through a gesture must still match.
+   */
+  private layoutDrawing = '';
+  /**
+   * The layout is being held through a gesture, each name carried by its body
+   * from the place it was given before the press (`relayIfChanged`).
+   */
+  private carried = false;
   private quickKey = '';
   private placements = new Map<Link, Placement>();
   private canvas?: CanvasRenderingContext2D;
@@ -235,20 +357,37 @@ export class CanvasLabelsService {
     cylinders: CylinderMark[]
   ): void {
     const names = links.map((one) => this.mechanism.visibleBodyName(one));
-    const drawing = `${this.mechanism.solveRevision}/${this.settings.drawingStyle.value}/${this.settings.drawingScale}/${this.settings.isShowCOM.value}/${this.settings.isShowID.value}/${links.map((one, i) => names[i] + this.mechanism.isPartInert(one)).join('|')}`;
-    const quick = `${drawing}/${this.screenUnits(MIN_LABEL_PX)}`;
-    if (quick !== this.quickKey) {
-      this.quickKey = quick;
-      // The zoom reaches the layout only through the sizes it sets, and those
-      // move only at the screen limits. Keyed on the sizes themselves, a zoom
-      // between the limits re-lays nothing.
-      const sizes = links.map((one, i) => this.fontFor(one, names[i]).toPrecision(6)).join(',');
-      const scene = `${drawing}/${this.fontSize()}/${sizes}`;
-      if (scene !== this.layoutKey) {
-        this.layoutKey = scene;
-        this.arrange(links, preferred, marks, cylinders);
-      }
+    const drawing = `${this.settings.drawingStyle.value}/${this.settings.drawingScale}/${this.settings.isShowCOM.value}/${this.settings.isShowID.value}/${links.map((one, i) => names[i] + this.mechanism.isPartInert(one)).join('|')}`;
+    const quick = `${this.mechanism.drawingRevision}/${drawing}/${this.screenUnits(MIN_LABEL_PX)}`;
+    if (quick === this.quickKey) return;
+    // A drag re-solves at every pointer move, and laying every name out again
+    // each time was most of a large drawing's frame -- for names that hopped
+    // from one place to the next as the hand passed through poses it was not
+    // stopping at. Through the gesture each name rides its body from the place
+    // it had, as it does in playback, at the size it was placed at, and the
+    // layout is done once the hand is up. No key is written, so the first pass
+    // after the release re-lays. Held only while the drawing is the same
+    // drawing: a name, a style or a body that changes lays everything out
+    // again at once.
+    if (
+      this.drag.isPointerDown &&
+      drawing === this.layoutDrawing &&
+      links.every((link) => this.placements.has(link))
+    ) {
+      this.carried = true;
+      return;
     }
+    this.carried = false;
+    this.quickKey = quick;
+    // The zoom reaches the layout only through the sizes it sets, and those
+    // move only at the screen limits. Keyed on the sizes themselves, a zoom
+    // between the limits re-lays nothing.
+    const sizes = links.map((one, i) => this.fontFor(one, names[i]).toPrecision(6)).join(',');
+    const layout = `${this.mechanism.drawingRevision}/${drawing}/${this.fontSize()}/${sizes}`;
+    if (layout === this.layoutKey) return;
+    this.layoutKey = layout;
+    this.layoutDrawing = drawing;
+    this.arrange(links, preferred, marks, cylinders);
   }
 
   private placedLabel(link: Link, preferred: PreferredLabel): CanvasLabel {
@@ -259,9 +398,12 @@ export class CanvasLabelsService {
     );
     if (!held) return { ...tag, ink: 'black' };
     const direction = frame(link);
-    const cylinder = this.mechanism.cylinderOfBar(link);
-    const point = rotate(cylinder ? held.offset : held, direction);
-    const origin = cylinder ? tag : bodyOrigin(link);
+    // From the body's preferred place rather than its first pin: a cylinder's
+    // members change length as it strokes, and so does any bar a held layout
+    // is carried along through a drag.
+    const fromTag = this.carried || this.mechanism.cylinderOfBar(link) !== undefined;
+    const point = rotate(fromTag ? held.offset : held, direction);
+    const origin = fromTag ? tag : bodyOrigin(link);
     const angle = held.turns ? held.angle - ((direction - held.frame) * 180) / Math.PI : held.angle;
     return {
       ...tag,
@@ -328,8 +470,11 @@ export class CanvasLabelsService {
     const jointFont = this.fontSize();
     const scenery = this.scenery(links, marks);
     const furniture = this.furniture(marks, cylinders, scale);
-    const pins = this.pins(links, scale);
-    const taken: Box[] = this.settings.isShowID.value ? this.jointBoxes(jointFont, scale) : [];
+    const pins = new AlongX(this.pins(links, scale), (pin) => pin.radius);
+    const taken = new AlongX<Box>(
+      this.settings.isShowID.value ? this.jointBoxes(jointFont, scale) : [],
+      (other) => Math.hypot(other.width, other.height) / 2
+    );
     const bodies = schematic
       ? []
       : links.map((link) => ({ link, ...this.bodyExtent(link, scale) }));
@@ -384,15 +529,19 @@ export class CanvasLabelsService {
       const candidates = nearby;
       // The cheap terms first: a place that already scores worse than the best
       // so far is not worth the path tests, which are most of the cost.
-      const penalty = (point: Point, i: number, best: number): number => {
+      const half = Math.hypot(width, height) / 2;
+      const cheapScore = (point: Point, i: number): number => {
         const rect = box(point);
-        const cheap =
-          (pins.filter((pin) => hits(rect, pin)).length +
-            taken.filter((other) => overlaps(rect, other)).length) *
+        return (
+          (pins.count(point.x, half, (pin) => hits(rect, pin)) +
+            taken.count(point.x, half, (other) => overlaps(rect, other))) *
             10000 +
           distance(tag, point) / font +
-          i * 1e-4;
-        if (cheap >= best) return Infinity;
+          i * 1e-4
+        );
+      };
+      const penalty = (point: Point, cheap: number): number => {
+        const rect = box(point);
         const letters = inkPoints(rect);
         const collisions = letters.some((p) => canvas.isPointInPath(furniture, p.x, p.y)) ? 1 : 0;
         canvas.lineWidth = font * 1.1;
@@ -422,14 +571,8 @@ export class CanvasLabelsService {
           (off ? 12 : 0)
         );
       };
-      const best = candidates.reduce(
-        (best, point, i) => {
-          const score = penalty(point, i, best.score);
-          return score < best.score ? { point, score } : best;
-        },
-        { point: tag as Point, score: Infinity }
-      ).point;
-      taken.push(box(best));
+      const best = bestPlace(tag, candidates, cheapScore, penalty);
+      taken.add(box(best));
       this.placements.set(link, {
         ...rotate({ x: best.x - bodyOrigin(link).x, y: best.y - bodyOrigin(link).y }, -frame(link)),
         offset: rotate({ x: best.x - tag.x, y: best.y - tag.y }, -frame(link)),

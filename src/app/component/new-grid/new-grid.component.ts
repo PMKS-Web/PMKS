@@ -12,6 +12,7 @@ import {
 import { PlacementTargetService } from '../../services/placement-target.service';
 import { placementBearing } from '../../model/placement-snap';
 import { LinkTraceService } from '../../services/link-trace.service';
+import { VectorTraceService } from '../../services/vector-trace.service';
 import { SvgGridService } from '../../services/svg-grid.service';
 import { heldBySentence, holdList, releaseLabel } from '../../model/link-holds';
 import {
@@ -116,11 +117,9 @@ import {
   CylinderMark,
   Guide,
   PlatedSlide,
-  RiderDraw,
   SlideMarkDraw,
   SliderMark,
   SliderMarkService,
-  WeldPlate,
 } from '../../services/slider-mark.service';
 import {
   barHalfWidth,
@@ -158,24 +157,15 @@ import { memberIsFused, PaintStep } from '../../model/cylinder-paint-order';
 import { SnapGuide, SnapPoint, snapToAxes } from '../../model/axis-snap';
 import { SnapLine, snapToLines } from '../../model/line-snap';
 import { placementLines, tracerSnapTargets } from '../../model/tracer-lines';
-import { drawDepths } from '../../model/draw-order';
+import { labelGapRegion, labelGapTransform, GapRegion } from './label-gap';
+import { SlotStackItem, slotStackOf } from './slot-stack';
+import { slotMarksKey } from './slot-marks-key';
 import { MODEL_SCALE } from '../../model/render-scale';
 import { derivedCenterOfMass } from '../../model/link-body';
 import { buildCompoundPath } from '../../model/compound-link-path';
 
 import { angleReference, GROUND_BODY, resolveActuator } from '../../model/actuator';
 
-/** One thing to draw in the slider layer, and how deep in the stack it sits. */
-export interface SlotStackItem {
-  key: string;
-  depth: number;
-  kind: 'block' | 'plate' | 'rider';
-  mark: SliderMark;
-  /** Set for a rider; the link this item draws. */
-  rider?: RiderDraw;
-  /** Set for a plate; the fused rider-and-block outline this item draws. */
-  plate?: WeldPlate;
-}
 import { SvgArrowComponent } from '../svg-arrow/svg-arrow.component';
 import { KeyboardShortcutsService, ShortcutId } from '../../services/keyboard-shortcuts.service';
 import { INK_FLIPS_AT, luminanceOf } from '../../model/contrast';
@@ -260,6 +250,7 @@ export class NewGridComponent implements OnDestroy {
   svgGrid = inject(SvgGridService);
   mechanismSrv = inject(MechanismService);
   protected linkTraces = inject(LinkTraceService);
+  protected vectorTraces = inject(VectorTraceService);
   private placementTargets = inject(PlacementTargetService);
   private tutorial = inject(TutorialService);
   private whatsNew = inject(WhatsNewService);
@@ -5252,50 +5243,14 @@ export class NewGridComponent implements OnDestroy {
     return this.cylinderPaint.some((step) => step.fused?.body.id === link.id);
   }
 
-  /**
-   * Everything in the slider layer, deepest first.
-   *
-   * A block is above the carrier it slides in; a link is above the block it is
-   * pinned to. Emitting each assembly as a unit — block, then its riders — can
-   * only honor those two while no link is ever both a carrier and a rider, and
-   * the Scotch yoke's yoke is exactly that. It also put one assembly's block
-   * over another's rider whenever the two shared a link, which is what a pair
-   * of dangling blocks on one bar looks like. Ordering by depth is the same two
-   * rules, applied to the chain rather than to a layer number.
-   */
+  /** Everything in the slider layer, deepest first (`slotStackOf`). */
   get slotStack(): SlotStackItem[] {
-    const depths = drawDepths(this.mechanismSrv.getJoints());
     const marks = this.sliderMarkList;
-    const items: SlotStackItem[] = [];
-    for (const mark of marks) {
-      if (this.isSkinned(mark)) continue;
-      const blockDepth = depths.block.get(mark.id) ?? 1;
-      items.push({ key: `${mark.id}:block`, depth: blockDepth, kind: 'block', mark });
-      // A plate holding a cylinder member is painted in that member's place in
-      // the skin's stack instead (S18), so this layer draws the block alone.
-      // Schematic paints no fused bodies, so a painted plate's riders stay here.
-      const painted = this.sliderMarks.plateIsPainted(mark, this.cylinderList, marks);
-      const plate = painted && !this.settings.isSchematic ? undefined : mark.plate;
-      if (plate) {
-        items.push({
-          key: `${mark.id}:plate`,
-          depth: depths.link.get(plate.links[0]?.id ?? '') ?? blockDepth + 1,
-          kind: 'plate',
-          mark,
-          plate,
-        });
-      }
-      for (const rider of mark.riders) {
-        items.push({
-          key: `${mark.id}:${rider.link.id}`,
-          depth: depths.link.get(rider.link.id) ?? blockDepth + 1,
-          kind: 'rider',
-          mark,
-          rider,
-        });
-      }
-    }
-    return items.sort((a, b) => a.depth - b.depth);
+    return slotStackOf(this.mechanismSrv.getJoints(), marks, {
+      skinned: (mark) => this.isSkinned(mark),
+      platePainted: (mark) => this.sliderMarks.plateIsPainted(mark, this.cylinderList, marks),
+      schematic: this.settings.isSchematic,
+    });
   }
 
   /**
@@ -5578,41 +5533,67 @@ export class NewGridComponent implements OnDestroy {
    * and the gap mask cuts the lines under them, and both must agree.
    */
   linkTags(): { link: Link; tag: CanvasLabel }[] {
-    return this.canvasLabels.forLinks(
+    const key = this.linkTagKey();
+    if (this.linkTagCache?.key === key) return this.linkTagCache.tags;
+    const tags = this.canvasLabels.forLinks(
       (one, font) => this.preferredLinkLabelStyle(one, font),
       this.sliderMarkList,
       this.cylinderList
     );
+    this.linkTagCache = { key, tags };
+    return tags;
   }
 
   /**
-   * The area the line-gap mask covers, in the drawing's own coordinates: the
-   * drawing with a wide margin, for the rails that run past their pins. Not
-   * unbounded -- a mask region of a billion units drew nothing at all, which
-   * blanked every line it was applied to.
+   * The last pass's tags, and everything they were worked out from.
+   *
+   * The canvas asks for every body's tag on every change-detection pass, and a
+   * pass that moved nothing -- a click, a hover, a pan, a keystroke in a panel
+   * -- asked them all again: a dozen milliseconds on the horse, most of a
+   * frame. They change only with what is below.
    */
-  labelGapRegion(): { x: number; y: number; width: number; height: number } {
-    const joints = this.mechanismSrv.joints;
-    if (!joints.length) return { x: -1, y: -1, width: 2, height: 2 };
-    const xs = joints.map((joint) => joint.x);
-    const ys = joints.map((joint) => joint.y);
-    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    const margin = span * 2 + this.settings.drawingScale * 20;
-    return {
-      x: Math.min(...xs) - margin,
-      y: Math.min(...ys) - margin,
-      width: Math.max(...xs) - Math.min(...xs) + 2 * margin,
-      height: Math.max(...ys) - Math.min(...ys) + 2 * margin,
-    };
-  }
+  private linkTagCache?: { key: string; tags: { link: Link; tag: CanvasLabel }[] };
 
   /**
-   * Where a name's line gap sits, in the drawing's own y-up frame: the text's
-   * rotation is a screen one, so it turns the other way here.
+   * What a body's tag is worked out from. The pose and the cycle are the
+   * mechanism's revisions, structure and names its drawing revision, the size
+   * the settings and the zoom. A tag rides its body from where it was placed
+   * while the pointer is down, and the mode decides which parts read inert.
+   * Per body, whether a CoM mark or a length chip takes room beside it, and
+   * its name.
    */
-  labelGapTransform(tag: CanvasLabel): string {
-    return `translate(${tag.x} ${tag.y})` + (tag.angle ? ` rotate(${-tag.angle})` : '');
+  private linkTagKey(): string {
+    const mechanism = this.mechanismSrv;
+    const settings = this.settings;
+    const bodies = mechanism
+      .getLinks()
+      .map(
+        (link) =>
+          `${link.id}:${this.linkDisplayName(link)}:${mechanism.isPartInert(link) ? 1 : 0}` +
+          `${this.showsCoM(link) || this.lengthChipShown(link) ? 1 : 0}`
+      )
+      .join('|');
+    return [
+      mechanism.poseRevision,
+      mechanism.solveRevision,
+      mechanism.drawingRevision,
+      settings.forceScale,
+      settings.drawingScale,
+      settings.drawingZoom,
+      settings.drawingStyle.value,
+      settings.isShowCOM.value,
+      settings.isShowID.value,
+      this.dragState.isPointerDown,
+      bodies,
+    ].join('/');
   }
+
+  /** The area the line-gap mask covers (`labelGapRegion`). */
+  labelGapRegion(): GapRegion {
+    return labelGapRegion(this.mechanismSrv.joints, this.settings.drawingScale);
+  }
+
+  protected readonly labelGapTransform = labelGapTransform;
 
   private preferredLinkLabelStyle(link: Link, font: number): CanvasLabel {
     const name = this.linkDisplayName(link);
@@ -6084,25 +6065,7 @@ export class NewGridComponent implements OnDestroy {
     const r = 0.15 * scale;
     const paint = this.linkPaint();
     const forward = this.driveDirections(joints);
-    const marksKey =
-      `${r}|${paint}|${forward}|` +
-      joints
-        .map((joint) => {
-          const real = joint as RealJoint;
-          const base = `${joint.id},${joint.x.toFixed(6)},${joint.y.toFixed(6)},${real.ground},${real.input},${real.isWelded}`;
-          // Rebinding a slot changes its channel without moving anything, and a
-          // grounded guide's angle turns its whole mark while every coordinate
-          // in the mechanism stays exactly where it was -- so both have to be in
-          // here, or editing the angle field redraws nothing.
-          //
-          // `rotates` too: it decides whether the mark draws a weld plate or
-          // its riders, and it moves no joint at all. The bit lived on the
-          // coincident pin, so it used to arrive in that joint's own `base`.
-          return joint instanceof PrisJoint
-            ? `${base},${joint.rotates},${joint.angle_rad},${joint.carrier?.id},${joint.slotJointA?.id},${joint.slotJointB?.id}`
-            : base;
-        })
-        .join(';');
+    const marksKey = slotMarksKey(joints, r, paint, forward);
     this.digestMemo = { pose, solve, cylinders, scale, painted, paint, forward, marksKey };
     return this.digestMemo;
   }

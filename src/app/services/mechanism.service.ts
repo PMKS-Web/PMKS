@@ -6,9 +6,8 @@ import { AnalyticsService } from './analytics.service';
 import { orphanedByLinkRemoval } from '../model/link-removal';
 import { graftJoint } from '../model/graft-joint';
 import { pruneUnlinkedJoints } from '../model/prune-unlinked-joints';
-import { selectableLinks } from '../model/selection';
 import { LinkTraceService } from './link-trace.service';
-import { Injectable, Injector, inject } from '@angular/core';
+import { DestroyRef, Injectable, Injector, NgZone, inject } from '@angular/core';
 import { HeldValue, holdWith, LinkHold } from '../model/link';
 import {
   cylinderMemberLinks,
@@ -114,19 +113,7 @@ import { DragStateService } from './drag-state.service';
 import { Coord } from '../model/coord';
 import { SelectedTabService, TabID } from '../selected-tab.service';
 import { AnalysisSampleService } from './analysis-sample.service';
-import { ForceAnalysisSeries, ForceAnalysisMode } from '../model/mechanism/force-solver';
-import {
-  buildVectorTrace,
-  liveArrowPath,
-  sweptSpanOf,
-  DrawnVectorTrace,
-  LiveVectorArrow,
-  planar,
-  VectorQuantity,
-  VectorTraceRefusal,
-  VectorTraceShape,
-  VECTOR_INK,
-} from '../model/vector-trace';
+import { VectorQuantity } from '../model/vector-trace';
 import { frozenJointIds } from '../model/lock-set';
 import { SaveHistoryService } from './save-history.service';
 import { NumberUnitParserService } from './number-unit-parser.service';
@@ -154,6 +141,7 @@ import { labelForBody, visibleBodyName as nameOfBody } from '../model/body-label
 import { weldHoldNotice } from '../model/weld-hold-notice';
 import { renameAnchors } from '../model/force-anchor-name';
 import { SynthesisBuilderService } from './synthesis/synthesis-builder.service';
+import { runInIdleSlices } from './idle-slices';
 
 /** One machine's playback state, carried across a rebuild by `partitionKey`. */
 interface HeldPlayback {
@@ -236,6 +224,21 @@ export class MechanismService {
   private nup = inject(NumberUnitParserService);
   private notify = inject(NotificationService);
   private analytics = inject(AnalyticsService);
+  /** See `refineAfterGesture`. Root singletons both, so it never needs undoing. */
+  private readonly refinesAfterGestures = inject(DragStateService).pressEnded.subscribe(() =>
+    setTimeout(() => {
+      if (!this.destroyed) this.refineAfterGesture();
+    })
+  );
+  /**
+   * Set when this service's injector goes. The refine, the warm and the idle
+   * slices all run on timers, and one that fires afterwards -- at the end of a
+   * spec, say -- would reach into an injector that is no longer there.
+   */
+  private destroyed = false;
+  private readonly marksDestruction = inject(DestroyRef).onDestroy(() => {
+    this.destroyed = true;
+  });
   /**
    * The synthesis design, whose poses are stored in user lengths like every
    * other coordinate. Injected directly rather than through the injector this
@@ -407,14 +410,74 @@ export class MechanismService {
   /**
    * How many joints make a drawing heavy enough to stop solving it in Edit.
    *
-   * Below this a rebuild is milliseconds and nobody would thank us for the
-   * complication. The render stress test — forty-five joints — takes seconds,
-   * and paid them at every pointer move of a drag.
+   * The Running Horse -- forty-five joints, the largest drawing in the library
+   * and about as large as a reasonable linkage gets -- used to take seconds and
+   * paid them at every pointer move of a drag, so the line was drawn at
+   * twenty-four. The solver and the canvas have since been made fast enough
+   * for the horse to solve as it is edited (docs/performance.md), so the line
+   * is the horse: anything larger still waits for an analysis mode.
    */
-  private static readonly SOLVE_IN_EDIT_UP_TO = 24;
+  private static readonly SOLVE_IN_EDIT_UP_TO = 45;
 
   /** True while the drawing is built but its motion has not been worked out. */
   private solvingDeferred = false;
+
+  /**
+   * How coarsely a machine is solved while a hand is on the drawing.
+   *
+   * A drag re-solves the whole cycle at every pointer move, and on a large
+   * drawing that is more than a frame's work: the horse spent some twenty
+   * milliseconds a move on its 360 samples alone, before a graph or a name was
+   * drawn. While the pointer is down a machine of more than fifteen joints is
+   * solved at two or three degrees a sample instead of one, which is what the
+   * live path, the scrubber and the graphs are drawn from mid-gesture; the
+   * moment the gesture ends, `refineAfterGesture` solves it at full resolution
+   * again. A commit always solves at full resolution, so nothing saved, undone
+   * or exported ever sees a preview. A small drawing is never coarsened.
+   *
+   * Twice as coarse again in an analysis mode, where every sample the graphs
+   * and their readouts draw costs a rate solve (and in Force Analysis a force
+   * solve) on top of its pose: sixty samples is still a smooth curve under a
+   * moving hand.
+   */
+  private previewStride(partition: MechanismPartition): number {
+    if (!this.gestureIsSettling() || this.committingPosedEdit) return 1;
+    const size = partition.joints.length;
+    const stride = size > 30 ? 3 : size > 15 ? 2 : 1;
+    const analysing = this.injector.get(SelectedTabService).isAnalysisMode();
+    return analysing && stride > 1 ? stride * 2 : stride;
+  }
+
+  /** Whether any machine on the drawing is a coarse gesture preview. */
+  private get previewing(): boolean {
+    return this.mechanisms.some((mechanism) => mechanism.stride > 1);
+  }
+
+  /**
+   * Put a coarse gesture preview back at full resolution once the hand is up.
+   *
+   * Asked after every gesture, however it ended -- released, cancelled by
+   * Escape, abandoned by a long press or a pinch -- because `DragStateService`
+   * says so at each of them. In a task of its own, after the release's frame,
+   * so the release handler that ended the gesture (a commit, a merge, a posed
+   * edit put back on its anchor) has finished first, and most of those rebuild
+   * at full resolution anyway and leave nothing here to do. A task rather than
+   * a microtask because on a large drawing the solve is a frame's work by
+   * itself, and the release has its own frame to draw. Nothing on screen moves
+   * when it lands, so it does not bump `drawingRevision`.
+   */
+  private refineAfterGesture(): void {
+    if (!this.previewing || this.gestureIsSettling()) return;
+    this.refining = true;
+    try {
+      this.updateMechanism();
+    } finally {
+      this.refining = false;
+    }
+  }
+
+  /** Set for the one rebuild that only puts a preview back at full resolution. */
+  private refining = false;
 
   /** For the surfaces that have to say so, and for the gate that undoes it. */
   get solvingIsDeferred(): boolean {
@@ -475,6 +538,7 @@ export class MechanismService {
     this.cylinderRevision++;
     this.poseRevision++;
     this.solveRevision++;
+    if (!this.refining) this.drawingRevision++;
     Force.normalizeVisualWidths(this.forces);
     // Changing the input speed re-samples the same geometry onto a different time
     // axis. Hold the simulation time rather than the sample index, so t and the pose
@@ -607,10 +671,14 @@ export class MechanismService {
     const buildEach = () =>
       this.partitions.map((partition, index) => {
         const key = partitionKey(partition);
+        const stride = this.previewStride(partition);
         // A machine that moves past the fourth, or back under it, is a
-        // different build even where nothing it is made of changed.
+        // different build even where nothing it is made of changed; so is a
+        // coarse preview, which the full-resolution build must never reuse.
         const fingerprint =
-          this.solveFingerprint(partition, unitStr) + (index >= MOST_MACHINES ? '|past' : '');
+          this.solveFingerprint(partition, unitStr) +
+          (index >= MOST_MACHINES ? '|past' : '') +
+          (stride > 1 ? `|x${stride}` : '');
         const kept = this.lastBuilt.get(key);
         const mechanism =
           kept && kept.fingerprint === fingerprint
@@ -625,7 +693,8 @@ export class MechanismService {
                 this.inputVelocityFor(partition),
                 'adaptive',
                 new Set(partition.ownJoints.map((joint) => joint.id)),
-                index >= MOST_MACHINES ? 'too-many-machines' : undefined
+                index >= MOST_MACHINES ? 'too-many-machines' : undefined,
+                stride
               );
         built.set(key, { fingerprint, mechanism });
         return mechanism;
@@ -680,6 +749,15 @@ export class MechanismService {
       this.save();
     }
     this.leaveForceAnalysisWithoutInputs();
+    // In every mode, not only the analysis ones: opening Kinematic Analysis
+    // on a selected part reads its whole cycle in the frame the panel opens,
+    // and on a large drawing that is a tenth of a second of rates. Worked out
+    // between frames after the edit, they are waiting when the panel asks.
+    if (!this.gestureIsSettling()) {
+      setTimeout(() => {
+        if (!this.destroyed) this.warmKinematics();
+      });
+    }
   }
 
   /**
@@ -1712,11 +1790,6 @@ export class MechanismService {
    */
   vectorTraceKeys = new Set<string>();
 
-  /** True where anything at all is switched on, for the canvas's own guard. */
-  get anyVectorTrace(): boolean {
-    return this.vectorTraceKeys.size > 0 && this.vectorTracePaths().length > 0;
-  }
-
   private vectorKey(part: Joint | Link, quantity: VectorQuantity): string {
     return `${quantity}:${part.id}`;
   }
@@ -1762,287 +1835,15 @@ export class MechanismService {
    * is exactly the "does not update when toggled, works inconsistently" this
    * fixes.
    *
-   * Not bumped by the prune inside `buildVectorTraces`: that runs *during* a
-   * rebuild, and a bump there would make the list it is about to store stale
-   * on arrival and rebuild it forever.
+   * Not bumped by the prune inside `VectorTraceService.buildVectorTraces`:
+   * that runs *during* a rebuild, and a bump there would make the list it is
+   * about to store stale on arrival and rebuild it forever.
    */
   private vectorTraceRevision = 0;
 
   /** The switch set's revision, for a view that caches what it draws from it. */
   get vectorTraceVersion(): number {
     return this.vectorTraceRevision;
-  }
-
-  /**
-   * Why this part will not take this vector, in the model's own words.
-   *
-   * Only the reasons this module owns. Whether the part's machine can be
-   * analyzed at all is the readiness list's answer and the menu asks that
-   * separately, because it is the same answer for every row on the card.
-   */
-  vectorTraceRefusal(part: Joint | Link, quantity: VectorQuantity): VectorTraceRefusal | undefined {
-    const solved = this.mechanismSolving(part);
-    if (!solved?.isMechanismValid()) return undefined;
-    if (quantity === 'force') {
-      // Not before Force Analysis could be entered: a reaction drawn from an
-      // analysis the setup drawer still refuses is a number nobody has been
-      // allowed to read yet, and the same rule grays the mode's own tab.
-      const unmet = this.forceSetupIssues().find((one) => one.severity === 'blocker');
-      if (unmet) {
-        return { short: 'force analysis not ready', long: issueText(unmet) };
-      }
-      const series = solved.getForceAnalysis(this.settingsService.forceAnalysisMode.value);
-      if (series.successfulFrames === 0) {
-        return {
-          short: 'no force solution',
-          long: series.diagnostic ?? "Force analysis can't model this kind of mechanism yet.",
-        };
-      }
-      if (!this.jointHasReactionVector(part)) {
-        return this.isFramePart(part)
-          ? { short: 'on the frame', long: this.noReactionSentence(part, 'this joint') }
-          : {
-              short: 'one part meets it',
-              long: 'Only one part meets this joint, so there is no second body for it to react against and no force to draw.',
-            };
-      }
-      // A pin that carries nothing all cycle -- the load sits on the crank
-      // and the follower rides along unloaded -- has a reaction of zero at
-      // every sample, and a switch that lights for an arrow of no length is a
-      // switch that lies. Zero against the largest reaction anywhere in the
-      // cycle, so round-off does not count as a load.
-      if (this.reactionIsZeroAllCycle(series, part.id)) {
-        return {
-          short: 'carries no load',
-          long: 'The reaction at this joint is zero throughout the cycle, so there is no vector to draw.',
-        };
-      }
-      return undefined;
-    }
-    // A pin bolted to the frame stands still all cycle, so its arrow would be
-    // a point. Answered from the geometry rather than by solving the cycle:
-    // opening a menu should not cost an analysis.
-    if (part instanceof RealJoint && this.groundedInPlace(part)) {
-      return {
-        short: 'fixed joint',
-        long: `This joint is grounded, so its ${quantity} is always zero.`,
-      };
-    }
-    return undefined;
-  }
-
-  /** Whether the reaction at a joint is nothing, at every solved sample, next to the cycle's largest. */
-  private reactionIsZeroAllCycle(series: ForceAnalysisSeries, jointId: string): boolean {
-    let largest = 0;
-    let atJoint = 0;
-    for (const frame of series.frames) {
-      if (frame.status !== 'ok') continue;
-      for (const [id, [x, y]] of frame.jointReactions) {
-        const size = Math.hypot(x, y);
-        largest = Math.max(largest, size);
-        if (id === jointId) atJoint = Math.max(atJoint, size);
-      }
-    }
-    return largest > 0 && atJoint <= largest * 1e-9;
-  }
-
-  /** Fixed to the frame, and not a slider whose *guide* is what is fixed. */
-  private groundedInPlace(joint: RealJoint): boolean {
-    return joint.ground && !this.gridUtils.isAttachedToSlider(joint);
-  }
-
-  /**
-   * Whether a reaction vector is solved *at* this joint.
-   *
-   * Not `jointHasForceToGraph`, which also answers yes for the driven joint:
-   * what that one has is the effort driving it, and an input torque is not a
-   * vector anything can draw at a point.
-   */
-  jointHasReactionVector(part: Joint | Link): boolean {
-    if (!(part instanceof RealJoint)) return false;
-    const solved = this.mechanismSolving(part);
-    if (!solved?.isMechanismValid()) return false;
-    const series = solved.getForceAnalysis(this.settingsService.forceAnalysisMode.value);
-    return (series.reactionIndex.linksByJoint.get(part.id) ?? []).length > 0;
-  }
-
-  /**
-   * The arrows spaced along each switched-on part's cycle.
-   *
-   * Cached on `solveRevision`, like the readiness list beside it: every input
-   * is written by an edit, and a cycle of arrows costs one solve per sample.
-   * The mode and the force-analysis kind are in the key because they change
-   * which traces are drawn and what a force one reads. While dragging, keep
-   * the sampled paths until release; live arrows still follow the current pose.
-   */
-  vectorTracePaths(): DrawnVectorTrace[] {
-    const tab = this.tabs.getCurrentTab();
-    const mode = this.settingsService.forceAnalysisMode.value;
-    const held = this.vectorTraceCache;
-    if (
-      !held ||
-      (held.revision !== this.solveRevision && !this.injector.get(DragStateService).isDragging) ||
-      held.switches !== this.vectorTraceRevision ||
-      held.tab !== tab ||
-      held.mode !== mode
-    ) {
-      this.vectorTraceCache = {
-        revision: this.solveRevision,
-        switches: this.vectorTraceRevision,
-        tab,
-        mode,
-        ...this.buildVectorTraces(tab, mode),
-      };
-    }
-    return this.vectorTraceCache!.list;
-  }
-
-  private vectorTraceCache?: {
-    revision: number;
-    switches: number;
-    tab: TabID;
-    mode: ForceAnalysisMode;
-    list: DrawnVectorTrace[];
-    scales: Map<string, VectorTraceShape['sizing']>;
-  };
-
-  private buildVectorTraces(
-    tab: TabID,
-    mode: ForceAnalysisMode
-  ): { list: DrawnVectorTrace[]; scales: Map<string, VectorTraceShape['sizing']> } {
-    const list: DrawnVectorTrace[] = [];
-    const scales = new Map<string, VectorTraceShape['sizing']>();
-    for (const key of [...this.vectorTraceKeys]) {
-      const quantity = key.slice(0, key.indexOf(':')) as VectorQuantity;
-      const part = this.partById(key.slice(key.indexOf(':') + 1));
-      // The part is gone -- deleted, or cleared with the drawing. A switch on
-      // nothing is not state worth keeping.
-      if (!part || part instanceof Force) {
-        this.vectorTraceKeys.delete(key);
-        continue;
-      }
-      // A trace describes the solved drawing, whichever working mode is open.
-      // Its numerical readiness is checked by vectorShapeOf below.
-      const shownIn: TabID[] = [TabID.EDIT, TabID.ANALYZE, TabID.FORCE];
-      if (!shownIn.includes(tab)) continue;
-      const shape = this.vectorShapeOf(part, quantity, mode);
-      if (!shape) continue;
-      list.push({ key, quantity, ink: VECTOR_INK[quantity], d: shape.d });
-      scales.set(key, shape.sizing);
-    }
-    return { list, scales };
-  }
-
-  private vectorShapeOf(
-    part: Joint | Link,
-    quantity: VectorQuantity,
-    mode: ForceAnalysisMode
-  ): VectorTraceShape | undefined {
-    const solved = this.mechanismContaining(part);
-    if (!solved?.isMechanismValid()) return undefined;
-    const vectorAt = this.vectorSamplerFor(solved, part, quantity, mode);
-    if (!vectorAt) return undefined;
-    return buildVectorTrace(
-      solved.joints.length,
-      this.positionSamplerFor(solved, part),
-      vectorAt,
-      sweptSpanOf(solved.joints, MODEL_SCALE)
-    );
-  }
-
-  /** Where the arrow's tail sits at one sample: the joint, or the link's CoM. */
-  private positionSamplerFor(solved: Mechanism, part: Joint | Link) {
-    if (part instanceof Joint) {
-      return (index: number) => solved.joints[index]?.find((one) => one.id === part.id);
-    }
-    return (index: number) => {
-      const link = selectableLinks(solved.links[index] ?? []).find((one) => one.id === part.id);
-      return link instanceof RealLink ? link.CoM : undefined;
-    };
-  }
-
-  /**
-   * What the quantity reads at one sample, through the same service the graphs
-   * plot from — so an arrow and a curve of the same thing cannot disagree.
-   */
-  private vectorSamplerFor(
-    solved: Mechanism,
-    part: Joint | Link,
-    quantity: VectorQuantity,
-    mode: ForceAnalysisMode
-  ): ((index: number) => { x: number; y: number } | undefined) | undefined {
-    if (quantity === 'force') {
-      // A reaction is carried at a joint. A link has no single one.
-      if (!(part instanceof Joint)) return undefined;
-      return (index) =>
-        planar(this.samples.sampleAt(solved, index, 'force', mode, 'Joint Forces', part.id));
-    }
-    const property =
-      part instanceof Joint
-        ? quantity === 'velocity'
-          ? 'Linear Joint Vel'
-          : 'Linear Joint Acc'
-        : quantity === 'velocity'
-          ? "Linear Link's CoM Vel"
-          : "Linear Link's CoM Acc";
-    return (index) =>
-      planar(this.samples.sampleAt(solved, index, 'kinematic', '', property, part.id));
-  }
-
-  /**
-   * One arrow per switched-on part, at the pose on screen.
-   *
-   * Cached against the pose rather than the solve, because this is the one
-   * thing here that does move every animation frame — and against the path
-   * list's identity too, so a change of mode rebuilds it even though no pose
-   * moved.
-   */
-  liveVectorArrows(): LiveVectorArrow[] {
-    const paths = this.vectorTracePaths();
-    const held = this.liveVectorCache;
-    if (!held || held.revision !== this.poseRevision || held.from !== paths) {
-      this.liveVectorCache = {
-        revision: this.poseRevision,
-        from: paths,
-        list: this.buildLiveVectors(paths),
-      };
-    }
-    return this.liveVectorCache!.list;
-  }
-
-  private liveVectorCache?: {
-    revision: number;
-    from: DrawnVectorTrace[];
-    list: LiveVectorArrow[];
-  };
-
-  private buildLiveVectors(paths: DrawnVectorTrace[]): LiveVectorArrow[] {
-    const mode = this.settingsService.forceAnalysisMode.value;
-    const scales = this.vectorTraceCache?.scales ?? new Map<string, VectorTraceShape['sizing']>();
-    return paths.flatMap((trace) => {
-      const part = this.partById(trace.key.slice(trace.key.indexOf(':') + 1));
-      if (!part || part instanceof Force) return [];
-      const index = this.indexOfMechanismContaining(part);
-      const solved = this.mechanisms[index];
-      const sizing = scales.get(trace.key);
-      if (!solved || sizing === undefined) return [];
-      const value = this.vectorSamplerFor(
-        solved,
-        part,
-        trace.quantity,
-        mode
-      )?.(this.currentSampleOf(index));
-      // The tail rides the drawn part, not the sample: between samples the
-      // pose is blended, and an arrow left at the last solved position would
-      // detach from the joint it belongs to.
-      const tail = part instanceof Joint ? part : part instanceof RealLink ? part.CoM : undefined;
-      if (!value || !tail) return [];
-      // Eased against the trace's own yardstick, so a drag through a dead
-      // point -- which the held, pre-drag path cannot know about -- grows the
-      // arrow toward the cap and marks it, rather than across the drawing.
-      const d = liveArrowPath(tail, value, sizing);
-      return d ? [{ key: trace.key, ink: trace.ink, x: tail.x, y: tail.y, d }] : [];
-    });
   }
 
   mergeToJoints(joints: Joint[]) {
@@ -3982,6 +3783,14 @@ export class MechanismService {
    * a mechanism run rebuilds it sixty times a second.
    */
   solveRevision = 0;
+  /**
+   * Bumped when the drawing itself may have changed: every rebuild except the
+   * one that only puts a gesture's coarse preview back at full resolution
+   * (`refineAfterGesture`). For what is worked out from the drawing as it
+   * stands and not from its cycle, such as where the link names go, so that
+   * the refine costs only the solve.
+   */
+  drawingRevision = 0;
   private structuresCache?: { revision: number; list: Cylinder[] };
 
   /**
@@ -4091,6 +3900,15 @@ export class MechanismService {
    */
   private gestureIsSettling(): boolean {
     return this.injector.get(DragStateService).isPointerDown;
+  }
+
+  /**
+   * Whether an answer that needs the whole cycle's force analysis should be
+   * held rather than asked again: mid-gesture, or while a large drawing's
+   * force answer is still being worked out after an edit.
+   */
+  forceAnswerIsHeld(): boolean {
+    return this.gestureIsSettling() || this.forceIssuesAreHeld();
   }
 
   /**
@@ -4254,6 +4072,29 @@ export class MechanismService {
   forceSetupIssues(): SetupIssue[] {
     if (this.gestureIsSettling() && this.forceIssuesCache) return this.forceIssuesCache.list;
     if (this.forceIssuesCache?.revision !== this.solveRevision) {
+      // Asking the solver means solving every frame of the cycle, which on a
+      // large drawing is several frames of the page's time -- paid at every
+      // release of a drag, every undo and every typed number, to recolor one
+      // chip. So where that is the price, the earlier answer stands a moment
+      // longer, as it does through the gesture, while the solve is done in
+      // idle slices; the chip catches up when it is. Whatever acts on the
+      // answer asks `forceSetupIssuesNow`, which never waits.
+      if (this.forceIssuesCache && this.forceSolveIsHeavy()) {
+        this.workOutForceIssuesLater();
+        return this.forceIssuesCache.list;
+      }
+      return this.forceSetupIssuesNow();
+    }
+    return this.forceIssuesCache.list;
+  }
+
+  /**
+   * The answer for the drawing as it is now, solved on the spot if it was
+   * still being worked out. For whatever acts on it: entering Force Analysis,
+   * landing in it from a link, offering forces to an export.
+   */
+  forceSetupIssuesNow(): SetupIssue[] {
+    if (this.forceIssuesCache?.revision !== this.solveRevision) {
       this.forceIssuesCache = { revision: this.solveRevision, list: this.buildForceIssues() };
     }
     return this.forceIssuesCache.list;
@@ -4261,6 +4102,66 @@ export class MechanismService {
 
   /** Cached for the same reason readiness is, and against the same counter. */
   private forceIssuesCache?: { revision: number; list: SetupIssue[] };
+
+  /**
+   * Whether the force answer on show is still the one from before the last
+   * edit, while this drawing's is worked out. Asking is what schedules it.
+   */
+  private forceIssuesAreHeld(): boolean {
+    this.forceSetupIssues();
+    return this.forceIssuesCache?.revision !== this.solveRevision;
+  }
+
+  /** The revision whose force analyses are being worked out in idle slices. */
+  private forceSolveScheduled?: number;
+
+  /**
+   * Whether the force answer is worth working out in idle time: some machine
+   * that runs, larger than `previewStride` coarsens, has not been analyzed yet.
+   * A small machine's analysis costs less than a frame and is simply done.
+   */
+  private forceSolveIsHeavy(): boolean {
+    return this.mechanisms.some(
+      (mechanism, index) =>
+        mechanism.isMechanismValid() &&
+        !mechanism.hasStaticForceAnalysis &&
+        (this.partitions[index]?.joints.length ?? 0) > 15
+    );
+  }
+
+  /**
+   * Solve every runnable machine's static forces a few milliseconds at a time,
+   * between frames, outside Angular, then let change detection read the
+   * answer once. Abandoned the moment the drawing changes again: the next read
+   * schedules the drawing it finds.
+   */
+  private workOutForceIssuesLater(): void {
+    const revision = this.solveRevision;
+    if (this.forceSolveScheduled === revision) return;
+    this.forceSolveScheduled = revision;
+    const steps = this.mechanisms
+      .filter((mechanism) => mechanism.isMechanismValid())
+      .map((mechanism) => mechanism.staticForceAnalysisInSteps());
+    runInIdleSlices(
+      // Looked up rather than injected: the test harnesses build their own
+      // injectors, and there the slices simply run on their timers.
+      this.injector.get(NgZone, null),
+      () => {
+        if (steps.length > 0 && steps[0].next().done) steps.shift();
+        return steps.length > 0;
+      },
+      () => {
+        if (this.solveRevision === revision && !this.destroyed) return true;
+        if (this.forceSolveScheduled === revision) this.forceSolveScheduled = undefined;
+        return false;
+      },
+      // Every analysis is in hand, so the next read builds the answer without
+      // solving anything; one pass of change detection is what makes it.
+      () => {
+        this.forceSolveScheduled = undefined;
+      }
+    );
+  }
 
   private buildForceIssues(): SetupIssue[] {
     const runnable = this.mechanisms.filter((mechanism) => mechanism.isMechanismValid());
@@ -4314,6 +4215,11 @@ export class MechanismService {
   /** Can the Force tab show anything worth reading? */
   forceAnalysisReady(): boolean {
     return this.forceSetupIssues().every((issue) => issue.severity !== 'blocker');
+  }
+
+  /** `forceAnalysisReady` for whatever acts on it, never an answer still held. */
+  forceAnalysisReadyNow(): boolean {
+    return this.forceSetupIssuesNow().every((issue) => issue.severity !== 'blocker');
   }
 
   /** What to say about geometry that is in no mechanism. */
@@ -7412,6 +7318,42 @@ export class MechanismService {
   private sampleService?: AnalysisSampleService;
   private get samples(): AnalysisSampleService {
     return (this.sampleService ??= this.injector.get(AnalysisSampleService));
+  }
+
+  /**
+   * Work out every runnable machine's rates in idle time, so that a graph
+   * opened or a gesture ended reads them instead of solving them on the spot.
+   * Asked after every rebuild and by the analysis panel at every check. Once
+   * the rates are in hand, asking costs nothing. Never mid-gesture: the drawing on show is then a
+   * coarse preview that the next pointer move replaces.
+   */
+  warmKinematics(): void {
+    if (this.gestureIsSettling() || this.previewing) return;
+    const runnable = this.mechanisms.filter((mechanism) => mechanism.isMechanismValid());
+    if (runnable.length === 0) return;
+    // Optional here: a spec's hand-built injector has no sampler, and nothing
+    // in it would read the rates anyway.
+    const samples = this.injector.get(AnalysisSampleService, null);
+    for (const mechanism of runnable) {
+      samples?.solveKinematicsLater(mechanism, () => this.mechanisms.includes(mechanism));
+    }
+  }
+
+  /**
+   * Whether this machine's rates are still being worked out after an edit,
+   * or the gesture's coarse preview is still waiting for its full-resolution
+   * solve. A display that already shows a curve keeps it until the rates are
+   * in hand, rather than solving the whole cycle in the frame the hand came
+   * up.
+   */
+  kinematicsPending(mechanism: Mechanism): boolean {
+    if (this.gestureIsSettling() || !this.mechanisms.includes(mechanism)) return false;
+    // The hand is up and the full-resolution solve is a task away: nothing
+    // here is worth reading in the meantime.
+    if (this.previewing) return true;
+    if (!mechanism.isMechanismValid() || this.samples.hasKinematics(mechanism)) return false;
+    this.samples.solveKinematicsLater(mechanism, () => this.mechanisms.includes(mechanism));
+    return true;
   }
 
   /** Is this part of the machine the reader has selected as a whole? */

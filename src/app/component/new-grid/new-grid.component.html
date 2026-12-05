@@ -2270,9 +2270,9 @@
        standing still; one heavier arrow at the pose on screen says what is
        happening now, and moves with the animation. Both come from the service
        already cached, because this group is redrawn every frame. -->
-  @if (mechanismSrv.anyVectorTrace) {
+  @if (vectorTraces.anyShown) {
     <g id="vectorTraceHolder" modelFrame style="pointer-events: none">
-      @for (trace of mechanismSrv.vectorTracePaths(); track trace.key) {
+      @for (trace of vectorTraces.vectorTracePaths(); track trace.key) {
         <path
           [attr.d]="trace.d"
           fill="none"
@@ -2284,7 +2284,7 @@
       }
       <!-- The present instant: full strength, twice the weight, crisp white
            halo underneath, and a dot on its tail so it pops cleanly over links. -->
-      @for (live of mechanismSrv.liveVectorArrows(); track live.key) {
+      @for (live of vectorTraces.liveVectorArrows(); track live.key) {
         <path
           [attr.d]="live.d"
           fill="none"
