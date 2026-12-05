@@ -54,6 +54,16 @@ function snapNoiseToZero(value: number): number {
  * visible staircase. Nothing needed it: every place that shows one of these
  * numbers formats it, the header to two decimals and the CSV at its own edge.
  */
+/**
+ * The sampler that last started warming rates. Only its warms carry on.
+ *
+ * The app has one sampler. A spec run builds one per test, and a warm moves a
+ * slice at a time, about once per test: hundreds of them were left half done,
+ * each keeping its service and its solved mechanisms, until the worker ran
+ * out of memory. An older sampler's warm drops at its next slice.
+ */
+let newestWarmer: AnalysisSampleService | undefined;
+
 @Injectable({ providedIn: 'root' })
 export class AnalysisSampleService {
   private settingsService = inject(SettingsService);
@@ -234,6 +244,7 @@ export class AnalysisSampleService {
     if (this.warming.has(mechanism) || this.hasKinematics(mechanism)) return;
     const count = this.solvableSamples(mechanism);
     this.warming.add(mechanism);
+    newestWarmer = this;
     let next = 0;
     runInIdleSlices(
       this.injector.get(NgZone, null),
@@ -249,7 +260,7 @@ export class AnalysisSampleService {
         return next < count;
       },
       () => {
-        if (stillWanted()) return true;
+        if (newestWarmer === this && stillWanted()) return true;
         this.warming.delete(mechanism);
         return false;
       },

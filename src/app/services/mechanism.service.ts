@@ -141,7 +141,7 @@ import { labelForBody, visibleBodyName as nameOfBody } from '../model/body-label
 import { weldHoldNotice } from '../model/weld-hold-notice';
 import { renameAnchors } from '../model/force-anchor-name';
 import { SynthesisBuilderService } from './synthesis/synthesis-builder.service';
-import { runInIdleSlices } from './idle-slices';
+import { afterThisTask, runInIdleSlices } from './idle-slices';
 
 /** One machine's playback state, carried across a rebuild by `partitionKey`. */
 interface HeldPlayback {
@@ -753,11 +753,7 @@ export class MechanismService {
     // on a selected part reads its whole cycle in the frame the panel opens,
     // and on a large drawing that is a tenth of a second of rates. Worked out
     // between frames after the edit, they are waiting when the panel asks.
-    if (!this.gestureIsSettling()) {
-      setTimeout(() => {
-        if (!this.destroyed) this.warmKinematics();
-      });
-    }
+    if (!this.gestureIsSettling()) afterThisTask(this, warmKinematicsOf);
   }
 
   /**
@@ -7328,7 +7324,7 @@ export class MechanismService {
    * coarse preview that the next pointer move replaces.
    */
   warmKinematics(): void {
-    if (this.gestureIsSettling() || this.previewing) return;
+    if (this.destroyed || this.gestureIsSettling() || this.previewing) return;
     const runnable = this.mechanisms.filter((mechanism) => mechanism.isMechanismValid());
     if (runnable.length === 0) return;
     // Optional here: a spec's hand-built injector has no sampler, and nothing
@@ -8140,4 +8136,12 @@ export class MechanismService {
     this.onMechUpdateState.next(3);
     return force;
   }
+}
+
+/**
+ * Made out here so it closes over nothing: an arrow made inside a method of
+ * the service can share that method's context, which holds the service.
+ */
+function warmKinematicsOf(service: MechanismService): void {
+  service.warmKinematics();
 }
