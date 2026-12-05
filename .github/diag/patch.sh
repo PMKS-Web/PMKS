@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-M=src/app/services/mechanism.service.ts
 case "$1" in
-  base) ;;
-  limit24) sed -i 's/SOLVE_IN_EDIT_UP_TO = 45;/SOLVE_IN_EDIT_UP_TO = 24;/' $M ;;
-  nowarm) sed -i 's/^  warmKinematics(): void {$/  warmKinematics(): void { if (Date.now() > 0) return;/' $M ;;
-  noforce) sed -i 's/^  private workOutForceIssuesLater(): void {$/  private workOutForceIssuesLater(): void { if (Date.now() > 0) return;/' $M ;;
+  old-*) git fetch -q --depth=50 origin e3996f05fb0b0f0000000000000000000000000 2>/dev/null || true; git fetch -q origin perf/stutters; git checkout e3996f05 -- src ;;
+  new-*) ;;
 esac
-git diff --stat
+git log --oneline -1; git status --short | head -5
