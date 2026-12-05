@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 case "$1" in
-  old-*) git fetch -q --depth=50 origin e3996f05fb0b0f0000000000000000000000000 2>/dev/null || true; git fetch -q origin perf/stutters; git checkout e3996f05 -- src ;;
+  base45-*) git fetch -q origin feature/visual-redesign; git checkout FETCH_HEAD -- src; sed -i 's/SOLVE_IN_EDIT_UP_TO = 24;/SOLVE_IN_EDIT_UP_TO = 45;/' src/app/services/mechanism.service.ts; grep -n "SOLVE_IN_EDIT_UP_TO =" src/app/services/mechanism.service.ts ;;
   new-*) ;;
 esac
-git log --oneline -1; git status --short | head -5
+git status --short | head -5
