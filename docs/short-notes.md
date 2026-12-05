@@ -3492,6 +3492,17 @@ worse, a wrong number. `AnalysisSampleService` keeps each mechanism's state from
 objects in every field, so the state is kept by reference and costs nothing; it is thrown away
 only when someone solved over it without resetting first.
 
+### A timer queued per rebuild holds every service a spec run builds, and a `WeakRef` does not save it
+
+A long synchronous spec run (`split-joint-templates.spec.ts` rebuilds hundreds of drawings) never
+lets a timer fire, so a `setTimeout` queued on every `updateMechanism` kept its service, and every
+solved mechanism in it, to the end of the file: about 7 MB a test, and a CI worker out of memory.
+A `WeakRef` was no cure: V8 keeps a new `WeakRef`'s target alive until the current job ends
+(`weak_refs_keep_during_job` in a heap snapshot), and that run is one job. `afterThisTask` in
+`idle-slices.ts` queues one timer per job and keeps only the latest owner. To find a leak like
+this, write `process.memoryUsage().heapUsed` to a file after every tenth test with `--expose-gc`,
+and walk a heap snapshot's retainers from the leaked class.
+
 ### `Object.assign` onto a `MechanismService` cast to `Record<string, unknown>` can hang `tsc`
 
 In `mechanism-fixtures.ts`, five stubs assigned with one `Object.assign(service as unknown as
