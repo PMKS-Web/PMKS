@@ -3275,7 +3275,10 @@ to links**. Every name is black. The two navies are *painted* a step lighter (`p
 changed in `PART_COLORS`: every URL stores the hex, and the picker matches on it, so only the paint
 moves. Keep link text plain, without the previously removed contrasting outline. Names must stay on
 or immediately beside their own body: clearance cannot push a name into empty space. A name half on
-its body and half on the grid scores almost as badly as a collision.
+its body and half on the grid scores almost as badly as a collision. Every kind of place a name
+can take goes through the same `close` filter in `CanvasLabelsService.arrange`, the places beside a
+bar included: the farther row beside a bar once skipped it, and on a thin bar it floated names a
+letter height out into the grid.
 
 The `labelGaps` mask is written in the drawing's own coordinates, because the groups it masks wear
 `modelFrame`, and its region is the drawing plus a margin. A region of a billion units in each
