@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
+L=src/app/services/canvas-labels.service.ts
 case "$1" in
-  base45-*) git fetch -q origin feature/visual-redesign; git checkout FETCH_HEAD -- src; sed -i 's/SOLVE_IN_EDIT_UP_TO = 24;/SOLVE_IN_EDIT_UP_TO = 45;/' src/app/services/mechanism.service.ts; grep -n "SOLVE_IN_EDIT_UP_TO =" src/app/services/mechanism.service.ts ;;
+  nolabels-*) python3 - "$L" <<'PY'
+import sys,re
+p=sys.argv[1]; s=open(p).read()
+i=s.index('  private relayIfChanged('); j=s.index('): void {', i)+len('): void {')
+s=s[:j]+' if (Date.now() > 0) return;'+s[j:]
+open(p,'w').write(s)
+PY
+  ;;
+  nostroke-*) sed -i 's/canvas\.isPointInStroke(/false \&\& canvas.isPointInStroke(/g' $L ;;
+  nopath-*) sed -i 's/canvas\.isPointInPath(/false \&\& canvas.isPointInPath(/g' $L ;;
   new-*) ;;
 esac
-git status --short | head -5
+git diff --stat
