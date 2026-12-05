@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [a1, a2, a3, a4, a5, a6, a7, a8]
+        variant: [b1, b2, b3, b4, b5, b6, b7, b8]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
@@ -21,6 +21,14 @@ jobs:
       - uses: ./.github/actions/setup-e2e
         with:
           browsers: chromium
+      - name: Build and serve the main-thread fades beside it
+        run: |
+          python3 .github/diag/fix-main-thread.py
+          git diff
+          npx ng build --configuration development --output-path distB
+          root=distB; [ -d distB/browser ] && root=distB/browser
+          node e2e/tools/serve-dist.mjs --port 4300 --root "$root" &
+          sleep 3; curl -fsS http://localhost:4300/ > /dev/null && echo served
       - run: node e2e/diag-repeat.mjs
         timeout-minutes: 25
         continue-on-error: true
