@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [b1, b2, b3, b4, b5, b6, b7, b8]
+        variant: [c1, c2, c3, c4, c5, c6, c7, c8]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
@@ -21,9 +21,9 @@ jobs:
       - uses: ./.github/actions/setup-e2e
         with:
           browsers: chromium
-      - name: Build and serve the main-thread fades beside it
+      - name: Build and serve the fix beside it
         run: |
-          python3 .github/diag/fix-main-thread.py
+          cp .github/diag/fixed.scss src/app/component/new-grid/new-grid.component.scss
           git diff
           npx ng build --configuration development --output-path distB
           root=distB; [ -d distB/browser ] && root=distB/browser
@@ -34,7 +34,12 @@ jobs:
         continue-on-error: true
         env:
           VARIANT: ${{ matrix.variant }}
-          ATTEMPTS: '6'
+          ATTEMPTS: '8'
+      - run: node e2e/drawing-styles.mjs
+        timeout-minutes: 6
+        continue-on-error: true
+        env:
+          PMKS_BASE_URL: http://localhost:4300
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
