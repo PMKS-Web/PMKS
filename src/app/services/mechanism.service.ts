@@ -441,7 +441,9 @@ export class MechanismService {
    * moving hand.
    */
   private previewStride(partition: MechanismPartition): number {
-    if (!this.gestureIsSettling() || this.committingPosedEdit || this.refining) return 1;
+    // A commit, a cancel or a refine is never under the hand.
+    const held = this.committingPosedEdit || this.settling || this.refining;
+    if (!this.gestureIsSettling() || held) return 1;
     const size = partition.joints.length;
     const stride = size > 30 ? 3 : size > 15 ? 2 : 1;
     const analysing = this.injector.get(SelectedTabService).isAnalysisMode();

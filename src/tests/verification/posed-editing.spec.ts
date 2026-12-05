@@ -1249,6 +1249,10 @@ describe('editing at a displaced pose', () => {
       const drag = injector.get(DragStateService);
       displace(service);
       const anchored = startCoordinate(service, 0);
+      // The driven coordinate of the pose on screen. The drag moves the rocker
+      // pin, not the crank, so the reader must be put back on this one.
+      const shown = () => coordinatesAcross(coordinateRuleFor(joints[0])!, [service.joints])[0]!;
+      const shownBefore = shown();
 
       drag.press();
       expect(service.beginPosedEdit(joints[2])).toBe(true);
@@ -1261,13 +1265,16 @@ describe('editing at a displaced pose', () => {
         expect(service.finishPosedEdit().reanchored).toBe(true);
         service.committingPosedEdit = false;
       } else {
+        // Escape, with the pointer still down.
+        service.cancelPosedEdit();
         drag.cancel();
-        service.updateMechanism();
       }
 
       expect(service.mechanisms[0].stride).toBe(1);
       expect(service.isAtStartPose()).toBe(false);
       expect(startCoordinate(service, 0)).toBeCloseTo(anchored, 1);
+      expect(shown()).toBeCloseTo(shownBefore, 1);
+      expect(Math.abs(shown() - anchored)).toBeGreaterThan(1);
     });
   }
 });
