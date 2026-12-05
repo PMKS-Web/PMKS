@@ -5,7 +5,12 @@ import { assignBodies, BodyAssignment } from './bodies';
 import { mobilityFromGeometry } from './mobility';
 import { freedomsOf } from './freedoms';
 import { Force } from '../force';
-import { PositionSolver, PositionSolverDriveState, PRISMATIC_INPUT_STEP } from './position-solver';
+import {
+  PositionSolver,
+  PositionSolverDriveState,
+  PRISMATIC_INPUT_STEP,
+  SAMPLES_PER_STROKE,
+} from './position-solver';
 import { InstantCenter } from '../instant-center';
 import { Loop, LoopSolver } from './loop-solver';
 import { Coord } from '../coord';
@@ -132,7 +137,14 @@ export class Mechanism {
     ownJointIds?: ReadonlySet<string>,
     // Refused before anything is solved: a machine past the most one drawing
     // runs is still built, so every panel can name it, and costs no solve.
-    refused?: MechanismFailure
+    refused?: MechanismFailure,
+    // How many degrees of crank, or how many times the usual share of a
+    // cylinder's stroke, one sample covers before subdivision. One is the
+    // machine as every reader sees it at rest. A large drawing is solved
+    // coarser while a hand is on it, because the whole cycle is re-solved at
+    // every pointer move, and at full resolution again the moment the gesture
+    // ends (`MechanismService.previewStride`).
+    readonly stride = 1
   ) {
     joints.forEach((j) => {
       const clone = this.cloneJointAt(j, j.x, j.y);
@@ -301,19 +313,25 @@ export class Mechanism {
   private wireJointGraph(timestep: number, sources: Joint[]): void {
     const joints = this._joints[timestep];
     const links = this._links[timestep];
+    // By id, the first of each, as `find` answered: this runs at every sample
+    // of the cycle, and searching the lists for every joint's every neighbor
+    // was quadratic in the joint count -- a fifth of the horse's rebuild.
+    const sourceById = firstById(sources);
+    const jointById = firstById(joints);
+    const linkById = firstById(links);
     for (const joint of joints) {
       if (!(joint instanceof RealJoint)) {
         continue;
       }
-      const source = sources.find((candidate) => candidate.id === joint.id);
+      const source = sourceById.get(joint.id);
       if (!(source instanceof RealJoint)) {
         continue;
       }
       joint.links = source.links
-        .map((link) => links.find((candidate) => candidate.id === link.id))
+        .map((link) => linkById.get(link.id))
         .filter((link): link is Link => link !== undefined);
       joint.connectedJoints = source.connectedJoints
-        .map((connected) => joints.find((candidate) => candidate.id === connected.id))
+        .map((connected) => jointById.get(connected.id))
         .filter((connected): connected is Joint => connected !== undefined);
       // A slot's carrier and defining joints live outside links/connectedJoints
       // (§2.3 Option A), so nothing above reaches them. Left unrebound they
@@ -696,7 +714,7 @@ export class Mechanism {
 
   private findFullMovementPos(
     inputAngVel: number,
-    revoluteStep: number = Math.PI / 180,
+    revoluteStep: number = (this.stride * Math.PI) / 180,
     prismaticStep?: number,
     startupCuts = 0
   ): void {
@@ -722,12 +740,15 @@ export class Mechanism {
     // wait for, and a drawing that is not home by then is refused below
     // rather than shown with a teleport at the wrap.
     const MAX_REVOLUTIONS = 3;
-    // Whole steps of crank a cycle may spend. A rocker's cycle is out and back
-    // over each side of its start, and a limit may lie as far away as the
-    // crank is allowed to turn -- so four times that, and not a step more.
-    const CRANK_BUDGET = 4 * MAX_REVOLUTIONS * STEPS_PER_REVOLUTION;
     const inputJoint = this.joints[0].find((j) => j instanceof RealJoint && j.input);
     const revoluteInput = inputJoint !== undefined && !(inputJoint instanceof PrisJoint);
+    // Whole steps of crank a cycle may spend. A rocker's cycle is out and back
+    // over each side of its start, and a limit may lie as far away as the
+    // crank is allowed to turn -- so four times that, and not a step more. A
+    // slider input steps the same length at any stride, so a coarse preview
+    // gives it the full-resolution budget rather than a stride's share of it.
+    const CRANK_BUDGET =
+      4 * MAX_REVOLUTIONS * STEPS_PER_REVOLUTION * (revoluteInput ? 1 : this.stride);
     // An input that cannot go round reverses instead, and only the
     // return-to-start tolerance can tell us where its cycle ends.
     let reversals = 0;
@@ -735,6 +756,8 @@ export class Mechanism {
     PositionSolver.resetStaticVariables();
     // After the reset, which is what puts the default back.
     PositionSolver.revoluteSampleStep = revoluteStep;
+    PositionSolver.strokeSamples = SAMPLES_PER_STROKE / this.stride;
+    PositionSolver.sampleStride = this.stride;
     PositionSolver.determineJointOrder(this.joints[0], this.links[0]);
     // A grounded slider's refined spacing, once its stroke has been walked at
     // the fixed one. After the joint order, which is where a cylinder sets
@@ -1114,7 +1137,7 @@ export class Mechanism {
       // adding arc. Counting frames would read a subdivided sliver as a longer
       // swing than it is and refine it less than it needs.
       const samples = Math.round(gridSteps);
-      const TARGET_SAMPLES = 360;
+      const TARGET_SAMPLES = 360 / this.stride;
       // Sixty-four cuts per degree matches the boundary solver's own halving
       // cap, while bounding the work needed to resolve a narrow stroke.
       const FINEST = revoluteStep / 64;
@@ -1625,6 +1648,24 @@ export class Mechanism {
     return result;
   }
 
+  /** Whether the static force analysis has been worked out already. */
+  get hasStaticForceAnalysis(): boolean {
+    return this.forceAnalysisCache.has('static');
+  }
+
+  /**
+   * Work the static force analysis out a frame at a time, keeping it exactly as
+   * `getForceAnalysis('static')` would once the last step has run. See
+   * `ForceSolver.analyzeMechanismInSteps` for why only the static analysis.
+   */
+  *staticForceAnalysisInSteps(): Generator<void, void, void> {
+    if (this.forceAnalysisCache.has('static')) return;
+    const result = yield* ForceSolver.analyzeMechanismInSteps(this, 'static');
+    // Asked for outright between two steps, the series already stands; the
+    // one worked out here is the same series, and the first is kept.
+    if (!this.forceAnalysisCache.has('static')) this.forceAnalysisCache.set('static', result);
+  }
+
   kinematicLoopTitleRow() {
     const kinematicTitleRow = new Array<string>();
     kinematicTitleRow.push('Current Time');
@@ -1863,4 +1904,11 @@ export class Mechanism {
     });
     return kinematicAnalysis;
   }
+}
+
+/** Each id's first holder, as a `find` down the list would answer. */
+function firstById<T extends { id: string }>(items: T[]): Map<string, T> {
+  const byId = new Map<string, T>();
+  for (const item of items) if (!byId.has(item.id)) byId.set(item.id, item);
+  return byId;
 }

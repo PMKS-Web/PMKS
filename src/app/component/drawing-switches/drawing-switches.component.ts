@@ -85,6 +85,9 @@ export class DrawingSwitchesComponent {
       this.mechanism.solveRevision,
       this.mechanism.vectorTraceVersion,
       this.settings.forceAnalysisMode.value,
+      // A large drawing's force answer lands after the edit, under the same
+      // revision; a Force row built from the held one is built again then.
+      this.mechanism.forceAnswerIsHeld(),
     ].join('|');
     if (this.cache?.key !== key) {
       if (targets.length === 1) {

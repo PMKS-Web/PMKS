@@ -493,7 +493,7 @@ export class UrlProcessorService {
       // same rule TopBarComponent.canAnalyse applies when the mode is pressed.
       const ready =
         tab === TabID.FORCE
-          ? mechanismSrv.forceAnalysisReady()
+          ? mechanismSrv.forceAnalysisReadyNow()
           : mechanismSrv.oneValidMechanismExists();
       if (tabs.isAnalysisMode(tab) && !ready) {
         tabs.setTab(TabID.EDIT);

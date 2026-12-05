@@ -57,6 +57,8 @@ export class DxfExportService {
   private settings = inject(SettingsService);
 
   create(options: DxfExportOptions = {}): DxfExportFile {
+    // Traced curves and slot travel read the cycle, never a drag's coarse preview.
+    this.mechanism.solveFullResolution();
     // Geometry and companion tables must describe the same start pose.
     return this.mechanism.encodeFromStartPose(() => this.createFromStart(options));
   }

@@ -781,94 +781,19 @@
   }
 }
 
-// Phase 4 motion. Toggling Slider or Weld has to visibly change exactly one
-// mark, and each change has to read as one thing arriving rather than as a
-// redraw — so every transition here is scoped to the primitive that actually
-// changed, and none of them touches the mark underneath it.
-//
-// These are CSS animations on insert rather than transitions on a property,
-// because the marks come and go with the structure rather than changing value.
-// The per-frame redraw path stays stateless either way, which is what keeps the
-// glyphs cheap across ~360 timesteps.
-//
-// Every entrance is an opacity alone. A px offset grows with the canvas
-// transform, which shipped one animation bug here; a scale against the element's
-// own box shipped another. On a drawing thousands of units across seen at a
-// small zoom -- the Flywheel Engine at its real size, in Schematic -- that scale
-// froze headless Chromium (software compositing, as in CI): the compositor
-// stuck activating a frame, no requestAnimationFrame, nothing clickable. Headed
-// Chrome recovered, but the scale bought nothing worth the risk, and an opacity
-// animation does not trip it.
-.slider-mark {
-  .slider-block {
-    animation: blockIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  // The plate fades in over a block that never changes: a Slide's block is the
-  // same #000 as a Slot's, and the plate above it is the whole difference.
-  .slider-plate {
-    animation: plateIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  // Entrances fade in over the marker; exits are quiet, so there is no
-  // matching outward animation to leave with.
-  .slider-arrows {
-    animation: arrowsIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-}
-
-// The skin arriving or leaving is a change of drawing, not of mechanism, so it
-// crossfades rather than moving anything.
-.cylinder-mark {
-  animation: skinIn 0.15s ease-out;
-}
-
-@keyframes blockIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-// To 1, not to 0.7: the plate carries its 0.7 as fill-opacity, and animating
-// group opacity to 0.7 as well would land it at 0.49 -- a paler plate than the
-// rider it is supposed to be the same body as.
-@keyframes plateIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes arrowsIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes skinIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
+// No entrance animation on a slider's or a cylinder's marks. Phase 4 faded
+// each one in as it arrived, so a change of joint type read as one thing
+// arriving. Any animation on these SVG groups can freeze headless Chromium on
+// a Linux runner, as in CI: the compositor sticks activating a frame,
+// and the renderer's main thread waits on it, so there is no
+// requestAnimationFrame, no script, and nothing clickable. A scale did it on
+// the Flywheel Engine at its real size; an opacity alone did it on the Dev
+// Object Gallery once that drawing was solved in Edit, in about two loads out
+// of five. They arrive without a fade now; see docs/short-notes.md.
 
 // A refusal still has to be legible without motion, which is why the snackbar
 // carries the reason rather than the shake.
 @media (prefers-reduced-motion: reduce) {
-  .slider-mark .slider-block,
-  .slider-mark .slider-plate,
-  .slider-mark .slider-arrows,
-  .cylinder-mark,
   .jointShake,
   .jointPop {
     animation: none;

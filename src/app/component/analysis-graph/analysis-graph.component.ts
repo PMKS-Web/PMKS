@@ -600,6 +600,8 @@ export class AnalysisGraphComponent
     const live = this.comparison.live;
     if (live && !this.gestureLive) {
       this.gestureLive = true;
+      // A new gesture settles on its own release.
+      this.waitingToSettle = false;
       // Hand the live curves to the overlay for the length of the gesture:
       // the chart keeps the earlier curves and the held axis, and stands still.
       // The overlay is drawn first, in this very pass, so no frame shows the
@@ -622,6 +624,35 @@ export class AnalysisGraphComponent
       this.gestureLive = false;
       this.settleAfterGesture();
     }
+    if (this.waitingToSettle && !this.gestureLive && !this.waitingForRates()) {
+      this.waitingToSettle = false;
+      this.settleAfterGesture();
+    }
+  }
+
+  /**
+   * Set while the plot keeps what it shows until this machine's rates have
+   * been worked out between frames (`MechanismService.kinematicsPending`).
+   */
+  private waitingToSettle = false;
+
+  /** The units the curve on the plot was worked out in. */
+  private drawnUnits = '';
+
+  private unitsKey(): string {
+    const units = this.settingsService;
+    return [units.lengthUnit.value, units.angleUnit.value, units.forceUnit.value].join('|');
+  }
+
+  /**
+   * Whether the whole cycle this plot reads is still being solved in idle
+   * time. Only a plot of rates waits: a force plot's analysis is its own, and
+   * a joint's position is read off the poses.
+   */
+  private waitingForRates(): boolean {
+    if (!this.mechPart || !this.samples.readsRates(this.analysis, this.mechProp)) return false;
+    const mechanism = this.mechanismService.mechanismForId(this.mechPart);
+    return !!mechanism && this.mechanismService.kinematicsPending(mechanism);
   }
 
   /**
@@ -710,6 +741,11 @@ export class AnalysisGraphComponent
     this.liveSeries = (this.chartOptions.series ?? []).filter((series) =>
       selected.has(series.name ?? '')
     );
+    this.showOverlay();
+  }
+
+  /** The live curves, drawn over the standing plot by the bridge. */
+  private showOverlay(): void {
     this.chart?.showLive(
       this.liveSeries.map((series) => ({
         name: series.name ?? '',
@@ -734,6 +770,13 @@ export class AnalysisGraphComponent
     if (this.liveRedraw !== undefined) {
       cancelAnimationFrame(this.liveRedraw);
       this.liveRedraw = undefined;
+    }
+    // The curve from under the hand stays on the plot until the full cycle is
+    // in hand: solved here, in the frame the hand came up, a large drawing's
+    // rates held the page for a tenth of a second or more.
+    if (this.waitingForRates()) {
+      this.waitingToSettle = true;
+      return;
     }
     this.chart?.showLive(null);
     this.updateChartData();
@@ -868,6 +911,20 @@ export class AnalysisGraphComponent
    */
   updateChartData() {
     if (!this.analysis || !this.mechProp || !this.mechPart) return;
+    // A plot already showing a curve keeps it while the edit's rates are
+    // worked out between frames, and settles once they are in -- unless the
+    // units changed, when the curve held would be read against the new label.
+    const units = this.unitsKey();
+    if (this.chartOptions.series?.length && units === this.drawnUnits && this.waitingForRates()) {
+      this.waitingToSettle = true;
+      return;
+    }
+    this.drawnUnits = units;
+    // Drawn now, so nothing is waiting any more and the overlay has done its job.
+    if (this.waitingToSettle) {
+      this.waitingToSettle = false;
+      this.chart?.showLive(null);
+    }
     this.determineChart(this.analysis, this.analysisType, this.mechProp, this.mechPart);
     this.applySeriesVisibility();
   }
@@ -993,8 +1050,12 @@ export class AnalysisGraphComponent
       selectedNames.has(series.name ?? '')
     );
     // During a gesture the overlay draws the live curves (`redrawLive`), so
-    // the chart is given only the earlier ones and is not rebuilt per move.
-    const live = this.gestureLive ? [] : this.liveSeries;
+    // the chart is given only the earlier ones and is not rebuilt per move. So
+    // it does while the release waits for its rates, and the overlay follows
+    // what the reader picks rather than keep a curve they just switched off.
+    const overlaid = this.gestureLive || this.waitingToSettle;
+    const live = overlaid ? [] : this.liveSeries;
+    if (this.waitingToSettle) this.showOverlay();
     // The curves as they were when the gesture began, under the ones moving
     // under the reader's hand. Baseline first, so the live curve is drawn over
     // it rather than under it -- what is being compared *to* belongs behind.

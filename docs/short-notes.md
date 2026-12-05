@@ -263,6 +263,14 @@ chart bridge moves the axis-annotation groups under the series group after each 
 redraws too. The move must be a no-op once the order is right: moving a node that is already in
 place is itself a mutation, and the first version of this looped the tab solid.
 
+### An ApexCharts annotation needs its group on the page, which a new or empty chart lacks
+
+`addXaxisAnnotation` and its siblings append to the `.apexcharts-*-annotations` group and throw
+on a chart without one: one whose first `render()` has not resolved (the instance exists from
+its constructor), or one drawn mid-redraw or with nothing to plot. The chart bridge holds a call
+made during the first drawing until it is done, and skips one whose group is missing. A skipped
+annotation is not lost: the held `annotations` are in the options, which the next drawing reads.
+
 ### ApexCharts 5.15 keeps the first `grid.padding` it saw, and pads its y axis by character count
 
 Three things in how Apex lays out the analysis plot's left side, all answered in
@@ -330,8 +338,15 @@ Schematic, froze Playwright's headless Chromium most times: the compositor stuck
 frame, no `requestAnimationFrame`, every click timing out (`drawing-styles.mjs`). The trigger was
 the slider block's entrance animation, a `transform: scale` on an SVG child; headed Chrome
 recovered, and the staging-sized flywheel never tripped it. The slider entrances in
-`new-grid.component.scss` are opacity alone now. A suite that suddenly cannot click anything on a
-large drawing is worth checking for a transform animation before blaming the drawing.
+`new-grid.component.scss` were made opacity alone, and that was not enough: once the Dev Object
+Gallery was solved in Edit (the solve-in-edit limit rose from 24 joints to 45), its first load froze
+the same way in about two loads out of five, `--disable-gpu` or not. A trace showed the renderer's
+compositor thread stuck in `LayerTreeHostImpl::ActivateSyncTree`, and its main thread waiting on it
+in `ProxyMain::Stop`, so not even a debugger pause got an answer. With the slider and cylinder
+entrances turned off, 0 of 48 loads froze, against 21 of 48 with them, and moving them off the
+compositor did not help (20 of 48). Those marks have no entrance animation now. A suite that
+suddenly cannot click anything, or whose page will not answer `page.evaluate`, is worth checking
+for an animation on an SVG element before blaming the drawing.
 
 ### A context menu is one menu per kind of thing
 
@@ -2725,8 +2740,9 @@ After a second click, `selectedLink` is a primitive absent from the root link ar
   Starts at, and the head's axial size used to read Object Size. Preserve the legacy physical scale
   before changing display thickness and serialize it separately; changing only the solver default
   misses explicit radius arguments in grid edits and the Starts at overlay. See [object sizing](object-sizing.md).
-- **An Angular template guard must see the same pruned trace state as its child.** `anyVectorTrace`
-  checked a Set before `vectorTracePaths()` removed deleted parts; the next verification pass saw
+- **An Angular template guard must see the same pruned trace state as its child.**
+  `VectorTraceService.anyShown` (once `anyVectorTrace`) checked a Set before
+  `vectorTracePaths()` removed deleted parts; the next verification pass saw
   the guard change and raised NG0100. Resolve the cached paths before returning the guard.
 - **Synthesis length conversion must finish before recomputing pose endpoints.** Moving centers
   before converting the shared length leaves endpoint caches in the old unit even though fields
@@ -3454,3 +3470,50 @@ scroll shadow now.
   white drew a pale band over an open graph, whose section is tinted. A mask was tried and is
   wrong here: the scroller is the card, and a mask fades its own background and shadow too.
   `ScrollShadowDirective` composites the backgrounds under the cue into `--scroll-fade-to`.
+
+### A drag on a large drawing is solved coarser, so `mechanism.stride` may not be 1
+
+While the pointer is down, a machine of more than fifteen joints is solved at two or three degrees
+a sample, and twice that in an analysis mode (`MechanismService.previewStride`). Anything read
+mid-gesture (sample counts, the scrubber, the graphs) sees 60 to 180 samples rather than 360.
+`refineAfterGesture` solves at full resolution again when `DragStateService.pressEnded` fires. A
+spec that drags a big drawing and counts samples before the release is counting a preview. See
+[performance.md](performance.md#a-drag-solves-a-coarse-preview).
+
+### `forceSetupIssues` may answer from before the edit; decide with `forceSetupIssuesNow`
+
+On a drawing large enough that its static force solve is more than a frame,
+`forceSetupIssues` returns the list it had and works out the new one in idle slices. That is
+right for a chip or a drawer, which can catch up a frame later. It is wrong for a gate: the mode
+tabs, the URL reader and export ask `forceSetupIssuesNow` or `forceAnalysisReadyNow`, which solve
+on the spot. See [performance.md](performance.md#force-readiness-is-worked-out-in-slices).
+
+### Rates solved in idle slices pick their solver state back up, because anything can solve between
+
+`KinematicsSolver` keeps its state in statics, and builds its index maps only when they are
+empty. Solved a cycle at a time, a caller could reset once per mechanism and carry on. Solved in
+idle slices, another machine's warm, a panel read or a force solve can land between two slices,
+and carrying on then read that mechanism's maps: an unhandled `TypeError` in `matProduct`, or
+worse, a wrong number. `AnalysisSampleService` keeps each mechanism's state from
+`KinematicsSolver.saveState` and hands it to `resume` before every sample. A reset puts new
+objects in every field, so the state is kept by reference and costs nothing; it is thrown away
+only when someone solved over it without resetting first.
+
+### A timer queued per rebuild holds every service a spec run builds, and a `WeakRef` does not save it
+
+A long synchronous spec run (`split-joint-templates.spec.ts` rebuilds hundreds of drawings) never
+lets a timer fire, so a `setTimeout` queued on every `updateMechanism` kept its service, and every
+solved mechanism in it, to the end of the file: about 7 MB a test, and a CI worker out of memory.
+A `WeakRef` was no cure: V8 keeps a new `WeakRef`'s target alive until the current job ends
+(`weak_refs_keep_during_job` in a heap snapshot), and that run is one job. `afterThisTask` in
+`idle-slices.ts` queues one timer per job and keeps only the latest owner. To find a leak like
+this, write `process.memoryUsage().heapUsed` to a file after every tenth test with `--expose-gc`,
+and walk a heap snapshot's retainers from the leaked class.
+
+### `Object.assign` onto a `MechanismService` cast to `Record<string, unknown>` can hang `tsc`
+
+In `mechanism-fixtures.ts`, five stubs assigned with one `Object.assign(service as unknown as
+Record<string, unknown>, { ... })` left the spec project's type check running for over fifteen
+minutes with no output. The same stubs assigned one property at a time check in seconds. If
+`ng test` sits at "Building..." for minutes, run `npx tsc -p tsconfig.spec.json --noEmit` and look
+for a large object literal being inferred against a cast service.
