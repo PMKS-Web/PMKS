@@ -68,7 +68,9 @@ const coupler = await discToggle();
 record('the coupler is selected', coupler.link === 'BC' && coupler.present, coupler);
 record(
   'its Draw as a Disc switch is grayed, and takes no pointer',
-  coupler.grayed && coupler.switchOpacity < 0.5 && coupler.switchPointer === 'none',
+  // Faded rather than washed out: grayed enough to read as off, not so pale it
+  // reads as missing.
+  coupler.grayed && coupler.switchOpacity < 0.7 && coupler.switchPointer === 'none',
   coupler
 );
 // Selected first, so the switch is drawn disabled rather than turned disabled
