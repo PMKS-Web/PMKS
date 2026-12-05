@@ -2,18 +2,27 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const N = Number(process.env.ATTEMPTS ?? 8);
+const arms = {
+  default: { URL: 'http://localhost:4200', ARGS: '' },
+  nogpu: { URL: 'http://localhost:4200', ARGS: '--disable-gpu' },
+  limit24: { URL: 'http://localhost:4300', ARGS: '' },
+};
 const results = [];
-for (let i = 0; i < N; i++) {
+const tally = Object.fromEntries(Object.keys(arms).map((k) => [k, [0, 0]]));
+for (let i = 0; i < N * 3; i++) {
+  const arm = Object.keys(arms)[i % 3];
   const started = Date.now();
-  const child = spawn(process.execPath, ['e2e/diag-once.mjs'], { detached: true, stdio: 'ignore' });
+  const child = spawn(process.execPath, ['e2e/diag-once.mjs'], { detached: true, stdio: 'ignore', env: { ...process.env, ...arms[arm] } });
   const outcome = await new Promise((resolve) => {
     const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} resolve('HUNG'); }, 40000);
     child.on('exit', (code) => { clearTimeout(timer); resolve(code === 0 ? 'ok' : `exit ${code}`); });
   });
-  results.push(`${outcome} ${Date.now() - started}ms`);
-  console.log(i, outcome, Date.now() - started);
+  results.push(`${arm} ${outcome} ${Date.now() - started}ms`);
+  tally[arm][1]++;
+  if (outcome === 'HUNG') tally[arm][0]++;
+  console.log(i, arm, outcome, Date.now() - started);
 }
 mkdirSync('artifacts', { recursive: true });
-const hung = results.filter((r) => r.startsWith('HUNG')).length;
-writeFileSync(`artifacts/repeat-${process.env.VARIANT}.txt`, `${process.env.VARIANT}: ${hung}/${N} hung\n${results.join('\n')}\n`);
-console.log(`${process.env.VARIANT}: ${hung}/${N} hung`);
+const summary = Object.entries(tally).map(([k, [h, n]]) => `${k} ${h}/${n}`).join(', ');
+writeFileSync(`artifacts/repeat-${process.env.VARIANT}.txt`, `${process.env.VARIANT}: ${summary}\n${results.join('\n')}\n`);
+console.log(`${process.env.VARIANT}: ${summary}`);
