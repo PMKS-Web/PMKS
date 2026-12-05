@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [t1, t2, t3, t4, t5, t6, t7, t8]
+        variant: [a1, a2, a3, a4, a5, a6, a7, a8]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
@@ -26,7 +26,7 @@ jobs:
         continue-on-error: true
         env:
           VARIANT: ${{ matrix.variant }}
-          ATTEMPTS: '5'
+          ATTEMPTS: '6'
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
