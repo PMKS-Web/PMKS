@@ -1240,7 +1240,7 @@ describe('editing at a displaced pose', () => {
     return { ...harness, ...parts };
   }
 
-  for (const ending of ['commit', 'cancel'] as const) {
+  for (const ending of ['commit', 'Escape', 'cancel while held'] as const) {
     it(`keeps the start through the refine of a coarse drag (${ending})`, () => {
       // The start pose is looked up in a full-resolution cycle, so a coarse
       // preview is solved again first. Solved with the staging already closed,
@@ -1264,8 +1264,11 @@ describe('editing at a displaced pose', () => {
         service.committingPosedEdit = true;
         expect(service.finishPosedEdit().reanchored).toBe(true);
         service.committingPosedEdit = false;
+      } else if (ending === 'Escape') {
+        // The canvas's order: the press is let go first, then the edit.
+        drag.cancel();
+        service.cancelPosedEdit();
       } else {
-        // Escape, with the pointer still down.
         service.cancelPosedEdit();
         drag.cancel();
       }
