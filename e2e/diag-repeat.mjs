@@ -2,20 +2,16 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const N = Number(process.env.ATTEMPTS ?? 8);
-const arms = {
-  default: { URL: 'http://localhost:4200', ARGS: '' },
-  nogpu: { URL: 'http://localhost:4200', ARGS: '--disable-gpu' },
-  limit24: { URL: 'http://localhost:4300', ARGS: '' },
-};
+const arms = { default: { URL: 'http://localhost:4200', ARGS: '' } };
 const results = [];
 const tally = Object.fromEntries(Object.keys(arms).map((k) => [k, [0, 0]]));
-for (let i = 0; i < N * 3; i++) {
-  const arm = Object.keys(arms)[i % 3];
+for (let i = 0; i < N; i++) {
+  const arm = 'default';
   const started = Date.now();
-  const child = spawn(process.execPath, ['e2e/diag-once.mjs'], { detached: true, stdio: 'ignore', env: { ...process.env, ...arms[arm] } });
+  const child = spawn(process.execPath, ['e2e/diag-once.mjs'], { detached: true, stdio: 'ignore', env: { ...process.env, ...arms[arm], ATTEMPT: String(i) } });
   const outcome = await new Promise((resolve) => {
-    const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} resolve('HUNG'); }, 40000);
-    child.on('exit', (code) => { clearTimeout(timer); resolve(code === 0 ? 'ok' : `exit ${code}`); });
+    const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} resolve('HUNG'); }, 120000);
+    child.on('exit', (code) => { clearTimeout(timer); resolve(code === 0 ? 'ok' : code === 3 ? 'HUNG' : `exit ${code}`); });
   });
   results.push(`${arm} ${outcome} ${Date.now() - started}ms`);
   tally[arm][1]++;

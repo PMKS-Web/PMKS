@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [r1, r2, r3, r4, r5, r6]
+        variant: [t1, t2, t3, t4, t5, t6, t7, t8]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
@@ -21,21 +21,12 @@ jobs:
       - uses: ./.github/actions/setup-e2e
         with:
           browsers: chromium
-      - name: Build and serve the old limit beside it
-        run: |
-          sed -i 's/SOLVE_IN_EDIT_UP_TO = 45;/SOLVE_IN_EDIT_UP_TO = 24;/' src/app/services/mechanism.service.ts
-          git diff --stat
-          npx ng build --configuration development --output-path dist24
-          ls dist24
-          root=dist24; [ -d dist24/browser ] && root=dist24/browser
-          node e2e/tools/serve-dist.mjs --port 4300 --root "$root" &
-          sleep 3; curl -fsS http://localhost:4300/ > /dev/null && echo served
       - run: node e2e/diag-repeat.mjs
         timeout-minutes: 25
         continue-on-error: true
         env:
           VARIANT: ${{ matrix.variant }}
-          ATTEMPTS: '6'
+          ATTEMPTS: '5'
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
