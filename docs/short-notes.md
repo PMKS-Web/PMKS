@@ -263,6 +263,14 @@ chart bridge moves the axis-annotation groups under the series group after each 
 redraws too. The move must be a no-op once the order is right: moving a node that is already in
 place is itself a mutation, and the first version of this looped the tab solid.
 
+### An ApexCharts annotation needs its group on the page, which a new or empty chart lacks
+
+`addXaxisAnnotation` and its siblings append to the `.apexcharts-*-annotations` group and throw
+on a chart without one: one whose first `render()` has not resolved (the instance exists from
+its constructor), or one drawn mid-redraw or with nothing to plot. The chart bridge holds a call
+made during the first drawing until it is done, and skips one whose group is missing. A skipped
+annotation is not lost: the held `annotations` are in the options, which the next drawing reads.
+
 ### ApexCharts 5.15 keeps the first `grid.padding` it saw, and pads its y axis by character count
 
 Three things in how Apex lays out the analysis plot's left side, all answered in
@@ -3472,6 +3480,17 @@ On a drawing large enough that its static force solve is more than a frame,
 right for a chip or a drawer, which can catch up a frame later. It is wrong for a gate: the mode
 tabs, the URL reader and export ask `forceSetupIssuesNow` or `forceAnalysisReadyNow`, which solve
 on the spot. See [performance.md](performance.md#force-readiness-is-worked-out-in-slices).
+
+### Rates solved in idle slices pick their solver state back up, because anything can solve between
+
+`KinematicsSolver` keeps its state in statics, and builds its index maps only when they are
+empty. Solved a cycle at a time, a caller could reset once per mechanism and carry on. Solved in
+idle slices, another machine's warm, a panel read or a force solve can land between two slices,
+and carrying on then read that mechanism's maps: an unhandled `TypeError` in `matProduct`, or
+worse, a wrong number. `AnalysisSampleService` keeps each mechanism's state from
+`KinematicsSolver.saveState` and hands it to `resume` before every sample. A reset puts new
+objects in every field, so the state is kept by reference and costs nothing; it is thrown away
+only when someone solved over it without resetting first.
 
 ### `Object.assign` onto a `MechanismService` cast to `Record<string, unknown>` can hang `tsc`
 

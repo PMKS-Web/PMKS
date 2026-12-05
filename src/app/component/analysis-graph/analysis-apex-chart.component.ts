@@ -263,6 +263,8 @@ export class AnalysisApexChartComponent implements OnChanges, AfterViewInit, OnD
     this.layerWatch?.disconnect();
     this.chartInstance?.destroy();
     this.chartInstance = undefined;
+    this.drawn = false;
+    this.earlyAnnotations = [];
   }
 
   private widthWatch?: ResizeObserver;
@@ -363,20 +365,49 @@ export class AnalysisApexChartComponent implements OnChanges, AfterViewInit, OnD
     if (typeof dimensions.xPadLeft === 'number') dimensions.xPadLeft = 0;
   }
 
+  /**
+   * Whether the chart's first drawing has finished. The instance exists from
+   * the moment it is constructed, but the groups an annotation is drawn into
+   * exist only once `render()` resolves: an annotation added in between read
+   * a node that was not there yet and threw.
+   */
+  private drawn = false;
+
+  /** Annotation calls made while the first drawing was under way, in order. */
+  private earlyAnnotations: Array<(chart: ApexCharts) => void> = [];
+
   clearAnnotations(): void {
-    this.chartInstance?.clearAnnotations();
+    this.earlyAnnotations = [];
+    if (this.drawn) this.chartInstance?.clearAnnotations();
   }
 
   addXaxisAnnotation(options: object, pushToMemory?: boolean): void {
-    this.chartInstance?.addXaxisAnnotation(options, pushToMemory);
+    this.annotate('xaxis', (chart) => chart.addXaxisAnnotation(options, pushToMemory));
   }
 
   addPointAnnotation(options: object, pushToMemory?: boolean): void {
-    this.chartInstance?.addPointAnnotation(options, pushToMemory);
+    this.annotate('point', (chart) => chart.addPointAnnotation(options, pushToMemory));
   }
 
   addYaxisAnnotation(options: object, pushToMemory?: boolean): void {
-    this.chartInstance?.addYaxisAnnotation(options, pushToMemory);
+    this.annotate('yaxis', (chart) => chart.addYaxisAnnotation(options, pushToMemory));
+  }
+
+  /**
+   * Draw an annotation now, or as soon as the first drawing has finished.
+   *
+   * Apex adds one into a group it drew for that kind, and a chart drawn with
+   * nothing to plot, or in the middle of redrawing, has no such group. Then
+   * the annotation is left to the options, which the next drawing reads.
+   */
+  private annotate(kind: 'xaxis' | 'yaxis' | 'point', call: (chart: ApexCharts) => void): void {
+    if (!this.chartInstance) return;
+    const draw = (chart: ApexCharts) => {
+      const host = this.chartHost()?.nativeElement;
+      if (host?.querySelector(`.apexcharts-${kind}-annotations`)) call(chart);
+    };
+    if (this.drawn) draw(this.chartInstance);
+    else this.earlyAnnotations.push(draw);
   }
 
   private scheduleUpdate(): void {
@@ -410,6 +441,10 @@ export class AnalysisApexChartComponent implements OnChanges, AfterViewInit, OnD
           () => new ApexChartsConstructor(this.chartHost().nativeElement, options)
         );
         await this.zone.runOutsideAngular(() => this.chartInstance!.render());
+        this.drawn = true;
+        const early = this.earlyAnnotations;
+        this.earlyAnnotations = [];
+        early.forEach((call) => call(this.chartInstance!));
       }
       this.layerAnnotations();
       this.zone.run(() => {
