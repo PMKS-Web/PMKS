@@ -21,7 +21,7 @@ jobs:
       - uses: ./.github/actions/setup-e2e
         with:
           browsers: chromium
-      - run: node e2e/drawing-styles.mjs 2> artifacts/browser-stderr.log
+      - run: mkdir -p artifacts && node e2e/drawing-styles.mjs 2> artifacts/browser-stderr.log
         continue-on-error: true
         env:
           DEBUG: pw:browser
