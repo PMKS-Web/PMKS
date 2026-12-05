@@ -1510,6 +1510,8 @@ describe('NewGridComponent vector traces', () => {
     mechanism.joints = mechanism.joints.filter((joint) => joint.id !== 'B');
     expect(traces.vectorTracePaths()).toEqual([]);
     expect(traces.anyShown).toBe(false);
+    // Not merely hidden: the switch itself is gone.
+    expect(mechanism.isVectorTraceOn(b, 'velocity')).toBe(false);
   });
 });
 

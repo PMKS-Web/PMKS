@@ -472,6 +472,12 @@ export class PositionSolver {
    */
   static strokeSamples = SAMPLES_PER_STROKE;
   /**
+   * How many degrees of drive one sample is: one, or the coarse preview's
+   * stride. A driven pin steps by it, so its cycle closes on the same sample
+   * count a crank's does at either spacing.
+   */
+  static sampleStride = 1;
+  /**
    * Sample spacing for a revolute input, in radians. One degree, the spacing a
    * crank has always had -- except when a rocking input turns out to cover
    * only a few degrees of arc, and the mechanism asks for the same arc cut
@@ -594,6 +600,7 @@ export class PositionSolver {
     this.pendingSpan = undefined;
     this.drivenSampleStep = undefined;
     this.strokeSamples = SAMPLES_PER_STROKE;
+    this.sampleStride = 1;
     this.revoluteSampleStep = Math.PI / 180;
     this.stepCount = 0;
     this.unsolvableJoints = [];
@@ -1546,9 +1553,9 @@ export class PositionSolver {
       drivenId: driven.id,
       // The angle the mechanism was drawn at; the drive walks away from it.
       angle: Math.atan2(ax * wy - ay * wx, ax * wx + ay * wy),
-      // One degree a sample, exactly as a crank turns, so a driven pin closes
-      // its cycle on the same 360-sample count.
-      step: Math.PI / 180,
+      // One degree a sample (or the preview's stride of them), exactly as a
+      // crank turns, so a driven pin closes its cycle on the same sample count.
+      step: (this.sampleStride * Math.PI) / 180,
     };
     return true;
   }

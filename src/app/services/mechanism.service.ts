@@ -441,7 +441,7 @@ export class MechanismService {
    * moving hand.
    */
   private previewStride(partition: MechanismPartition): number {
-    if (!this.gestureIsSettling() || this.committingPosedEdit) return 1;
+    if (!this.gestureIsSettling() || this.committingPosedEdit || this.refining) return 1;
     const size = partition.joints.length;
     const stride = size > 30 ? 3 : size > 15 ? 2 : 1;
     const analysing = this.injector.get(SelectedTabService).isAnalysisMode();
@@ -467,7 +467,17 @@ export class MechanismService {
    * when it lands, so it does not bump `drawingRevision`.
    */
   private refineAfterGesture(): void {
-    if (!this.previewing || this.gestureIsSettling()) return;
+    if (!this.gestureIsSettling()) this.solveFullResolution();
+  }
+
+  /**
+   * Put a coarse preview back at full resolution now, gesture or not, for
+   * whatever reads the cycle to keep it: an export started in the moment
+   * before `refineAfterGesture` lands, or a posed edit looking up the start
+   * pose it is about to save.
+   */
+  solveFullResolution(): void {
+    if (!this.previewing) return;
     this.refining = true;
     try {
       this.updateMechanism();
@@ -6774,6 +6784,9 @@ export class MechanismService {
     key: string,
     committing: boolean
   ): { reanchored: boolean; lost?: string } {
+    // The start pose is looked up in the frames, and a preview's are a stride
+    // apart: the pose saved would be the nearest coarse sample, not the anchor.
+    this.solveFullResolution();
     const index = this.stagedPartitionIndex(key);
     const frames = this.mechanisms[index];
     // Under the machine's key as it is *now*: a gesture that changed the

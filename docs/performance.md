@@ -18,8 +18,11 @@ Play. The limit was twenty-four until the work below made the horse cheap enough
 
 ## Exactness: a speed-up never changes an answer
 
-**Every optimization here returns the same bits as the code it replaced, signed zeros included.**
-The solvers are checked against MATLAB and Exudyn. A result that is merely "close" would put every
+**Every optimization here returns the same bits as the code it replaced, signed zeros included,
+for every answer that is kept.** What is saved, undone, exported or analyzed is solved at full
+resolution. The one exception is what a gesture draws while the hand is down: the coarse preview
+and its trace arrows (below) are approximations by design, and nothing reads them once the hand
+comes up. The solvers are checked against MATLAB and Exudyn. A result that is merely "close" would put every
 one of those references in doubt. It would also change exported files nobody can now regenerate.
 What that has meant in practice:
 
@@ -50,8 +53,10 @@ an analysis mode the stride is doubled, because each sample there also costs a r
 in Force Analysis, a force solve). `MechanismService.previewStride` decides the stride, and
 `Mechanism.stride` carries it. When the pointer comes up, `refineAfterGesture` (fired by
 `DragStateService.pressEnded`) solves again at full resolution. A commit always solves at full
-resolution, so nothing saved, undone or exported ever sees a preview. A drawing of fifteen joints
-or fewer is never coarsened.
+resolution, so nothing saved, undone or exported ever sees a preview. An export started in the
+moment before the refine lands, and a posed edit looking up the start pose it saves, solve at full
+resolution first (`MechanismService.solveFullResolution`). A drawing of fifteen joints or fewer is
+never coarsened.
 
 When the pointer comes up, the refine runs as a task of its own, after the release's frame. It
 is a frame's work on the horse, and the release has its own frame to draw. It does not move
@@ -129,7 +134,10 @@ Two traps of the same kind:
 
 ## Measuring
 
-The tools live in `artifacts/perf/`, which is gitignored. They drive a **production** build:
+Two tools are tracked: `e2e/drag-perf.mjs` times every scenario in `e2e/drag-perf-harness.mjs`
+against this machine's baseline, and `e2e/drag-profile.mjs` says where one drag's time goes.
+`e2e/README.md` has their commands. The census below was a scratch script in `artifacts/perf/`,
+which is gitignored, and is described here so it can be rebuilt. Measure on a **production** build:
 a dev build's change detection and unminified checks are three to five times slower, and they
 point you at the wrong things. To make a production build you can read profiles from, build with
 `optimization.scripts` off and the budgets lifted, then serve it statically.

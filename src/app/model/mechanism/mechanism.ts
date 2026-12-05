@@ -740,12 +740,15 @@ export class Mechanism {
     // wait for, and a drawing that is not home by then is refused below
     // rather than shown with a teleport at the wrap.
     const MAX_REVOLUTIONS = 3;
-    // Whole steps of crank a cycle may spend. A rocker's cycle is out and back
-    // over each side of its start, and a limit may lie as far away as the
-    // crank is allowed to turn -- so four times that, and not a step more.
-    const CRANK_BUDGET = 4 * MAX_REVOLUTIONS * STEPS_PER_REVOLUTION;
     const inputJoint = this.joints[0].find((j) => j instanceof RealJoint && j.input);
     const revoluteInput = inputJoint !== undefined && !(inputJoint instanceof PrisJoint);
+    // Whole steps of crank a cycle may spend. A rocker's cycle is out and back
+    // over each side of its start, and a limit may lie as far away as the
+    // crank is allowed to turn -- so four times that, and not a step more. A
+    // slider input steps the same length at any stride, so a coarse preview
+    // gives it the full-resolution budget rather than a stride's share of it.
+    const CRANK_BUDGET =
+      4 * MAX_REVOLUTIONS * STEPS_PER_REVOLUTION * (revoluteInput ? 1 : this.stride);
     // An input that cannot go round reverses instead, and only the
     // return-to-start tolerance can tell us where its cycle ends.
     let reversals = 0;
@@ -754,6 +757,7 @@ export class Mechanism {
     // After the reset, which is what puts the default back.
     PositionSolver.revoluteSampleStep = revoluteStep;
     PositionSolver.strokeSamples = SAMPLES_PER_STROKE / this.stride;
+    PositionSolver.sampleStride = this.stride;
     PositionSolver.determineJointOrder(this.joints[0], this.links[0]);
     // A grounded slider's refined spacing, once its stroke has been walked at
     // the fixed one. After the joint order, which is where a cylinder sets

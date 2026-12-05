@@ -311,6 +311,9 @@ export class AnalysisSampleService {
     // Picked up where this mechanism's last sample left the solver: between
     // two idle slices, another mechanism may have solved over the statics.
     KinematicsSolver.resume(this.solverStates.get(mechanism));
+    // Forgotten until this solve succeeds: one that throws part way has written
+    // into the carried maps, and resuming them would read its half-answer.
+    this.solverStates.delete(mechanism);
     // Every time, not only on a change of mechanism: the solvers hold their
     // state in statics, and a drawing with three machines in it has solved the
     // other two over the top of this one since the graphs were last drawn.
