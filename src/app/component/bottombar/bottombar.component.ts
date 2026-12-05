@@ -132,16 +132,16 @@ export class BottombarComponent {
       return `${this.mechanismSrv.bodyLabel(selected)}: fixed ${holdWords(held)}`;
     }
     const blockers = this.mechanismSrv.blockerCount();
+    if (blockers > 0) {
+      return `${READINESS.fixes(blockers)} before analysis`;
+    }
     if (this.mechanismSrv.mechanisms.length === 0) {
       if (this.mechanismSrv.solvingIsDeferred) {
         return 'Ready to analyze · motion solves when you press Play';
       }
       return 'Nothing to analyze yet';
     }
-    if (blockers === 0) {
-      return 'Ready to analyze';
-    }
-    return `${READINESS.fixes(blockers)} before analysis`;
+    return 'Ready to analyze';
   }
 
   /** The one status that is about the reader's hand, set in the accent ink. */

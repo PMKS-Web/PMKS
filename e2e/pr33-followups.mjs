@@ -82,7 +82,7 @@ await page.locator('#settingsWrapper').waitFor({ state: 'detached' });
 await page.getByRole('button', { name: 'Synthesis', exact: true }).click();
 await page.locator('#synthesisPanel').waitFor({ state: 'visible' });
 await page.waitForTimeout(450); // Let the panel slide finish before taking the static evidence image.
-const outlines = await page.locator('.synthChipDot').evaluateAll((dots) =>
+const outlines = await page.locator('#synthesisChips .canvasPillBody').evaluateAll((dots) =>
   dots.map((dot) => {
     const matrix = dot.getScreenCTM();
     return Number(dot.getAttribute('stroke-width')) * Math.hypot(matrix.a, matrix.b);

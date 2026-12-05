@@ -1,7 +1,7 @@
 import type { Provider } from '@angular/core';
 import { Subject } from 'rxjs';
 import type { EditRefusal } from '../../app/model/edit-permission';
-import type { LinkHold, RealLink } from '../../app/model/link';
+import type { LinkHold } from '../../app/model/link';
 import { ActiveObjService } from '../../app/services/active-obj.service';
 import { EditPermissionService } from '../../app/services/edit-permission.service';
 import { GridUtilsService } from '../../app/services/grid-utils.service';
@@ -82,7 +82,7 @@ export function cylinderMemberStub(holds: { length?: boolean; angle?: boolean } 
   };
 }
 
-/** `hold-field-block` and `app-lock-banner` ask which joints a Lock mark is holding. */
+/** `hold-field-block` asks which joints a Lock mark is holding. */
 export function gridUtilsStub(frozenJointIds: string[] = []): Provider {
   return {
     provide: GridUtilsService,
@@ -96,14 +96,6 @@ export function selectionStub(name: string): Provider {
   return {
     provide: ActiveObjService,
     useValue: { getSelectedObj: () => selected },
-  };
-}
-
-/** `app-lock-banner` asks whether a link is selected, and which one. */
-export function linkSelectionStub(link: RealLink): Provider {
-  return {
-    provide: ActiveObjService,
-    useValue: { objType: 'Link', selectedLink: link, getSelectedObj: () => link },
   };
 }
 

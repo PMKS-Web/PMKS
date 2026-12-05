@@ -13,42 +13,36 @@
   align-items: center;
   gap: 4px;
   margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 15px;
+  color: var(--text-secondary);
 }
 
 .drawingSwitchesHelp {
-  width: 18px;
-  height: 18px;
-  font-size: 15px;
-  line-height: 18px;
-  color: var(--text-disabled);
+  width: 16px;
+  height: 16px;
+  font-size: 14px;
+  line-height: 16px;
+  color: var(--text-tertiary);
   cursor: help;
 }
 
-// The switches are `app-view-button` at its labelled size; what is left here
-// is the row they sit in. Two by two in a card too narrow for four, which is
-// the Edit panel's 250px.
+// Uniform 2x2 grid for four switches across both Edit and Analysis so chip
+// labels never cramp into unequal tracks; three switches share three equal
+// columns on wide panels and fall back to 2x2 on narrow cards.
 .drawingChips {
   display: grid;
-  grid-template-columns: 0.75fr 1fr 1.4fr 0.85fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
 .drawingChips.threeChips {
-  grid-template-columns: 0.75fr 1fr 1.4fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-@container (max-width: 360px) {
-  .drawingChips:not(.threeChips) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-// Three fit on a phone's row, but not in the Edit panel's 250px card: there a
-// link's chips sit where the same chips sit for a joint, with the gap where
-// Force would be.
 @container (max-width: 260px) {
   .drawingChips.threeChips {
     grid-template-columns: repeat(2, minmax(0, 1fr));

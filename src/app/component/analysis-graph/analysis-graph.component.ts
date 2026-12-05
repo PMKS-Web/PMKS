@@ -37,10 +37,13 @@ import { FormBuilder } from '@angular/forms';
 import { MechanismService } from '../../services/mechanism.service';
 import { SettingsService } from '../../services/settings.service';
 import { NumberUnitParserService } from '../../services/number-unit-parser.service';
+import { hoverCard, HoverContext } from './hover-card';
 import { AnalysisSampleService } from '../../services/analysis-sample.service';
 import { AnalysisCompareService, ComparisonHolder } from '../../services/analysis-compare.service';
 import { skip, Subscription } from 'rxjs';
 import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
+import { AnalysisPlotHeightService } from '../../services/analysis-plot-height.service';
+import { AXIS_FONT, plotPadding, yAxisGutter } from './plot-gutters';
 
 export type ChartOptions = {
   annotations: ApexAnnotations;
@@ -75,6 +78,7 @@ export function formatTimeLabel(value: number): string {
 export function formatAxisEnd(value: number): string {
   const rounded = Number(value);
   if (!Number.isFinite(rounded)) return '';
+  if (Math.abs(rounded) <= 1e-9) return '0';
   return formatAxisTick(rounded, Math.abs(rounded) || 0.1);
 }
 
@@ -82,9 +86,10 @@ export function formatAxisEnd(value: number): string {
 export function formatAxisTick(value: number, step: number): string {
   if (!Number.isFinite(value)) return '';
   const spacing = Number.isFinite(step) && step > 0 ? step : 0.1;
-  let places = Math.max(1, Math.ceil(-Math.log10(spacing)));
+  const wholeStep = spacing >= 1 && Math.abs(spacing - Math.round(spacing)) <= 1e-8;
+  let places = wholeStep ? 0 : Math.max(1, Math.ceil(-Math.log10(spacing)));
   const scaled = spacing * 10 ** places;
-  if (Math.abs(scaled - Math.round(scaled)) > 1e-8) places++;
+  if (!wholeStep && Math.abs(scaled - Math.round(scaled)) > 1e-8) places++;
   if (places > 6 || Math.abs(value) >= 1e7) return value === 0 ? '0' : value.toExponential(2);
   return Number(value.toFixed(places)).toFixed(places);
 }
@@ -109,19 +114,20 @@ export const CEIL_OF = (max: number) => Math.ceil(max);
  */
 export function niceAxisScale(
   low: number,
-  high: number
+  high: number,
+  intervals = 4
 ): { min: number; max: number; tickAmount: number } | undefined {
   if (!Number.isFinite(low) || !Number.isFinite(high) || high < low) return undefined;
   if (high - low <= 1e-6 * Math.max(Math.abs(low), Math.abs(high))) {
     // Nothing to plot against but zero, and a series at zero has not even that.
     if (low === 0 && high === 0) return { min: -1, max: 1, tickAmount: 2 };
-    return niceAxisScale(Math.min(0, low), Math.max(0, high));
+    return niceAxisScale(Math.min(0, low), Math.max(0, high), intervals);
   }
-  const magnitude = Math.pow(10, Math.floor(Math.log10((high - low) / 4)));
+  const crude = (high - low) / intervals;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(crude)));
   const step =
-    [1, 2, 2.5, 5, 10]
-      .map((factor) => factor * magnitude)
-      .find((size) => size >= (high - low) / 4) ?? 10 * magnitude;
+    [1, 2, 2.5, 5, 10].map((factor) => factor * magnitude).find((size) => size >= crude) ??
+    10 * magnitude;
   // Away from binary noise: 0.1 + 0.2 arithmetic leaves limits like -1.0000000000000002,
   // which Apex prints in full.
   const round = (value: number) => Number(value.toPrecision(12));
@@ -196,10 +202,38 @@ export function readableRange(values: number[]): { low: number; high: number } {
  * components' were legible; it is given a little more.
  */
 export function ghostOf(color: string): string {
+  if (color.toLowerCase() === ANALYSIS_SERIES_COLORS.Z.toLowerCase()) {
+    return '#475569';
+  }
   const hex = color.replace('#', '');
   const to = (at: number) => parseInt(hex.slice(at, at + 2), 16);
-  const alpha = color.toLowerCase() === ANALYSIS_SERIES_COLORS.Z.toLowerCase() ? 0.42 : 0.34;
-  return hex.length === 6 ? `rgba(${to(0)}, ${to(2)}, ${to(4)}, ${alpha})` : color;
+  return hex.length === 6 ? `rgba(${to(0)}, ${to(2)}, ${to(4)}, 0.62)` : color;
+}
+
+/**
+ * The tightest round-numbered axis with at most four intervals.
+ *
+ * The plots are short, stacked three to a panel, and five or six labels up one
+ * of them sat nearly on top of each other. A fixed three intervals cured that
+ * but wasted height: a peak of 12.4 drew against an axis to 15, and a swing of
+ * ±190 lost its ±100 lines. So three, four and five intervals are each tried,
+ * the ones that letter more than four are dropped, and the snuggest is kept --
+ * the finer grid when two are as snug.
+ */
+export function snugAxisScale(
+  low: number,
+  high: number
+): { min: number; max: number; tickAmount: number } | undefined {
+  const fits = [3, 4, 5]
+    .map((intervals) => niceAxisScale(low, high, intervals))
+    .filter((scale): scale is NonNullable<typeof scale> => !!scale && scale.tickAmount <= 4);
+  if (!fits.length) return niceAxisScale(low, high, 3);
+  return fits.reduce((best, one) => {
+    const span = one.max - one.min;
+    const bestSpan = best.max - best.min;
+    if (span < bestSpan - 1e-9) return one;
+    return Math.abs(span - bestSpan) <= 1e-9 && one.tickAmount > best.tickAmount ? one : best;
+  });
 }
 
 /** One series' reach, as the table under the plot states it. */
@@ -253,6 +287,27 @@ export class AnalysisGraphComponent
   private nup = inject(NumberUnitParserService);
   private samples = inject(AnalysisSampleService);
   private comparison = inject(AnalysisCompareService);
+  private plotHeights = inject(AnalysisPlotHeightService);
+
+  /** The height the plot draws at: shorter on a phone. */
+  get plotHeight(): number {
+    return this.plotHeights.height();
+  }
+
+  /**
+   * Crossing the phone breakpoint changes the height: a new chart object,
+   * which the bridge redraws at. Asked
+   * on every check rather than from an effect, which needs a scheduler the
+   * graph's specs do not build; the comparison is one string.
+   */
+  private followPlotHeight(): void {
+    const height = `${this.plotHeight}px`;
+    if (this.chartOptions.chart?.height === height) return;
+    this.chartOptions = {
+      ...this.chartOptions,
+      chart: { ...this.chartOptions.chart!, height },
+    };
+  }
 
   public chartOptions: Partial<ChartOptions> = {
     // The zero line and the playhead are moved behind the curves after each
@@ -264,7 +319,7 @@ export class AnalysisGraphComponent
     },
     chart: {
       width: '100%',
-      height: '190px',
+      height: `${this.plotHeights.height()}px`,
       // Off, both the first draw and the tween between one dataset and the
       // next. A chart that morphs is drawing values the mechanism never had:
       // reverse a four-bar and the speed of its crank pin, which is constant,
@@ -288,41 +343,34 @@ export class AnalysisGraphComponent
     dataLabels: {
       enabled: false,
     },
+    // The dot that follows the pointer along a curve. Left to Apex its size
+    // depends on the series around it -- 6px on one plot, 9px once a dashed
+    // curve from before a drag joined it, which at t = 0 reached across the
+    // gap into the tick labels. 4px with Apex's 2px white rim is 5 in all, the
+    // size the axis gutter (`TICK_GAP` in plot-gutters.ts) is measured to clear.
+    markers: {
+      size: 0,
+      hover: {
+        size: 4,
+      },
+    },
     stroke: {
       curve: 'straight',
       width: 2.6,
     },
     colors: [ANALYSIS_SERIES_COLORS.X, ANALYSIS_SERIES_COLORS.Y, ANALYSIS_SERIES_COLORS.Z],
     tooltip: {
-      x: {
-        // Two decimals, like every reading on the panel.
-        formatter: (val) => `T = ${Number(val).toFixed(2)} s`,
-      },
-      y: {
-        // Two decimals whatever the number -- "2" and "2.00" in one column
-        // read as two kinds of number -- and no name for a magnitude: X and
-        // Y say which component, while "Z" said nothing a reader could use.
-        formatter: (val) => (Number.isFinite(val) ? Number(val).toFixed(2) : ''),
-        title: {
-          formatter: (seriesName) => {
-            const name = String(seriesName ?? '').replace(/^Z ?/, '');
-            return name ? `${name}:` : '';
-          },
-        },
-      },
+      // A card of the panel's own, not Apex's: see hover-card.ts.
+      custom: (context: HoverContext) => hoverCard(context, this.unit),
     },
     grid: {
       position: 'back',
       show: true,
-      // Faint, as the mock rules its plot: the lines are there to be read
-      // against, not to be seen.
-      borderColor: '#eceef5',
+      // Crisp, light graph-paper gridlines so engineering readings trace cleanly.
+      borderColor: '#dde3ee',
       strokeDashArray: 0,
-      padding: {
-        top: -14,
-        right: 0,
-        bottom: -8,
-      },
+      // Set with the axis, from the labels it ends up with: `plot-gutters.ts`.
+      padding: plotPadding(['0']),
       xaxis: {
         lines: {
           show: true,
@@ -344,35 +392,32 @@ export class AnalysisGraphComponent
       // categories: categories,
       labels: {
         rotate: 0,
-        rotateAlways: true,
         // Apex trims a label to its own tick slot, which is far narrower than
         // the space actually free at the two ends of this axis.
         trim: false,
-        hideOverlappingLabels: false,
-        // Clear of the plot's own frame, which they used to sit against.
-        offsetY: 4,
+        hideOverlappingLabels: true,
+        // Clear of the plot's own frame and lowest Y-axis tick label.
+        offsetY: 0,
         style: {
+          fontFamily: AXIS_FONT.family,
           fontSize: '11px',
-          fontWeight: 400,
-          colors: ['#5f6368', '#5f6368'],
+          fontWeight: 500,
+          colors: '#334155',
         },
         formatter: function (val) {
           return formatAxisEnd(Number(val));
         },
       },
-      tickAmount: 1,
+      tickAmount: 3,
       title: {
         text: 'Time (s)',
         style: {
           fontSize: '11px',
-          fontWeight: 400,
-          color: '#5f6368',
+          fontWeight: 500,
+          color: '#334155',
         },
-        // Up beside the two ends rather than on a line of its own below them,
-        // and centered between them: Apex centers it on the whole canvas, which
-        // the y axis's own labels make eight pixels wider on the left.
-        offsetY: -20,
-        offsetX: -8,
+        offsetY: -1,
+        offsetX: 0,
       },
       // The plot's own frame is one line, up its left edge; the time axis
       // reads from its two end labels.
@@ -393,15 +438,19 @@ export class AnalysisGraphComponent
       // to 11px and the x axis was set to 12px on its own, so the two ends of
       // one plot were lettered differently.
       labels: {
+        // As wide as the labels and no wider, re-measured whenever they change.
+        ...yAxisGutter(['0']).labels,
         style: {
+          fontFamily: AXIS_FONT.family,
           fontSize: '11px',
-          fontWeight: 400,
-          colors: ['#5f6368'],
+          fontWeight: 500,
+          colors: ['#334155'],
         },
         // One decimal, the minus the readings use.
         formatter: (value: number) => formatAxisEnd(value).replace('-', '\u2212'),
       },
       axisBorder: {
+        ...yAxisGutter(['0']).axisBorder,
         show: true,
         color: '#c8ccd8',
       },
@@ -547,6 +596,7 @@ export class AnalysisGraphComponent
    * to.
    */
   ngDoCheck(): void {
+    this.followPlotHeight();
     const live = this.comparison.live;
     if (live && !this.gestureLive) {
       this.gestureLive = true;
@@ -967,9 +1017,9 @@ export class AnalysisGraphComponent
     this.displayedStroke = {
       ...this.chartOptions.stroke,
       width: this.displayedSeries.map((series) =>
-        BEFORE.test(series.name ?? '') ? 1.8 : LIVE_STROKE_WIDTH
+        BEFORE.test(series.name ?? '') ? 2.0 : LIVE_STROKE_WIDTH
       ),
-      dashArray: this.displayedSeries.map((series) => (BEFORE.test(series.name ?? '') ? 5 : 0)),
+      dashArray: this.displayedSeries.map((series) => (BEFORE.test(series.name ?? '') ? 6 : 0)),
     };
     this.noDataSelected = this.displayedSeries.length === 0 && this.liveSeries.length === 0;
     this.applyYAxisScale();
@@ -1042,35 +1092,75 @@ export class AnalysisGraphComponent
     }
     const scale = values.length
       ? held
-        ? niceAxisScale(Math.min(low, held.low), Math.max(high, held.high))
-        : niceAxisScale(low, high)
+        ? snugAxisScale(Math.min(low, held.low), Math.max(high, held.high))
+        : snugAxisScale(low, high)
       : undefined;
+    const step = scale ? (scale.max - scale.min) / scale.tickAmount : 1;
+    const tick = (value: number) => formatAxisTick(value, step).replace('-', '\u2212');
+    // What the axis will say, so its gutter can be exactly that wide.
+    const tickLabels = scale
+      ? Array.from({ length: scale.tickAmount + 1 }, (_, i) => tick(scale.min + i * step))
+      : ['0'];
+    const gutter = yAxisGutter(tickLabels);
     this.chartOptions = {
       ...this.chartOptions,
+      grid: { ...this.chartOptions.grid, padding: plotPadding(this.timeLabels()) },
       yaxis: scale
         ? {
             ...yaxis,
             min: scale.min,
             max: scale.max,
             tickAmount: scale.tickAmount,
-            labels: {
-              ...yaxis.labels,
-              formatter: (value: number) =>
-                formatAxisTick(value, (scale.max - scale.min) / scale.tickAmount).replace(
-                  '-',
-                  '\u2212'
-                ),
-            },
+            // These ticks are already round. Left on, Apex re-divides any count
+            // that does not fit (height - 100) / 15 -- under four on this plot --
+            // and five, being prime, it can only divide into one: an axis from
+            // -10 to 15 was lettered at its two ends and nowhere else.
+            forceNiceScale: false,
+            labels: { ...yaxis.labels, ...gutter.labels, formatter: tick },
+            axisBorder: { ...yaxis.axisBorder, ...gutter.axisBorder },
           }
-        : { ...yaxis, min: FLOOR_OF, max: CEIL_OF, tickAmount: undefined },
+        : {
+            ...yaxis,
+            min: FLOOR_OF,
+            max: CEIL_OF,
+            tickAmount: undefined,
+            forceNiceScale: true,
+            labels: { ...yaxis.labels, ...gutter.labels },
+            axisBorder: { ...yaxis.axisBorder, ...gutter.axisBorder },
+          },
     };
+  }
+
+  /**
+   * The time axis's labels as Apex will letter them: `xaxis.tickAmount`
+   * divisions of the cycle, each through `formatAxisEnd`.
+   */
+  private timeLabels(): string[] {
+    const times: number[] = [];
+    this.displayedSeries.forEach((one) =>
+      one.data.forEach((point) => {
+        const x = (point as { x?: unknown })?.x;
+        if (typeof x === 'number' && Number.isFinite(x)) times.push(x);
+      })
+    );
+    if (!times.length) return ['0'];
+    const start = Math.min(...times);
+    const span = Math.max(...times) - start;
+    const divisions = Number(this.chartOptions.xaxis?.tickAmount) || 1;
+    return Array.from({ length: divisions + 1 }, (_, i) =>
+      formatAxisEnd(start + (span * i) / divisions)
+    );
   }
 
   private updateYAxis(): void {
     if (!this.chart) return;
     const chartInput = (this.chart as unknown as { chart?: () => unknown }).chart;
     if (typeof chartInput === 'function' && !chartInput()) return;
-    this.chart.updateOptions({ yaxis: this.chartOptions.yaxis }, false, true);
+    this.chart.updateOptions(
+      { yaxis: this.chartOptions.yaxis, grid: this.chartOptions.grid },
+      false,
+      true
+    );
   }
 
   /**
@@ -1127,11 +1217,19 @@ export class AnalysisGraphComponent
       this.seriesCheckboxForm.value.x ||
       this.seriesCheckboxForm.value.y ||
       this.seriesCheckboxForm.value.z;
-    if (timeIndex > 0 && anyShown) {
+    if (timeIndex >= 0 && anyShown) {
       // A plain line. The time it stands at is the panel's subtitle, and what
       // each curve reads there is the row's own number, so a box on the plot
-      // said both a second time.
-      held.xaxis.push({ x: timeSeconds, borderColor: '#2c2c2c', strokeDashArray: 0 });
+      // said both a second time. Skip drawing a second vertical line on top of
+      // the Y-axis border at t = 0; the curve dots already mark the start sample.
+      if (timeSeconds > 0) {
+        held.xaxis.push({
+          x: timeSeconds,
+          borderColor: '#3f51b5',
+          strokeDashArray: 0,
+          borderWidth: 1.5,
+        });
+      }
       this.markCurves(mechanism?.playbackRowOfSample(timeIndex) ?? timeIndex, timeSeconds);
     }
     if (!this.chart) return;

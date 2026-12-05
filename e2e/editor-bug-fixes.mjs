@@ -338,7 +338,8 @@ try {
   check(
     'the setup sentence uses input',
     (await page.locator('app-playback-bar').innerText()).includes(
-      'Ground a joint and set one joint as an input.'
+      // The 4-Bar is already grounded, so the sentence asks only for the input.
+      'Set one grounded joint as an input.'
     )
   );
   check('no runtime errors', errors.length === 0, errors);

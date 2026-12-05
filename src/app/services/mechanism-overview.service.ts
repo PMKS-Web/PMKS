@@ -33,7 +33,7 @@ export interface LinkRow {
 /** Whether a machine runs, as the chip beside its name says it everywhere. */
 export interface MachineChip {
   text: string;
-  kind: 'blocker' | 'warning' | 'ok';
+  kind: 'blocker' | 'warning' | 'ok' | 'neutral';
 }
 
 /**
@@ -113,6 +113,13 @@ export class MechanismOverviewService {
 
   /** The chip the setup drawer shows beside this machine, word for word. */
   chip(index: number): MachineChip {
+    if (this.mechanism.solvingIsDeferred) {
+      const partition = this.mechanism.partitions[index];
+      const hasInput = partition?.ownJoints.some((j) => j instanceof RealJoint && j.input);
+      return hasInput
+        ? { text: 'On Play', kind: 'neutral' }
+        : { text: 'Needs input', kind: 'blocker' };
+    }
     return chipOf(this.mechanism.readinessOfEachMechanism()[index]?.checks ?? []);
   }
 

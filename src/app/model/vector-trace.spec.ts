@@ -1,8 +1,11 @@
 import {
   arrowPath,
   arrowSampleIndices,
+  ARROW_CAP,
   buildVectorTrace,
-  LONGEST_ARROW_FRACTION,
+  easedRatio,
+  REFERENCE_ARROW_FRACTION,
+  sizedArrow,
   PATH_ARROW_COUNT,
   planar,
 } from './vector-trace';
@@ -50,17 +53,62 @@ describe('vector traces', () => {
     // The whole reason this module exists: the same drawing has to carry a
     // velocity of 12 in/s and an acceleration of 900 in/s^2 without one of
     // them leaving the screen.
-    it('draws the largest value of a cycle at a fixed fraction of the machine', () => {
-      const trace = buildVectorTrace(4, straight, straight, 100)!;
+    const shafts = (d: string) =>
+      d
+        .split('M ')
+        .filter(Boolean)
+        .filter((_, i) => i % 3 === 0)
+        .map((piece) => {
+          const [x0, y0, , x1, y1] = piece.trim().split(' ').map(Number);
+          return Math.hypot(x1 - x0, y1 - y0);
+        });
+
+    it('draws a steady quantity at the reference fraction of the machine', () => {
+      const trace = buildVectorTrace(4, straight, () => ({ x: 3, y: 0 }), 100)!;
       expect(trace.largest).toBe(3);
-      expect(trace.scale * trace.largest).toBeCloseTo(100 * LONGEST_ARROW_FRACTION, 6);
+      expect(trace.sizing.reference).toBe(3);
+      expect(trace.sizing.length).toBeCloseTo(100 * REFERENCE_ARROW_FRACTION, 6);
     });
 
-    it('normalizes each quantity against its own maximum', () => {
+    it('normalizes each quantity against its own cycle', () => {
       const slow = buildVectorTrace(4, straight, straight, 100)!;
       const fast = buildVectorTrace(4, straight, (index) => ({ x: index * 1000, y: 0 }), 100)!;
-      // A thousand times the numbers, the same longest arrow on the drawing.
-      expect(fast.scale * fast.largest).toBeCloseTo(slow.scale * slow.largest, 6);
+      // A thousand times the numbers, the same arrows on the drawing.
+      expect(shafts(fast.d)).toEqual(shafts(slow.d));
+    });
+
+    // A rocker-driven crank passes a dead point where its velocity spikes.
+    // Scaled against that one instant, the rest of the cycle was dots.
+    it('keeps one spike from shrinking the rest of the cycle to dots', () => {
+      const samples = 360;
+      const spiky = buildVectorTrace(
+        samples,
+        (i) => ({ x: Math.cos((i * Math.PI) / 180) * 50, y: Math.sin((i * Math.PI) / 180) * 50 }),
+        (i) => ({ x: i === 90 ? 40 : 1, y: 0 }),
+        100
+      )!;
+      const lengths = shafts(spiky.d);
+      const longest = Math.max(...lengths);
+      const typical = lengths.filter((length) => length < longest)[0];
+      expect(typical).toBeCloseTo(100 * REFERENCE_ARROW_FRACTION, 6);
+      expect(longest).toBeLessThanOrEqual(100 * REFERENCE_ARROW_FRACTION * ARROW_CAP + 1e-9);
+    });
+
+    it('eases past the reference without a kink and never past the cap', () => {
+      expect(easedRatio(0.5)).toBe(0.5);
+      expect(easedRatio(1)).toBe(1);
+      expect(easedRatio(1.0001) - 1).toBeCloseTo(0.0001, 6);
+      expect(easedRatio(1000)).toBeLessThanOrEqual(ARROW_CAP);
+      expect(easedRatio(3)).toBeGreaterThan(easedRatio(2));
+    });
+
+    it('marks an arrow drawn well short of its true length', () => {
+      const sizing = { reference: 1, length: 10 };
+      expect(sizedArrow(0, 0, { x: 1.1, y: 0 }, sizing)!.broken).toBe(false);
+      const spike = sizedArrow(0, 0, { x: 30, y: 0 }, sizing)!;
+      expect(spike.broken).toBe(true);
+      // A shaft and two barbs, then two slashes across the shaft.
+      expect(arrowPath([spike]).split('M').length - 1).toBe(5);
     });
 
     it('draws nothing for a quantity that is zero all cycle', () => {

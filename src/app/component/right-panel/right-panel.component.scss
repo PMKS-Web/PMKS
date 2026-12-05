@@ -37,15 +37,26 @@
     // may be holding the tutorial's card above this one -- and a button placed
     // against the frame then lands in the tutorial's corner rather than this
     // page's. The page box starts at the frame's own origin when it is alone,
-    // so the numbers are unchanged: one shadow-room in, 5px of accent bar, and
-    // one card-inset off the right edge.
-    top: nav.$shadow-room + 5px + $close-air;
+    // so the numbers are unchanged: one shadow-room in, 1px hairline border,
+    // and one card-inset off the right edge.
+    top: nav.$shadow-room + 1px + $close-air;
     right: nav.$card-inset + $close-air;
     // Above the sticky heads it shares a line with, which are also 2. A tie
     // leaves the winner to document order, and document order is the weakest
     // thing to rest on: the heads are the ones that get promoted to a layer of
     // their own the moment a card is scrolled.
     z-index: 3;
+  }
+
+  // Right drawers are secondary utility surfaces rather than the primary
+  // left inspector, so they wear a quiet hairline edge and card radius
+  // instead of competing with the left card's 5px brand bar.
+  #rightPanel #normalPanel,
+  #rightPanel .setup,
+  #rightPanel .exportCard,
+  #rightPanel .tutorialCard {
+    border-top: 1px solid var(--border-rule);
+    border-radius: var(--card-radius);
   }
 
   // The band the close button sits in, on the drawers whose title is a plain

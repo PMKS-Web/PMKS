@@ -3,6 +3,7 @@
   [class.grow]="grow()"
   [appShortcutTip]="tip()"
   [shortcutTipFor]="disabled() || refused() ? undefined : shortcut()"
+  [shortcutTipPosition]="tooltipPosition()"
   [attr.tabindex]="disabled() ? 0 : null"
   [attr.aria-disabled]="disabled() ? 'true' : null"
   [attr.aria-label]="disabled() ? label() + '. ' + tip() : null"

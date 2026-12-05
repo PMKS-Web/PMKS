@@ -177,13 +177,23 @@ $red: var(--danger);
     }
 
     .work__head {
+      position: relative;
+      z-index: 2;
       display: flex;
       align-items: center;
       gap: 8px;
       flex: 0 0 auto;
-      padding: 8px 15px 8px 8px;
+      padding: 10px 15px 8px;
+      background: var(--card-surface);
+      box-shadow: var(--scroll-shadow-hidden);
+      transition: box-shadow 0.15s ease-in-out;
       /* No rule of its own: the first section's header draws one directly
          under this, and two together read as a heavy line. */
+    }
+
+    .work:has(> .work__scroll.scrolled) .work__head {
+      border-bottom: 1px solid var(--border-rule);
+      box-shadow: var(--scroll-shadow);
     }
 
     .work__headText {
@@ -203,9 +213,13 @@ $red: var(--danger);
     }
 
     .work__scroll {
+      position: relative;
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
+      padding-bottom: 12px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
       display: flex;
       flex-direction: column;
     }
@@ -229,6 +243,7 @@ $red: var(--danger);
          the text, so it sits on the button's padding instead. */
       .panel-header {
         width: 100%;
+        height: 36px;
         box-sizing: border-box;
         padding: 0;
         font-size: 14px;
@@ -236,8 +251,8 @@ $red: var(--danger);
       }
 
       .panel-header__toggle {
-        padding: 10px 15px;
-        height: auto;
+        padding: 6px 15px;
+        height: 100%;
       }
 
       // These two actions sit inside a section heading, so they use compact
@@ -274,22 +289,22 @@ $red: var(--danger);
       .panel-content {
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        padding: 0 15px 10px;
+        gap: 5px;
+        padding: 0 15px 6px;
       }
     }
 
     /* A note that belongs to the section above it rather than to one of its
        own: no heading, and a little more air over it than under. */
     .sect--note {
-      padding-top: 10px;
+      padding-top: 6px;
     }
 
     .sect {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding: 8px 15px 10px;
+      gap: 5px;
+      padding: 5px 15px 6px;
       border-bottom: 1px solid $rule;
 
       &--last {
@@ -307,6 +322,7 @@ $red: var(--danger);
         font-size: 14px;
         font-weight: 500;
         line-height: 22px;
+        color: $indigo;
       }
 
       &__count {
@@ -361,22 +377,35 @@ $red: var(--danger);
       }
     }
 
-    /* The panel's field, as input.component.scss draws it: a filled box with an
-     underline, and the unit living inside the value as part of the text the
-     reader selects and types over -- not a separate label beside it. */
+    /* Precision CAD numeric field: subtle rounded hairline box with tabular
+       numerals and a clean indigo ring on focus. */
     .field {
       display: flex;
       align-items: center;
       height: 30px;
-      padding: 0 8px 1px;
-      background: $fill;
-      border-bottom: 1px solid rgba(0, 0, 0, 0.42);
-      border-radius: 4px 4px 0 0;
+      padding: 0 8px;
+      background: var(--surface);
+      border: 1px solid var(--border-control);
+      border-radius: 5px;
       box-sizing: border-box;
+      transition:
+        border-color 0.12s ease,
+        background-color 0.12s ease,
+        box-shadow 0.12s ease;
+
+      &:hover:not(:has(input[disabled])) {
+        border-color: var(--border-control-hover);
+      }
+
+      &:has(input[disabled]) {
+        background: var(--surface-sunken);
+        border-color: transparent;
+      }
 
       &:focus-within {
-        padding-bottom: 0;
-        border-bottom: 2px solid $indigo;
+        background: var(--surface);
+        border-color: $indigo;
+        box-shadow: 0 0 0 1px $indigo;
       }
 
       input {
@@ -387,7 +416,8 @@ $red: var(--danger);
         padding: 0;
         background: transparent;
         font-family: Roboto, sans-serif;
-        font-size: 14px;
+        font-size: 13.5px;
+        font-variant-numeric: tabular-nums;
         line-height: 20px;
         color: $ink;
 
@@ -454,7 +484,7 @@ $red: var(--danger);
       /* Tighter than the panel's usual 5px: the row carries nine things and
          the space belongs to the fields. */
       gap: 4px;
-      padding: 5px 4px;
+      padding: 4px 4px;
       border: 1.5px solid $edge;
       border-radius: 5px;
       background: var(--surface);
@@ -463,6 +493,26 @@ $red: var(--danger);
       &--sel {
         border-color: var(--accent);
         background: var(--accent-wash);
+      }
+
+      &--empty {
+        border-style: dashed;
+        border-color: var(--border-control);
+        background: var(--surface-subtle);
+
+        .field {
+          background: var(--surface-sunken);
+          border-color: var(--border-rule);
+
+          &:focus-within {
+            background: var(--surface);
+            border-color: $indigo;
+          }
+        }
+
+        .poseRow__axis {
+          color: var(--text-tertiary);
+        }
       }
 
       &__n {
@@ -558,8 +608,8 @@ $red: var(--danger);
     .req {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 7px 9px;
+      gap: 5px;
+      padding: 6px 9px;
       border: 1px solid $rule;
       border-radius: 5px;
       background: var(--surface);
@@ -598,24 +648,17 @@ $red: var(--danger);
         flex: 0 0 auto;
       }
 
-      &__icon {
-        flex: 0 0 18px;
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
-        color: var(--text-disabled);
-      }
-
       &__text {
         flex: 1 1 auto;
         min-width: 0;
         display: flex;
         flex-direction: column;
+        gap: 1px;
       }
 
       &__label {
         font-size: 13px;
-        color: var(--text-tertiary);
+        color: var(--text-primary);
       }
 
       &__detail {
@@ -624,12 +667,9 @@ $red: var(--danger);
         color: $quiet;
       }
 
-      &--on &__icon {
-        color: $indigo;
-      }
-
-      &--on &__label {
+      &.req--on .req__label {
         color: var(--text-strong);
+        font-weight: 500;
       }
     }
 
@@ -637,7 +677,7 @@ $red: var(--danger);
       display: flex;
       flex-direction: column;
       gap: 6px;
-      padding-left: 26px;
+      padding-left: 0;
 
       &__line {
         display: flex;
@@ -662,7 +702,7 @@ $red: var(--danger);
         cursor: pointer;
 
         &--on {
-          color: var(--danger-dark);
+          color: var(--danger);
         }
       }
 
@@ -816,7 +856,7 @@ $red: var(--danger);
       display: flex;
       flex-direction: column;
       gap: 4px;
-      padding: 6px;
+      padding: 5px 6px;
       border: 1px solid $edge;
       border-radius: 5px;
       background: var(--surface);
@@ -839,19 +879,24 @@ $red: var(--danger);
 
       &__head {
         display: flex;
-        align-items: center;
-        gap: 6px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1px;
         min-width: 0;
       }
 
       &__name {
-        font-size: 13px;
-        font-weight: 500;
+        font-size: 12.5px;
+        font-weight: 600;
+        line-height: 15px;
+        flex: 0 0 auto;
       }
 
       &__kind {
-        flex: 1 1 auto;
+        width: 100%;
         font-size: 10.5px;
+        line-height: 13px;
+        letter-spacing: -0.01em;
         color: $quiet;
         white-space: nowrap;
         overflow: hidden;
@@ -860,11 +905,13 @@ $red: var(--danger);
 
       &__thumb {
         background: var(--surface-subtle);
-        border-radius: 3px;
+        border: 1px solid var(--border-rule);
+        border-radius: 4px;
       }
 
       &__reach {
-        font-size: 10.5px;
+        font-size: 11px;
+        font-weight: 500;
         color: $amber-ink;
 
         &--ok {
@@ -874,7 +921,9 @@ $red: var(--danger);
 
       &__metric {
         font-size: 10.5px;
-        color: $quiet;
+        line-height: 13.5px;
+        letter-spacing: -0.01em;
+        color: var(--text-secondary);
 
         /* A dead point is the one number on this card that decides whether the
            linkage is a machine or an ornament. */
@@ -921,6 +970,14 @@ $red: var(--danger);
         background: none;
         font: inherit;
         cursor: pointer;
+
+        mat-icon {
+          width: 18px;
+          height: 18px;
+          font-size: 18px;
+          line-height: 18px;
+          color: var(--text-secondary);
+        }
       }
 
       &__title {
@@ -933,7 +990,9 @@ $red: var(--danger);
 
       &__summary {
         font-size: 11.5px;
-        color: var(--text-tertiary);
+        font-variant-numeric: tabular-nums;
+        color: var(--text-secondary);
+        white-space: nowrap;
       }
 
       &__body {
@@ -958,6 +1017,7 @@ $red: var(--danger);
 
       &__value {
         font-weight: 500;
+        font-variant-numeric: tabular-nums;
         color: $ink;
       }
     }
@@ -1165,26 +1225,32 @@ $red: var(--danger);
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       height: 36px;
-      padding: 0 12px;
-      border: 1px solid $red;
-      border-radius: 4px;
-      background: none;
-      color: $red;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-tertiary);
       font-family: Roboto, sans-serif;
-      font-size: 14px;
-      font-weight: 500;
+      font-size: 12.5px;
+      font-weight: 400;
       cursor: pointer;
+      transition:
+        border-color 120ms ease,
+        background-color 120ms ease,
+        color 120ms ease;
 
       mat-icon {
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
       }
 
       &:hover {
-        background: rgba(229, 57, 53, 0.06);
+        border-color: var(--danger);
+        background: var(--danger-bg);
+        color: var(--danger);
       }
     }
   }

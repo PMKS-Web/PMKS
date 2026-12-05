@@ -21,7 +21,38 @@
        overlays pinned 100px down the card, which on a short graph covered the
        card below and on a tall one floated in the middle of nothing. -->
   @if (noDataSelected) {
-    <div class="graphPlaceholder" role="status">No series shown.</div>
+    <div class="graphPlaceholder" role="status" [style.min-height.px]="plotHeight - 4">
+      No series shown.
+    </div>
+  }
+  @if (!noDataSelected && (unit || (stats.length === 1 && stats[0].before))) {
+    <div class="chartHeaderBar">
+      @if (unit) {
+        <div class="chartYUnit" aria-hidden="true">{{ unit }}</div>
+      }
+      @if (stats.length === 1 && stats[0].before) {
+        <div class="compareLegend" aria-hidden="true">
+          <span class="compareLegendItem">
+            <span class="statsSwatch" [style.background]="stats[0].color"></span>
+            Current
+          </span>
+          <span class="compareLegendItem is-before">
+            <svg width="16" height="3" aria-hidden="true">
+              <line
+                x1="0"
+                y1="1.5"
+                x2="16"
+                y2="1.5"
+                [attr.stroke]="stats[0].ghost"
+                stroke-width="2.2"
+                stroke-dasharray="4 3"
+              ></line>
+            </svg>
+            Before drag
+          </span>
+        </div>
+      }
+    </div>
   }
   <app-analysis-apex-chart
     #chart
@@ -29,6 +60,7 @@
     role="img"
     [attr.aria-label]="graphSummary"
     [class.compact-single-series]="compactSingleSeries"
+    [style.min-height.px]="plotHeight + 2"
     [series]="displayedSeries"
     [annotations]="chartOptions.annotations!"
     [chart]="chartOptions.chart"
@@ -51,42 +83,67 @@
        which was a value judgement about a number a student may have wanted
        larger. -->
   @if (stats.length) {
-    <div class="statsTable">
-      <div class="statsHead">
-        <span></span>
-        <span>Maximum</span>
-        <span>Minimum</span>
-      </div>
-      @for (stat of stats; track stat.color) {
-        <div class="statsRow">
-          <span class="statsName">
-            <span class="statsSwatch" [style.background]="stat.color"></span>{{ stat.label }}
+    @let single = stats.length === 1 && !stats[0].label && !stats[0].before;
+    @let comparing = stats.length === 1 && !!stats[0].before;
+    <div class="statsTable" [class.singleSeries]="single" [class.comparing]="comparing">
+      @if (single) {
+        <div class="statsInlineRow">
+          <span></span>
+          <span class="statsInlineItem">
+            <span class="statsInlineLabel">Max</span>
+            <span class="statsValue"
+              >{{ stats[0].max }} <span class="statsUnit">{{ unit }}</span></span
+            >
           </span>
-          <span class="statsValue"
-            >{{ stat.max }} <span class="statsUnit">{{ unit }}</span></span
-          >
-          <span class="statsValue"
-            >{{ stat.min }} <span class="statsUnit">{{ unit }}</span></span
-          >
-          @if (stat.before; as before) {
-            <span class="statsBeforeName">
-              <svg width="18" height="3" aria-hidden="true">
-                <line
-                  x1="0"
-                  y1="1.5"
-                  x2="18"
-                  y2="1.5"
-                  [attr.stroke]="stat.ghost"
-                  stroke-width="3"
-                  stroke-dasharray="4 3"
-                ></line>
-              </svg>
-              before
-            </span>
-            <span class="statsBefore">{{ before.max }}</span>
-            <span class="statsBefore">{{ before.min }}</span>
-          }
+          <span class="statsInlineItem">
+            <span class="statsInlineLabel">Min</span>
+            <span class="statsValue"
+              >{{ stats[0].min }} <span class="statsUnit">{{ unit }}</span></span
+            >
+          </span>
         </div>
+      } @else {
+        <div class="statsHead">
+          <span></span>
+          <span>Maximum</span>
+          <span>Minimum</span>
+        </div>
+        @for (stat of stats; track stat.color) {
+          <div class="statsRow">
+            <span class="statsName">
+              <span class="statsSwatch" [style.background]="stat.color"></span
+              >{{ stat.label || 'Current' }}
+            </span>
+            <span class="statsValue">
+              {{ stat.max }} <span class="statsUnit">{{ unit }}</span>
+            </span>
+            <span class="statsValue"
+              >{{ stat.min }} <span class="statsUnit">{{ unit }}</span></span
+            >
+            @if (stat.before; as before) {
+              <span class="statsBeforeName">
+                <svg width="18" height="3" aria-hidden="true">
+                  <line
+                    x1="0"
+                    y1="1.5"
+                    x2="18"
+                    y2="1.5"
+                    [attr.stroke]="stat.ghost"
+                    stroke-width="3"
+                    stroke-dasharray="4 3"
+                  ></line>
+                </svg>
+                {{ comparing ? 'Before drag' : 'before' }}
+              </span>
+              <span class="statsBefore"
+                >{{ before.max }} <span class="statsUnit">{{ unit }}</span></span
+              >
+              <span class="statsBefore"
+                >{{ before.min }} <span class="statsUnit">{{ unit }}</span></span
+              >
+            }
+          </div>
+        }
       }
     </div>
   }

@@ -62,5 +62,27 @@
         background: $indigo-500;
       }
     }
+
+    &.danger {
+      background: var(--danger);
+      color: var(--text-on-accent);
+      font-weight: 500;
+
+      &:hover {
+        background: var(--danger);
+      }
+
+      &:focus-visible {
+        outline-color: var(--danger);
+      }
+    }
+
+    &:disabled {
+      pointer-events: none;
+      cursor: default;
+      background: var(--surface-field);
+      border-color: var(--border-control);
+      color: var(--text-tertiary);
+    }
   }
 }

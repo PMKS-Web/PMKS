@@ -53,6 +53,19 @@
         @if (tuning) {
           <span class="tuningChip"><mat-icon>pan_tool</mat-icon>Tuning {{ heldLabel }}</span>
         }
+        @if (!viewport.isPhone()) {
+          <button
+            class="panelWidthBtn"
+            type="button"
+            (click)="toggleAnalysisWidth()"
+            [attr.aria-label]="
+              analysisWide() ? 'Restore default analysis panel width' : 'Widen analysis panel'
+            "
+            [attr.title]="analysisWide() ? 'Default width' : 'Widen graphs'"
+          >
+            <mat-icon>{{ analysisWide() ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
+          </button>
+        }
       </div>
       <!-- Two rows in every head, tabbed or not: the title, then when the
            readings are from and the comparison toggle. The toggle used to ride

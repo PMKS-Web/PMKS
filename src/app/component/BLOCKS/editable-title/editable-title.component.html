@@ -54,7 +54,7 @@
       }
       @if (showsLock()) {
         <button
-          class="mini-buttons blue"
+          class="mini-buttons blue {{ lockWiggle() }}"
           mat-stroked-button
           color="primary"
           (click)="toggleLock()"
@@ -170,7 +170,7 @@
           @if (showsLock()) {
             <button
               type="button"
-              class="compactIconBtn"
+              class="compactIconBtn {{ lockWiggle() }}"
               [class.compactIconBtn--active]="isLocked()"
               [attr.aria-pressed]="isLocked()"
               [attr.aria-label]="isLocked() ? 'Unlock' : 'Lock'"

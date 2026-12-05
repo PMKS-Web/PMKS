@@ -46,16 +46,14 @@
   } @else {
     <div class="work">
       <div class="work__head">
-        <button type="button" class="iconBtn" (click)="backToChooser()" aria-label="Back">
-          <mat-icon>arrow_back</mat-icon>
-        </button>
         <div class="work__headText">
+          <back-link label="Synthesis" (pressed)="backToChooser()"></back-link>
           <div class="work__title">Motion Synthesis</div>
           <div class="work__note">{{ headerNote() }}</div>
         </div>
       </div>
 
-      <div class="work__scroll" #workScroll [formGroup]="poseForm">
+      <div class="work__scroll" #workScroll appScrollShadow [formGroup]="poseForm">
         <!-- The bar being positioned ------------------------------------- -->
         <!-- Named for what it is. Titled "Coupler", this section held a Length
              field belonging to a different bar: the coupler is the four-bar's
@@ -239,9 +237,6 @@
                    who aims at the words. -->
               <div class="req__line">
                 <button type="button" class="req__press" (click)="rq.toggle()">
-                  <mat-icon class="req__icon">
-                    {{ rq.on ? 'check_circle' : 'radio_button_unchecked' }}
-                  </mat-icon>
                   <span class="req__text">
                     <span class="req__label">{{ rq.label }}</span>
                     <span class="req__detail">{{ rq.detail }}</span>
@@ -337,7 +332,7 @@
           <!-- Only when it has something in it: with one solution and nothing
                to explain, this was an empty band above the Solution heading. -->
           @if (showGallery || !hasSolution || showNoCandidateReason) {
-            <section class="sect">
+            <section class="sect sect--results">
               <!-- A heading over a gallery says what there is to choose between.
                  Over a single solution it only repeats what the section below
                  already says, at greater length. -->
@@ -368,21 +363,41 @@
                         <span class="card__name">{{ c.name }}</span>
                         <span class="card__kind">{{ c.kind }}</span>
                       </span>
-                      <svg class="card__thumb" width="100%" height="48" viewBox="0 0 120 48">
+                      <svg class="card__thumb" width="100%" height="66" viewBox="0 0 120 60">
                         <path
                           [attr.d]="c.thumb"
                           fill="none"
-                          stroke="#c5cae9"
-                          stroke-width="4"
+                          stroke="#7986cb"
+                          stroke-width="3.2"
                           stroke-linecap="round"
                         ></path>
                         <path
                           [attr.d]="c.thumbCoupler"
                           fill="none"
                           stroke="#303e9f"
-                          stroke-width="4"
+                          stroke-width="3.8"
                           stroke-linecap="round"
                         ></path>
+                        @for (g of c.thumbGrounds; track $index) {
+                          <circle
+                            [attr.cx]="g.x"
+                            [attr.cy]="g.y"
+                            r="3.2"
+                            fill="#303e9f"
+                            stroke="#ffffff"
+                            stroke-width="1.2"
+                          ></circle>
+                        }
+                        @for (p of c.thumbPins; track $index) {
+                          <circle
+                            [attr.cx]="p.x"
+                            [attr.cy]="p.y"
+                            r="2.6"
+                            fill="#ffffff"
+                            stroke="#303e9f"
+                            stroke-width="1.5"
+                          ></circle>
+                        }
                       </svg>
                       <span class="card__reach" [class.card__reach--ok]="c.defectFree">
                         {{ c.reachText }}
@@ -405,7 +420,10 @@
           }
 
           @if (hasSolution) {
-            <section class="sect sect--last">
+            <section
+              class="sect sect--last"
+              [class.sect--results]="!(showGallery || !hasSolution || showNoCandidateReason)"
+            >
               <div class="sect__title">{{ solutionHeading }}</div>
 
               @if (solutionWarning()) {

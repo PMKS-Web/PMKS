@@ -143,10 +143,8 @@ const step2 = await drawer().innerText();
 // press below, which does.
 record(
   'the drawer asks a question per rule mark, with no tabs inside one of them',
-  (await drawer().locator('.stepName').allInnerTexts())
-    .map((mark) => mark.replace(/^check\s*/, '').trim())
-    .join(' | ') === '1. Objects | 2. Kinematics | 3. File' &&
-    (await drawer().locator('.tabs').count()) === 0,
+  (await drawer().locator('.stepLabel').allInnerTexts()).map((s) => s.trim()).join(' | ') ===
+    'Objects | Kinematics | File' && (await drawer().locator('.tabs').count()) === 0,
   await drawer().locator('.stepName').allInnerTexts()
 );
 record(
@@ -499,9 +497,8 @@ await page.waitForTimeout(700);
 await openDrawer();
 record(
   'a drawing with a load on it is asked a fourth question, about forces',
-  (await drawer().locator('.stepName').allInnerTexts())
-    .map((mark) => mark.replace(/^check\s*/, '').trim())
-    .join(' | ') === '1. Objects | 2. Kinematics | 3. Forces | 4. File',
+  (await drawer().locator('.stepLabel').allInnerTexts()).map((s) => s.trim()).join(' | ') ===
+    'Objects | Kinematics | Forces | File',
   await drawer().locator('.stepName').allInnerTexts()
 );
 const pressInvisible = await page.evaluate(() =>

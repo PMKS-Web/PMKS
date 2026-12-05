@@ -16,11 +16,12 @@ $accent: 5px;
     'refusal': var(--refusal-neutral),
     'warning': var(--warning),
     'news': var(--brand-dark),
-    'failure': var(--danger-dark),
+    'failure': var(--danger),
   );
 
-  // Below the top strip rather than over it, and out of the way of the pointer:
-  // the canvas underneath is still being worked on while a message sits here.
+  // On phones, below the top strip (clear of the bottom sheet). On desktop and
+  // tablets, anchored neatly above the bottom playback dock so stacked messages
+  // never cover the mechanism's upper coupler and joints.
   .notificationStack {
     position: fixed;
     top: nav.$top-strip-bottom + nav.$card-inset;
@@ -39,10 +40,69 @@ $accent: 5px;
     overflow: visible;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     width: max-content;
-    max-width: min(640px, 90vw);
+    max-width: min(680px, 92vw);
     pointer-events: none;
+
+    @media (min-width: #{nav.$phone-max-width + 1px}) {
+      top: auto;
+      bottom: nav.$playback-clearance;
+      max-width: min(780px, 94vw);
+
+      // Synthesis draws no transport, so the clearance above it left the stack
+      // floating over an empty strip. It takes the transport's own line, the
+      // one the view controls stand on, and stays narrow enough to pass
+      // between them and the left panel, which are about the same width.
+      &.withoutTransport {
+        // The playback row's own `--playback-bottom`.
+        bottom: 40px;
+        max-width: min(
+          780px,
+          calc(100vw - 2 * (var(--view-controls-width, 400px) + #{2 * nav.$card-inset}))
+        );
+      }
+    }
+  }
+
+  .notificationOverflow {
+    flex: 0 0 auto;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 11px 0 8px;
+    border: 1px solid var(--border-control);
+    border-radius: 14px;
+    background: var(--card-surface);
+    color: var(--text-primary);
+    box-shadow: var(--card-shadow);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+
+    mat-icon {
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+      line-height: 16px;
+    }
+
+    &:hover {
+      color: var(--text-strong);
+      border-color: var(--border-control-hover);
+      background: var(--surface-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
   }
 
   // Everything on one center line. The glyph, the sentence, the buttons and the
@@ -52,8 +112,8 @@ $accent: 5px;
   .notification {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 11px 8px 11px 13px;
+    gap: 8px;
+    padding: 8px 8px 8px 12px;
     background: var(--card-surface);
     color: var(--text-primary);
     box-shadow: var(--card-shadow);

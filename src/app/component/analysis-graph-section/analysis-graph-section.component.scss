@@ -27,7 +27,7 @@
   .graphHeader {
     display: grid;
     grid-template-columns: 1fr 56px auto 20px;
-    align-items: center;
+    align-items: start;
     gap: 0 8px;
     width: 100%;
     padding: 6px 0;
@@ -36,6 +36,7 @@
     background: transparent;
     font-family: inherit;
     font-size: 13.5px;
+    line-height: 18px;
     color: var(--text-primary);
     text-align: left;
     cursor: pointer;
@@ -47,7 +48,7 @@
 
   .graphTitle {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 4px;
     min-width: 0;
     font-weight: 400;
@@ -59,6 +60,17 @@
     }
   }
 
+  .graphTitleText {
+    min-width: 0;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
   // The help mark's size is a matter of the room a row has; its ink, cursor
   // and hover are every help mark's, said once in `blocks.common`.
   .graphHeader .graphHelp {
@@ -68,6 +80,7 @@
     justify-content: center;
     width: 18px;
     height: 18px;
+    margin-top: 0;
     font-size: 15px;
     line-height: 1;
     pointer-events: auto;
@@ -123,6 +136,7 @@
   .graphValueRoom {
     visibility: hidden;
     white-space: nowrap;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 
@@ -131,11 +145,13 @@
   .graphValue {
     text-align: right;
     white-space: nowrap;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    color: var(--text-primary);
+    color: var(--text-strong);
   }
 
   .graphUnit {
+    font-weight: 400;
     color: var(--text-secondary);
   }
 
@@ -150,7 +166,7 @@
 
   // The split above the plot: the app's pill, on the row's own gutter.
   .seriesSplit {
-    margin: 2px 0 10px;
+    margin: 2px 0 6px;
   }
 
   // The height animation needs this clipped; a marker riding the playhead at

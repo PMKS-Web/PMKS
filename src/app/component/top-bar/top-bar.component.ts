@@ -269,6 +269,14 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   /** Where the card stands: under the Kinematic Analysis tab, in window pixels. */
   inviteAt = { top: 0, left: 0 };
 
+  /**
+   * Defer the coachmark when paused mid-cycle in Edit so it never competes
+   * with the "Paused mid-cycle / Return to Start" edit banner.
+   */
+  get inviteVisible(): boolean {
+    return this.inviteOpen && (this.mechanism.isPlaying || this.mechanism.isAtStartPose());
+  }
+
   private readonly kinematicTab = viewChild<ElementRef<HTMLElement>>('kinematicTab');
   private inviteDone = readFlag(ANALYSIS_INVITE_KEY);
   private wasPlaying = false;
@@ -357,12 +365,15 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     // What the strip wants at each level: its cards at their natural widths,
     // plus the gaps between them. Their laid-out widths would only tell us how
     // far they have already been squeezed.
-    const gaps = 12 * Math.max(strip.children.length - 1, 0);
+    const childCount = Math.max(strip.children.length - 1, 0);
     const restore = strip.className;
     const wants = [0, 1, 2, 3].map((level) => {
       strip.classList.remove('fit0', 'fit1', 'fit2', 'fit3');
       strip.classList.add(`fit${level}`);
-      return [...strip.children].reduce((total, card) => total + card.scrollWidth, 0) + gaps;
+      const gap = parseFloat(getComputedStyle(strip).columnGap) || 12;
+      return (
+        [...strip.children].reduce((total, card) => total + card.scrollWidth, 0) + gap * childCount
+      );
     });
     strip.className = restore;
     if (!(wants[3] > 0)) {

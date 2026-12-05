@@ -1,5 +1,6 @@
 import { Mechanism } from './mechanism';
-import { TEMPLATE_LINKAGES } from '../../component/MODALS/templates/template-linkages';
+import { fixturePayload } from '../../../test-utils/verification/fixture-gallery';
+import { libraryTemplateEntry } from '../../../test-utils/verification/template-fixtures';
 import { buildMechanismFixture } from '../../../tests/fixtures/mechanism-fixtures';
 import { RealLink } from '../link';
 import { cylindersIn } from '../cylinder';
@@ -15,7 +16,14 @@ describe('cylinder parts arriving from a URL', () => {
     // or center — the values in circulating URLs are fixture defaults. The
     // decoder hands the parts back to their shapes; masses stay as stored,
     // because mass carries no flag and is always somebody's choice.
-    const { service } = buildMechanismFixture(TEMPLATE_LINKAGES['Cylinder_Boom']);
+    //
+    // The boom as its fixture publishes it, every link custom: the library
+    // card now hands its massless bodies back to their shapes on the way into
+    // the URL, which would leave the ordinary link below nothing to contrast.
+    const entry = libraryTemplateEntry('Cylinder_Boom');
+    const { service } = buildMechanismFixture(
+      fixturePayload(entry.fixture, entry.objectScale, entry.speed)
+    );
     const sealed = cylindersIn(service.joints);
     expect(sealed.length).toBe(1);
     for (const part of [sealed[0].barrel, sealed[0].rod]) {

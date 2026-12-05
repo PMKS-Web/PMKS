@@ -4,13 +4,13 @@
      the canvas and so takes nothing. -->
 <div
   [attr.data-canvas-inset]="viewport.isPhone() ? 'bottom' : 'left'"
-  [@openClose]="
-    this.tabs.isTabVisible() ? (this.tabs.isWidePanel() ? 'openWide' : 'open') : 'closed'
-  "
+  [@openClose]="panelAnimationState"
+  appScrollShadow
   class="panel"
   [class.sheet]="viewport.isPhone()"
   [class.collapsed]="viewport.isPhone() && !sheetExpanded()"
   [class.analysis]="this.tabs.isAnalysisMode()"
+  [class.analysisWide]="isAnalysisExpanded"
   [class.edit]="this.tabs.getCurrentTab() === TabID.EDIT"
   [class.behindDrawer]="drawerOpen"
 >
@@ -29,6 +29,9 @@
       <app-analysis-panel></app-analysis-panel>
     </div>
   }
+  @if (viewport.isPhone() && sheetExpanded()) {
+    <div class="sheetScrollFade" aria-hidden="true"></div>
+  }
 </div>
 
 <!-- The sheet's own handle, on a phone only.
@@ -42,8 +45,17 @@
     type="button"
     (click)="toggleSheet()"
     [attr.aria-expanded]="sheetExpanded()"
-    [attr.aria-label]="sheetExpanded() ? 'Collapse the panel' : 'Expand the panel'"
+    [attr.aria-label]="sheetExpanded() ? 'Collapse the panel' : 'Expand ' + sheetPeekLabel"
   >
-    <span class="sheetGrip"></span>
+    <span class="sheetGrip" [class.sheetGrip--labeled]="!sheetExpanded()">
+      <span class="sheetPill">
+        @if (!sheetExpanded()) {
+          <mat-icon class="sheetChevron">expand_less</mat-icon>
+          <span class="sheetLabel">{{ sheetPeekLabel }}</span>
+        } @else {
+          <span class="sheetBar"></span>
+        }
+      </span>
+    </span>
   </button>
 }

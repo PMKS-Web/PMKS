@@ -20,7 +20,7 @@ import { buildMechanism } from '../../test-utils/verification/fixture';
 import { PrisJoint } from '../../app/model/joint';
 import { libraryTemplateFills, logicalFills } from '../../test-utils/verification/template-colors';
 import { urlGeneratorFor } from '../../test-utils/url-encoding';
-import { RealLink } from '../../app/model/link';
+import { Link, RealLink } from '../../app/model/link';
 import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
 import { buildMechanismFixture } from '../fixtures/mechanism-fixtures';
 import { partitionMechanisms } from '../../app/model/mechanism/mechanism-partition';
@@ -218,6 +218,24 @@ describe('every template the library dialog offers', () => {
         const decoder = new StringTranscoder();
         expect(() => decoder.decodeURL(TEMPLATE_LINKAGES[id])).not.toThrow();
         expect(decoder.getJoints().length).toBeGreaterThan(1);
+      });
+
+      it('leaves every massless body to follow its shape', () => {
+        // A fixture link is built custom so its MATLAB numbers survive, and
+        // the library once published it that way: every template's Mass
+        // Settings read "Custom" over a center of mass sitting on the
+        // centroid, and a mass given to one of its bars came with the zero
+        // inertia it was published at. Only a force study's deliberately
+        // placed bodies, which carry mass, are allowed to say Custom.
+        const { service } = buildMechanismFixture(TEMPLATE_LINKAGES[id]);
+        const custom: string[] = [];
+        const visit = (link: Link): void => {
+          if (!(link instanceof RealLink)) return;
+          if (link.mass === 0 && (link.moiIsCustom || link.comIsCustom)) custom.push(link.id);
+          link.subset.forEach(visit);
+        };
+        service.links.forEach(visit);
+        expect(custom).toEqual([]);
       });
 
       it('opens as machines the user can play, every one of them', () => {

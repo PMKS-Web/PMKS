@@ -26,10 +26,10 @@
 // looking at. A caller whose title shares a line with the drawer's close button
 // may restate `line-height` to that button's height after including this.
 @mixin panel-title {
-  font-size: 17px;
-  font-weight: 500;
+  font-size: 16.5px;
+  font-weight: 600;
   line-height: 24px;
-  letter-spacing: normal;
+  letter-spacing: -0.015em;
   color: var(--text-strong);
 }
 
@@ -61,8 +61,8 @@
   border-top: 1px solid var(--border-rule);
   background: transparent;
   font-family: inherit;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   color: mat.m2-get-color-from-palette($primary-palette, 500);
   cursor: pointer;
   text-align: left;
@@ -141,6 +141,34 @@
   }
 }
 
+// What a scrolling card draws at its foot while there is more below: a short
+// fade into whatever is under it, and nothing else.
+//
+// A band, a chevron chip, and a band holding a chevron were each tried
+// (rounds 16 to 19) and given back: every one of them was furniture over the
+// last row, hiding or crowding a reading, a curve or a control. The fade is
+// quiet enough to leave the row under it readable and live; the scroll bar and
+// the row cut off at the edge say the rest.
+//
+// It ends at the color of the row it covers, all the way. Stopping at 40% white
+// with an inset shadow cut the last row off at a gray line, and ending at the
+// card's white drew a pale band across an open graph, whose section is tinted.
+// `ScrollShadowDirective` says which color that is (`--scroll-fade-to`).
+$scroll-more-fade: 18px;
+
+@mixin scroll-more-cue {
+  height: $scroll-more-fade;
+  margin-top: -$scroll-more-fade;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    var(--scroll-fade-to, var(--card-surface)) 100%
+  );
+}
+
 @mixin css($theme) {
   // Get the color config from the theme.
   $color-config: mat.m2-get-color-config($theme);
@@ -190,12 +218,16 @@
   // room each has; what a help mark *is* is said once, here.
   .label-help,
   .graphHelp {
-    color: var(--text-disabled);
+    color: var(--text-muted);
+    opacity: 0.82;
     cursor: help;
-    transition: color 0.12s ease-in-out;
+    transition:
+      color 0.12s ease-in-out,
+      opacity 0.12s ease-in-out;
 
     &:hover {
       color: mat.m2-get-color-from-palette($primary-palette, 500);
+      opacity: 1;
     }
 
     // A mark with nothing to say. It stays, so the row keeps its shape and a
@@ -204,10 +236,12 @@
     // nothing is the part that reads as broken.
     &.inert {
       color: rgba(0, 0, 0, 0.16);
+      opacity: 1;
       cursor: default;
 
       &:hover {
         color: rgba(0, 0, 0, 0.16);
+        opacity: 1;
       }
     }
   }

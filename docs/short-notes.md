@@ -263,6 +263,22 @@ chart bridge moves the axis-annotation groups under the series group after each 
 redraws too. The move must be a no-op once the order is right: moving a node that is already in
 place is itself a mutation, and the first version of this looped the tab solid.
 
+### ApexCharts 5.15 keeps the first `grid.padding` it saw, and pads its y axis by character count
+
+Three things in how Apex lays out the analysis plot's left side, all answered in
+`analysis-graph/plot-gutters.ts`. It sizes the y axis as `max(labels.minWidth, widest label) + 10`,
+finding the widest label by *string length* and padding a one-character label to "6.0" first, then
+right-aligns the labels against the plot -- so all the slack lands between the card's edge and the
+numbers (37px for ticks 0 to 6). It clamps the axis to `[labels.minWidth, labels.maxWidth]`, which
+is the one thing it honors exactly, so the gutter is measured from the formatted ticks and both
+limits set to it. And its `Dimensions` instance survives every `updateOptions`: it reads the grid
+padding from the object the chart was *built* with and never resets `xPadRight`, so a padding
+handed in later did nothing and the room once made for a wide end label stayed. The bridge's
+`syncLayoutPadding` brings that object up to date before each update. Apex also re-divides any
+tick count above `(height - 100) / 15` when `forceNiceScale` is on, and a prime count can only
+become one interval: hand it a ready-made scale with `forceNiceScale: false`.
+`e2e/analysis-graph-gutters.mjs` measures all of it.
+
 ### `panel-section` has a live slot for what a frozen panel may still change
 
 `[frozen]` makes the card's body `inert`. A child marked `panelLive` is projected after the
@@ -276,8 +292,17 @@ descendants for the same reason, so the live section keeps its ink.
 `template-linkages.ts`; the entries above it and everything in `dev-templates.ts` are typed in.
 A default that lives in the URL's settings flags (joint labels, say) therefore has to be flipped
 in those strings too: the first two characters are the packed bool settings in the URL's
-base-64 alphabet, and the checksum on the end is a function of the length alone, so a flipped
-bit needs no other change.
+base-64 alphabet. The length character on the end does not notice a flipped bit, but the
+six-character digest after the `*` does: decode with `StringTranscoder`, change the data, keep the
+original's first four `.` sections (the settings prefix, which a re-encode would widen), splice in
+the re-encoded rest and `Checksum.stamp` it. Compare the two strings character by character before
+committing: only the characters you meant should differ.
+
+A fixture link is built custom -- center of mass and inertia flagged as chosen -- so its MATLAB
+numbers survive. A library payload must hand that back (`followShape` in `fixture-payload.ts`), or
+Mass Settings reads "Custom" over a center on the centroid and a mass a reader gives the bar keeps
+the zero inertia it was published with. `template-payloads.spec.ts` fails on any massless body
+that still says Custom.
 
 ### `LIBRARY_TEMPLATE_SIZES` draws a template larger than the fixture it comes from
 
@@ -3250,7 +3275,10 @@ to links**. Every name is black. The two navies are *painted* a step lighter (`p
 changed in `PART_COLORS`: every URL stores the hex, and the picker matches on it, so only the paint
 moves. Keep link text plain, without the previously removed contrasting outline. Names must stay on
 or immediately beside their own body: clearance cannot push a name into empty space. A name half on
-its body and half on the grid scores almost as badly as a collision.
+its body and half on the grid scores almost as badly as a collision. Every kind of place a name
+can take goes through the same `close` filter in `CanvasLabelsService.arrange`, the places beside a
+bar included: the farther row beside a bar once skipped it, and on a thin bar it floated names a
+letter height out into the grid.
 
 The `labelGaps` mask is written in the drawing's own coordinates, because the groups it masks wear
 `modelFrame`, and its region is the drawing plus a margin. A region of a billion units in each
@@ -3392,3 +3420,37 @@ grayed while playing. `edit-permission.spec.ts` holds the two strips to the same
 The strip, and the lock strip, stay on screen while the panel scrolls: `panel-section` puts its
 title and its `[panelAttached]` slot in one sticky `.sectionHead`, which is also what casts the
 scroll shadow now.
+
+### Motion that has to start with the thing that moves (2026-12-02)
+
+- **`CHROME_MOVED` is announced when a card starts moving, never when it has stopped.**
+  `AnalysisPanelStateService.toggleWidePanel` used to announce 180ms after Widen, by which time
+  the 160ms slide had ended: the canvas sampled the old and new rects already apart on its first
+  frame and the drawing jumped, then slid back. Announced at the toggle, the settle loop in
+  `SvgGridService.notifyChromeChanged` follows the card frame by frame. `LeftTabsComponent`'s
+  height observer announces only on a phone, where the sheet takes the canvas by its height; on a
+  desktop it was a second settle a quarter second after the first.
+- **A child's Angular animation states wait for its parent's animation.** Inside the right
+  drawer's slide, every `collapsible-subsection` drew open, because the `closed` state style was
+  held back with the animation, and the closed ones snapped shut when the drawer landed. The
+  block now also carries `.collapsed` while at rest, which applies on the first frame; only at
+  rest, because added as a close begins it is the height the animation measures as its start.
+- **Collapse a section's vertical padding only.** Its closed state took `padding` to zero on every
+  side, so opening Privacy widened the text box by 30px over the animation and re-wrapped every
+  line on every frame.
+- **The scroll cue fades all the way.** Stopping at 40% white, with an inset shadow under it, cut
+  the last row off at a hard gray line above the card's white foot.
+- **Click or drag is decided by time and travel together** (`pastDragThreshold`): ten pixels at
+  once, or four held for 150ms. Time alone made a slow click that wobbled a pixel into a drag.
+- **A wrapped tooltip is measured on a copy.** CSS sizes a box whose text wraps to its max-width,
+  however short the lines come out, so `BLOCKS/tooltip-fit.ts` reads the lines and sets the width.
+  Material grows a tooltip in from `scale(0)`, so the one on screen measures zero on arrival: the
+  first version measured that, saw one line, and fitted nothing. It now measures an invisible,
+  untransformed clone in the same overlay pane, and ignores that clone's own mutations.
+- **`radio-block` asks its form control, not only its input.** A panel freezes a pick-one the way it
+  freezes a field, by disabling the control, and the pill heard only `[disabled]`, so a force's
+  Reference Frame at a paused mid-cycle pose drew live, took the press and changed nothing.
+- **The scroll cue fades into the row under it.** The fade is painted, so it has to name a color;
+  white drew a pale band over an open graph, whose section is tinted. A mask was tried and is
+  wrong here: the scroller is the card, and a mask fades its own background and shadow too.
+  `ScrollShadowDirective` composites the backgrounds under the cue into `--scroll-fade-to`.

@@ -132,15 +132,17 @@ try {
     };
   });
   check(
-    'content aligns at 15px and the tab rule at 9px',
-    layout.edges.every((edge) => Math.abs(edge - 15) < 1) && Math.abs(layout.tabEdge - 9) < 1,
+    // The pill tabs sit 12px in, a little short of the content's 15px, so
+    // their rounded ends line up with the text inside them.
+    'content aligns at 15px and the tab pills at 12px',
+    layout.edges.every((edge) => Math.abs(edge - 15) < 1) && Math.abs(layout.tabEdge - 12) < 1,
     layout
   );
   check(
     'graph rows keep the shared typography and rules between rows',
     layout.fonts.every((size) => size === '13.5px') &&
       layout.borders.join('|') === '0px|1px|1px' &&
-      layout.tabHeight === 40 &&
+      layout.tabHeight === 30 &&
       // Two rows above the tabs, as the joint's head has: the title, then when
       // the readings are from, which holds the comparison when there is one.
       layout.subtitle,
@@ -208,7 +210,8 @@ try {
   await contactSheet(`${OUT}/tuning-film/*-drag.png`, `${OUT}/tuning-film.png`, 5);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const expand = page.getByRole('button', { name: 'Expand the panel', exact: true });
+  // The handle names what it opens: "Expand Kinematic · Link AB".
+  const expand = page.getByRole('button', { name: /^Expand / });
   await expand.waitFor({ state: 'visible' });
   await expand.click();
   await tab('Center of Mass').click();

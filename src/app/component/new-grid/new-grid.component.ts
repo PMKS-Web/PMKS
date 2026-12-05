@@ -1,4 +1,5 @@
 import { ObjectDisplayService } from '../../services/object-display.service';
+import { pillWidthPx } from './canvas-pill/pill-width';
 import { forceInk } from '../../model/force-ink';
 import { ForceMarkComponent } from '../force-mark/force-mark.component';
 import { barLabelAxis } from '../../model/bar-label-axis';
@@ -39,6 +40,7 @@ import {
   svgPrimaryAxisSegment,
 } from './canvas-affordances';
 import { overlayBarEnds } from '../../model/hover-dimension';
+import { CanvasPillComponent } from './canvas-pill/canvas-pill.component';
 import {
   OnDestroy,
   Component,
@@ -248,6 +250,7 @@ const SELECTION_RING_PX = 3;
     ModelFrameDirective,
     NgTemplateOutlet,
     UprightDirective,
+    CanvasPillComponent,
   ],
 })
 export class NewGridComponent implements OnDestroy {
@@ -1871,11 +1874,10 @@ export class NewGridComponent implements OnDestroy {
    * capsule a two-joint link is drawn as, at the same half-width, so what is
    * under the cursor is the bar the click commits.
    */
-  get linkPreview(): { bar: string; from: Coord; fill: string } | undefined {
+  get linkPreview(): { bar: string; from: Coord; to: Coord; fill: string } | undefined {
     const from = this.linkCreateStart;
     if (!this.dragState.isCreatingLink || !from) return undefined;
     const to = this.creationLanding();
-    const half = barHalfWidth(this.settings.drawingScale);
     const span = Math.hypot(to.x - from.x, to.y - from.y);
     // Nothing to point along yet: the first pixel of the gesture would spin a
     // zero-length bar through every angle at once.
@@ -1887,9 +1889,10 @@ export class NewGridComponent implements OnDestroy {
             { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
             Math.atan2(to.y - from.y, to.x - from.x),
             span / 2,
-            half
+            barHalfWidth(this.settings.drawingScale)
           ),
       from,
+      to,
       fill: this.nextLinkColor,
     };
   }
@@ -2139,7 +2142,8 @@ export class NewGridComponent implements OnDestroy {
       !this.pressDidNotTravel($event)
     ) {
       this.heldGestureNotice();
-      this.heldGestureNotice = undefined;
+      // Said once, but still armed: the press goes on holding the canvas still.
+      this.heldGestureNotice = () => undefined;
     }
 
     switch (this.dragState.joint) {
@@ -2532,7 +2536,7 @@ export class NewGridComponent implements OnDestroy {
       lengthUnit: this.settings.lengthUnit.getValue(),
       angleUnit: this.settings.angleUnit.getValue(),
       nup: this.nup,
-      pillWidth: (text, locked) => this.pillWidth(text, locked),
+      pillWidth: (text, locked) => this.svgGrid.scaleWithZoom(pillWidthPx(text, locked)),
       lengthLabelAt: (x1, y1, x2, y2) => this.lengthLabelAt(x1, y1, x2, y2),
       angleLabelAt: (x1, y1, x2, y2) => this.angleLabelAt(x1, y1, x2, y2),
       lengthChipPlace: (link, w) => this.lengthChipPlace(link, w),
@@ -2613,11 +2617,6 @@ export class NewGridComponent implements OnDestroy {
       this.getAngleBetweenOverlayPoints(),
       this.settings.angleUnit.getValue()
     );
-  }
-
-  /** A pill wide enough for its words, in screen pixels at the current zoom. */
-  pillWidth(text: string, withGlyph = false): number {
-    return this.svgGrid.scaleWithZoom((withGlyph ? 32 : 20) + text.length * 7.2);
   }
 
   private refuseLockedForce(force: Force): void {
@@ -2865,11 +2864,9 @@ export class NewGridComponent implements OnDestroy {
    * far enough overrides the hold, because by then the intent is unambiguous.
    */
   private pastDragThreshold($event: MouseEvent): boolean {
-    if (getDistance(new Coord(this.startX, this.startY), new Coord($event.x, $event.y)) > 10) {
-      this.timeMouseDown = 0;
-    }
+    const travel = getDistance(new Coord(this.startX, this.startY), new Coord($event.x, $event.y));
     // A finger that has not yet decided whether it is a press holds the drag
-    // off entirely, however long it has been down. The 100ms below is a mouse's
+    // off entirely, however long it has been down. The 150ms below is a mouse's
     // number: a press is a click or it is a drag, and neither takes half a
     // second. A long press does, and every tremor in that half second used to
     // move the joint the reader was trying to open a menu on -- about thirty
@@ -2877,7 +2874,13 @@ export class NewGridComponent implements OnDestroy {
     // the same on both sides, so exactly one of the two ever happens.
     const gestures = this.longPress();
     if (gestures?.pressPending || gestures?.pinching) return false;
-    return !(this.timeMouseDown !== undefined && Date.now() - this.timeMouseDown < 100);
+    // Time and distance together: time alone made a slow click that wobbled a
+    // pixel a drag, so selecting a joint nudged it. Ten pixels at once, or four
+    // held for 150ms; once decided it stays decided.
+    const held = Date.now() - this.timeMouseDown;
+    if (this.timeMouseDown !== 0 && travel <= 10 && (travel < 4 || held < 150)) return false;
+    this.timeMouseDown = 0;
+    return true;
   }
 
   /** How close a dragged joint has to get to another before it will merge. */
@@ -3882,7 +3885,9 @@ export class NewGridComponent implements OnDestroy {
 
   /** Either of the two, for the pan-zoom service (`CanvasHandle`). */
   isGestureLive(): boolean {
-    return this.synthCanvas.dragging || this.selectionGesture !== undefined;
+    // A press on a locked part holds the canvas too: the hand meant the part.
+    const held = this.heldGestureNotice !== undefined;
+    return this.synthCanvas.dragging || this.selectionGesture !== undefined || held;
   }
 
   private placeInSlotSource?: RealJoint;
@@ -3989,13 +3994,12 @@ export class NewGridComponent implements OnDestroy {
   }
 
   get slotDropPill(): CanvasPill | undefined {
-    const slot = this.slotCandidate;
     return computeSlotDropPill(
-      slot,
+      this.slotCandidate,
       this.dragState.grid === gridStates.placeInSlot,
       this.dragState.joint === jointStates.dragging,
-      slot ? this.mechanismSrv.visibleBodyName(slot.carrier) : '',
-      this.svgGrid.scaleWithZoom(28)
+      (carrier) => this.mechanismSrv.visibleBodyName(carrier),
+      this.objectDisplay.pillRoom()
     );
   }
 
@@ -5426,9 +5430,8 @@ export class NewGridComponent implements OnDestroy {
     const state = this.mechanismSrv.getJointCSSClass(joint);
     if (state.includes('joint-inert')) return null;
     const family = this.colors.jointFamily(joint.colorFamily);
-    if (state.includes('joint-selected')) return family.selected;
-    if (state.includes('joint-highlight') || state.includes('joint-dragging')) return family.hover;
-    return family.normal;
+    const hot = state.includes('joint-highlight') || state.includes('joint-dragging');
+    return hot && !state.includes('joint-selected') ? family.hover : family.normal;
   }
 
   /**
@@ -5514,7 +5517,7 @@ export class NewGridComponent implements OnDestroy {
    * gray with the rest of the body it marks.
    */
   get orphanMarkInk(): string {
-    return this.tabService.isAnalysisMode() ? '#b6bac6' : '#F44336';
+    return this.tabService.isAnalysisMode() ? '#b6bac6' : '#d32f2f'; // --danger
   }
 
   /** The pale fill inside that mark, likewise. */
@@ -5631,9 +5634,9 @@ export class NewGridComponent implements OnDestroy {
       return {
         x: (from.x + to.x) / 2,
         y: (from.y + to.y) / 2,
-        // Every name is black: the palette is painted light enough for black
-        // to read on each color (`paintOf`), in a channel or on metal alike.
-        ink: 'black',
+        // Dark CAD slate ink: the palette is painted light enough for high
+        // contrast on every link color, in a channel or on metal alike.
+        ink: '#1e293b',
         opacity: 1,
         name,
         angle,
@@ -5655,14 +5658,14 @@ export class NewGridComponent implements OnDestroy {
       );
       return {
         ...placed,
-        ink: 'black',
+        ink: '#1e293b',
         opacity: 1,
         name,
         angle,
         fontSize: font,
       };
     }
-    return { ...center, ink: 'black', opacity: 1, name, angle, fontSize: font };
+    return { ...center, ink: '#1e293b', opacity: 1, name, angle, fontSize: font };
   }
 
   /**
@@ -5733,7 +5736,7 @@ export class NewGridComponent implements OnDestroy {
     const axis = this.barAxis(link);
     if (!axis) return undefined;
     // Sized for the chip, glyph and all, so the pill lands where the chip will.
-    const width = this.pillWidth(this.lengthOverlayLabel(), true);
+    const width = this.svgGrid.scaleWithZoom(pillWidthPx(this.lengthOverlayLabel(), true));
     const center = this.lengthChipPlace(link, width);
     if (!center) return undefined;
     return {
@@ -5769,7 +5772,7 @@ export class NewGridComponent implements OnDestroy {
    * part (`linkLabelStyle`).
    */
   linkDisplayName(link: Link): string {
-    return this.mechanismSrv.visibleBodyName(link);
+    return this.objectDisplay.linkTagName(this.mechanismSrv.visibleBodyName(link));
   }
 
   /** A member link of a sealed cylinder: never a slot-drop target. */

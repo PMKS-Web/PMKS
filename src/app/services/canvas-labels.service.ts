@@ -323,7 +323,9 @@ export class CanvasLabelsService {
         inside(point) || canvas.isPointInStroke(path, point.x, point.y);
       const nearby = [
         ...this.candidates(tag, font, scale).filter(close),
-        ...this.besideBar(link, tag, width, height, scale),
+        // The farther row beside a bar can overshoot on a thin body, so it
+        // answers to the same distance as everything else.
+        ...this.besideBar(link, tag, width, height, scale).filter(close),
         ...this.acrossBody(link, scale).filter(inside),
       ];
       // Other bodies this name could be printed on, found by their extents
@@ -373,8 +375,8 @@ export class CanvasLabelsService {
         const painted = schematic ? 0 : letters.filter(inside).length;
         const straddles = painted > 0 && painted < letters.length;
         const off = !schematic && painted === 0;
-        // Printed over another body, a name reads as that body's. Not refused:
-        // a wheel crossed by its rods may have nowhere else to be.
+        // Printed over another body, a name reads as that body's. Strongly
+        // penalized so labels beside short links step clear of neighboring bars.
         const covered = !schematic && onAnother(rect, letters);
         return (
           cheap +
@@ -382,7 +384,7 @@ export class CanvasLabelsService {
           (straddles ? 3000 : 0) +
           (onOwnLine ? 2500 : 0) +
           (ruled ? 1000 : 0) +
-          (covered ? 150 : 0) +
+          (covered ? 800 : 0) +
           (off ? 12 : 0)
         );
       };
@@ -461,15 +463,20 @@ export class CanvasLabelsService {
     // The letters are about a font tall, inside a padded box of 1.4: three
     // quarters of a font from the edge leaves a quarter-font gap to the glyphs.
     const across = half + (height / 1.4) * 0.75;
-    const reach = Math.max(0, (length - width) / 2);
+    // Even when a bar is shorter than its name (e.g. "Luffing crank" on KG),
+    // allow sliding along the bar so the label can steer clear of neighboring
+    // pins and joint letters instead of getting trapped dead-center.
+    const reach = Math.max(length * 0.45, (length - width) / 2);
     const points: Point[] = [];
-    for (const t of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1]) {
-      for (const side of [1, -1]) {
-        const along = t * reach;
-        points.push({
-          x: middle.x + axis.x * along + normal.x * side * across,
-          y: middle.y + axis.y * along + normal.y * side * across,
-        });
+    for (const dist of [across, across * 1.38]) {
+      for (const t of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1]) {
+        for (const side of [1, -1]) {
+          const along = t * reach;
+          points.push({
+            x: middle.x + axis.x * along + normal.x * side * dist,
+            y: middle.y + axis.y * along + normal.y * side * dist,
+          });
+        }
       }
     }
     // The bar's name can sit nowhere but along it, so these are only useful
@@ -590,8 +597,8 @@ export class CanvasLabelsService {
           : jointLabelOffset(joint, font, scale, ref);
       return {
         ...offset(joint, delta.x, delta.y),
-        width: font * 0.75 * Math.max(1, joint.name.length),
-        height: font * 1.2,
+        width: font * 0.9 * Math.max(1, joint.name.length) + font * 0.25,
+        height: font * 1.35,
         angle: 0,
       };
     });

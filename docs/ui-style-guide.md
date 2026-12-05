@@ -73,7 +73,9 @@ the pane lets the pointer through when a small window flips a tooltip back over 
 ### Tooltips
 
 **Every tooltip is left-aligned, at one width (280px).** `styles.scss` says it once for all of
-them; do not give a tooltip a `matTooltipClass` to change either. There is no choice to make
+them; do not give a tooltip a `matTooltipClass` to change either. 280px is the cap, not the
+width: a tooltip whose text wraps is shrunk to its longest line by `BLOCKS/tooltip-fit.ts`, which
+CSS alone cannot do, so no bubble carries an empty gutter down its right-hand side. There is no choice to make
 per tooltip, because alignment only shows once the text wraps. A one-line tooltip (`Undo`,
 `Zoom in`) shrinks to its text and looks the same either way. A tooltip that wraps is a sentence,
 and centered wrapped text starts every line at a different place, which is the hardest way to read
@@ -304,7 +306,8 @@ Use the component that does the job:
 | --- | --- |
 | A labeled number | `input-block` |
 | A pair of numbers | `dual-input-block` |
-| A length or angle with a padlock to hold it | `hold-field-block` |
+| A length or angle with a padlock to hold it | `hold-field-block`: the padlock with the word Fixed holds that one value, and pressing it releases it |
+| A value a Lock holds | `field-lock` in the field: a blue padlock with no word, whose press wiggles the title bar's Lock (the one control that releases it). No banner |
 | A bare field with a derived-or-typed mark | `state-input` |
 | A hand-written `<input>` | add `appStandardField` |
 | A color | `color-picker` |
@@ -316,8 +319,10 @@ Use the component that does the job:
 | A view toggle that shows its state | `app-view-button` |
 | A panel card, a flat primary band, and a section that folds | `panel-section`, `.panelBand` / `.bandOverline`, `collapsible-subsection` |
 | A heading, large or small | `title-block`, `subtitle-block` |
+| The way out of a sub-view | `back-link`, above the title, named for where it goes ("← All Mechanisms"); not a wizard's Back step |
+| A pill floating on the drawing | `g[canvasPill]` (`new-grid/canvas-pill`): `readout` for a value, `consequence` (indigo) for what letting go or clicking will do, `selected` for the chosen item |
 | The editable name at the top of a panel | `editable-title-block` (`headerMode="compact"` for inspector and mechanism headers) |
-| An inline note, state notice, or actionable refusal inside a card | `app-panel-notice` (`info`, `status`, `error`), `app-edit-banner`, `app-lock-banner` |
+| An inline note, state notice, or actionable refusal inside a card | `app-panel-notice` (`info`, `status`, `error`), `app-edit-banner` |
 | A message to the reader | `NotificationService`, never a snackbar of your own |
 | An action on a part | a row in `ContextMenuBuilderService` |
 

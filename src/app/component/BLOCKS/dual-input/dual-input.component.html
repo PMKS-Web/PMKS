@@ -9,6 +9,7 @@
          affordance promising an explanation it does not have. -->
     <mat-icon
       matTooltip="{{ this.tooltip() }}"
+      matTooltipPosition="right"
       matTooltipShowDelay="400"
       class="label-help"
       [class.inert]="disabled()"
@@ -21,12 +22,24 @@
   <span hidden [id]="labelId + '-field2'">{{ fieldName(label2()) }}</span>
   <div class="row" [formGroup]="formGroup()" style="gap: 5px">
     @if (formSubGroup) {
-      <span class="label {{ disabled() ? 'disabled' : '' }}" [numberDrag]="field1">{{
-        label1()
-      }}</span>
+      <span
+        class="label {{ disabled() ? 'disabled' : '' }}"
+        [class.iconLabel]="!!icon1()"
+        [numberDrag]="field1"
+        [matTooltip]="captionHelp()"
+        [matTooltipDisabled]="!captionHelp()"
+        matTooltipShowDelay="400"
+      >
+        @if (icon1()) {
+          <mat-icon class="labelIcon" [svgIcon]="icon1()!" aria-hidden="true"></mat-icon>
+        } @else {
+          {{ label1() }}
+        }
+      </span>
       <mat-form-field
         class="customInputForm"
         formGroupName="{{ formSubGroup }}"
+        [class.locked]="locked1()"
         (click)="selectAll(field1)"
         (mouseenter)="hover(1, true)"
         (mouseleave)="hover(1, false)"
@@ -45,17 +58,24 @@
           [attr.data-field]="dataField1()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field1'"
         />
+        @if (locked1()) {
+          <field-lock matTextSuffix [heldBy]="lockedBy()"></field-lock>
+        }
       </mat-form-field>
       <div class="spacer"></div>
       <span
         class="label {{ disabled() ? 'disabled' : '' }}"
-        [class.angle-label]="label2() === '⊾'"
+        [class.angle-label]="label2() === '⊾' || label2() === '∠'"
         [numberDrag]="field2"
+        [matTooltip]="captionHelp()"
+        [matTooltipDisabled]="!captionHelp()"
+        matTooltipShowDelay="400"
         >{{ label2() }}</span
       >
       <mat-form-field
         class="customInputForm"
         formGroupName="{{ formSubGroup }}"
+        [class.locked]="locked2()"
         (click)="selectAll(field2)"
         (mouseenter)="hover(2, true)"
         (mouseleave)="hover(2, false)"
@@ -74,14 +94,29 @@
           [attr.data-field]="dataField2()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field2'"
         />
+        @if (locked2()) {
+          <field-lock matTextSuffix [heldBy]="lockedBy()"></field-lock>
+        }
       </mat-form-field>
     }
     @if (!formSubGroup) {
-      <span class="label {{ disabled() ? 'disabled' : '' }}" [numberDrag]="field1">{{
-        label1()
-      }}</span>
+      <span
+        class="label {{ disabled() ? 'disabled' : '' }}"
+        [class.iconLabel]="!!icon1()"
+        [numberDrag]="field1"
+        [matTooltip]="captionHelp()"
+        [matTooltipDisabled]="!captionHelp()"
+        matTooltipShowDelay="400"
+      >
+        @if (icon1()) {
+          <mat-icon class="labelIcon" [svgIcon]="icon1()!" aria-hidden="true"></mat-icon>
+        } @else {
+          {{ label1() }}
+        }
+      </span>
       <mat-form-field
         class="customInputForm"
+        [class.locked]="locked1()"
         (click)="selectAll(field1)"
         (mouseenter)="hover(1, true)"
         (mouseleave)="hover(1, false)"
@@ -100,16 +135,23 @@
           [attr.data-field]="dataField1()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field1'"
         />
+        @if (locked1()) {
+          <field-lock matTextSuffix [heldBy]="lockedBy()"></field-lock>
+        }
       </mat-form-field>
       <div class="spacer"></div>
       <span
         class="label {{ disabled() ? 'disabled' : '' }}"
-        [class.angle-label]="label2() === '⊾'"
+        [class.angle-label]="label2() === '⊾' || label2() === '∠'"
         [numberDrag]="field2"
+        [matTooltip]="captionHelp()"
+        [matTooltipDisabled]="!captionHelp()"
+        matTooltipShowDelay="400"
         >{{ label2() }}</span
       >
       <mat-form-field
         class="customInputForm"
+        [class.locked]="locked2()"
         (click)="selectAll(field2)"
         (mouseenter)="hover(2, true)"
         (mouseleave)="hover(2, false)"
@@ -128,6 +170,9 @@
           [attr.data-field]="dataField2()"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field2'"
         />
+        @if (locked2()) {
+          <field-lock matTextSuffix [heldBy]="lockedBy()"></field-lock>
+        }
       </mat-form-field>
     }
   </div>
