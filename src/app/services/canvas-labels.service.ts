@@ -505,7 +505,9 @@ export class CanvasLabelsService {
         inside(point) || canvas.isPointInStroke(path, point.x, point.y);
       const nearby = [
         ...this.candidates(tag, font, scale).filter(close),
-        ...this.besideBar(link, tag, width, height, scale),
+        // The farther row beside a bar can overshoot on a thin body, so it
+        // answers to the same distance as everything else.
+        ...this.besideBar(link, tag, width, height, scale).filter(close),
         ...this.acrossBody(link, scale).filter(inside),
       ];
       // Other bodies this name could be printed on, found by their extents

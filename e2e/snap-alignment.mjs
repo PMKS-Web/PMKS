@@ -80,14 +80,25 @@ const dragBodyToward = async (grabSelector, referenceId, targetId, axis, { holdO
   const dx = (wantX - reference.x) * scale;
   const dy = -(wantY - reference.y) * scale;
 
+  // Three units can be only a couple of pixels on a large drawing, which the
+  // canvas takes for a wobbly click rather than a drag. So pull the body well
+  // away from level first, then bring it in: the drag has begun, and the
+  // approach still sweeps through the snap's reach to the same release point.
+  const leadIn = 12;
+  const away = { x: axis === 'x' ? -leadIn : 0, y: axis === 'y' ? leadIn : 0 };
+  const startX = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+
   if (holdOption) await page.keyboard.down('Alt');
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(startX, startY);
   await page.mouse.down();
+  await page.mouse.move(startX + away.x, startY + away.y);
+  await page.waitForTimeout(35);
   let guides = 0;
   for (let step = 1; step <= 12; step++) {
     await page.mouse.move(
-      box.x + box.width / 2 + (dx * step) / 12,
-      box.y + box.height / 2 + (dy * step) / 12
+      startX + away.x + ((dx - away.x) * step) / 12,
+      startY + away.y + ((dy - away.y) * step) / 12
     );
     await page.waitForTimeout(35);
     guides = Math.max(
