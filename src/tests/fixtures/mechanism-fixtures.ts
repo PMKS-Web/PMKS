@@ -202,6 +202,7 @@ export function buildMechanismFixture(payload: string): MechanismFixture {
   unheld['forceIssuesAreHeld'] = () => false;
   unheld['kinematicsPending'] = () => false;
   unheld['warmKinematics'] = () => undefined;
+  unheld['solveFullResolution'] = () => undefined;
   service.isSelectedBody = MechanismService.prototype.isSelectedBody.bind(service);
 
   return { active, mechanism, service, settings };

@@ -100,8 +100,8 @@ const ink = await page.evaluate(() => {
 });
 record(
   'the grid lines are black at a low opacity, not a baked-in gray',
-  /rgba\(0, 0, 0, 0\.0[0-9]*5\)/.test(ink.minor ?? '') &&
-    /rgba\(0, 0, 0, 0\.1\)/.test(ink.major ?? ''),
+  /rgba\(0, 0, 0, 0\.035\)/.test(ink.minor ?? '') &&
+    /rgba\(0, 0, 0, 0\.075\)/.test(ink.major ?? ''),
   ink
 );
 

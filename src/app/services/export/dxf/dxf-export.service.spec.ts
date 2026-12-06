@@ -29,6 +29,7 @@ describe('DxfExportService', () => {
       links: [link] as Link[],
       forces: [] as Force[],
       encodeFromStartPose: vi.fn(<T>(run: (heldStep: number) => T): T => run(27)),
+      solveFullResolution: vi.fn(),
     };
     const settings = {
       lengthUnit: new BehaviorSubject(LengthUnit.METER),

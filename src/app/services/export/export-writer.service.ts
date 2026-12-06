@@ -96,6 +96,9 @@ export class ExportWriterService {
    * must not be reported as one that worked.
    */
   async run(): Promise<boolean> {
+    // A drag just released may still be a coarse preview for one more task;
+    // an export reads every sample, so it reads them at full resolution.
+    this.mechanism.solveFullResolution();
     // Sampled in slices rather than in one go, so the page keeps drawing --
     // the spinner on the button that started this among other things.
     const tables = await this.tables.tablesAsync();

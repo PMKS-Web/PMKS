@@ -38,3 +38,29 @@ export function runInIdleSlices(
   if (zone) zone.runOutsideAngular(() => setTimeout(slice));
   else setTimeout(slice);
 }
+
+/** The owner each queued `afterThisTask` job will run for: the latest asked. */
+const queued = new Map<(owner: never) => void, object>();
+
+/**
+ * Run `work` once after this task, for the latest `owner` that asked.
+ *
+ * One timer per job, however many times it is asked for before it fires, and
+ * only the latest owner kept for it. A spec that rebuilds hundreds of drawings
+ * in one synchronous run never lets a timer fire: a timer per rebuild, each
+ * closing over its service, kept every one of those services and its solved
+ * mechanisms alive, and the worker ran out of memory. A `WeakRef` does not
+ * help there, because V8 keeps a new one's target until the job ends, and that
+ * run is one long job. In the app there is one owner, so the latest is the
+ * only one.
+ */
+export function afterThisTask<T extends object>(owner: T, work: (owner: T) => void): void {
+  const waiting = queued.has(work);
+  queued.set(work, owner);
+  if (waiting) return;
+  setTimeout(() => {
+    const latest = queued.get(work) as T | undefined;
+    queued.delete(work);
+    if (latest) work(latest);
+  });
+}

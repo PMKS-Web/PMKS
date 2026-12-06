@@ -4,8 +4,20 @@ import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
 
 class FakeApexCharts {
   static instances: FakeApexCharts[] = [];
+  /** When set, the first drawing waits for it, as a slow real one would. */
+  static drawing: Promise<void> | undefined;
 
-  render = vi.fn().mockResolvedValue(this);
+  // Draws the groups Apex adds annotations into, as the real one does: the
+  // wrapper adds an annotation only where its group is on the page.
+  render = vi.fn(async () => {
+    await FakeApexCharts.drawing;
+    for (const kind of ['xaxis', 'yaxis', 'point']) {
+      const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      group.classList.add(`apexcharts-${kind}-annotations`);
+      this.host.appendChild(group);
+    }
+    return this;
+  });
   updateOptions = vi.fn().mockResolvedValue(this);
   destroy = vi.fn();
   clearAnnotations = vi.fn();
@@ -79,6 +91,36 @@ describe('AnalysisApexChartComponent', () => {
     expect(chart.addXaxisAnnotation).toHaveBeenCalledWith({ x: 1 }, false);
     expect(chart.addPointAnnotation).toHaveBeenCalledWith({ x: 1, y: 2 }, false);
     expect(chart.clearAnnotations).toHaveBeenCalledOnce();
+  });
+
+  // The instance exists from its construction; the groups an annotation goes
+  // into only once the first drawing resolves. One asked for in between waits.
+  it('holds an annotation asked for during the first drawing until it is drawn', async () => {
+    let finish!: () => void;
+    FakeApexCharts.drawing = new Promise<void>((resolve) => (finish = resolve));
+    fixture.componentRef.setInput('chart', { type: 'line' });
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    const chart = FakeApexCharts.instances[0];
+    expect(chart.render).toHaveBeenCalledOnce();
+
+    fixture.componentInstance.addXaxisAnnotation({ x: 1 }, false);
+    expect(chart.addXaxisAnnotation).not.toHaveBeenCalled();
+    finish();
+    FakeApexCharts.drawing = undefined;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(chart.addXaxisAnnotation).toHaveBeenCalledWith({ x: 1 }, false);
+  });
+
+  it('leaves an annotation to the options when its group is not on the page', async () => {
+    fixture.componentRef.setInput('chart', { type: 'line' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const chart = FakeApexCharts.instances[0];
+    chart.host.querySelector('.apexcharts-xaxis-annotations')!.remove();
+
+    expect(() => fixture.componentInstance.addXaxisAnnotation({ x: 1 }, false)).not.toThrow();
+    expect(chart.addXaxisAnnotation).not.toHaveBeenCalled();
   });
 
   it('hands a new grid padding to the layout Apex actually reads', async () => {

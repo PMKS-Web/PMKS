@@ -141,7 +141,7 @@ import { labelForBody, visibleBodyName as nameOfBody } from '../model/body-label
 import { weldHoldNotice } from '../model/weld-hold-notice';
 import { renameAnchors } from '../model/force-anchor-name';
 import { SynthesisBuilderService } from './synthesis/synthesis-builder.service';
-import { runInIdleSlices } from './idle-slices';
+import { afterThisTask, runInIdleSlices } from './idle-slices';
 
 /** One machine's playback state, carried across a rebuild by `partitionKey`. */
 interface HeldPlayback {
@@ -441,7 +441,9 @@ export class MechanismService {
    * moving hand.
    */
   private previewStride(partition: MechanismPartition): number {
-    if (!this.gestureIsSettling() || this.committingPosedEdit) return 1;
+    // A commit, a cancel or a refine is never under the hand.
+    const held = this.committingPosedEdit || this.settling || this.refining;
+    if (!this.gestureIsSettling() || held) return 1;
     const size = partition.joints.length;
     const stride = size > 30 ? 3 : size > 15 ? 2 : 1;
     const analysing = this.injector.get(SelectedTabService).isAnalysisMode();
@@ -467,7 +469,17 @@ export class MechanismService {
    * when it lands, so it does not bump `drawingRevision`.
    */
   private refineAfterGesture(): void {
-    if (!this.previewing || this.gestureIsSettling()) return;
+    if (!this.gestureIsSettling()) this.solveFullResolution();
+  }
+
+  /**
+   * Put a coarse preview back at full resolution now, gesture or not, for
+   * whatever reads the cycle to keep it: an export started in the moment
+   * before `refineAfterGesture` lands, or a posed edit looking up the start
+   * pose it is about to save.
+   */
+  solveFullResolution(): void {
+    if (!this.previewing) return;
     this.refining = true;
     try {
       this.updateMechanism();
@@ -753,11 +765,7 @@ export class MechanismService {
     // on a selected part reads its whole cycle in the frame the panel opens,
     // and on a large drawing that is a tenth of a second of rates. Worked out
     // between frames after the edit, they are waiting when the panel asks.
-    if (!this.gestureIsSettling()) {
-      setTimeout(() => {
-        if (!this.destroyed) this.warmKinematics();
-      });
-    }
+    if (!this.gestureIsSettling()) afterThisTask(this, warmKinematicsOf);
   }
 
   /**
@@ -6778,6 +6786,11 @@ export class MechanismService {
     key: string,
     committing: boolean
   ): { reanchored: boolean; lost?: string } {
+    // A preview's frames are a stride apart, so solve them again first, still
+    // staged, or sample 0 (the pose under the hand) would replace the anchor.
+    this.seedFromDisplay = key;
+    this.solveFullResolution();
+    this.seedFromDisplay = null;
     const index = this.stagedPartitionIndex(key);
     const frames = this.mechanisms[index];
     // Under the machine's key as it is *now*: a gesture that changed the
@@ -7328,7 +7341,7 @@ export class MechanismService {
    * coarse preview that the next pointer move replaces.
    */
   warmKinematics(): void {
-    if (this.gestureIsSettling() || this.previewing) return;
+    if (this.destroyed || this.gestureIsSettling() || this.previewing) return;
     const runnable = this.mechanisms.filter((mechanism) => mechanism.isMechanismValid());
     if (runnable.length === 0) return;
     // Optional here: a spec's hand-built injector has no sampler, and nothing
@@ -8140,4 +8153,12 @@ export class MechanismService {
     this.onMechUpdateState.next(3);
     return force;
   }
+}
+
+/**
+ * Made out here so it closes over nothing: an arrow made inside a method of
+ * the service can share that method's context, which holds the service.
+ */
+function warmKinematicsOf(service: MechanismService): void {
+  service.warmKinematics();
 }

@@ -72,23 +72,32 @@ export class VectorTraceService {
     // the mode chips are (`gestureIsSettling`), and asked again at the commit.
     // Held as well while a large drawing's force answer is still being worked
     // out after an edit (`forceSetupIssues`), and for the same reason.
-    const held = this.forceVectorRefusals;
+    // Against the force mode too: a pin with no static load may carry one in
+    // motion, and the mode changes no revision.
+    const mode = this.settings.forceAnalysisMode.value;
+    const revision = this.mechanism.solveRevision;
+    const held = this.forceVectorRefusals?.mode === mode ? this.forceVectorRefusals : undefined;
     const holding = this.mechanism.forceAnswerIsHeld();
-    if (held && (held.revision === this.mechanism.solveRevision || holding)) {
-      if (held.byPart.has(part.id)) return held.byPart.get(part.id);
-    }
+    const current = held?.revision === revision && !held.provisional;
+    if (held && (current || holding) && held.byPart.has(part.id)) return held.byPart.get(part.id);
     const answer = this.answerVectorTraceRefusal(part, quantity);
-    if (held?.revision !== this.mechanism.solveRevision && !holding) {
-      this.forceVectorRefusals = { revision: this.mechanism.solveRevision, byPart: new Map() };
+    // An answer worked out while the force answer is held read the list from
+    // before the edit, so it is provisional: the first read after the hold
+    // starts again rather than keep it under the new revision.
+    if (!held || (!holding && !current)) {
+      this.forceVectorRefusals = { revision, mode, provisional: false, byPart: new Map() };
     }
-    this.forceVectorRefusals ??= { revision: this.mechanism.solveRevision, byPart: new Map() };
-    this.forceVectorRefusals.byPart.set(part.id, answer);
+    if (holding) this.forceVectorRefusals!.provisional = true;
+    this.forceVectorRefusals!.byPart.set(part.id, answer);
     return answer;
   }
 
-  /** Each part's force-vector refusal, against the solve it was asked of. */
+  /** Each part's force-vector refusal, against the solve and mode it was asked of. */
   private forceVectorRefusals?: {
     revision: number;
+    mode: ForceAnalysisMode;
+    /** Holds answers worked out from a held force answer, to be asked again. */
+    provisional: boolean;
     byPart: Map<string, VectorTraceRefusal | undefined>;
   };
 
@@ -202,13 +211,15 @@ export class VectorTraceService {
       held.revision !== this.mechanism.solveRevision ||
       held.switches !== this.mechanism.vectorTraceVersion ||
       held.tab !== tab ||
-      held.mode !== mode
+      held.mode !== mode ||
+      held.warmed !== this.samples.idleSolves
     ) {
       this.vectorTraceCache = {
         revision: this.mechanism.solveRevision,
         switches: this.mechanism.vectorTraceVersion,
         tab,
         mode,
+        warmed: this.samples.idleSolves,
         ...this.buildVectorTraces(tab, mode),
       };
     }
@@ -220,6 +231,10 @@ export class VectorTraceService {
     switches: number;
     tab: TabID;
     mode: ForceAnalysisMode;
+    /** `AnalysisSampleService.idleSolves`: a warm landing redraws what waited for it. */
+    warmed: number;
+    /** Traces drawn from a coarse preview, which wait for the warmed rates on release. */
+    coarse: Set<string>;
     list: DrawnVectorTrace[];
     scales: Map<string, VectorTraceShape['sizing']>;
   };
@@ -227,9 +242,14 @@ export class VectorTraceService {
   private buildVectorTraces(
     tab: TabID,
     mode: ForceAnalysisMode
-  ): { list: DrawnVectorTrace[]; scales: Map<string, VectorTraceShape['sizing']> } {
+  ): {
+    list: DrawnVectorTrace[];
+    scales: Map<string, VectorTraceShape['sizing']>;
+    coarse: Set<string>;
+  } {
     const list: DrawnVectorTrace[] = [];
     const scales = new Map<string, VectorTraceShape['sizing']>();
+    const coarse = new Set<string>();
     for (const key of [...this.mechanism.vectorTraceKeys]) {
       const quantity = key.slice(0, key.indexOf(':')) as VectorQuantity;
       const part = this.mechanism.partById(key.slice(key.indexOf(':') + 1));
@@ -248,21 +268,33 @@ export class VectorTraceService {
       // the hand comes up.
       const held = this.vectorTraceCache;
       const machine = this.mechanism.mechanismContaining(part);
-      if (quantity === 'force' && machine && machine.stride > 1 && held) {
+      // So does a coarse preview's rate trace on release, while the
+      // full-resolution rates are worked out between frames: read now, every
+      // sample would be solved in the frame the hand came up.
+      const waiting =
+        quantity === 'force'
+          ? !!machine && machine.stride > 1
+          : !!machine &&
+            machine.stride === 1 &&
+            !!held?.coarse.has(key) &&
+            this.mechanism.kinematicsPending(machine);
+      if (waiting && held) {
         const drawn = held.list.find((one) => one.key === key);
         const sizing = held.scales.get(key);
         if (drawn && sizing) {
           list.push(drawn);
           scales.set(key, sizing);
+          if (held.coarse.has(key)) coarse.add(key);
         }
         continue;
       }
+      if (machine && machine.stride > 1) coarse.add(key);
       const shape = this.vectorShapeOf(part, quantity, mode);
       if (!shape) continue;
       list.push({ key, quantity, ink: VECTOR_INK[quantity], d: shape.d });
       scales.set(key, shape.sizing);
     }
-    return { list, scales };
+    return { list, scales, coarse };
   }
 
   private vectorShapeOf(
@@ -383,6 +415,9 @@ export class VectorTraceService {
     list: LiveVectorArrow[];
   };
 
+  /** Each force trace's live reaction at full resolution, for a preview to stand on. */
+  private lastLiveForce = new Map<string, { x: number; y: number }>();
+
   private buildLiveVectors(paths: DrawnVectorTrace[]): LiveVectorArrow[] {
     const mode = this.settings.forceAnalysisMode.value;
     const scales = this.vectorTraceCache?.scales ?? new Map<string, VectorTraceShape['sizing']>();
@@ -393,12 +428,22 @@ export class VectorTraceService {
       const solved = this.mechanism.mechanisms[index];
       const sizing = scales.get(trace.key);
       if (!solved || sizing === undefined) return [];
-      const value = this.vectorSamplerFor(
-        solved,
-        part,
-        trace.quantity,
-        mode
-      )?.(this.mechanism.currentSampleOf(index));
+      // A reaction on a coarse preview would be a whole force analysis of a
+      // machine built for this one pointer move; the last full answer stands,
+      // with its tail on the part as it moves.
+      const preview = trace.quantity === 'force' && solved.stride > 1;
+      const value = preview
+        ? this.lastLiveForce.get(trace.key)
+        : this.vectorSamplerFor(
+            solved,
+            part,
+            trace.quantity,
+            mode
+          )?.(this.mechanism.currentSampleOf(index));
+      if (trace.quantity === 'force' && !preview) {
+        if (value) this.lastLiveForce.set(trace.key, value);
+        else this.lastLiveForce.delete(trace.key);
+      }
       // The tail rides the drawn part, not the sample: between samples the
       // pose is blended, and an arrow left at the last solved position would
       // detach from the joint it belongs to.
