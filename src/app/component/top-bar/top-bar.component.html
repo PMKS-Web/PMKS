@@ -155,6 +155,11 @@
         <span class="historyLabel">Redo</span>
       </button>
     </span>
+    <!-- On a phone the view controls are one button here, beside Undo and
+         Redo, in every mode: the bottom card has the transport and the panel. -->
+    @if (viewport.isPhone()) {
+      <app-view-controls></app-view-controls>
+    }
     @if (tabs.isAnalysisMode()) {
       <!-- One slot rather than two entering elements: the card has to *grow* as
            this arrives, and it can only grow leftwards because it is pinned to

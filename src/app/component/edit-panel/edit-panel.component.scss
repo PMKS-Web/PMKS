@@ -590,6 +590,11 @@
   gap: 8px;
 }
 
+// A link's Attach row: Link, Tracer and Force side by side.
+.compactAttachStrip--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .compactActionStack {
   display: flex;
   flex-direction: column;

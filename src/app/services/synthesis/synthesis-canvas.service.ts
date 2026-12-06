@@ -171,6 +171,7 @@ export class SynthesisCanvasService {
   public cursor: Coord | undefined;
 
   private drag:
+    | { kind: 'aim'; id: number; angleBefore: number }
     | {
         kind: 'pose';
         id: number;
@@ -550,6 +551,21 @@ export class SynthesisCanvasService {
 
   // --- gestures ------------------------------------------------------------
 
+  /**
+   * A finger on the grid while placing is armed (#396): the press drops the
+   * next position where it landed, and the drag that follows aims it. A phone
+   * has no wheel to turn the ghost with, so this is how a touch reader sets
+   * the direction. Returns whether there was a position left to place.
+   */
+  placeAndAim(at: Coord): boolean {
+    const next = this.design.getFirstUndefinedPose();
+    if (next === undefined) return false;
+    this.drag = { kind: 'aim', id: next, angleBefore: this.design.placeAngleDeg };
+    this.solution.interactive = true;
+    this.design.placePose(at);
+    return true;
+  }
+
   /** Take hold of a position, to slide it, turn it, or stretch the link. */
   grabPose(at: Coord, id: number, mode: 'move' | 'rotate' | 'length'): void {
     if (!this.design.isPoseDefined(id)) return;
@@ -589,6 +605,18 @@ export class SynthesisCanvasService {
     this.cursor = at;
     const drag = this.drag;
     if (!drag) return false;
+
+    if (drag.kind === 'aim') {
+      const pose = this.design.getPose(drag.id);
+      const dx = at.x - pose.position.x;
+      const dy = at.y - pose.position.y;
+      // Keep the initial angle while the finger is still near the press.
+      if (Math.hypot(dx, dy) > this.settings.objectScale * 0.25) {
+        pose.thetaDegrees = (Math.atan2(dy, dx) * 180) / Math.PI;
+        this.design.valueChanges.next(true);
+      }
+      return true;
+    }
 
     if (drag.kind === 'pose') {
       const pose = this.design.getPose(drag.id);
@@ -642,14 +670,18 @@ export class SynthesisCanvasService {
     return true;
   }
 
-  /** Let go. Returns whether anything was in flight. */
-  release(): boolean {
-    const had = this.drag !== undefined;
+  /** Let go. Returns whether the gesture reached a release worth saving. */
+  release(cancelPlacement = false): boolean {
+    const drag = this.drag;
     this.drag = undefined;
+    if (drag?.kind === 'aim') {
+      if (cancelPlacement) this.design.cancelPlacement(drag.id, drag.angleBefore);
+      else this.solution.invalidate();
+    }
     // The search was held still through the gesture; let it catch up now.
     this.solution.interactive = false;
     if (this.design.regionDraw) this.design.regionDraw = false;
-    return had;
+    return drag !== undefined && !(cancelPlacement && drag.kind === 'aim');
   }
 
   /** Turn the position that has not been dropped yet. */

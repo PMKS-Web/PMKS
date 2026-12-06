@@ -189,6 +189,9 @@
   /* The chosen option of a pick-one: the segmented pill, and the chosen cell
      of the right-click menu's choice grid, which draws the same pill. */
   --segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  /* The phone's bottom card casts upward only: nothing is under it but the
+     edge of the window. */
+  --sheet-shadow: 0 -2px 12px rgba(0, 0, 0, 0.12);
   --border-radius: 5px;
 
   /* ---- Layers: who paints over whom -------------------------------------- */

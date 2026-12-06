@@ -10,7 +10,7 @@
   [cdkContextMenuTriggerFor]="context_menu"
   (contextmenu)="onContextMenu($event)"
   appLongPress
-  (longPress)="onLongPress($event)"
+  [holdOpensMenu]="false"
   (pinched)="onPinch()"
   (pointermove)="mouseMove($event)"
   (pointerup)="mouseUp($event)"
@@ -784,6 +784,7 @@
                  marker: the block is the handle, the mark is the joint. -->
               <g
                 class="slider-block"
+                [attr.data-placement-joint]="item.mark.joint.id"
                 [class.driven]="item.mark.driven"
                 [class.link-inert]="mechanismSrv.isPartInert(item.mark.joint)"
                 cursor="move"
@@ -1109,6 +1110,7 @@
              it: a hit area is a handle, not a joint. -->
         <path
           class="cylinder-seal-hit"
+          [attr.data-placement-joint]="cyl.seal.id"
           [attr.cursor]="mechanismSrv.isJointLockedVisual(cyl.seal) ? 'not-allowed' : 'move'"
           (pointerover)="cyl.seal.showHighlight = true"
           (pointerout)="cyl.seal.showHighlight = false"
@@ -1551,6 +1553,7 @@
            cross on the square. -->
       @if (!isCylinderInner(joint)) {
         <svg
+          [attr.data-placement-joint]="joint.id"
           [attr.x]="joint.x"
           [attr.y]="joint.y"
           (pointerover)="joint.showHighlight = true"
@@ -2028,7 +2031,7 @@
       }
 
       <!-- The bar about to be dropped, following the pointer. -->
-      @if (showSynthesis() && synthCanvas.ghostBar(); as ghost) {
+      @if (showSynthesis() && !viewport.isTouch() && synthCanvas.ghostBar(); as ghost) {
         <g class="synthGhost" pointer-events="none">
           <path
             class="synthBar"

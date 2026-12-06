@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use 'src/app/component/left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -49,6 +50,27 @@
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
+  }
+
+  // Where the drawing meets the top of a phone's screen. In a Safari tab
+  // nothing the page draws can reach past the status bar (see the viewport
+  // notes in index.html), so the grid's lines stopped dead at the edge of a
+  // white band above them, a cut a reader sees under the clock. A short fade
+  // to the band's own color takes the edge away, as iOS does with content
+  // under its bars. Over the canvas and under every card; it takes no touch.
+  // Installed to the Home Screen the drawing does run under the clock, so
+  // there is no edge to soften and no fade.
+  @media (max-width: nav.$phone-max-width) and (not (display-mode: standalone)) {
+    app-new-grid::after {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 20px;
+      background: linear-gradient(var(--surface), transparent);
+      pointer-events: none;
+    }
   }
 
   #activeObjectHighlight {

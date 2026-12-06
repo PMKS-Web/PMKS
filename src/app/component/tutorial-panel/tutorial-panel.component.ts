@@ -14,6 +14,7 @@ import { ExportFlowService } from '../../services/export/export-flow.service';
 import { TemplatesComponent } from '../MODALS/templates/templates.component';
 import { RightPanelComponent } from '../right-panel/right-panel.component';
 import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.component';
+import { ViewportService } from '../../services/viewport.service';
 
 /**
  * The tutorial, as a drawer page.
@@ -51,6 +52,7 @@ export class TutorialPanelComponent implements DoCheck {
   private exportFlow = inject(ExportFlowService);
   private dialog = inject(MatDialog);
   private entry = inject(TutorialEntryService);
+  readonly viewport = inject(ViewportService);
 
   /**
    * Ask the drawing whether the step has changed, once per cycle.
@@ -79,7 +81,11 @@ export class TutorialPanelComponent implements DoCheck {
   }
 
   get lead(): string {
-    return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}. Build a four-bar and read a velocity.`;
+    return `${this.stepCount}. Build a four-bar and read a velocity.`;
+  }
+
+  get stepCount(): string {
+    return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}`;
   }
 
   /**

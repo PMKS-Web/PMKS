@@ -27,7 +27,7 @@
     }
 
     <ng-template #buildHints>
-      <div class="createActions">
+      <div class="createActions" data-sheet-lift data-sheet-primary>
         <div class="bandOverline">Add</div>
         <div class="compactAttachStrip">
           <button-block
@@ -37,8 +37,8 @@
             [tooltip]="
               createRefusal() ??
               (isArmedTool('addLink')
-                ? 'Click two points on the grid to draw a link, or press again to cancel.'
-                : 'Click two points on the grid to draw a link.')
+                ? 'Drag across the grid to draw a link, or click its two ends. Press again to cancel.'
+                : 'Drag across the grid to draw a link, or click its two ends.')
             "
             ariaLabel="Add Link"
             [click]="toggleAddLink"
@@ -52,8 +52,8 @@
             [tooltip]="
               createRefusal() ??
               (isArmedTool('addCylinder')
-                ? 'Click two points on the grid to place a cylinder, or press again to cancel.'
-                : 'Click two points on the grid to place a cylinder.')
+                ? 'Drag across the grid to place a cylinder, or click its two ends. Press again to cancel.'
+                : 'Drag across the grid to place a cylinder, or click its two ends.')
             "
             ariaLabel="Add Cylinder"
             [click]="toggleAddCylinder"
@@ -76,7 +76,9 @@
         <div class="helpHint">
           <mat-icon>add_circle_outline</mat-icon>
           <span>
-            @if (gridIsEmpty()) {
+            @if (viewport.isTouch()) {
+              Tap Link or Cylinder above, then drag across the grid from one end to the other.
+            } @else if (gridIsEmpty()) {
               {{ press }} the grid to add a link or a cylinder.
             } @else {
               {{ press }} the grid to add a link or a cylinder. {{ press }} any joint, link, or
@@ -88,7 +90,7 @@
 
       @if (tutorial.offerVisible()) {
         <div class="helpRule"></div>
-        <div class="offer">
+        <div class="offer" data-sheet-lift data-sheet-primary>
           <mat-icon>school</mat-icon>
           <div class="offerText">
             <div class="offerTitle">First time here?</div>
@@ -272,7 +274,9 @@
           </div>
         </div>
 
-        <div class="panelBand">
+        <!-- A cylinder's seal has no Attach (below), so its drive is the row
+             a phone's card keeps in view. -->
+        <div class="panelBand" data-sheet-lift [attr.data-sheet-primary]="sealCylinder ? '' : null">
           <div class="bandOverline">State</div>
           <div class="bandBody">
             @if (!groundRefused) {
@@ -351,29 +355,33 @@
           </div>
         </div>
 
-        <div class="panelBand">
-          <div class="bandOverline">Attach</div>
-          <div class="bandBody">
-            <div class="compactAttachStrip">
-              <button-block
-                customIcon="new_link"
-                [filled]="isArmedTool('attachLink')"
-                [disabled]="attachDisabled()"
-                [tooltip]="attachTooltip('link')"
-                (pressed)="toggleAttachLink()"
-                >Link</button-block
-              >
-              <button-block
-                customIcon="add_cylinder"
-                [filled]="isArmedTool('attachCylinder')"
-                [disabled]="attachDisabled()"
-                [tooltip]="attachTooltip('cylinder')"
-                (pressed)="toggleAttachCylinder()"
-                >Cylinder</button-block
-              >
+        <!-- Absent on a cylinder's seal, which is inside the cylinder for good:
+             a control that can never apply is left out rather than grayed. -->
+        @if (!sealCylinder) {
+          <div class="panelBand" data-sheet-lift data-sheet-primary>
+            <div class="bandOverline">Attach</div>
+            <div class="bandBody">
+              <div class="compactAttachStrip">
+                <button-block
+                  customIcon="new_link"
+                  [filled]="isArmedTool('attachLink')"
+                  [disabled]="attachDisabled()"
+                  [tooltip]="attachTooltip('link')"
+                  (pressed)="toggleAttachLink()"
+                  >Link</button-block
+                >
+                <button-block
+                  customIcon="add_cylinder"
+                  [filled]="isArmedTool('attachCylinder')"
+                  [disabled]="attachDisabled()"
+                  [tooltip]="attachTooltip('cylinder')"
+                  (pressed)="toggleAttachCylinder()"
+                  >Cylinder</button-block
+                >
+              </div>
             </div>
           </div>
-        </div>
+        }
 
         <div class="panelBand">
           <div class="bandOverline">Appearance</div>
@@ -514,7 +522,7 @@
         >
         <app-edit-banner panelAttached />
 
-        <div class="panelBand">
+        <div class="panelBand" data-sheet-primary>
           <div class="bandOverline">Geometry</div>
           <div class="bandBody">
             <!-- A body of three or more joints has no one length or angle, so
@@ -543,7 +551,21 @@
           <div class="panelBand">
             <div class="bandOverline">Attach</div>
             <div class="bandBody">
-              <div class="compactAttachStrip">
+              <div class="compactAttachStrip compactAttachStrip--three">
+                <!-- A new link starting on this bar: the menu's row, in the
+                     panel, so a touch reader has it without a held finger
+                     (#396). The press on the bar is where the new joint goes. -->
+                <button-block
+                  customIcon="new_link"
+                  ariaLabel="Attach Link"
+                  [filled]="isArmedTool('addLink')"
+                  [disabled]="!permission.may('create')"
+                  [tooltip]="
+                    createRefusal() ?? 'Drag from a point on this link to where the new link ends.'
+                  "
+                  [click]="toggleAddLink"
+                  >Link</button-block
+                >
                 <button-block
                   customIcon="add_tracer"
                   ariaLabel="Add Tracer Point"
@@ -781,7 +803,7 @@
         >
         <app-edit-banner panelAttached />
 
-        <div class="panelBand">
+        <div class="panelBand" data-sheet-primary>
           <div class="bandOverline">Load &amp; Direction</div>
           <div class="bandBody">
             <dual-input-block

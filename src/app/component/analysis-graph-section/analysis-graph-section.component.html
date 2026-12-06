@@ -7,7 +7,8 @@
     class="graphHeader"
     type="button"
     (click)="toggle()"
-    [attr.aria-expanded]="expanded()"
+    [disabled]="!collapsible()"
+    [attr.aria-expanded]="collapsible() ? expanded() : null"
     [attr.aria-label]="rowLabel() ? label() + (readout ? ' ' + readout + ' ' + unit : '') : null"
   >
     <span class="graphTitle">

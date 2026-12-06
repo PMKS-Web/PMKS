@@ -108,6 +108,7 @@ export class AnalysisGraphSectionComponent {
   readonly mechPart = input('');
   readonly reactionLinkId = input('');
   readonly expanded = input(false);
+  readonly collapsible = input(true);
   readonly expandedChange = output<boolean>();
   readonly graph = viewChild<AnalysisGraphComponent>('graph');
 

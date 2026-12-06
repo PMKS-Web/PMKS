@@ -15,6 +15,7 @@ import { animate, style, transition, trigger } from '@angular/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ViewportService } from '../../services/viewport.service';
+import { ViewControlsComponent } from '../view-controls/view-controls.component';
 import { MechanismService } from '../../services/mechanism.service';
 import { SaveHistoryService } from '../../services/save-history.service';
 import { AnalyticsService } from '../../services/analytics.service';
@@ -158,7 +159,7 @@ function writeFlag(key: string): void {
       ]),
     ]),
   ],
-  imports: [ShortcutTipDirective, MatTooltip, MatIcon, ChipComponent],
+  imports: [ShortcutTipDirective, MatTooltip, MatIcon, ChipComponent, ViewControlsComponent],
 })
 export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestroy {
   tabs = inject(SelectedTabService);
@@ -183,7 +184,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   private analytics: AnalyticsService = inject(AnalyticsService);
   shortcuts = inject(KeyboardShortcutsService);
   private gridUtils = inject(GridUtilsService);
-  private viewport = inject(ViewportService);
+  readonly viewport = inject(ViewportService);
   private permission = inject(EditPermissionService);
 
   readonly tabStrip = viewChild<ElementRef<HTMLElement>>('tabStrip');
@@ -276,6 +277,9 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    * with the "Paused mid-cycle / Return to Start" edit banner.
    */
   get inviteVisible(): boolean {
+    // On a phone the tutorial's band is where this would drop down over, and
+    // its last step already says the same thing (#396).
+    if (this.viewport.isPhone() && this.tutorial.isRunning()) return false;
     return this.inviteOpen && (this.mechanism.isPlaying || this.mechanism.isAtStartPose());
   }
 

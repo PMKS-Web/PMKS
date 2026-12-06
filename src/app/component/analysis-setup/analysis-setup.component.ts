@@ -8,6 +8,7 @@ import { ActiveObjService } from '../../services/active-obj.service';
 import { NumberUnitParserService } from '../../services/number-unit-parser.service';
 import { SettingsService } from '../../services/settings.service';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
+import { ViewportService } from '../../services/viewport.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { MechanismReadiness } from '../../model/mechanism/readiness';
 import { SetupIssue } from '../../model/mechanism/setup-issue';
@@ -92,6 +93,7 @@ export class AnalysisSetupComponent {
   activeObj = inject(ActiveObjService);
   private tabs = inject(SelectedTabService);
   private permission = inject(EditPermissionService);
+  private viewport = inject(ViewportService);
   nup = inject(NumberUnitParserService);
   settings = inject(SettingsService);
   private notify = inject(NotificationService);
@@ -283,6 +285,14 @@ export class AnalysisSetupComponent {
   private tableRefresh?: Subscription;
 
   ngOnInit(): void {
+    // On a phone the table can fill the dock before the reason for opening it.
+    if (
+      this.mode() === 'force' &&
+      this.viewport.isPhone() &&
+      this.forceIssues.some((issue) => issue.severity === 'blocker')
+    ) {
+      this.massesOpen = false;
+    }
     this.tableRefresh = this.mechanism.onMechUpdateState.subscribe(() => this.refreshTableValues());
   }
 

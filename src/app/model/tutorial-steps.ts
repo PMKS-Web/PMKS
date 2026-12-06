@@ -366,6 +366,8 @@ const TOUCH: Gestures = {
 };
 
 export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {}): TutorialCopy {
+  // A touch screen has no menu to hold for (#396): every step is in the panel.
+  if (chrome.touch) return touchCopyFor(progress, chrome);
   const target = progress.target ? nameOf(progress.target) : '';
   const touch = chrome.touch ?? false;
   const g = touch ? TOUCH : MOUSE;
@@ -420,6 +422,56 @@ export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {})
         // mode tabs give up their labels and a student is looking at four
         // unexplained glyphs.
         body: `Press Play at the bottom of the window and watch it run. Then switch to Kinematic Analysis — the third mode in the strip along the top — and ${touch ? 'tap' : 'click'} a moving joint to read its velocity.`,
+        hint: 'The reading updates live as you scrub the playback slider.',
+        hintGlyph: 'speed',
+      };
+  }
+}
+
+/**
+ * The same five steps, worded for a touch screen, where nothing is opened by
+ * holding a finger down (#396). Everything a step needs is a control in the
+ * panel -- Add, Attach, Grounded, Driven Input, Play -- so the card names the
+ * control and where the panel is.
+ */
+function touchCopyFor(progress: TutorialProgress, chrome: TutorialChrome): TutorialCopy {
+  const target = progress.target ? nameOf(progress.target) : '';
+  const panel = chrome.sheetPanel ? 'the panel below' : 'the panel on the left';
+  switch (progress.step) {
+    case 1:
+      return {
+        title: 'Draw the first link',
+        body: `Tap Link, under Add in ${panel}. Then drag across the grid from where the link starts to where it ends.`,
+        hint: `Tap any part to select it; ${panel} shows what you can do with it.`,
+        hintGlyph: 'touch_app',
+      };
+    case 2:
+      return {
+        title: 'Extend it into a chain of three',
+        body: 'Tap the end joint, then Link under Attach. Drag from that joint to the new end. Repeat from the newest joint to make three links, with a bend at each joint.',
+        hint: 'Bend the chain at each joint rather than drawing it in one straight line.',
+        hintSvgIcon: 'four_bar',
+      };
+    case 3: {
+      const also = progress.alsoTarget ? nameOf(progress.alsoTarget) : '';
+      return {
+        title: 'Ground the two end joints',
+        body:
+          `Tap joint ${target} (highlighted), and turn on Grounded. A grounded joint is fixed to the frame.` +
+          (also ? ` Then do the same at joint ${also}, at the other end.` : ''),
+        hint: 'A mechanism with nothing grounded floats away.',
+        hintSvgIcon: 'add_ground',
+      };
+    }
+    case 4:
+      return {
+        title: 'Set a joint as the input',
+        body: `Tap joint ${target} (highlighted), and turn on Driven Input. The input is the joint that drives the mechanism. A mechanism needs exactly one.`,
+      };
+    default:
+      return {
+        title: 'Play it and read a velocity',
+        body: `Press Play ${chrome.sheetPanel ? 'at the right of the panel’s title' : 'at the bottom of the window'} and watch it run. Then tap Kinematic Analysis, the chart in the strip along the top, and tap a moving joint to read its velocity.`,
         hint: 'The reading updates live as you scrub the playback slider.',
         hintGlyph: 'speed',
       };

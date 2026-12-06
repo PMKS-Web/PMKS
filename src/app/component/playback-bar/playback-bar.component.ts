@@ -1,5 +1,7 @@
 import { AnalyticsService } from '../../services/analytics.service';
+import { TransportService } from '../../services/transport.service';
 import { fittedScrubWidth, publishSidePanelClearance } from './side-panel-clearance';
+import { ScrubPress } from './scrub-press';
 import { mechanismLabel, mechanismName } from '../../model/mechanism/mechanism-name';
 import {
   AfterViewChecked,
@@ -31,7 +33,6 @@ import { READINESS } from '../../ui-text';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ViewportService } from '../../services/viewport.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
-import { LoadingService } from '../../services/loading.service';
 import { AngleUnit, TimeUnit } from '../../model/utils';
 import { MODEL_SCALE } from '../../model/render-scale';
 import { MatIcon } from '@angular/material/icon';
@@ -45,7 +46,6 @@ import { SaveHistoryService } from '../../services/save-history.service';
 import { PrisJoint, RealJoint } from '../../model/joint';
 import { inputSetFor, NO_INPUT_SET } from '../../model/mechanism/readiness';
 import { StartMoveRefusal } from '../../model/start-move-refusal';
-import { snapsToStart } from '../../model/scrub-snap';
 import { Mechanism } from '../../model/mechanism/mechanism';
 import { PlaybackPoint, playbackPointsOf } from '../../model/playback-points';
 import {
@@ -242,24 +242,17 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   shortcuts = inject(KeyboardShortcutsService);
   readonly viewport = inject(ViewportService);
   private permission = inject(EditPermissionService);
-  private loading = inject(LoadingService);
   private history = inject(SaveHistoryService);
   private analytics = inject(AnalyticsService);
+  private transport = inject(TransportService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private changeDetector = inject(ChangeDetectorRef);
 
   private positionSub?: Subscription;
   private wasAnimating = false;
   private wasRowAnimating = false;
-  /**
-   * A pointer pressed a handle and has not yet been settled, so the next
-   * `change` is a release that may snap to the start. A key press clears it, so
-   * an arrow key's step never looks like a release.
-   */
-  protected scrubPointerHeld = false;
-
-  /** Stops listening for the release of the press being held, if any. */
-  private scrubRelease?: AbortController;
+  /** The pointer press on a handle being followed, if any (`ScrubPress`). */
+  protected scrubPress?: ScrubPress;
 
   ngOnInit(): void {
     // The rows are rebuilt from the service on every change detection, and the
@@ -370,7 +363,11 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     const box = row.getBoundingClientRect();
     const root = document.documentElement.style;
     if (box.height > 0) {
-      root.setProperty('--controls-top', `${Math.round(window.innerHeight - box.top)}px`);
+      // Without the float the phone's row is lifted by, which the sheet adds
+      // back itself: a number that changed every frame of a drag would re-frame
+      // the drawing every frame.
+      const lift = this.viewport.isPhone() ? parseFloat(getComputedStyle(row).bottom) || 0 : 0;
+      root.setProperty('--controls-top', `${Math.round(window.innerHeight - box.top - lift)}px`);
     } else {
       root.removeProperty('--controls-top');
     }
@@ -412,7 +409,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   }
 
   ngOnDestroy(): void {
-    this.scrubRelease?.abort();
+    this.scrubPress?.abandon();
     this.keySub.unsubscribe();
     this.positionSub?.unsubscribe();
     this.heightWatch?.disconnect();
@@ -445,6 +442,11 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    */
   get inSynthesis(): boolean {
     return this.tabs.getCurrentTab() === TabID.SYNTHESIZE;
+  }
+
+  /** Edit on a phone, where Play is in the panel's title row instead (#396). */
+  get phoneEdit(): boolean {
+    return this.viewport.isPhone() && this.tabs.getCurrentTab() === TabID.EDIT;
   }
 
   /**
@@ -480,7 +482,18 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * a desktop impossible to control after opening it on a phone.
    */
   get shownRows(): PlaybackRow[] {
-    return this.rows;
+    const rows = this.rows;
+    if (!this.viewport.isPhone() || rows.every((row) => row.inert)) return rows;
+    // The phone has no side panel next to its transport to explain missing machines.
+    const blocked = this.refusalRows().filter((row) => {
+      const machine = this.mechanism.mechanisms[row.index];
+      return machine && !machine.isMechanismValid();
+    });
+    return [...rows, ...blocked];
+  }
+
+  get phonePageOpen(): boolean {
+    return this.viewport.isPhone() && RightPanelComponent.isOpen;
   }
 
   /**
@@ -1203,10 +1216,16 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * on each leg, which is why it is told where the machine is now.
    */
   scrubRow(row: PlaybackRow, event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    if (this.scrubPress?.passes(value) === false) return;
+    this.seekRowAlong(row, value / 1000);
+  }
+
+  /** Move a row's machine to a fraction of its input's travel. */
+  private seekRowAlong(row: PlaybackRow, along: number): void {
     // Any transport action is the reader moving on from the news that the
     // start moved, so the row stops carrying it.
     this.mechanism.clearStartMoved();
-    const along = Number((event.target as HTMLInputElement).value) / 1000;
     if (row.index === -1) {
       // The combined row stands for all of them, so all of them go -- led by
       // the longest cycle, which is the one whose frames the handle spans.
@@ -1217,53 +1236,20 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     this.publishMotion();
   }
 
-  /**
-   * A pointer let go of a row's handle: if it came to rest a few pixels from
-   * the seat, it means the start.
-   *
-   * Only a pointer. An arrow key moves one step from the seat, which is inside
-   * the snap band, so snapping keyboard steps would hold the handle in the seat
-   * for good. `change` rather than `pointerup` because a range commits on
-   * release wherever the pointer is, mouse or finger, and the press may have
-   * left the track by then.
-   */
-  settleScrub(row: PlaybackRow, event: Event): void {
-    this.settleRelease(row, event.target as HTMLInputElement);
+  /** A row's handle committed a value: a release may mean the start. */
+  settleScrub(): void {
+    this.scrubPress?.committed();
   }
 
-  /**
-   * A pointer pressed a row's handle.
-   *
-   * A press that moves nothing commits nothing, so no `change` comes to settle
-   * it, and a handle resting a pixel from its seat would stay there. The
-   * release is therefore also heard on the window -- anywhere, since the press
-   * may have left the track -- and settled a turn later, once any `change` the
-   * release does fire has settled it first. Only the pointer that pressed
-   * counts: another finger lifting elsewhere is not this handle's release.
-   */
+  /** A pointer pressed a row's handle; follow it until it settles. */
   holdScrub(row: PlaybackRow, event: Event): void {
-    this.scrubPointerHeld = true;
-    this.scrubRelease?.abort();
-    const release = new AbortController();
-    this.scrubRelease = release;
-    const input = event.target as HTMLInputElement;
-    const pressedBy = (event as PointerEvent).pointerId;
-    const settleLater = (lifted: Event) => {
-      if ((lifted as PointerEvent).pointerId !== pressedBy) return;
-      release.abort();
-      setTimeout(() => this.settleRelease(row, input));
-    };
-    window.addEventListener('pointerup', settleLater, { signal: release.signal });
-    window.addEventListener('pointercancel', settleLater, { signal: release.signal });
-  }
-
-  /** Snap a released handle to the start if it came to rest beside its seat. */
-  private settleRelease(row: PlaybackRow, input: HTMLInputElement): void {
-    if (!this.scrubPointerHeld) return;
-    this.scrubPointerHeld = false;
-    if (snapsToStart(Number(input.value), row.anchorAt, input.getBoundingClientRect().width)) {
-      this.seekRowToStart(row, input);
-    }
+    this.scrubPress?.abandon();
+    this.scrubPress = new ScrubPress(event.target as HTMLInputElement, event as PointerEvent, {
+      seekAlong: (along) => this.seekRowAlong(row, along),
+      seekToStart: () => this.seekRowToStart(row),
+      scrub: () => row.scrub,
+      seat: () => row.anchorAt,
+    });
   }
 
   /**
@@ -1272,11 +1258,9 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    *
    * By time rather than by position: the start is t = 0 by construction, and
    * an input that turns back passes its seat twice a cycle, only once of which
-   * is the start. The handle is put in the seat too, because the binding will
-   * not move it -- the row's value may well not have changed.
+   * is the start.
    */
-  private seekRowToStart(row: PlaybackRow, input: HTMLInputElement): void {
-    input.value = String(row.anchorAt ?? 0);
+  private seekRowToStart(row: PlaybackRow): void {
     if (row.index === -1) {
       this.mechanism.seekAllAlong(row.leader, 0);
       return;
@@ -1384,31 +1368,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   }
 
   play(): void {
-    // Any transport action is the reader moving on from the news that the
-    // start moved, so the row stops carrying it.
-    this.mechanism.clearStartMoved();
-    if (!this.canPlay) return;
-    // A drawing large enough to have had its solve deferred has no cycle to
-    // play yet. Pressing Play is the request for one, and it takes the thread
-    // for seconds -- so it goes behind the same cover the mode buttons use
-    // rather than freezing the window with no sign that anything is happening.
-    if (this.mechanism.solvingIsDeferred) {
-      void this.loading
-        .during('Solving motion…', () => this.mechanism.solveNow())
-        .then(() => this.startPlaying());
-      return;
-    }
-    this.startPlaying();
-  }
-
-  private startPlaying(): void {
-    if (!this.mechanism.oneValidMechanismExists()) return;
-    if (!this.mechanism.isPlaying) this.analytics.trackOnce('playback_start');
-    // Every row, not just the shared flag: unsynced it is the rows that run,
-    // and a master button that left them alone showed a pause icon over a
-    // drawing standing still.
-    this.mechanism.setAllPlaying(!this.mechanism.isPlaying);
-    this.publishMotion();
+    this.transport.togglePlay();
   }
 
   /**

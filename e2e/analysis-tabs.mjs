@@ -210,8 +210,8 @@ try {
   await contactSheet(`${OUT}/tuning-film/*-drag.png`, `${OUT}/tuning-film.png`, 5);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  // The handle names what it opens: "Expand Kinematic · Link AB".
-  const expand = page.getByRole('button', { name: /^Expand / });
+  // The phone card announces its current height and what a tap will do.
+  const expand = page.getByRole('button', { name: 'Panel, Small. Show more' });
   await expand.waitFor({ state: 'visible' });
   await expand.click();
   await tab('Center of Mass').click();

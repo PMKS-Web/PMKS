@@ -8,7 +8,8 @@
   appScrollShadow
   class="panel"
   [class.sheet]="viewport.isPhone()"
-  [class.collapsed]="viewport.isPhone() && !sheetExpanded()"
+  [class.onTransport]="viewport.isPhone() && onTransport"
+  [attr.data-sheet-height]="viewport.isPhone() ? sheetHeight() : null"
   [class.analysis]="this.tabs.isAnalysisMode()"
   [class.analysisWide]="isAnalysisExpanded"
   [class.edit]="this.tabs.getCurrentTab() === TabID.EDIT"
@@ -29,33 +30,66 @@
       <app-analysis-panel></app-analysis-panel>
     </div>
   }
-  @if (viewport.isPhone() && sheetExpanded()) {
-    <div class="sheetScrollFade" aria-hidden="true"></div>
+  <!-- Edit's Play, on a phone, at the end of the panel's title row (#396).
+       Drawn here rather than in each panel's title so it stays live while the
+       mechanism plays: the panel's own title is frozen then, and a Pause that
+       cannot be pressed would strand the reader. -->
+  @if (viewport.isPhone() && this.tabs.getCurrentTab() === TabID.EDIT) {
+    <button
+      type="button"
+      class="sheetPlay"
+      [class.live]="transport.canPlay"
+      [attr.aria-disabled]="transport.canPlay ? null : 'true'"
+      [attr.aria-label]="transport.playing ? 'Pause' : 'Play'"
+      [attr.aria-description]="transport.canPlay ? null : transport.refusal"
+      (click)="pressPlay()"
+    >
+      <mat-icon>{{ transport.playing ? 'pause' : 'play_arrow' }}</mat-icon>
+    </button>
+  }
+
+  <!-- What an armed tool asks for, over the card's title row: the grid is the
+       next thing to touch, and a phone has no status strip or Escape key. -->
+  @if (viewport.isPhone() && toolPrompt; as prompt) {
+    <div class="sheetPrompt" role="status" aria-live="polite">
+      <span class="sheetPromptText">{{ prompt }}</span>
+      <button type="button" class="sheetPromptCancel" (click)="cancelTool()">Cancel</button>
+    </div>
   }
 </div>
 
-<!-- The sheet's own handle, on a phone only.
-     Outside the panel rather than inside it, because the panel scrolls and a
-     handle that scrolls away is a handle nobody can reach. It rides on the
-     sheet's published height, so it sits on the sheet's top edge wherever that
-     edge currently is. -->
-@if (viewport.isPhone() && this.tabs.isTabVisible()) {
+<!-- The card's grabber, on a phone only (#396).
+     Outside the panel rather than inside it, so it never scrolls away. It rides
+     on the card's published height and straddles the card's top edge: 44px for
+     a thumb, most of it over the card. A tap moves Small to Half and Half or
+     Full back to Small; a drag follows the finger and settles on the nearest
+     height. -->
+@if (viewport.isPhone() && this.tabs.isTabVisible() && !drawerOpen) {
   <button
     class="sheetHandle"
     type="button"
-    (click)="toggleSheet()"
-    [attr.aria-expanded]="sheetExpanded()"
-    [attr.aria-label]="sheetExpanded() ? 'Collapse the panel' : 'Expand ' + sheetPeekLabel"
+    [class.still]="!canGrow && sheetHeight() === 'small'"
+    (click)="onHandleClick()"
+    (pointerdown)="handleDragStart($event)"
+    (pointermove)="handleDragMove($event)"
+    (pointerup)="handleDragEnd($event)"
+    (pointercancel)="handleDragEnd($event)"
+    [attr.aria-expanded]="sheetHeight() !== 'small'"
+    [attr.aria-label]="handleLabel"
   >
-    <span class="sheetGrip" [class.sheetGrip--labeled]="!sheetExpanded()">
-      <span class="sheetPill">
-        @if (!sheetExpanded()) {
-          <mat-icon class="sheetChevron">expand_less</mat-icon>
-          <span class="sheetLabel">{{ sheetPeekLabel }}</span>
-        } @else {
-          <span class="sheetBar"></span>
-        }
-      </span>
-    </span>
+    <span class="sheetGrabBar" aria-hidden="true"></span>
   </button>
+
+  <!-- Once, for a reader who has never opened the card: it swipes up. -->
+  @if (showSwipeTip) {
+    <div class="sheetTip" role="note">
+      <button type="button" class="sheetTipOpen" (click)="openFromTip()">
+        <mat-icon>keyboard_double_arrow_up</mat-icon>
+        Swipe up for more
+      </button>
+      <button type="button" class="sheetTipClose" aria-label="Dismiss tip" (click)="retireTip()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  }
 }

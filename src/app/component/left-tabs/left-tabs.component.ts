@@ -6,7 +6,7 @@ import {
   ElementRef,
   OnDestroy,
   Injector,
-  afterNextRender,
+  afterEveryRender,
   effect,
   inject,
 } from '@angular/core';
@@ -22,19 +22,61 @@ import { AnalysisPanelStateService } from '../../services/analysis-panel-state.s
 import { ScrollShadowDirective } from '../../scroll-shadow.directive';
 import { CHROME_MOVED } from '../../model/chrome-motion';
 import { MatIcon } from '@angular/material/icon';
+import { DragStateService } from '../../services/drag-state.service';
+import { canvasHandle } from '../../services/canvas-handle';
+import { armedToolPrompt } from '../../model/armed-tool-prompt';
+import { SheetDrag } from './sheet-drag';
+import { coastScroll } from './scroll-coast';
+import { TransportService } from '../../services/transport.service';
+import { NotificationService } from '../../services/notification.service';
+import { SynthesisBuilderService } from '../../services/synthesis/synthesis-builder.service';
+import {
+  SheetHeight,
+  SheetMetrics,
+  settleHeight,
+  sheetFloat,
+  sheetHeights,
+  tappedHeight,
+  typingHeight,
+} from '../../model/sheet-heights';
 
 /**
  * How long after the sheet stops changing size the canvas is re-framed.
  *
- * Longer than the slide in left-tabs.component.scss, so one open is one reframe
- * rather than a reframe a frame.
+ * Longer than the longest slide below, so one open is one reframe rather than
+ * a reframe a frame.
  */
-const SETTLE_MS = 280;
+const SETTLE_MS = 400;
 
-/** How long the sheet takes to slide up or down. */
-const SLIDE_MS = 240;
-/** Out fast, in gently: the standard "entering" curve. */
-const SLIDE_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
+/**
+ * How long the card takes to move between two heights: this much, plus a
+ * little per pixel of the way, up to the most.
+ */
+const SLIDE_MS = 180;
+const SLIDE_MAX_MS = 360;
+/**
+ * Fast out of the gate, gently into the stop: a released card is already
+ * moving at the finger's speed, so it must not start slowly.
+ */
+const SLIDE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+/** The tutorial's band folded to its step row, before it has been measured so. */
+const BAND_FOLDED_PX = 60;
+
+/** How much of the next section's heading shows under the primary row at Small. */
+const PEEK_PX = 30;
+
+/** Where the top strip's cards end: `$top-strip-bottom` in left-tabs.vars. */
+const STRIP_BOTTOM_PX = 60;
+
+/** Remembers that the reader has opened the card once, so the tip stops. */
+const SWIPE_TIP_KEY = 'sheetSwipeTipSeen';
+
+/** How long the keyboard takes to come up before a focused field is scrolled to. */
+const KEYBOARD_SETTLE_MS = 350;
+
+/** How long a first-time reader looks at the card before the tip appears. */
+const SWIPE_TIP_DELAY_MS = 1500;
 
 @Component({
   selector: 'app-left-tabs',
@@ -107,8 +149,8 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
   // context it wants, so it is handed one.
   private injector = inject(Injector);
 
-  /** The sheet's state lives on the tab service: the canvas opens it too. */
-  readonly sheetExpanded = this.tabs.sheetExpanded;
+  /** The card's height lives on the tab service: the canvas sets it too. */
+  readonly sheetHeight = this.tabs.sheetHeight;
   /** Wider analysis drawer on desktop/landscape tablet when viewing part graphs. */
   get isAnalysisExpanded(): boolean {
     return (
@@ -119,8 +161,499 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     );
   }
 
-  toggleSheet(): void {
-    this.sheetExpanded.update((open) => !open);
+  private dragState = inject(DragStateService);
+
+  constructor() {
+    // Every render, because what decides the card's heights -- the panel's
+    // content, which part is selected, a refusal strip arriving -- changes
+    // with no event of its own. Coalesced to one measurement a frame.
+    afterEveryRender(() => this.scheduleMeasure());
+  }
+
+  private synthesis = inject(SynthesisBuilderService);
+
+  /** Whether the grid is the next thing to touch: a canvas tool, or a synthesis position to place. */
+  private get toolArmed(): boolean {
+    return this.dragState.isPlacingTool || this.placingPosition !== undefined;
+  }
+
+  /** The synthesis position a press on the grid would place, while placing is armed. */
+  private get placingPosition(): number | undefined {
+    if (this.tabs.getCurrentTab() !== TabID.SYNTHESIZE || !this.synthesis.armed) return undefined;
+    return this.synthesis.getFirstUndefinedPose();
+  }
+
+  /** What an armed canvas tool wants next, said in the card's title row. */
+  get toolPrompt(): string | undefined {
+    const position = this.placingPosition;
+    if (position !== undefined) {
+      return `Press where position ${position} of 3 goes, then drag the way it faces.`;
+    }
+    if (!this.dragState.isPlacingTool) return undefined;
+    return armedToolPrompt(this.dragState.grid, true);
+  }
+
+  cancelTool(): void {
+    if (this.placingPosition !== undefined) this.synthesis.setArmed(false);
+    else canvasHandle()?.cancelCanvasTool();
+  }
+
+  readonly transport = inject(TransportService);
+  private notify = inject(NotificationService);
+
+  /**
+   * Play or pause. A machine that cannot run keeps its Play, grayed, and a
+   * press says why rather than doing nothing.
+   */
+  pressPlay(): void {
+    if (!this.transport.canPlay) {
+      this.notify.refusal('sheet-play', this.transport.refusal);
+      return;
+    }
+    this.transport.togglePlay();
+  }
+
+  /** The analysis transport is pinned under the card, so the card stands on it. */
+  get onTransport(): boolean {
+    return this.tabs.isAnalysisMode();
+  }
+
+  // ---- the three heights ------------------------------------------------
+
+  /** How tall each height came out at the last measurement. */
+  private px: Record<SheetHeight, number> = { small: 0, half: 0, full: 0 };
+
+  /** Whether the card has anything more to show than Small does. */
+  get canGrow(): boolean {
+    return this.px.full > this.px.small + 8;
+  }
+
+  get handleLabel(): string {
+    const height = this.sheetHeight();
+    // A Half folded into Full is Full to the reader.
+    const px = this.px[height];
+    const name = px <= this.px.small + 1 ? 'Small' : px >= this.px.full - 1 ? 'Full' : 'Half';
+    return `Panel, ${name}. ${name === 'Small' ? 'Show more' : 'Show less'}`;
+  }
+
+  /** The panel element, once rendered. */
+  private panel?: HTMLElement;
+  private drag?: SheetDrag;
+  /** The click a drag's release produces, which is not a tap on the grabber. */
+  private swallowNextClick = false;
+  private measureFrame?: number;
+  /** Animate the next change of height: the reader or the app chose it. */
+  private animateNext = false;
+  /** The height the card was at before a tool dropped it to Small. */
+  private beforeTool?: SheetHeight;
+  /** The height last chosen in each mode, which the mode opens at next time. */
+  private heightByMode = new Map<TabID, SheetHeight>();
+  private lastTab?: TabID;
+
+  onHandleClick(): void {
+    if (this.swallowNextClick) {
+      this.swallowNextClick = false;
+      return;
+    }
+    if (!this.canGrow && this.sheetHeight() === 'small') return;
+    this.chooseHeight(tappedHeight(this.sheetHeight(), this.px));
+  }
+
+  handleDragStart(event: PointerEvent): void {
+    this.swallowNextClick = false;
+    (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
+    this.drag?.start(event.clientY, event.timeStamp);
+  }
+
+  handleDragMove(event: PointerEvent): void {
+    this.drag?.move(event.clientY, event.timeStamp);
+  }
+
+  handleDragEnd(event: PointerEvent): void {
+    if (this.drag?.end(event.clientY, event.timeStamp)) this.swallowNextClick = true;
+  }
+
+  /** The reader (or the app on their behalf) picked a height. */
+  chooseHeight(height: SheetHeight): void {
+    this.animateNext = true;
+    if (height === this.sheetHeight()) {
+      this.scheduleMeasure();
+      return;
+    }
+    this.sheetHeight.set(height);
+  }
+
+  private scheduleMeasure(): void {
+    if (this.measureFrame !== undefined || !this.panel) return;
+    this.measureFrame = requestAnimationFrame(() => {
+      this.measureFrame = undefined;
+      this.measure();
+    });
+  }
+
+  /**
+   * Work out the three heights from what the card holds now, and put the
+   * card at the one chosen. Also where the app's own moves are made, because
+   * this is the one place that sees every change of mode and tool.
+   */
+  private measure(): void {
+    const panel = this.panel;
+    if (!panel) return;
+    if (!this.viewport.isPhone()) {
+      if (panel.style.height) panel.style.removeProperty('height');
+      return;
+    }
+    this.followMode();
+    this.followTool();
+    this.followTutorial();
+    if (this.drag?.dragging) return;
+    const metrics = this.metrics(panel);
+    this.px = sheetHeights(metrics);
+    // New stops can make the same height float differently.
+    this.write(panel);
+    const target = this.typing ? typingHeight(metrics) : this.px[this.sheetHeight()];
+    this.markOpen(this.viewport.isPhone() && target > this.px.small + 1);
+    const now = Math.round(panel.getBoundingClientRect().height);
+    if (Math.abs(now - target) <= 1 && panel.style.height) {
+      this.animateNext = false;
+      return;
+    }
+    const from = panel.style.height ? now : target;
+    panel.style.height = `${target}px`;
+    if (this.animateNext && from !== target) this.slide(panel, from, target);
+    this.animateNext = false;
+  }
+
+  /** Entering a mode opens the card at the height last chosen in it. */
+  private followMode(): void {
+    const tab = this.tabs.getCurrentTab();
+    if (tab === this.lastTab) return;
+    if (this.lastTab !== undefined) this.heightByMode.set(this.lastTab, this.sheetHeight());
+    this.lastTab = tab;
+    const remembered = this.heightByMode.get(tab) ?? (tab === TabID.SYNTHESIZE ? 'half' : 'small');
+    this.beforeTool = undefined;
+    if (remembered !== this.sheetHeight()) {
+      this.animateNext = true;
+      this.sheetHeight.set(remembered);
+    }
+  }
+
+  /**
+   * Arming a tool drops the card to Small, because the grid is the next thing
+   * to touch; when the tool finishes, the card goes back to where it was.
+   */
+  private followTool(): void {
+    const armed = this.toolArmed;
+    if (armed && this.beforeTool === undefined) {
+      this.beforeTool = this.sheetHeight();
+      if (this.beforeTool !== 'small') this.chooseHeight('small');
+    } else if (!armed && this.beforeTool !== undefined) {
+      const back = this.beforeTool;
+      this.beforeTool = undefined;
+      if (this.sheetHeight() === 'small' && back !== 'small') this.chooseHeight(back);
+    }
+  }
+
+  private lastStep?: number;
+
+  /** Each tutorial step starts with the card at Small, the grid in view. */
+  private followTutorial(): void {
+    const step = this.tutorial.isRunning() ? this.tutorial.viewedStep : undefined;
+    if (step === this.lastStep) return;
+    this.lastStep = step;
+    if (step !== undefined && this.sheetHeight() !== 'small') this.chooseHeight('small');
+  }
+
+  private metrics(panel: HTMLElement): SheetMetrics {
+    const scroller = this.scrollerIn(panel);
+    const frame = panel.getBoundingClientRect();
+    const box = scroller.getBoundingClientRect();
+    const natural = this.naturalHeight(panel, frame.height);
+    // Down to the end of the primary row, measured in the scroller's content
+    // so a panel scrolled away from its top still knows where its row ends.
+    // A title standing above the scroller (the synthesis design's) does not
+    // scroll, so it is measured where it is; and whatever is pinned under the
+    // scroller (synthesis's Generate Solutions) shows at every height.
+    const primary = this.primaryIn(scroller) ?? this.primaryIn(panel);
+    const pinned = Math.max(0, frame.bottom - box.bottom);
+    const inside = primary !== null && scroller.contains(primary);
+    const end = !primary
+      ? box.top - frame.top + scroller.scrollHeight
+      : inside
+        ? primary.getBoundingClientRect().bottom -
+          box.top +
+          scroller.scrollTop +
+          box.top -
+          frame.top
+        : primary.getBoundingClientRect().bottom - frame.top;
+    const small = Math.ceil(end + (primary ? PEEK_PX : 0) + (scroller === panel ? 0 : pinned));
+    // The tutorial's band stands on the card, and what is under the drawing
+    // is counted together: the card gives up the band's height (#396).
+    const band = bandHeight();
+    this.publishBand(panel, band);
+    // The band is whole at Small and one row above it, and only one of the
+    // two can be measured at a time: each is kept from when it was last seen.
+    if (band > 0) {
+      if (this.sheetOpen) this.bandFolded = band;
+      else this.bandWhole = band;
+    }
+    return {
+      viewport: window.innerHeight,
+      stripBottom: STRIP_BOTTOM_PX,
+      band: band > 0 ? (this.bandWhole ?? band) : 0,
+      bandFolded: band > 0 ? (this.bandFolded ?? BAND_FOLDED_PX) : 0,
+      transport: Math.max(0, Math.round(window.innerHeight - frame.bottom)),
+      natural,
+      small,
+    };
+  }
+
+  /** How tall the panel's content was when it last could be read, whatever the card's height. */
+  private contentPx?: number;
+  /** Whether the content may have changed since then: new elements, or a new width. */
+  private contentStale = true;
+
+  /**
+   * How tall the card would be with nothing capping it.
+   *
+   * While something is out of sight, that is the card's height plus what is
+   * hidden. When nothing is, the content fits and may be shorter than the
+   * card -- a drag let go past Full, or a part with less to say selected at
+   * Full -- and the card's own height would hand back as the content's
+   * whatever extra it was stretched by, so the card would never come back
+   * down. The content is then read with the card's height lifted, once per
+   * change to it rather than once a frame.
+   */
+  private naturalHeight(panel: HTMLElement, card: number): number {
+    const hidden = this.hiddenBelow(panel);
+    if (hidden > 0) {
+      this.contentPx = Math.ceil(card + hidden);
+      this.contentStale = false;
+      return this.contentPx;
+    }
+    const most = Math.ceil(card);
+    // A running slide writes the height over the element's own, so the
+    // content cannot be read under it; the slide's end measures again.
+    if (panel.getAnimations().length) {
+      return this.contentStale ? most : Math.min(most, this.contentPx ?? most);
+    }
+    if (this.contentStale || this.contentPx === undefined) {
+      this.contentPx = this.unclampedHeight(panel);
+      this.contentStale = false;
+    }
+    return Math.min(most, this.contentPx);
+  }
+
+  /** The panel's height with the card's written height taken off it for a moment. */
+  private unclampedHeight(panel: HTMLElement): number {
+    const scroller = this.scrollerIn(panel);
+    const scrolled = scroller.scrollTop;
+    const written = panel.style.height;
+    panel.style.removeProperty('height');
+    const px = Math.ceil(panel.getBoundingClientRect().height);
+    panel.style.height = written;
+    scroller.scrollTop = scrolled;
+    return px;
+  }
+
+  /**
+   * How much of the panel is out of sight below the card's current height:
+   * the most any box inside it is overflowing, whether it scrolls (the Edit
+   * panel's card) or clips (the synthesis chooser, which has no scroll of its
+   * own and is simply cut off).
+   */
+  private hiddenBelow(panel: HTMLElement): number {
+    // The scroller always counts, however far Small has squeezed it; any other
+    // box only once it is big enough to be a region rather than a clipped label.
+    const scroller = this.scrollerIn(panel);
+    let most = scroller === panel ? 0 : scroller.scrollHeight - scroller.clientHeight;
+    for (const el of this.overflowBoxes(panel)) {
+      if (el.clientHeight < 40) continue;
+      most = Math.max(most, el.scrollHeight - el.clientHeight);
+    }
+    return most;
+  }
+
+  /** Every box in the page that scrolls or clips, found again only when the DOM changes. */
+  private boxes?: HTMLElement[];
+  private domWatch?: MutationObserver;
+
+  private overflowBoxes(panel: HTMLElement): HTMLElement[] {
+    if (this.boxes) return this.boxes;
+    const page = panel.querySelector<HTMLElement>(
+      ':scope > .page1, :scope > .page2, :scope > .page3'
+    );
+    if (!page) return [];
+    this.boxes = [page, ...Array.from(page.querySelectorAll<HTMLElement>('*'))].filter((el) =>
+      /auto|scroll|hidden/.test(getComputedStyle(el).overflowY)
+    );
+    return this.boxes;
+  }
+
+  /**
+   * What scrolls inside the card: the panel's own card where it scrolls
+   * itself (the Edit panel's, the synthesis design), or the page around a
+   * card that does not.
+   */
+  private scrollerIn(panel: HTMLElement): HTMLElement {
+    const boxes = this.overflowBoxes(panel);
+    const page = boxes[0];
+    if (!page) return panel;
+    const scrolls = boxes.find(
+      (el) =>
+        el !== page && /auto|scroll/.test(getComputedStyle(el).overflowY) && el.clientHeight > 0
+    );
+    return scrolls ?? page;
+  }
+
+  /**
+   * Where Small ends: the last thing the panel marks as its primary row, or
+   * its title when it marks none.
+   */
+  private primaryIn(scroller: HTMLElement): HTMLElement | null {
+    const shown = (el: Element): boolean => el.getBoundingClientRect().height > 0;
+    const marked = Array.from(
+      scroller.querySelectorAll<HTMLElement>('[data-sheet-primary]')
+    ).filter(shown);
+    if (marked.length) {
+      return marked.reduce((a, b) =>
+        a.getBoundingClientRect().bottom >= b.getBoundingClientRect().bottom ? a : b
+      );
+    }
+    const title = scroller.querySelector<HTMLElement>(
+      '.sectionHead, .mechHead, .helpTitle, .chooser__head, .work__head'
+    );
+    return title && shown(title) ? title : null;
+  }
+
+  // ---- a drag on the card's body ----------------------------------------
+
+  /**
+   * A vertical drag anywhere on the card that is not a control moves the
+   * card, the way a phone's own sheets go: upward until it is Full, downward
+   * once its content is scrolled to the top. Otherwise the same finger
+   * scrolls the panel.
+   */
+  private listenForBodyDrag(panel: HTMLElement): void {
+    // Only what answers a vertical drag itself: a number dragged by its
+    // label, a slider, a graph read by sliding along it. A text field, a
+    // button or the title still lets a vertical drag move the card, as a map
+    // app's sheet does; a tap on them is untouched, because a tap never
+    // travels past the slop.
+    const ownsItsDrag =
+      '[role="slider"], input[type="range"], [numberDrag], canvas, app-analysis-graph, textarea:focus, input:focus';
+    let candidate = false;
+    let decided = false;
+    let onBand = false;
+    let startX = 0;
+    let startY = 0;
+    let scroller: HTMLElement = panel;
+    // Heard on the document, because the sheet is two elements when the
+    // tutorial's band stands on the card, and a drag on either moves it.
+    const start = (event: TouchEvent): void => {
+      const el = event.target as Element | null;
+      onBand = !!el?.closest('#rightPanel.soleTutorial');
+      candidate =
+        this.viewport.isPhone() &&
+        event.touches.length === 1 &&
+        !!el &&
+        (onBand || panel.contains(el)) &&
+        !el.closest(ownsItsDrag);
+      decided = false;
+      this.scrollHandoff = undefined;
+      // A finger on the card stops content still coasting from the last one.
+      this.stopCoast();
+      if (!candidate) return;
+      const touch = event.touches[0];
+      startX = touch.clientX;
+      startY = touch.clientY;
+      scroller = this.scrollerIn(panel);
+      this.drag?.start(touch.clientY, event.timeStamp);
+    };
+    const move = (event: TouchEvent): void => {
+      if (!candidate || !this.drag) return;
+      const touch = event.touches[0];
+      if (!decided) {
+        const dy = touch.clientY - startY;
+        const across = Math.abs(touch.clientX - startX);
+        if (Math.max(Math.abs(dy), across) <= SheetDrag.SLOP_PX) return;
+        decided = true;
+        const up = dy < 0;
+        // The band and the title row are the sheet's own and always move it;
+        // inside the content, an upward drag does while the card can still
+        // grow, and a downward one once the content is back at its top.
+        const inHead = onBand || !scroller.contains(event.target as Node);
+        const canGrow = this.px.full - Math.round(panel.getBoundingClientRect().height) > 1;
+        const ours = Math.abs(dy) > across && (inHead || (up ? canGrow : scroller.scrollTop <= 0));
+        if (!ours) {
+          candidate = false;
+          this.drag.abandon();
+          return;
+        }
+        // Grown to Full, the same finger goes on scrolling the content.
+        if (!inHead && up) this.scrollHandoff = { scroller, from: scroller.scrollTop };
+      }
+      if (this.drag.move(touch.clientY, event.timeStamp)) event.preventDefault();
+    };
+    const finish = (event: TouchEvent): void => {
+      if (!candidate) return;
+      candidate = false;
+      const touch = event.changedTouches[0];
+      if (touch) this.drag?.end(touch.clientY, event.timeStamp);
+      this.scrollHandoff = undefined;
+    };
+    document.addEventListener('touchstart', start, { passive: true });
+    document.addEventListener('touchmove', move, { passive: false });
+    document.addEventListener('touchend', finish, { passive: true });
+    document.addEventListener('touchcancel', finish, { passive: true });
+    this.stopBodyDrag = () => {
+      document.removeEventListener('touchstart', start);
+      document.removeEventListener('touchmove', move);
+      document.removeEventListener('touchend', finish);
+      document.removeEventListener('touchcancel', finish);
+    };
+  }
+
+  /** Set while a drag that began in the content may scroll it once the card is Full. */
+  private scrollHandoff?: { scroller: HTMLElement; from: number };
+  private stopBodyDrag?: () => void;
+  /** Stops content still coasting from a hand-off, if any is. */
+  private stopCoast = (): void => undefined;
+
+  // ---- the first-time tip -----------------------------------------------
+
+  private tipSeen = readFlag(SWIPE_TIP_KEY);
+  private tipReady = false;
+
+  /**
+   * A first-time reader is told once that the card swipes up. Only while it
+   * is Small with more to show, and never over something asking for their
+   * attention already: a tool's prompt, the tutorial or its offer.
+   */
+  get showSwipeTip(): boolean {
+    return (
+      this.tipReady &&
+      !this.tipSeen &&
+      this.viewport.isPhone() &&
+      this.tabs.isTabVisible() &&
+      this.sheetHeight() === 'small' &&
+      this.canGrow &&
+      !this.toolPrompt &&
+      !this.drawerOpen &&
+      !this.tutorial.offerVisible() &&
+      !this.tutorial.isRunning()
+    );
+  }
+
+  openFromTip(): void {
+    this.retireTip();
+    this.chooseHeight('half');
+  }
+
+  retireTip(): void {
+    if (this.tipSeen) return;
+    this.tipSeen = true;
+    writeFlag(SWIPE_TIP_KEY);
   }
 
   get panelAnimationState(): string {
@@ -129,75 +662,131 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     return this.tabs.isWidePanel() ? 'openWide' : 'open';
   }
 
-  /** Concise label on the collapsed mobile sheet pill so users know what opens. */
-  get sheetPeekLabel(): string {
-    const tab = this.tabs.getCurrentTab();
-    if (tab === TabID.SYNTHESIZE) return 'Synthesis';
-    const mode = tab === TabID.ANALYZE ? 'Kinematic' : tab === TabID.FORCE ? 'Force' : 'Edit';
-    const type = this.active.objType;
-    if (type === 'Joint' && this.active.selectedJoint) {
-      return `${mode} · Joint ${this.active.selectedJoint.name}`;
-    }
-    if (type === 'Link' && this.active.selectedLink) {
-      return `${mode} · Link ${this.active.selectedLink.name}`;
-    }
-    if (type === 'Force' && this.active.selectedForce) {
-      return `${mode} · ${this.active.selectedForce.name}`;
-    }
-    return `${mode} panel`;
-  }
-
   /**
-   * How tall the sheet is, for the bottom cluster to stand on.
+   * How tall the card is, for whatever stands on it.
    *
-   * The mirror of `publishHeight` in the playback bar, and needed for the same
-   * reason: on a phone the panel is docked to the bottom and the transport and
-   * view controls are docked to the bottom too, so one of them has to be told
-   * how much room the other is taking. Measured rather than assumed, because
-   * the sheet is capped at a fraction of the window and is often shorter than
-   * the cap -- an Edit panel with nothing selected is a few lines.
-   *
-   * There is no loop here even though the panel reads `--playback-clearance`
-   * going the other way: on a phone the sheet's height is its content against a
-   * cap, and it stops asking what the cluster is doing.
+   * The tip and the grabber are placed from `--sheet-height`, and the canvas
+   * frames the drawing into what the card leaves.
    */
   ngAfterViewInit(): void {
     const panel = this.host.nativeElement.querySelector('.panel') as HTMLElement | null;
     if (!panel || typeof ResizeObserver === 'undefined') return;
+    this.panel = panel;
     this.publishHeight(panel);
     this.heightWatch = new ResizeObserver(() => this.publishHeight(panel));
     this.heightWatch.observe(panel);
+    // The drag moves the whole sheet, band and card together, so its top stays
+    // under the finger. When the band folds past Small the card grows by what
+    // the band gave up: the band collapses and the content slides up (#396).
+    this.drag = new SheetDrag({
+      current: () => Math.round(panel.getBoundingClientRect().height) + this.bandNow(),
+      bounds: () => this.sheetBounds(),
+      follow: (total) => {
+        panel.getAnimations().forEach((a) => a.cancel());
+        this.host.nativeElement.classList.add('sheetDragging');
+        const { min, max } = this.sheetBounds();
+        this.markOpen(max > min && total > min + SheetDrag.SLOP_PX);
+        panel.style.height = `${Math.max(0, total - this.bandNow())}px`;
+      },
+      overflow: (excess) => {
+        const handoff = this.scrollHandoff;
+        if (!handoff) return false;
+        handoff.scroller.scrollTop = handoff.from + excess;
+        return true;
+      },
+      release: (total, speed) => {
+        this.host.nativeElement.classList.remove('sheetDragging');
+        const px = total - this.bandNow();
+        // Upward on screen is a negative speed.
+        const climb = -speed;
+        const handoff = this.scrollHandoff;
+        if (handoff && climb > 0 && handoff.scroller.scrollTop > handoff.from) {
+          this.stopCoast = coastScroll(handoff.scroller, climb);
+        }
+        const next = settleHeight(this.sheetHeight(), px, speed, this.px);
+        this.animateNext = true;
+        this.sheetHeight.set(next);
+        // Even when it lands where it began, the card goes back to that
+        // height rather than staying wherever the finger let go.
+        this.scheduleMeasure();
+      },
+    });
+    this.listenForBodyDrag(panel);
+    this.domWatch = new MutationObserver(() => {
+      this.boxes = undefined;
+      this.contentStale = true;
+    });
+    this.domWatch.observe(panel, { childList: true, subtree: true });
+    window.addEventListener('resize', this.onResize);
+    window.visualViewport?.addEventListener('resize', this.onKeyboard);
+    window.visualViewport?.addEventListener('scroll', this.onKeyboard);
+    // A field the reader is typing in stays in sight above the keyboard.
+    panel.addEventListener('focusin', (event) => {
+      const field = event.target as HTMLElement | null;
+      if (!this.viewport.isPhone() || !field?.matches('input, textarea, select')) return;
+      setTimeout(() => field.scrollIntoView({ block: 'nearest' }), KEYBOARD_SETTLE_MS);
+    });
+    this.tipTimer = setTimeout(() => {
+      this.tipReady = true;
+      this.scheduleMeasure();
+    }, SWIPE_TIP_DELAY_MS);
 
-    // The first run is the sheet arriving shut, and there is nothing to slide
-    // from.
-    let arriving = true;
     effect(
       () => {
-        const open = this.sheetExpanded();
-        if (arriving) {
-          arriving = false;
-          return;
-        }
-        if (!this.viewport.isPhone()) return;
-        // After the render, not in the effect body. `slide` measures where the
-        // sheet has landed, and an effect can run before the class binding that
-        // puts it there: measured too early, opening read 0 as its destination
-        // as well as its origin and skipped itself, while closing happened to
-        // work because both of its numbers were right either way. That is the
-        // shape of bug that looks like "the animation only goes one way".
-        //
-        // Before the paint, though, so the sheet is never shown at full height
-        // for the frame in between.
-        afterNextRender(() => this.slide(panel, open), { injector: this.injector });
+        const height = this.sheetHeight();
+        // Opened once, any way at all: the reader has found it.
+        if (height !== 'small') this.retireTip();
+        // Back to Small is back to the primary row, at the top of the panel.
+        if (height === 'small') this.scrollerIn(panel).scrollTop = 0;
+        this.animateNext = true;
+        this.scheduleMeasure();
       },
       { injector: this.injector }
     );
   }
 
+  private readonly onResize = (): void => {
+    // A new width wraps the panel's lines anew.
+    this.contentStale = true;
+    this.scheduleMeasure();
+  };
+
+  /**
+   * The card rides on the on-screen keyboard while a field has focus: the
+   * keyboard's height is published so the card can stand on it.
+   */
+  private readonly onKeyboard = (): void => {
+    const view = window.visualViewport;
+    const keyboard = view ? Math.max(0, window.innerHeight - view.height - view.offsetTop) : 0;
+    const root = document.documentElement.style;
+    const typing = keyboard > 80;
+    if (typing) root.setProperty('--keyboard-inset', `${Math.round(keyboard)}px`);
+    else root.removeProperty('--keyboard-inset');
+    if (typing !== this.typing) this.animateNext = true;
+    this.typing = typing;
+    // The card stands somewhere else now, so its heights are worked out
+    // again rather than whenever the page next happens to render.
+    this.scheduleMeasure();
+  };
+  private tipTimer?: ReturnType<typeof setTimeout>;
+  /** Whether the on-screen keyboard is up, which gives the card the whole window (`typingHeight`). */
+  private typing = false;
+
   ngOnDestroy(): void {
     clearTimeout(this.settle);
+    clearTimeout(this.tipTimer);
+    this.stopCoast();
+    if (this.measureFrame !== undefined) cancelAnimationFrame(this.measureFrame);
+    this.stopBodyDrag?.();
+    window.removeEventListener('resize', this.onResize);
+    window.visualViewport?.removeEventListener('resize', this.onKeyboard);
+    window.visualViewport?.removeEventListener('scroll', this.onKeyboard);
     this.heightWatch?.disconnect();
+    this.domWatch?.disconnect();
     document.documentElement.style.removeProperty('--sheet-height');
+    document.documentElement.style.removeProperty('--sheet-band');
+    document.documentElement.style.removeProperty('--sheet-float');
+    document.documentElement.removeAttribute('data-sheet-open');
   }
 
   private heightWatch?: ResizeObserver;
@@ -207,80 +796,105 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
 
   private publishHeight(panel: HTMLElement): void {
     this.write(panel);
-    // Once the sheet has stopped moving, not on every frame of it. The height
-    // is written every frame on purpose -- that is what carries the handle down
-    // with the sheet -- but the sheet slides for 240ms now, and re-framing the
-    // drawing against sixty different rects on the way is both wasted work and
-    // a linkage that crawls while the panel opens. The frame it should settle
-    // into is the one for where the sheet ends up.
+    // Once the card has stopped moving, not on every frame of it: re-framing
+    // the drawing against sixty different rects on the way is wasted work and
+    // a linkage that crawls while the card moves.
     clearTimeout(this.settle);
     this.settle = setTimeout(() => {
-      // Measured again first. The observer's last callback lands a few pixels
-      // short of the end of an eased transition -- the tail moves less than a
-      // device pixel a frame -- and the handle hung 3px inside the sheet
-      // because of it, which is exactly the kind of gap this layout is supposed
-      // not to have.
       this.write(panel);
-      // Only the phone's sheet takes the canvas by its height. Beside the
-      // canvas the card's height is its content, and a graph laying itself out
-      // after Widen announced a second settle a quarter second after the first.
-      if (!this.viewport.isPhone()) return;
-      // The sheet is a card over the canvas that has just taken a different
-      // amount of it, which is what `CHROME_MOVED` is for. Without it the inset
-      // is correct and nothing acts on it: opening the sheet left the linkage
-      // where it was and the sheet came up over it.
+      // Not for the card the keyboard raised: the drawing it covers would be
+      // framed into the sliver above it, and framed back when typing ends.
+      if (!this.viewport.isPhone() || this.typing) return;
       CHROME_MOVED.next();
     }, SETTLE_MS);
   }
 
   /**
-   * Slide the sheet up or down, between the two heights actually measured.
-   *
-   * Not a CSS transition on `max-height`, which is what this looked like it
-   * wanted: the sheet is capped at 48dvh and its content is usually well under
-   * that, so a transition on the cap spends most of its time shrinking a
-   * ceiling nothing is touching -- the sheet appeared to snap open and then
-   * finish moving three pixels. From height to height there is no slack.
-   *
-   * The Web Animations API rather than a class and a `transitionend`: it fills
-   * nothing, so when it ends the stylesheet is back in charge and the sheet is
-   * free to change height with its content. An inline height left behind would
-   * pin the Edit panel at whatever size it happened to be when it opened.
-   *
-   * The handle needs no help. It is placed from the published height, and the
-   * ResizeObserver that publishes it fires through the animation.
+   * Move the card between two heights. The height is already written; this
+   * only animates the way there, and leaves nothing behind when it ends.
    */
-  private slide(panel: HTMLElement, opening: boolean): void {
-    // At the top of what it has to say. Shut, the sheet is a box of no height
-    // with its content still inside it, and the browser is free to leave the
-    // scroll offset wherever it likes -- which turned out to be the bottom, so
-    // the sheet opened with its own heading above the fold and the first line
-    // sliced through the middle of the glyphs. Before the reduced-motion
-    // return, because where it opens is not an animation.
-    if (opening) panel.scrollTop = 0;
+  private slide(panel: HTMLElement, from: number, to: number): void {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // Where it is coming from is the last height published, because by the time
-    // this runs the collapsed class is already on or off and the panel is
-    // already at its destination.
-    const from = opening ? 0 : Math.max(0, this.lastPublished);
-    const to = opening ? Math.round(panel.getBoundingClientRect().height) : 0;
-    if (from === to) return;
-    panel.animate([{ maxHeight: `${from}px` }, { maxHeight: `${to}px` }], {
-      duration: SLIDE_MS,
+    panel.getAnimations().forEach((a) => a.cancel());
+    // Longer for a longer way, so every move reads at the same speed rather
+    // than a short settle snapping and a long one crawling.
+    const duration = Math.min(SLIDE_MAX_MS, SLIDE_MS + Math.abs(to - from) * 0.4);
+    const slide = panel.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration,
       easing: SLIDE_EASING,
       fill: 'none',
     });
+    // Nothing could be measured under the slide; now it can.
+    slide.onfinish = () => this.scheduleMeasure();
   }
 
-  /** Publish the sheet's height, if it has changed since last time. */
-  private write(panel: HTMLElement): void {
-    // Zero off the phone layout, where the panel is at the side and the cluster
-    // below it has the bottom of the window to itself.
-    const height = this.viewport.isPhone() ? Math.round(panel.getBoundingClientRect().height) : 0;
-    if (height === this.lastPublished) return;
-    this.lastPublished = height;
-    document.documentElement.style.setProperty('--sheet-height', `${height}px`);
+  /** The band standing on the card now, in px; 0 without a tutorial. */
+  private bandNow(): number {
+    return Math.max(0, this.lastBand);
   }
+
+  /**
+   * The whole sheet's lowest and highest, band included: whole at Small,
+   * folded at Full. Without a tutorial both are the card's own stops.
+   */
+  private sheetBounds(): { min: number; max: number } {
+    const banded = this.lastBand > 0;
+    const whole = banded ? (this.bandWhole ?? this.lastBand) : 0;
+    const folded = banded ? (this.bandFolded ?? BAND_FOLDED_PX) : 0;
+    const min = this.px.small + whole;
+    return { min, max: Math.max(min, this.px.full + folded) };
+  }
+
+  private lastBand = -1;
+  private bandWhole?: number;
+  private bandFolded?: number;
+  /** Whether the card is open past Small, which folds the tutorial's band. */
+  private sheetOpen = false;
+
+  /** Say on the page whether the card is open past Small, for the band to fold by. */
+  private markOpen(open: boolean): void {
+    if (open === this.sheetOpen) return;
+    this.sheetOpen = open;
+    const root = document.documentElement;
+    if (open) root.setAttribute('data-sheet-open', '');
+    else root.removeAttribute('data-sheet-open');
+    // The band folds or unfolds the moment the attribute changes, mid-drag
+    // included, and the grabber on its top edge has to go with it.
+    if (this.panel) this.publishBand(this.panel, bandHeight());
+  }
+
+  /**
+   * The band's height, for the grabber that sits on top of it, and a class
+   * that makes band and card one sheet.
+   */
+  private publishBand(panel: HTMLElement, band: number): void {
+    if (band === this.lastBand) return;
+    this.lastBand = band;
+    panel.classList.toggle('banded', band > 0);
+    const root = document.documentElement.style;
+    if (band > 0) root.setProperty('--sheet-band', `${band}px`);
+    else root.removeProperty('--sheet-band');
+  }
+
+  /** Publish the card's height, and how much it floats, if either has changed. */
+  private write(panel: HTMLElement): void {
+    const phone = this.viewport.isPhone();
+    const height = phone ? Math.round(panel.getBoundingClientRect().height) : 0;
+    const root = document.documentElement.style;
+    if (height !== this.lastPublished) {
+      this.lastPublished = height;
+      root.setProperty('--sheet-height', `${height}px`);
+    }
+    // Every frame of a drag or a slide, so the card opens out as it climbs.
+    // On the keyboard the card runs edge to edge, as the keyboard does.
+    const float = phone ? (this.typing ? 0 : sheetFloat(height, this.px)).toFixed(3) : '';
+    if (float === this.lastFloat) return;
+    this.lastFloat = float;
+    if (float) root.setProperty('--sheet-float', float);
+    else root.removeProperty('--sheet-float');
+  }
+
+  private lastFloat = '';
 
   public get TabID(): typeof TabID {
     return TabID;
@@ -298,6 +912,32 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
    * page open used to leave both cards showing on a narrow window.
    */
   get drawerOpen(): boolean {
+    // On a phone the tutorial is a band on top of this card rather than a page
+    // in place of it: every step needs the panel underneath (#396).
+    if (this.viewport.isPhone()) return RightPanelComponent.isOpen;
     return RightPanelComponent.isOpen || (this.tutorial.started && !this.tutorial.exited);
+  }
+}
+
+/** The tutorial's band standing on the card, in CSS pixels, or 0 where there is none. */
+function bandHeight(): number {
+  return Math.round(
+    document.querySelector('#rightPanel.soleTutorial')?.getBoundingClientRect().height ?? 0
+  );
+}
+
+function readFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeFlag(key: string): void {
+  try {
+    localStorage.setItem(key, 'true');
+  } catch {
+    // A private window: the tip comes back next visit, which is harmless.
   }
 }

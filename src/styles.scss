@@ -202,15 +202,6 @@ input {
   background: var(--surface);
   box-shadow: var(--menu-shadow);
 
-  .viewSheetGrip {
-    display: block;
-    width: 32px;
-    height: 4px;
-    margin: 2px auto 8px;
-    border-radius: 2px;
-    background: rgba(0, 0, 0, 0.16);
-  }
-
   .viewSheetTitle {
     padding: 0 16px 6px;
     font-size: 11px;

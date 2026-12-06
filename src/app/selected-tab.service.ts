@@ -7,6 +7,7 @@ import { ActiveObjService } from 'src/app/services/active-obj.service';
 import { SettingsService } from './services/settings.service';
 import { AnalyticsService } from './services/analytics.service';
 import { ReportedMode } from './model/analytics-events';
+import { SheetHeight } from './model/sheet-heights';
 
 export enum TabID {
   SYNTHESIZE,
@@ -38,18 +39,17 @@ export class SelectedTabService {
   private _tabVisible: BehaviorSubject<boolean>;
 
   /**
-   * Whether the phone's bottom sheet is showing its contents.
+   * How tall the phone's bottom card is: Small, Half or Full (#396).
    *
-   * Here rather than in the component that draws it, because two things ask
-   * for it and only one of them is that component: the sheet's own handle, and
-   * the canvas, which opens it when a tap selects a part. Kept out of the
-   * canvas's reach any other way, that would have to be a static.
+   * Here rather than in the component that draws it, because more than that
+   * component sets it: the canvas drops it to Small when a tool is armed, and
+   * the tutorial does at the start of each step.
    *
-   * Shut to begin with. A reader arriving on a phone has come to look at a
-   * mechanism, and a panel taking half the window before anything is selected
-   * is a panel in the way of the thing it is about.
+   * Small to begin with. Small is the card's title and the controls used most
+   * for what is selected, so a reader arriving on a phone has the drawing and
+   * the next thing to press, and no more.
    */
-  readonly sheetExpanded = signal(false);
+  readonly sheetHeight = signal<SheetHeight>('small');
 
   constructor() {
     this._tabNum = new BehaviorSubject<TabID>(TabID.EDIT);
@@ -153,7 +153,6 @@ export class SelectedTabService {
     if (this.getCurrentTab() === TabID.SYNTHESIZE) {
       this.mechanism.easeToStart();
       this.settings.animating.next(false);
-      this.sheetExpanded.set(true);
     } else if (this.getCurrentTab() === TabID.EDIT && this.isAnalysisMode(previousTab)) {
       // Paused where it stands, rather than eased home. Editing is refused
       // while displaced until Phase 2, and the panel's banner says so with the

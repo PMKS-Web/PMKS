@@ -55,6 +55,73 @@
     //   align-items: center;
     // }
   }
+
+  // A link's Attach row in the analysis modes (#396): the Edit panel's band.
+  .analysisAttach {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 2px 15px 6px;
+    border-bottom: 1px solid var(--border-rule);
+  }
+
+  .analysisAttachOverline {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 15px;
+    color: var(--text-secondary);
+  }
+
+  .analysisAttachRefusal {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 19px;
+  }
+
+  .analysisAttachStrip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+
+    button-block {
+      display: block;
+      min-width: 0;
+    }
+  }
+
+  // A phone's graph tabs (#396): the chosen graph alone, opened, with its own
+  // row reduced to the reading -- the tab is how it closes and opens now.
+  app-analysis-graph-section.phoneHidden {
+    display: none;
+  }
+
+  .panel.sheet #analysisWrapper {
+    .panelTab,
+    .analysisAttachStrip button {
+      min-height: 44px;
+    }
+  }
+
+  .panel.sheet .forceRedirectAction {
+    min-height: 44px;
+  }
+
+  .phoneGraphTabs {
+    display: block;
+    margin-top: 4px;
+  }
+
+  .panel.sheet app-analysis-graph-section[id^='phone-graph-'] .graphSection.open .graphHeader {
+    pointer-events: none;
+
+    .graphChevron,
+    mat-icon:last-child {
+      visibility: hidden;
+    }
+  }
 }
 // The head of a panel of graphs: the card title every panel shares, on the
 // same gutter, with a chip on the title's line and a switch on the subtitle's,

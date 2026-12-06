@@ -315,91 +315,147 @@
     // signal that adds this class, so the framing follows the sheet rather than
     // having to be told about it separately.
     &.sheet {
+      // One sheet along the bottom of the window, edge to edge (#396), the
+      // only card down here. In the analysis
+      // modes the transport is pinned under it and the two read as one card;
+      // elsewhere it runs down to the bottom of the window.
+      position: fixed;
       top: auto;
-      // On top of the controls row, which is on top of the status strip. Both
-      // of those stay where they are; the sheet is the only thing here that
-      // moves, which is what makes its handle worth reaching for.
-      bottom: var(--controls-top, env(safe-area-inset-bottom, 0px));
-      left: 0;
-      right: 0;
+      // On the transport, or on the keyboard while a field has focus; at
+      // Small, a gap off the window's edges (`$sheet-lift`).
+      bottom: nav.$sheet-foot;
+      left: nav.$sheet-lift;
+      right: nav.$sheet-lift;
       // Beating the animation, which writes 298px or 428px straight onto the
-      // element and would otherwise leave a phone-width sheet standing in a
-      // desktop-width column. The file says so where the states are declared;
-      // this is the other end of that warning.
+      // element. The file says so where the states are declared; this is the
+      // other end of that warning.
       width: auto !important;
       max-width: 100vw;
-      // Enough to work in, never enough to take the drawing away. `dvh` for
-      // the same reason the body uses it: `vh` on a phone is measured with the
-      // address bar hidden.
-      //
-      // The second term is what is actually left once the strip above and the
-      // transport below have taken theirs. Without it a short window -- a small
-      // phone in analysis, where the cluster wraps to three rows -- stacked the
-      // cluster on top of a sheet that was still claiming its 48%, and pushed
-      // the transport up under the top strip and eventually off the screen
-      // entirely. The sheet gives way, because it is the one thing here with a
-      // handle for getting it out of the way.
-      //
-      // No loop, despite `--playback-clearance` being read here and
-      // `--sheet-height` being read there: what is read here is the cluster's
-      // *height*, which is decided by how many machines it has a row for and
-      // never by where the sheet is.
-      max-height: min(
-        40dvh,
-        calc(
-          100dvh - #{nav.$top-strip-bottom} - #{nav.$sheet-handle-height} -
-            #{nav.$least-canvas} - var(--playback-clearance, #{nav.$playback-clearance})
-        )
-      );
-      // On the card line, like the strip along the top -- and the same gap
-      // underneath, so the sheet stands off the controls row by exactly what
-      // the controls row stands off the status strip. It was $shadow-room, so
-      // the sheet's card sat 4px further in than the top bar's cards and 16px
-      // above the row rather than 12.
-      //
-      // The cost is 4px of the card's side shadow, which this box clips. Worth
-      // it: a shadow nobody can name is a poor reason for a card that is
-      // visibly not lined up with the one above it.
-      padding: 0 nav.$card-inset nav.$card-inset;
-      // The slide itself is run from the component rather than declared here.
-      // A CSS transition on `max-height` animates the cap, not the sheet: this
-      // panel is capped at 48dvh and its content is usually well under that, so
-      // most of the range is spent shrinking a cap nothing is touching and the
-      // sheet appears to snap open and then finish moving 3px. The component
-      // animates between the two heights it has actually measured, which is the
-      // whole of the range and none of the slack. A `transform` would have been
-      // simpler still and is not available: the mode panel already carries an
-      // Angular animation that writes `translateX` inline, and inline wins.
-      // No room above, unlike every other side. Everywhere else the frame is
-      // set back so the card's shadow has somewhere to fall inside a box that
-      // clips -- but the sheet's top edge is the one the handle hangs on, and
-      // 16px of padding there put the card 16px below the place the pill was
-      // measured from. That is the whole of the difference between the shut
-      // state and the open one. The card's upward shadow is 8px of haze under a
-      // 5px indigo bar; losing it costs nothing anybody can see, and buys a
-      // handle that means the same thing in both states.
+      // The component writes the height -- Small, Half or Full -- and this is
+      // only the ceiling that holds before its first measurement.
+      max-height: calc(100dvh - #{nav.$top-strip-bottom} - #{nav.$keyboard-top});
+      // Room for the grabber above the title row.
+      padding: nav.$sheet-grab-room 0 0;
+      background: var(--card-surface);
+      // A sheet over the drawing, the way a map app's is: no rule, a soft
+      // shadow; a rounded card at Small, square to the screen's edges opened.
+      border-top: 0;
+      border-radius: nav.$sheet-float-radius;
+      // Up onto the drawing when it runs edge to edge, and all round as the
+      // top strip's cards have when it floats. Clipped at a seam (below), so
+      // one part of the sheet never shades another.
+      box-shadow: var(--sheet-shadow), var(--card-shadow);
+
+      // With the tutorial's band standing on it, band and card are one sheet:
+      // the band casts the shadow, holds the grabber and wears the top
+      // corners, and the card keeps only a little air under the hairline
+      // between them.
+      &.banded {
+        padding-top: 8px;
+        clip-path: inset(0 -24px -24px -24px);
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
+      }
+      overflow: hidden;
       z-index: var(--layer-sheet);
 
-      // Shut, the sheet is just its handle and a sliver of the card behind it,
-      // so the drawing has the window. The height is a cap rather than a fixed
-      // height so a short panel still only takes what it needs.
-      &.collapsed {
-        max-height: 0;
-        padding-top: 0;
-        padding-bottom: 0;
-        overflow: hidden;
+      // The transport under it wears the bottom corners.
+      &.onTransport {
+        clip-path: inset(-24px -24px 0 -24px);
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
       }
 
-      // The card inside is what a reader sees, and on a phone it takes the
-      // width it is given. Fixed at 250 or 400 it left the sheet two thirds
-      // covered and a third empty -- and at 400 on a 390px window it was the
-      // page that had to scroll sideways.
+      &.banded.onTransport {
+        clip-path: inset(0 -24px 0 -24px);
+      }
+
+      // Down to the home indicator where nothing stands under the card, less
+      // whatever the float already keeps clear of it.
+      &:not(.onTransport) {
+        padding-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - #{nav.$sheet-lift}));
+      }
+
+      // The page scrolls a card that does not scroll itself (the empty Edit
+      // panel, the machine overview); a card that does, scrolls inside it.
       .page1,
       .page2,
       .page3 {
         width: auto;
         flex: 1 1 auto;
         min-width: 0;
+        max-width: none;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      // The card is the panel's frame now, so the panel's own card inside it
+      // gives up its rule, its corners and its shadow.
+      #normalPanel,
+      #synthesisPanel,
+      .mechanismPanel,
+      .helpPanel,
+      #analysisWrapper {
+        border-top: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      // A panel's primary row is lifted under its title, so Small shows the
+      // controls used most for what is selected (#396).
+      #normalPanel > .sectionHead {
+        order: -2;
+      }
+
+      #normalPanel > .sectionBody > [data-sheet-lift],
+      .helpPanel > [data-sheet-lift],
+      .mechanismPanel [data-sheet-lift] {
+        order: -1;
+      }
+
+      .helpPanel {
+        display: flex;
+        flex-direction: column;
+
+        > .helpTitle {
+          order: -2;
+        }
+      }
+
+      // The machine panel in Edit: its name, then the Add row lifted out of
+      // the extras the Edit panel puts under the machines.
+      .mechanismPanel {
+        display: flex;
+        flex-direction: column;
+
+        > .mechBack,
+        > .mechEditTitle,
+        > .mechBanner,
+        > .mechHead {
+          order: -2;
+        }
+
+        // Not a box, so its Add row can be lifted; its children keep the
+        // gutter the box used to give them.
+        > .mechExtra {
+          display: contents;
+
+          > * {
+            padding-left: 15px;
+            padding-right: 15px;
+          }
+
+          > .helpRule {
+            margin: 14px 0;
+            padding: 0;
+          }
+
+          > .createActions {
+            padding-top: 10px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-rule);
+          }
+        }
       }
     }
 
@@ -454,115 +510,236 @@
     }
   }
 
-  // More of the sheet below, out of sight.
-  .panel.sheet > .sheetScrollFade {
-    position: sticky;
-    bottom: 0;
-    z-index: 3;
-    flex: 0 0 auto;
-    border-radius: 0 0 var(--border-radius) var(--border-radius);
-    @include blocks.scroll-more-cue;
-  }
+  // ---- the card's grabber, prompt and tip (phone) ------------------------
 
-  .panel.sheet.can-scroll-down > .sheetScrollFade {
-    opacity: 1;
-  }
-
-  // The grab handle for the phone sheet. A wide, shallow target -- the whole
-  // width of the window and 28px of it -- because it is pressed with a thumb
-  // reaching up from the bottom of the phone, and the pill it draws is far too
-  // small to aim at.
+  // A 44px target straddling the card's top edge: most of it over the card,
+  // the rest over the drawing just above, so a thumb reaching for the card's
+  // edge finds it. Only the middle of the edge, so the title row's own
+  // buttons at either end are still theirs.
   .sheetHandle {
     position: fixed;
-    left: 0;
-    right: 0;
-    // Its bottom edge is the sheet's top edge -- or, shut, the top of the
-    // controls row. Either way the pill is placed from here, which is what
-    // makes the two states the same.
-    bottom: calc(var(--sheet-height, 0px) + var(--controls-top, env(safe-area-inset-bottom, 0px)));
+    left: 50%;
+    width: 160px;
+    margin-left: -80px;
+    // On the top edge of the sheet: the card's, or the tutorial band's when
+    // it stands on the card, so the sheet has one grabber, at its top.
+    bottom: calc(
+      var(--sheet-height, 0px) + var(--sheet-band, 0px) + #{nav.$sheet-foot} -
+        #{nav.$sheet-handle-height} + #{nav.$sheet-handle-overhang}
+    );
     height: nav.$sheet-handle-height;
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: center;
+    // From the sheet's top edge down to where the bar is drawn.
+    padding: calc(#{nav.$sheet-handle-overhang} + 6px) 0 0;
     border: none;
-    // A button, so it arrives with the browser's own padding on it -- 1px top
-    // and bottom in Chrome. Left alone that padding shrank the grip inside it
-    // to 42px and stood the pill 13px off the sheet where every other gap here
-    // is 12: an off-by-one nobody would ever find by reading the stylesheet,
-    // because the number it comes from is not in the stylesheet.
-    padding: 0;
     background: transparent;
-    z-index: var(--layer-sheet-handle);
-    cursor: pointer;
-    // Only the pill itself takes presses, so the canvas either side of it is
-    // still canvas.
-    pointer-events: none;
-  }
+    // Over the tutorial's band, which shares this layer and comes later in the
+    // page: the grabber is drawn on the band's top edge when it stands there.
+    z-index: calc(var(--layer-sheet-handle) + 1);
+    cursor: grab;
+    // The drag is the grabber's, not the page's.
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
 
-  // The pill is small and nobody can hit 5px with a thumb, so what takes the
-  // press is a box around it rather than the pill itself: at least 120 wide and
-  // the full height of the bar, which clears the 44px minimum in both
-  // directions. The rest of the bar stays transparent to the canvas underneath.
-  .sheetGrip {
-    position: relative;
-    pointer-events: auto;
-    display: flex;
-    // The pill at the foot of the target rather than in the middle of it. What
-    // a reader sees is the pill, so it is the pill that has to sit the same
-    // distance above the sheet as it does above the controls row when the sheet
-    // is shut.
-    align-items: flex-end;
-    justify-content: center;
-    min-width: 120px;
-    height: 100%;
-    padding-bottom: nav.$sheet-grip-gap;
-    box-sizing: border-box;
-  }
+    &.still {
+      cursor: default;
+    }
 
-  .sheetPill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-width: 56px;
-    height: nav.$sheet-pill-height;
-    padding: 0 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border-divider);
-    background: var(--card-surface);
-    box-shadow: var(--segment-shadow);
-    box-sizing: border-box;
-
-    .sheetGrip--labeled & {
-      height: 28px;
-      padding: 0 12px 0 8px;
-      color: var(--text-primary);
+    &:focus-visible .sheetGrabBar {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 3px;
     }
   }
 
-  .sheetBar {
-    width: 28px;
+  .sheetGrabBar {
+    display: block;
+    width: 36px;
     height: 4px;
     border-radius: 2px;
-    background: rgba(0, 0, 0, 0.28);
+    background: var(--text-faint);
+
+    .sheetHandle.still & {
+      opacity: 0.4;
+    }
+
+    // Held: the bar answers the finger, so the card reads as picked up.
+    .sheetHandle:active &,
+    app-left-tabs.sheetDragging & {
+      width: 44px;
+      background: var(--text-secondary);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        width 120ms ease-out,
+        background-color 120ms ease-out;
+    }
   }
 
-  .sheetChevron {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-    line-height: 16px;
-    color: var(--brand);
+  // Edit's Play at the end of the title row, the app's primary fill. The
+  // title rows give it room on the right (below).
+  .panel.sheet > .sheetPlay {
+    position: absolute;
+    top: calc(#{nav.$sheet-grab-room} + 6px);
+    right: 12px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: var(--surface-disabled);
+    color: var(--text-on-accent);
+    cursor: pointer;
+
+    &.live {
+      background: var(--brand);
+    }
+
+    // 36px drawn, 44px to a thumb.
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+    }
+
+    mat-icon {
+      width: 24px;
+      height: 24px;
+      font-size: 24px;
+      line-height: 24px;
+    }
   }
 
-  .sheetLabel {
-    font-family: inherit;
-    font-size: 12px;
+  .panel.sheet.edit {
+    .compactHead,
+    .helpTitle,
+    .mechHead {
+      padding-right: 52px;
+    }
+  }
+
+  // What an armed tool asks for, over the card's title row.
+  .panel.sheet > .sheetPrompt {
+    position: absolute;
+    top: nav.$sheet-grab-room;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 0 8px 0 16px;
+    box-sizing: border-box;
+    background: var(--card-surface);
+    border-bottom: 1px solid var(--border-divider);
+  }
+
+  .sheetPromptText {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
     font-weight: 500;
-    line-height: 1;
-    white-space: nowrap;
-    max-width: 200px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 18px;
+    color: var(--text-primary);
+  }
+
+  .sheetPromptCancel {
+    flex: none;
+    height: 44px;
+    padding: 0 12px;
+    border: none;
+    background: transparent;
+    color: var(--brand);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  // Once, for a first-time reader: the card swipes up. It stands on the card's
+  // top edge, over the grabber it is about, and nods upward.
+  .sheetTip {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--sheet-height, 0px) + #{nav.$sheet-foot} + 10px);
+    z-index: var(--layer-sheet-handle);
+    display: flex;
+    align-items: center;
+    height: 36px;
+    border-radius: 18px;
+    background: var(--brand);
+    color: var(--text-on-accent);
+    box-shadow: var(--card-shadow);
+    animation: sheetTipNod 1.6s ease-in-out 3;
+
+    // A caret pointing down at the grabber.
+    &::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      width: 10px;
+      height: 10px;
+      margin-left: -5px;
+      background: var(--brand);
+      transform: rotate(45deg);
+    }
+
+    button {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    mat-icon {
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+      line-height: 18px;
+    }
+  }
+
+  .sheetTipOpen {
+    gap: 6px;
+    padding: 0 6px 0 14px;
+  }
+
+  .sheetTipClose {
+    padding: 0 12px 0 6px;
+    opacity: 0.8;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sheetTip {
+      animation: none;
+    }
+  }
+}
+
+@keyframes sheetTipNod {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -6px;
   }
 }

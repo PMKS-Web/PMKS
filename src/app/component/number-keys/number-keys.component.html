@@ -1,0 +1,23 @@
+@if (field()) {
+  <div class="numberKeys" role="toolbar" aria-label="Number keys">
+    <button
+      type="button"
+      class="key"
+      aria-label="Change sign"
+      (pointerdown)="hold($event)"
+      (mousedown)="hold($event)"
+      (click)="flip()"
+    >
+      <span class="sign" aria-hidden="true">+/&minus;</span>
+    </button>
+    <button
+      type="button"
+      class="key done"
+      (pointerdown)="hold($event)"
+      (mousedown)="hold($event)"
+      (click)="done()"
+    >
+      Done
+    </button>
+  </div>
+}

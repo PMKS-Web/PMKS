@@ -86,7 +86,22 @@
           idPrefix="analysis"
           [panelIds]="['analysis-tabpanel-0', 'analysis-tabpanel-1']"
           (selectedChange)="selectPanelTab($event)"
+          (activated)="revealPhoneGraph()"
           (hoveredChange)="highlightCoM(showKinematic && $event === 1)"
+        ></app-tabs-block>
+      }
+      <!-- On a phone the three graphs are tabs, one open at a time, so the
+           card's Small height ends at the choice and Half shows the whole
+           graph (#396). -->
+      @if (phoneGraphs; as graphs) {
+        <app-tabs-block
+          class="phoneGraphTabs"
+          [options]="graphs.labels"
+          [selected]="phoneGraph(graphs.keys)"
+          [label]="'Graph'"
+          idPrefix="phone-graph"
+          [panelIds]="['phone-graph-0', 'phone-graph-1', 'phone-graph-2']"
+          (activated)="choosePhoneGraph(graphs.keys, $event)"
         ></app-tabs-block>
       }
     </div>
@@ -239,7 +254,12 @@
             analysisType="loop"
             mechProp="Linear Joint Pos"
             mechPart="{{ shownJoint.id }}"
-            [expanded]="isExpanded('JPos')"
+            [expanded]="viewport.isPhone() ? !phoneHides('JPos') : isExpanded('JPos')"
+            [collapsible]="!viewport.isPhone()"
+            [class.phoneHidden]="phoneHides('JPos')"
+            [attr.id]="viewport.isPhone() ? 'phone-graph-0' : null"
+            [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
+            [attr.aria-labelledby]="viewport.isPhone() ? 'phone-graph-tab-0' : null"
             (expandedChange)="setExpanded('JPos', $event)"
           ></app-analysis-graph-section>
           <app-analysis-graph-section
@@ -249,7 +269,12 @@
             analysisType="loop"
             mechProp="Linear Joint Vel"
             mechPart="{{ shownJoint.id }}"
-            [expanded]="isExpanded('JVel', true)"
+            [expanded]="viewport.isPhone() ? !phoneHides('JVel') : isExpanded('JVel', true)"
+            [collapsible]="!viewport.isPhone()"
+            [class.phoneHidden]="phoneHides('JVel')"
+            [attr.id]="viewport.isPhone() ? 'phone-graph-1' : null"
+            [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
+            [attr.aria-labelledby]="viewport.isPhone() ? 'phone-graph-tab-1' : null"
             (expandedChange)="setExpanded('JVel', $event)"
           ></app-analysis-graph-section>
           <app-analysis-graph-section
@@ -259,7 +284,12 @@
             analysisType="loop"
             mechProp="Linear Joint Acc"
             mechPart="{{ shownJoint.id }}"
-            [expanded]="isExpanded('JAcc')"
+            [expanded]="viewport.isPhone() ? !phoneHides('JAcc') : isExpanded('JAcc')"
+            [collapsible]="!viewport.isPhone()"
+            [class.phoneHidden]="phoneHides('JAcc')"
+            [attr.id]="viewport.isPhone() ? 'phone-graph-2' : null"
+            [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
+            [attr.aria-labelledby]="viewport.isPhone() ? 'phone-graph-tab-2' : null"
             (expandedChange)="setExpanded('JAcc', $event)"
           ></app-analysis-graph-section>
         </div>
@@ -274,6 +304,37 @@
   @if (selectionIsSimulatable && shownType === 'Link') {
     <panel-section id="analysis-panel" class="linkAnalysisPanel" [class.tabbedAnalysis]="usesTabs">
       <ng-container [ngTemplateOutlet]="head" ngProjectAs="title-block"></ng-container>
+      <!-- Touch readers reach annotations here. The permission model also
+           supplies the reason when the selected link cannot take one. -->
+      @if (viewport.isTouch() && shownLink && !selectedCylinder) {
+        @let refusal = attachRefusal();
+        <div class="analysisAttach" data-sheet-primary>
+          <div class="analysisAttachOverline">Attach</div>
+          @if (refusal) {
+            <p class="analysisAttachRefusal">{{ refusal }}</p>
+          }
+          <div class="analysisAttachStrip">
+            @if (inForceAnalysis) {
+              <button-block
+                customIcon="add_force"
+                ariaLabel="Add Force"
+                tooltip="Attach an external force at this link’s center of mass."
+                [disabled]="!!refusal"
+                (pressed)="addForceAtCOM()"
+                >Force</button-block
+              >
+            }
+            <button-block
+              customIcon="add_tracer"
+              ariaLabel="Add Tracer Point"
+              tooltip="Place a tracer point at this link’s center of mass."
+              [disabled]="!!refusal"
+              (pressed)="addTracerAtCOM()"
+              >Tracer Point</button-block
+            >
+          </div>
+        </div>
+      }
       @if (showKinematic) {
         <div
           id="analysis-tabpanel-0"
@@ -291,7 +352,12 @@
                 analysisType="loop"
                 mechProp="Angular Link Pos"
                 mechPart="{{ shownLink.id }}"
-                [expanded]="isExpanded('LAng')"
+                [expanded]="viewport.isPhone() ? !phoneHides('LAng') : isExpanded('LAng')"
+                [collapsible]="!viewport.isPhone()"
+                [class.phoneHidden]="phoneHides('LAng')"
+                [attr.id]="viewport.isPhone() ? 'phone-graph-0' : null"
+                [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
+                [attr.aria-labelledby]="viewport.isPhone() ? 'phone-graph-tab-0' : null"
                 (expandedChange)="setExpanded('LAng', $event)"
               ></app-analysis-graph-section>
               <app-analysis-graph-section
@@ -301,7 +367,14 @@
                 analysisType="loop"
                 mechProp="Angular Link Vel"
                 mechPart="{{ shownLink.id }}"
-                [expanded]="isExpanded('LAngVel', true)"
+                [expanded]="
+                  viewport.isPhone() ? !phoneHides('LAngVel') : isExpanded('LAngVel', true)
+                "
+                [collapsible]="!viewport.isPhone()"
+                [class.phoneHidden]="phoneHides('LAngVel')"
+                [attr.id]="viewport.isPhone() ? 'phone-graph-1' : null"
+                [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
+                [attr.aria-labelledby]="viewport.isPhone() ? 'phone-graph-tab-1' : null"
                 (expandedChange)="setExpanded('LAngVel', $event)"
               ></app-analysis-graph-section>
               <app-analysis-graph-section
@@ -311,7 +384,12 @@
                 analysisType="loop"
                 mechProp="Angular Link Acc"
                 mechPart="{{ shownLink.id }}"
-                [expanded]="isExpanded('LAngAcc')"
+                [expanded]="viewport.isPhone() ? !phoneHides('LAngAcc') : isExpanded('LAngAcc')"
+                [collapsible]="!viewport.isPhone()"
+                [class.phoneHidden]="phoneHides('LAngAcc')"
+                [attr.id]="viewport.isPhone() ? 'phone-graph-2' : null"
+                [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
+                [attr.aria-labelledby]="viewport.isPhone() ? 'phone-graph-tab-2' : null"
                 (expandedChange)="setExpanded('LAngAcc', $event)"
               ></app-analysis-graph-section>
             </div>
@@ -334,7 +412,12 @@
                 analysisType="loop"
                 mechProp="Linear Link's CoM Pos"
                 mechPart="{{ shownLink.id }}"
-                [expanded]="isExpanded('LPos')"
+                [expanded]="viewport.isPhone() ? !phoneHides('LPos') : isExpanded('LPos')"
+                [collapsible]="!viewport.isPhone()"
+                [class.phoneHidden]="phoneHides('LPos')"
+                [attr.id]="viewport.isPhone() ? 'phone-graph-0' : null"
+                [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
+                [attr.aria-labelledby]="viewport.isPhone() ? 'phone-graph-tab-0' : null"
                 (expandedChange)="setExpanded('LPos', $event)"
               ></app-analysis-graph-section>
               <app-analysis-graph-section
@@ -345,7 +428,12 @@
                 analysisType="loop"
                 mechProp="Linear Link's CoM Vel"
                 mechPart="{{ shownLink.id }}"
-                [expanded]="isExpanded('LVel', true)"
+                [expanded]="viewport.isPhone() ? !phoneHides('LVel') : isExpanded('LVel', true)"
+                [collapsible]="!viewport.isPhone()"
+                [class.phoneHidden]="phoneHides('LVel')"
+                [attr.id]="viewport.isPhone() ? 'phone-graph-1' : null"
+                [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
+                [attr.aria-labelledby]="viewport.isPhone() ? 'phone-graph-tab-1' : null"
                 (expandedChange)="setExpanded('LVel', $event)"
               ></app-analysis-graph-section>
               <app-analysis-graph-section
@@ -356,7 +444,12 @@
                 analysisType="loop"
                 mechProp="Linear Link's CoM Acc"
                 mechPart="{{ shownLink.id }}"
-                [expanded]="isExpanded('LAcc')"
+                [expanded]="viewport.isPhone() ? !phoneHides('LAcc') : isExpanded('LAcc')"
+                [collapsible]="!viewport.isPhone()"
+                [class.phoneHidden]="phoneHides('LAcc')"
+                [attr.id]="viewport.isPhone() ? 'phone-graph-2' : null"
+                [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
+                [attr.aria-labelledby]="viewport.isPhone() ? 'phone-graph-tab-2' : null"
                 (expandedChange)="setExpanded('LAcc', $event)"
               ></app-analysis-graph-section>
             </div>
@@ -390,7 +483,7 @@
            link that carries it. In Kinematic Analysis they are not: that mode
            has no force graphs at all, so "Graph BC" led to a page of velocities
            with nothing about the force on it. The door there is the mode. -->
-      <div class="helpHint forceRedirect" role="status">
+      <div class="helpHint forceRedirect" data-sheet-primary role="status">
         <mat-icon>{{ inForceAnalysis ? 'touch_app' : 'balance' }}</mat-icon>
         <span>
           @if (inForceAnalysis) {

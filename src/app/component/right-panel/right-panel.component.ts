@@ -31,6 +31,7 @@ import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { LinkageTableComponent } from '../linkage-table/linkage-table.component';
 import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.component';
 
+import { ViewportService } from '../../services/viewport.service';
 @Component({
   selector: 'app-right-panel',
   templateUrl: './right-panel.component.html',
@@ -61,6 +62,10 @@ import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.compon
         })
       ),
       state('openWide', style({})),
+      // On a phone a page is docked at the bottom like the mode card (#396),
+      // so it rises from the bottom edge rather than sliding in from the side.
+      state('phoneOpen', style({ transform: 'translateY(0)' })),
+      state('phoneClosed', style({ transform: 'translateY(100%)', visibility: 'hidden' })),
       transition('open => openWide', [animate('0.1s ease-in-out')]),
       transition('openWide => open', [animate('0.1s ease-in-out')]),
       transition('* => *', [animate('0.3s ease-in-out')]),
@@ -109,6 +114,7 @@ export class RightPanelComponent implements DoCheck {
    * the service -- so the request travels the other way.
    */
   private tutorial = inject(TutorialService);
+  readonly viewport = inject(ViewportService);
 
   /**
    * Whether the tutorial's card is showing above whatever page is open.

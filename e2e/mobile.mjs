@@ -1,13 +1,15 @@
 /**
- * The phone layout, and the gesture that replaces the right button.
+ * The phone layout (#396).
  *
  * PMKS used to greet a touch device with a dialog explaining what it could not
- * do. Everything that *makes* something is behind the right-click menu, so the
- * apology was accurate: without a right button the app could be panned and read
- * and never built in. This checks the three things that changed -- the page is
- * laid out at the size of the phone, a held finger opens the menu, and the mode
- * panel is a sheet that gets out of the way -- and, at the end, that a bar can
- * actually be drawn with nothing but taps.
+ * do, and later answered it with a long press that opened the right-click
+ * menu. Now the panels carry what that menu offered, and the mode panel is a
+ * sheet modelled on Apple Maps': a floating card at its smallest, running out
+ * to the window's edges as it opens, with a grabber on its top edge and a few
+ * heights it settles on. This checks that
+ * the page is laid out at the size of the phone, that a held finger opens
+ * nothing and a tremor moves nothing, that the sheet behaves, and that a bar
+ * can be drawn with nothing but taps.
  *
  *   PMKS_BASE_URL=http://localhost:4200 node e2e/mobile.mjs
  */
@@ -152,19 +154,16 @@ async function freeGrid() {
   });
 }
 
-// --- a held finger is the right button -------------------------------------
+// --- a held finger opens nothing --------------------------------------------
+// The right-click menu is off on touch (#396): the panels carry what it offered
+// -- Attach Link on a joint, Attach Force on a link -- and a held finger on a
+// phone is far more often a reader resting a thumb than asking for a menu.
 const bare = await freeGrid();
 const onGrid = await hold(bare.x, bare.y);
-record('a held finger on the grid opens the menu', onGrid.openWhileDown === 1, onGrid);
-// The browser sends a compatibility click after every touch, and the overlay
-// closes on an outside click: the menu used to appear and vanish on the lift.
-record('and it is still open once the finger lifts', onGrid.openAfterLift === 1, onGrid);
-record('the menu offers the verb that makes something', /Link/.test(await menuText()));
-await page.keyboard.press('Escape').catch(() => undefined);
-await page.waitForTimeout(300);
+record('a held finger on the grid opens no menu', onGrid.openAfterLift === 0, onGrid);
+record('and leaves nothing holding a gesture', await gestureIdle());
 
 record('a tap opens nothing', (await hold(bare.x, bare.y, 120)).openAfterLift === 0);
-record('and leaves nothing holding a gesture', await gestureIdle());
 
 const viewBefore = await canvasTransform();
 await swipe(bare.x, bare.y, 120, 0);
@@ -179,7 +178,7 @@ record('and it panned the canvas instead', (await canvasTransform()) !== viewBef
   now: await canvasTransform(),
 });
 
-// --- the menu is about the part under the finger ----------------------------
+// --- what the menu offered is in the panel ----------------------------------
 await open(payloads['4-Bar']);
 await waitForReady(page).catch(() => undefined);
 await page.waitForTimeout(800);
@@ -188,139 +187,147 @@ const joint = await page.evaluate(() => {
   return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
 });
 const onJoint = await hold(joint.x, joint.y);
-record('a held finger on a joint opens that joint’s menu', onJoint.openWhileDown === 1, onJoint);
-const jointRows = await menuText();
-record('naming the joint', /Joint/.test(jointRows), jointRows.slice(0, 120));
-record('and offering what can be done to it', /Grounded/.test(jointRows), jointRows.slice(0, 160));
+record('a held finger on a joint opens no menu either', onJoint.openAfterLift === 0, onJoint);
+await tap(joint.x, joint.y);
+await page.waitForTimeout(500);
+const jointPanel = await page
+  .locator('app-left-tabs .panel')
+  .innerText()
+  .catch(() => '');
+record('a tap on it opens its panel', /Joint/.test(jointPanel), jointPanel.slice(0, 120));
+record(
+  'which offers what the menu did',
+  /Grounded/.test(jointPanel) && /Link/.test(jointPanel),
+  jointPanel.slice(0, 200)
+);
 await page.keyboard.press('Escape').catch(() => undefined);
 await page.waitForTimeout(300);
 
 // --- the sheet ---------------------------------------------------------------
-const collapsed = await box('.panel');
-record('the mode panel starts out of the way', collapsed.h === 0, collapsed);
-record('with a handle to pull it up by', (await page.locator('.sheetHandle').count()) === 1);
-
-/**
- * How far the pill floats above whatever is directly beneath it.
- *
- * Beneath it is the sheet's card when the sheet is open and the controls row
- * when it is shut, and the number has to be the same either way: it is one
- * control, and a control that sits differently in its two states reads as two.
- * It drifted once already -- the pill was centered in its 44px target and the
- * sheet's frame carried 16px of shadow-room above its card, so it stood 12px
- * clear when shut and 28px clear when open.
- *
- * Measured off the pill rather than off the target around it, because the
- * target is deliberately much taller than the pill and it is the pill a reader
- * is looking at.
- */
-const pillGap = () =>
+// Modelled on Apple Maps' sheet: a floating card at Small, edge to edge once
+// opened, with a grabber on its top edge and a few fixed heights it settles on.
+await open(payloads['4-Bar']);
+await waitForReady(page).catch(() => undefined);
+await page.waitForTimeout(800);
+const innerHeight = await page.evaluate(() => window.innerHeight);
+const sheetBox = () =>
   page.evaluate(() => {
-    const grip = document.querySelector('.sheetGrip');
-    const box = grip.getBoundingClientRect();
-    const pillBottom = box.bottom - parseFloat(getComputedStyle(grip).paddingBottom);
-    const card = document.querySelector('.panel .page1, .panel .page2, .panel .page3');
-    const cardBox = card?.getBoundingClientRect();
-    const below =
-      cardBox && cardBox.height > 0
-        ? cardBox.top
-        : document.querySelector('.playbackRow').getBoundingClientRect().top;
-    return Math.round(below - pillBottom);
+    const panel = document.querySelector('app-left-tabs .panel');
+    const box = panel.getBoundingClientRect();
+    const style = getComputedStyle(panel);
+    const bar = document.querySelector('.sheetGrabBar').getBoundingClientRect();
+    return {
+      top: Math.round(box.top),
+      bottom: Math.round(box.bottom),
+      h: Math.round(box.height),
+      left: Math.round(box.left),
+      right: Math.round(window.innerWidth - box.right),
+      radius: style.borderTopLeftRadius,
+      bottomRadius: style.borderBottomLeftRadius,
+      rule: style.borderTopWidth,
+      gap: Math.round(window.innerHeight - box.bottom),
+      state: panel.dataset.sheetHeight,
+      // How far the grabber's bar sits below the sheet's top edge.
+      grabberInset: Math.round(bar.top - box.top),
+    };
   });
 
-const gapShut = await pillGap();
+const small = await sheetBox();
+// It used to start shut, a pill with nothing under it; a reader then had to
+// find the pill to learn there was a panel at all.
+record('the mode panel starts at its smallest height, not shut', small.h > 80, small);
+record('with a grabber on its top edge', small.grabberInset >= 0 && small.grabberInset < 20, small);
+// The top strip's 12px gap and 10px corners, all round.
+record('floating at Small, the gap off each edge', small.left === 12 && small.right === 12, small);
+record(
+  'a card with rounded corners and no rule along the top',
+  small.radius === '10px' && small.bottomRadius === '10px' && small.rule === '0px',
+  small
+);
+record('standing the same gap off the bottom of the window in Edit', small.gap === 12, small);
 
-// Tapped with a finger and off center, because the pill it draws is 5px tall
+// Tapped with a finger and off center, because the bar it draws is 4px tall
 // and what has to be hittable is the box around it.
 const grip = await page.evaluate(() => {
-  const rect = document.querySelector('.sheetGrip').getBoundingClientRect();
-  return { x: Math.round(rect.x + rect.width * 0.2), y: Math.round(rect.y + rect.height * 0.2) };
+  const rect = document.querySelector('.sheetHandle').getBoundingClientRect();
+  return { x: Math.round(rect.x + rect.width * 0.2), y: Math.round(rect.y + rect.height * 0.3) };
 });
 await tap(grip.x, grip.y);
-await page.waitForTimeout(600);
-const expanded = await box('.panel');
-record('the handle takes a finger off the center of its pill', expanded.h > 100, {
+await page.waitForTimeout(700);
+const full = await sheetBox();
+record('the grabber takes a finger off the center of its bar', full.h > small.h + 80, {
   grip,
-  expanded,
+  small,
+  full,
 });
-record('the handle opens it', expanded.h > 100, expanded);
-record(
-  'across the whole width, not in a desktop column',
-  expanded.w >= viewport.inner - 1,
-  expanded
+const stripBottom = await page.evaluate(() =>
+  Math.round(document.querySelector('.topStrip').getBoundingClientRect().bottom)
 );
 record(
-  'and never taking more than half the window',
-  expanded.h <= Math.round(0.5 * (await page.evaluate(() => window.innerHeight))) + 2,
-  expanded
+  'and opened, it leaves the drawing 30% of the window',
+  full.top >= stripBottom + Math.floor(0.3 * innerHeight) - 2,
+  { full, stripBottom, innerHeight }
 );
-const gapOpen = await pillGap();
 record(
-  'the handle sits the same distance off the thing below it in both states',
-  gapShut === gapOpen,
-  {
-    shut: gapShut,
-    open: gapOpen,
-  }
+  'and opened, it runs out to the edges and the bottom, square',
+  full.left === 0 && full.right === 0 && full.gap === 0 && full.radius === '0px',
+  full
 );
+record(
+  'the grabber stays on the top edge in both states',
+  full.grabberInset === small.grabberInset,
+  { small: small.grabberInset, full: full.grabberInset }
+);
+await tap(grip.x, full.top + (grip.y - small.top));
+await page.waitForTimeout(700);
+record('a second tap takes it back down', (await sheetBox()).h === small.h);
 
-/**
- * The gap the whole layout is built on, read off the top strip.
- *
- * Asked of the running app rather than written down, because the point is not
- * that these gaps are 12px -- it is that they are the *same* gap the cards
- * along the top keep from the window. A restyle that moved the top strip in or
- * out should either move all of this with it or fail here.
- */
+// A drag from the grabber follows the finger and settles on a height, rather
+// than staying wherever it was let go.
+{
+  const from = await page.evaluate(() => {
+    const rect = document.querySelector('.sheetHandle').getBoundingClientRect();
+    return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
+  });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ ...from, id: 1 }],
+  });
+  for (let step = 1; step <= 10; step += 1) {
+    await page.waitForTimeout(30);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: from.x, y: from.y - step * 6, id: 1 }],
+    });
+  }
+  const during = await sheetBox();
+  await page.waitForTimeout(250);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+  await page.waitForTimeout(700);
+  const settled = await sheetBox();
+  record('a drag on the grabber moves the sheet with the finger', during.h > small.h + 40, {
+    small,
+    during,
+  });
+  record(
+    'and it settles on one of its heights when let go',
+    settled.h === small.h || settled.h === full.h,
+    { small: small.h, full: full.h, settled: settled.h }
+  );
+}
+
 const layoutGap = await page.evaluate(() =>
-  // The strip, not a card inside it: the cards carry their own 6px of padding,
-  // so a button's edge is 18px from the window where the strip's is 12.
   Math.round(document.querySelector('.topStrip').getBoundingClientRect().left)
 );
-record('and it is the gap the top strip keeps from the window', gapOpen === layoutGap, {
-  gapOpen,
-  layoutGap,
-});
-
-// The three cards stacked up the bottom of the window, and the gap between each
-// pair of them. All one number, or the stack reads as a stack of accidents.
-const stack = await page.evaluate(() => {
-  const r = (sel) => document.querySelector(sel)?.getBoundingClientRect();
-  const card = r('.panel .page1, .panel .page2, .panel .page3');
-  const row = r('.playbackRow');
-  const rowCard = r('.playbackRow > *');
-  // The cards actually in the bottom row, whichever mode is open: the
-  // transport is only there in the two analyses, the view controls always.
-  const inRow = [...document.querySelector('.playbackRow').children].map((child) =>
-    child.getBoundingClientRect()
-  );
-  return {
-    cardLeft: Math.round(card.left),
-    cardRight: Math.round(window.innerWidth - card.right),
-    cardToRow: Math.round(row.top - card.bottom),
-    // The controls row is the last thing before the window's own bottom edge,
-    // and the mode cards the first thing below its top: a phone draws no
-    // status strip (issue #298).
-    rowToWindow: Math.round(window.innerHeight - rowCard.bottom),
-    topStripToWindow: Math.round(r('.topStrip').top),
-    bottomLeft: Math.round(Math.min(...inRow.map((b) => b.left))),
-    bottomRight: Math.round(window.innerWidth - Math.max(...inRow.map((b) => b.right))),
-  };
-});
-record('the sheet is inset like the cards above it', stack.cardLeft === layoutGap, stack);
-record('on both sides', stack.cardRight === layoutGap, stack);
 record(
-  'the controls row stands off the sheet by the same gap',
-  stack.cardToRow === layoutGap,
-  stack
+  'the mode cards stand off the top of the window by the gap they keep from its sides',
+  (await page.evaluate(() =>
+    Math.round(document.querySelector('.topStrip').getBoundingClientRect().top)
+  )) === layoutGap,
+  layoutGap
 );
-// Nothing stands between either end of the stack and the window.
-record(
-  'the controls row stands off the window by the same gap',
-  stack.rowToWindow === layoutGap,
-  stack
-);
-record('and the mode cards off the top of it', stack.topStripToWindow === layoutGap, stack);
 // The status strip used to take the top of the window on a phone, pushing the
 // mode tabs down by its own height to repeat what they already say.
 record(
@@ -344,49 +351,31 @@ record(
     );
   })
 );
-// The bottom row used to be centered inside an 8px padding, so its cards sat
-// 23px from the window against the top strip's 12 and the two ends of the
-// screen disagreed about where the margin was.
-record(
-  'the bottom row starts on the same line as the top strip',
-  stack.bottomLeft === layoutGap,
-  stack
-);
-record('and ends on it', stack.bottomRight === layoutGap, stack);
-await page.locator('.sheetHandle').click();
-await page.waitForTimeout(600);
-record('and shuts again', (await box('.panel')).h === 0);
 
-// The transport and the view controls dock to the bottom too, so they have to
-// stand on the sheet rather than inside it.
+// The transport docks to the bottom in the analyses, so the sheet has to stand
+// on it rather than over it.
 await page.locator('.tabButton').nth(2).click({ force: true });
 await page.waitForTimeout(1200);
-await page.locator('.sheetHandle').click();
-await page.waitForTimeout(700);
-const sheet = await box('.panel');
+const sheet = await sheetBox();
 const cluster = await box('.playbackRow');
-const stripBottom = await page.evaluate(() =>
-  Math.round(document.querySelector('.topStrip').getBoundingClientRect().bottom)
-);
-// The other way round from the way this started: the controls are fixed to the
-// bottom and the sheet opens over the canvas above them. A control that changes
-// place when a panel opens is a control the reader has to find twice.
-record('the sheet opens above the controls, not under them', sheet.y + sheet.h <= cluster.y + 2, {
+record('the sheet stands on the controls, not over them', sheet.bottom <= cluster.y + 2, {
   cluster,
   sheet,
 });
-record('and the controls are on screen, below the top strip', cluster.y >= stripBottom, {
-  cluster,
-  stripBottom,
-});
-// Two lines now, not one: the scrub card came back on phones because parking
-// precisely mid-cycle is what editing at a pose is built on, and a phone
-// without it is a phone without the feature. What it does *not* carry is a row
-// per machine -- the shared row only -- so the stack stays two lines deep
-// however many machines the drawing holds.
+record(
+  'and the controls float the same gap off the bottom of the window',
+  cluster.y + cluster.h === innerHeight - 12,
+  {
+    cluster,
+    innerHeight,
+  }
+);
+// Two lines: the transport and the scrub row. Parking precisely mid-cycle is
+// what editing at a pose is built on, and a phone without it is a phone
+// without the feature.
 record('the controls are two rows, no more', cluster.h <= 140, { cluster });
 record(
-  'with the shared scrubber on the upper one',
+  'with the shared scrubber in them',
   (await page.locator('.scrubCard:visible').count()) === 1
 );
 record(
@@ -417,7 +406,10 @@ record('and no control that would produce more', (await page.locator('.syncToggl
     const srv = window.ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
     srv.setSyncMechanisms(false);
   });
-  await page.waitForTimeout(400);
+  // The transport, and the clock control with it, belongs to the analyses;
+  // in Edit a phone puts Play in the panel's title row instead.
+  await page.locator('.tabButton').nth(2).click({ force: true });
+  await page.waitForTimeout(1200);
   const unsynced = await page.evaluate(() => {
     const bar = window.ng.getComponent(document.querySelector('app-playback-bar'));
     return {
@@ -444,23 +436,26 @@ record('and no control that would produce more', (await page.locator('.syncToggl
   );
 }
 
-// Back to the drawing `cluster` was measured on. The block above loads a
-// second one and unsyncs it, which is two rows rather than one -- and this
-// check is about the sheet moving the row, not about the row changing height
-// because the drawing did.
+// Back to one row. The controls are fixed to the bottom and the sheet opens
+// over the canvas above them: a control that changes place when a panel opens
+// is a control the reader has to find twice. They float with the Small card,
+// so opening settles them the float's 12px onto the window's edge, no more.
 await open(payloads['4-Bar']);
+await waitForReady(page).catch(() => undefined);
 await page.locator('.tabButton').nth(2).click({ force: true });
 await page.waitForTimeout(1200);
+const rowWhileSmall = (await box('.playbackRow')).y;
 await page.locator('.sheetHandle').click();
 await page.waitForTimeout(700);
 const rowWhileOpen = (await box('.playbackRow')).y;
-await page.locator('.sheetHandle').click();
-await page.waitForTimeout(700);
-const rowWhileShut = (await box('.playbackRow')).y;
-record('and they stay put when it shuts', rowWhileOpen === rowWhileShut, {
-  rowWhileOpen,
-  rowWhileShut,
-});
+record(
+  'and they stay put when the sheet opens, but for the float',
+  rowWhileOpen - rowWhileSmall === 12,
+  {
+    rowWhileSmall,
+    rowWhileOpen,
+  }
+);
 await page.locator('.sheetHandle').click();
 await page.waitForTimeout(700);
 
@@ -471,16 +466,19 @@ await page.waitForTimeout(700);
 const before = await page.evaluate(
   () => window.ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.joints.length
 );
-await hold(150, 380);
-await page.locator('#contextMenu').getByText('Link', { exact: false }).first().click();
+await page.locator('app-left-tabs .panel').getByRole('button', { name: 'Add Link' }).first().tap();
 await page.waitForTimeout(500);
-// The far end follows the pointer and is set by the next press.
-await tap(300, 300);
+// Both ends are set by a press each, above the sheet.
+await tap(130, 200);
+await tap(260, 300);
 await page.waitForTimeout(800);
 const after = await page.evaluate(
   () => window.ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.joints.length
 );
-record('a link can be drawn with two taps and a hold', after - before === 2, { before, after });
+record('a link can be drawn with the panel’s Link and two taps', after - before === 2, {
+  before,
+  after,
+});
 record('and the canvas is not left holding the gesture', await gestureIdle());
 
 // --- the gestures the press has to share the canvas with --------------------
@@ -572,7 +570,7 @@ record(
   })
 );
 
-// --- synthesis places by tapping, and still opens a menu on a hold ----------
+// --- synthesis places by tapping, and a hold opens nothing ------------------
 // The one place in the app where a plain tap on the canvas *makes* something,
 // so it is the one place a press and a tap could be confused for each other.
 await open();
@@ -580,18 +578,15 @@ await waitForReady(page).catch(() => undefined);
 await page.waitForTimeout(700);
 await page.locator('.tabButton').first().click({ force: true });
 await page.waitForTimeout(900);
-// Synthesis opens its own sheet on a phone -- there is nothing on the canvas to
-// look at until a kind of synthesis is chosen -- so the handle is pressed only
-// if it did not, rather than shutting the sheet it opened.
-if ((await page.locator('.sheetHandle').getAttribute('aria-expanded')) !== 'true') {
-  await page.locator('.sheetHandle').click();
-  await page.waitForTimeout(600);
-}
 await page.locator('#synthesisPanel .kindCard--on').click({ force: true });
 await page.waitForTimeout(700);
-await page.locator('#synthesisPanel button-block').first().click({ force: true });
-await page.waitForTimeout(500);
-await page.locator('.sheetHandle').click();
+// Placing is an armed tool: the sheet drops to its smallest height and says
+// what the next press does, so the canvas above it is free to tap.
+await page
+  .locator('#synthesisPanel')
+  .getByRole('button', { name: /Add Position 1|Place Position/ })
+  .first()
+  .click({ force: true });
 await page.waitForTimeout(600);
 
 const poseCount = () =>
@@ -601,13 +596,12 @@ const poseCount = () =>
         window.ng.getComponent(document.querySelector('app-synthesis-panel')).design.poses
       ).length
   );
-await tap(200, 260);
+await tap(200, 200);
 await page.waitForTimeout(600);
 record('a tap drops a synthesis position', (await poseCount()) === 1);
 
-const inSynthesis = await hold(300, 400);
-record('and a hold there opens the menu instead', inSynthesis.openWhileDown === 1, inSynthesis);
-record('without dropping a second position', (await poseCount()) === 1);
+const inSynthesis = await hold(120, 140);
+record('and a hold there opens no menu', inSynthesis.openAfterLift === 0, inSynthesis);
 await page.keyboard.press('Escape').catch(() => undefined);
 await page.waitForTimeout(300);
 
@@ -629,10 +623,10 @@ const jointBOnScreen = () =>
   });
 const moved = (a, c) => Math.hypot(c.x - a.x, c.y - a.y);
 
-// A finger is never perfectly still. The drag is held off for 100ms or ten
-// pixels, which is a mouse's rule, and a press outlives it by four hundred
-// milliseconds -- so every tremor was moving the joint the reader was trying
-// to open a menu on, before the menu appeared to explain itself.
+// A finger is never perfectly still. The drag used to be held off for 100ms
+// or ten pixels, which is a mouse's rule, and with the long press off nothing
+// else held a finger: every tremor moved the joint the reader meant to tap.
+// For a finger only distance decides.
 {
   const target = await jointBOnScreen();
   const before = await jointB();
@@ -652,10 +646,8 @@ const moved = (a, c) => Math.hypot(c.x - a.x, c.y - a.y);
   await cdp.detach();
   await page.waitForTimeout(500);
   const after = await jointB();
-  record('a press that wobbles still opens the menu', openedMenu === 1);
-  record('and moves nothing while it decides', moved(before, after) < 0.001, { before, after });
-  await page.keyboard.press('Escape').catch(() => undefined);
-  await page.waitForTimeout(400);
+  record('a press that wobbles opens nothing', openedMenu === 0);
+  record('and moves nothing', moved(before, after) < 0.001, { before, after });
 }
 
 // A finger laid on a moving part stops it, at the frame it was showing --
@@ -873,8 +865,9 @@ const screenOf = (id) =>
   );
 }
 
-// The suppression belongs to the finger that opened the menu. Another finger
-// lifting used to spend it, and this finger's own lift then closed the menu.
+// A finger held on the canvas while a second lands and lifts first: it used
+// to be a menu that had to survive the other finger's lift. With no menu it
+// must simply leave nothing behind.
 {
   await open();
   await waitForReady(page).catch(() => undefined);
@@ -889,7 +882,7 @@ const screenOf = (id) =>
     type: 'touchStart',
     touchPoints: [
       { x: 150, y: 250, id: 1 },
-      { x: 300, y: 450, id: 2 },
+      { x: 300, y: 200, id: 2 },
     ],
   });
   await page.waitForTimeout(120);
@@ -902,23 +895,21 @@ const screenOf = (id) =>
   await cdp.detach();
   await page.waitForTimeout(500);
   record(
-    'the menu survives a different finger lifting first',
-    (await page.locator('#contextMenu').count()) === 1
+    'a held finger and a second one leave no menu',
+    (await page.locator('#contextMenu').count()) === 0
   );
-  await page.keyboard.press('Escape').catch(() => undefined);
-  await page.waitForTimeout(300);
+  record('and nothing holding a gesture', await gestureIdle());
 }
 
 // A position is dragged by a gesture of its own, outside DragStateService, so
-// it had to be told about the pending press separately.
+// it had to be told about the undecided press separately: a wobble on it must
+// not move it.
 {
   await open();
   await waitForReady(page).catch(() => undefined);
   await page.waitForTimeout(700);
   await page.locator('.tabButton').first().click({ force: true });
   await page.waitForTimeout(900);
-  await page.locator('.sheetHandle').click();
-  await page.waitForTimeout(600);
   await page.locator('#synthesisPanel .kindCard--on').click({ force: true });
   await page.waitForTimeout(700);
   await page.evaluate(() =>
@@ -937,8 +928,6 @@ const screenOf = (id) =>
     })
   );
   await page.waitForTimeout(900);
-  await page.locator('.sheetHandle').click();
-  await page.waitForTimeout(700);
   const posePos = () =>
     page.evaluate(() => {
       const design = window.ng.getComponent(document.querySelector('app-synthesis-panel')).design;
@@ -962,14 +951,16 @@ const screenOf = (id) =>
   });
   await page.waitForTimeout(600);
   const opened = await page.locator('#contextMenu').count();
-  const stillDragging = await page.evaluate(
-    () => window.ng.getComponent(document.querySelector('app-new-grid')).synthCanvas.dragging
-  );
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
   await page.waitForTimeout(600);
+  // Held, the position is grabbed and waits for the finger to travel; lifted,
+  // nothing may still believe it is held.
+  const stillDragging = await page.evaluate(
+    () => window.ng.getComponent(document.querySelector('app-new-grid')).synthCanvas.dragging
+  );
   const after = await posePos();
-  record('a press on a synthesis position opens its menu', opened === 1);
+  record('a press on a synthesis position opens no menu', opened === 0);
   record(
     'without dragging the position under it',
     Math.hypot(after.x - before.x, after.y - before.y) < 0.001,
@@ -978,31 +969,67 @@ const screenOf = (id) =>
       after,
     }
   );
-  record('and lets go of it', stillDragging === false);
+  record('and lets go of it once lifted', stillDragging === false, { stillDragging });
   await page.keyboard.press('Escape').catch(() => undefined);
   await page.waitForTimeout(300);
 }
 
 // --- tapping a part shows the panel about it --------------------------------
-// On the release, and only for a press that neither traveled nor became a
-// menu: selecting happens on press, so opening on selection raised the sheet
-// over the very joint the finger was still resting on.
+// The sheet stays where the reader put it: a tap changes what it says, not how
+// tall it is, so it never rises over the joint the finger is still resting on.
 {
   await open(payloads['4-Bar']);
   await waitForReady(page).catch(() => undefined);
   await page.waitForTimeout(900);
-  const sheetHeight = async () => (await box('.panel')).h;
+  const sheetState = () =>
+    page.evaluate(() => document.querySelector('app-left-tabs .panel').dataset.sheetHeight);
+  const panelText = () =>
+    page
+      .locator('app-left-tabs .panel')
+      .innerText()
+      .catch(() => '');
   const jointPoint = await page.evaluate(() => {
     const rect = document.getElementById('joint_B').getBoundingClientRect();
     return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
   });
-  record('the sheet starts shut', (await sheetHeight()) === 0);
+  record('the sheet starts at its smallest height', (await sheetState()) === 'small');
   await tap(jointPoint.x, jointPoint.y);
   await page.waitForTimeout(700);
-  record('tapping a joint opens it', (await sheetHeight()) > 100);
+  record('tapping a joint shows its panel', /Joint B/.test(await panelText()));
+  record('without raising the sheet over it', (await sheetState()) === 'small');
 
-  await page.locator('.sheetHandle').click();
-  await page.waitForTimeout(700);
+  // A number field asks for the decimal pad, which on an iPhone has no minus,
+  // so a row of keys stands on the keyboard with a sign key and Done.
+  {
+    const field = page.locator('app-left-tabs .panel input[inputmode="decimal"]').first();
+    await field.focus();
+    await page.waitForTimeout(300);
+    const before = await field.inputValue();
+    record(
+      'a number field asks for the decimal pad, and raises the number keys',
+      (await page.locator('.numberKeys').count()) === 1,
+      before
+    );
+    await page.locator('.numberKeys').getByRole('button', { name: 'Change sign' }).tap();
+    await page.waitForTimeout(200);
+    const flipped = await field.inputValue();
+    record(
+      'the sign key turns the number over and keeps the field',
+      flipped.trim().startsWith('-') !== before.trim().startsWith('-') &&
+        (await field.evaluate((el) => el === document.activeElement)),
+      { before, flipped }
+    );
+    await page.locator('.numberKeys').getByRole('button', { name: 'Change sign' }).tap();
+    await page.locator('.numberKeys').getByRole('button', { name: 'Done' }).tap();
+    await page.waitForTimeout(300);
+    record(
+      'Done finishes the field and takes the keys away',
+      (await page.locator('.numberKeys').count()) === 0 &&
+        !(await field.evaluate((el) => el === document.activeElement)),
+      await field.inputValue()
+    );
+  }
+
   // Derived from where the drawing actually is rather than scanned for: the
   // scan kept landing on a link, and a tap on a link is a tap on a part.
   const bare = await page.evaluate(() => {
@@ -1024,7 +1051,7 @@ const screenOf = (id) =>
   if (bare) {
     await tap(bare.x, bare.y);
     await page.waitForTimeout(700);
-    record('tapping bare canvas does not', (await sheetHeight()) === 0, {
+    record('tapping bare canvas puts the panel back', !/Joint B/.test(await panelText()), {
       bare,
       selected: await page.evaluate(
         () =>
@@ -1033,11 +1060,6 @@ const screenOf = (id) =>
     });
   }
 
-  // A drag is not a tap. Shut the sheet first, whatever the step above left.
-  if ((await sheetHeight()) > 0) {
-    await page.locator('.sheetHandle').click();
-    await page.waitForTimeout(700);
-  }
   const dragFrom = await page.evaluate(() => {
     const rect = document.getElementById('joint_B').getBoundingClientRect();
     return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
@@ -1057,8 +1079,8 @@ const screenOf = (id) =>
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
   await page.waitForTimeout(800);
-  record('dragging a joint does not', (await sheetHeight()) === 0, {
-    height: await sheetHeight(),
+  record('dragging a joint leaves the sheet where it was', (await sheetState()) === 'small', {
+    state: await sheetState(),
   });
 }
 
@@ -1121,12 +1143,16 @@ const screenOf = (id) =>
 
 // --- the transport line is a row of controls, not a way to select a machine --
 //
-// On a phone the transport, the machine's rail and the view drawer all sit on
-// the row that selects the machine when it is pressed. Selecting a machine
-// clears whatever parts the reader had picked, so play, stop, speed and the
-// visibility button were each undoing a selection on their way past.
+// On a phone the transport and the machine's rail sit on the row that selects
+// the machine when it is pressed. Selecting a machine clears whatever parts the
+// reader had picked, so play, stop, speed and the view controls were each
+// undoing a selection on their way past. The transport is the analyses' (in
+// Edit a phone puts Play in the panel's title row), so this is asked there.
 {
   await open(payloads['4-Bar']);
+  await waitForReady(page).catch(() => undefined);
+  await page.locator('.tabButton').nth(2).click({ force: true });
+  await page.waitForTimeout(1200);
   const selection = () =>
     page.evaluate(() => {
       const grid = ng.getComponent(document.querySelector('app-new-grid'));
@@ -1149,7 +1175,7 @@ const screenOf = (id) =>
   await page.locator('.viewSheetButton').click();
   await page.waitForTimeout(400);
   const afterDrawer = await selection();
-  await page.locator('.viewRow', { hasText: 'Fit to view' }).click();
+  await page.locator('.viewRow', { hasText: 'Fit to View' }).click();
   await page.waitForTimeout(700);
   const afterFit = await selection();
   await page.locator('.playButton').click();
@@ -1230,6 +1256,11 @@ const screenOf = (id) =>
     chip?.click();
   });
   await page.waitForTimeout(1200);
+  // The setup opens on what is left to fix, with the masses folded away.
+  if ((await page.locator('.massName').count()) === 0) {
+    await page.locator('#rightPanel button', { hasText: 'Masses' }).first().click();
+    await page.waitForTimeout(600);
+  }
   const names = await page.evaluate(() =>
     [...document.querySelectorAll('.massName')].map((one) => ({
       shown: one.textContent.trim(),
@@ -1249,12 +1280,13 @@ const screenOf = (id) =>
   );
 }
 
-// --- a shared drawing arrives framed above the transport ---------------------
-// The transport rises from the bottom edge as a transform, which nothing that
+// --- a shared drawing arrives framed above the bottom card -------------------
+// The bottom card rises from the bottom edge as a transform, which nothing that
 // watches sizes hears, so the drawing was framed for a window without it and
 // moved only if some other settle was still watching when the card stopped.
 // About one load in five it was not: the linkage sat fifty pixels low, off
 // center in the space above the card. A race, so it is asked of several loads.
+// A drawing arrives in Edit, where the card on the bottom is the sheet.
 {
   const offsets = [];
   for (let load = 0; load < 6; load++) {
@@ -1264,7 +1296,7 @@ const screenOf = (id) =>
     offsets.push(
       await page.evaluate(() => {
         const top = document.querySelector('[data-canvas-inset="top"]').getBoundingClientRect();
-        const card = document.querySelector('.scrubCard')?.getBoundingClientRect();
+        const card = document.querySelector('app-left-tabs .panel')?.getBoundingClientRect();
         const joints = [...document.querySelectorAll('#canvas [id^="joint_"]')].map((one) =>
           one.getBoundingClientRect()
         );
@@ -1276,7 +1308,7 @@ const screenOf = (id) =>
     );
   }
   record(
-    'a shared drawing is framed in the space above the transport, every load',
+    'a shared drawing is framed in the space above the sheet, every load',
     offsets.every((offset) => offset !== null && Math.abs(offset) <= 20),
     offsets
   );

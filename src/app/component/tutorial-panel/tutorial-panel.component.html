@@ -32,6 +32,10 @@
           <mat-icon>chevron_left</mat-icon>
         </button>
       </span>
+      <!-- The measure in words, which stands in for the bars on a phone. -->
+      <span class="stepCount"
+        >{{ stepCount }}<span class="stepCountTitle"> · {{ tutorial.copy().title }}</span></span
+      >
       @for (bar of bars; track $index) {
         <button
           class="stepBar"
@@ -121,8 +125,9 @@
         <div class="hint chipHint">
           <chip-block [kind]="chipKind">{{ chipText }}</chip-block>
           <span>
-            The Kinematic Analysis chip tracks remaining setup steps. Click it whenever the
-            mechanism won’t run to see what’s missing.
+            The Kinematic Analysis chip tracks remaining setup steps.
+            {{ viewport.isTouch() ? 'Tap' : 'Click' }} it whenever the mechanism won’t run to see
+            what’s missing.
           </span>
         </div>
       }

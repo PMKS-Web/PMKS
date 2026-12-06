@@ -664,6 +664,26 @@
     margin: 6px 14px;
   }
 
+  @media (max-width: nav.$phone-max-width) {
+    // Keep the active name and readiness dots in the strip alongside the
+    // Display Options button. Give up redundant padding and the active icon.
+    .topStrip.fit0 {
+      gap: 4px;
+
+      .tabCard {
+        padding-inline: 2px;
+      }
+
+      .tabStrip {
+        gap: 0;
+      }
+
+      .tabButton.active > mat-icon {
+        display: none;
+      }
+    }
+  }
+
   // The last resort, and only that: if even the smallest state does not fit,
   // the tab card scrolls rather than putting a mode off the edge of the window.
   @media (max-width: nav.$narrow-phone) {

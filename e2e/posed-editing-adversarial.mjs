@@ -82,12 +82,9 @@ const jointAt = (p, id) =>
   });
   await p.mouse.move(520, 470);
   await p.waitForTimeout(200);
-  // A long press is a view gesture: what the pointer moved must go back.
-  await p.evaluate(() =>
-    ng
-      .getComponent(document.querySelector('app-new-grid'))
-      .onLongPress({ x: 520, y: 470, target: null })
-  );
+  // A pinch is a view gesture: what the pointer moved must go back. (This used
+  // to be a long press, which opened the menu; touch has none now, #396.)
+  await p.evaluate(() => ng.getComponent(document.querySelector('app-new-grid')).onPinch());
   await p.waitForTimeout(400);
   const after = await p.evaluate(() => {
     const g = ng.getComponent(document.querySelector('app-new-grid'));

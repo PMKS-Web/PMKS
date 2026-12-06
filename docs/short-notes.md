@@ -3477,3 +3477,74 @@ Record<string, unknown>, { ... })` left the spec project's type check running fo
 minutes with no output. The same stubs assigned one property at a time check in seconds. If
 `ng test` sits at "Building..." for minutes, run `npx tsc -p tsconfig.spec.json --noEmit` and look
 for a large object literal being inferred against a cast service.
+
+### The phone card has fewer stops than it has names
+
+`sheetHeights` (`model/sheet-heights.ts`) folds Half into Full when the two come out closer than
+`MIN_GAP_PX`, which on a 390x664 phone they always do (332 against 405). The state can still say
+`'half'`, so ask for a stop by its pixels, not its name: `stopsOf` lists the real stops and
+`tappedHeight` decides by height, so a tap on a folded Half goes down. A drag anywhere above the
+card's scroller, the title row included, always moves the card; only a number label, a slider, a
+graph or a focused field keeps a vertical drag for itself (`listenForBodyDrag`).
+
+### The tutorial band folds by an attribute on the root, not by its own state
+
+On a phone the band and the card are one sheet. The card is the only thing that knows its height,
+so `LeftTabsComponent.markOpen` sets `data-sheet-open` on `<html>` whenever the card is open past
+Small, and the tutorial panel's stylesheet folds the band to its step row under that attribute.
+The card counts the band whole at Small and folded above it (`band` / `bandFolded` in
+`SheetMetrics`), each kept from when it was last seen, because only one can be measured at a time.
+The grabber sits on the band's top edge through `--sheet-band`, one layer above it, and
+`markOpen` republishes it the moment the band folds: a drag measures nothing until it ends, and a
+stale value left the grabber floating 140px up in the drawing for the whole drag.
+A drag moves band and card as one height (`sheetBounds`), so the sheet's top stays under the
+finger when the band folds and the card grows by what the band gave up; a stop above Small that
+would leave band and card together shorter than at Small is dropped by `sheetHeights`, or pulling
+up would bring the top down.
+
+### A card that fits its content cannot measure its content by its own height
+
+`LeftTabsComponent` used to take the card's height plus whatever overflowed as the content's
+height. Once nothing overflows, that is just the card's height, so a card stretched past its
+content -- a drag let go in the rubber band past Full, or a shorter part selected at Full -- read
+the stretch as content and never came back down. `naturalHeight` now reads the content with the
+written height lifted for a moment when nothing overflows, once per DOM change rather than per
+frame, and never under a running slide (a Web Animation's height beats the inline one).
+
+### A finger on a transport rail waits to show its direction
+
+A range input takes a value the moment a finger lands, and `touch-action: pan-y` on `.rowScrubber`
+lets the rows scroll but does not stop that value, so a vertical swipe over the phone card used to
+seek the machine under it. `RailTouch` (`playback-bar/rail-touch.ts`, driven by `ScrubPress`) holds
+a touch's values until it has gone `SLOP_PX`: sideways seeks, up or down puts the handle back, and a tap that never moved
+lands where it was tapped. Mouse and keyboard skip the gate. Chromium still paints the native thumb
+under the finger for one frame before it goes back; the machine never moves.
+
+### The Small sheet floats, and the float is one number every piece of the stack reads
+
+At Small the phone's sheet is a card inset by `$card-inset` with `--card-radius` corners, the
+top strip's own gap and corners; opened, it runs out to the edges. `LeftTabsComponent.write`
+publishes `--sheet-float` (1 at Small, 0 at the next stop up, `sheetFloat` in
+`model/sheet-heights.ts`) from the height the card has *this frame*, so a drag or a slide opens it
+out rather than jumping at a stop. The card, the transport row, the tutorial's band and the
+grabber all move by `$sheet-lift` / `$sheet-float-radius` (`left-tabs.vars.scss`), and each pair
+that meets at a seam clips its shadow off the other. `--controls-top` is measured *without* the
+row's lift (`PlaybackBarComponent` subtracts its computed `bottom`) and `$sheet-foot` adds it
+back: a number that changed every frame would re-frame the drawing every frame.
+
+### A number field asks for the decimal pad, and `app-number-keys` supplies the minus
+
+The three field blocks carry `inputmode="decimal"`, the pad a length or a mass wants. On an
+iPhone that pad has no minus, so `app-number-keys` stands a row on the keyboard while a number
+field has focus on a touch phone: a sign key (`flipSign`, sent as an `input` event so the form
+hears typing) and Done (a blur, which is how the blocks commit). Its keys `preventDefault` their
+press so the field keeps focus. It publishes `--keys-height`, and `$keyboard-top` is what every
+sheet and docked page stands on. While the keyboard is up the card takes everything up to the top
+strip (`typingHeight`) and runs edge to edge: the stops counted the keyboard as transport and left
+the field in an 89px sliver, and nothing redraws until the field is finished anyway.
+
+### A docked page closes by its X on a phone, as on a desk
+
+The phone's docked pages used to close when a part link inside them was tapped, so the panel
+showing the part could come up. That was the one way a page shut on a phone and not on a desk;
+it went (#396), so Escape and the X are the only ways out everywhere.

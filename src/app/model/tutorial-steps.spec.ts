@@ -197,8 +197,10 @@ describe('what the card says', () => {
     expect(mouse.body).toContain('left-click');
     expect(touch.body).not.toMatch(/right-click/i);
     expect(touch.body).not.toMatch(/left-click/i);
-    expect(touch.body).toContain('Press and hold');
-    expect(touch.body).toContain('tap');
+    // A phone has no long-press menu: every step names a control in the panel.
+    expect(touch.body).not.toMatch(/press and hold/i);
+    expect(touch.body).toContain('Tap Link, under Add');
+    expect(touch.body).toContain('drag');
   });
 
   // A tablet is the case that separates the two questions: touch, and still
@@ -207,7 +209,9 @@ describe('what the card says', () => {
   it('points at the panel by where the layout put it, not by the pointer', () => {
     expect(copyFor({ step: 1 }).hint).toContain('on the left');
     expect(copyFor({ step: 1 }, { touch: true }).hint).toContain('on the left');
-    expect(copyFor({ step: 1 }, { touch: true, sheetPanel: true }).hint).toContain('at the bottom');
+    expect(copyFor({ step: 1 }, { touch: true, sheetPanel: true }).hint).toContain(
+      'the panel below'
+    );
     expect(copyFor({ step: 1 }, { sheetPanel: true }).hint).toContain('at the bottom');
   });
 
