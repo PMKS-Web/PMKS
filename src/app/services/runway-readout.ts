@@ -69,6 +69,13 @@ export function showRunwayReadout(): void {
     }
     nudge();
   };
+  // 4. The mode card alone, since it floats 12px off the bottom edge.
+  const hideSheet = (): void => {
+    for (const el of document.querySelectorAll<HTMLElement>('.panel.sheet, .sheetHandle')) {
+      el.style.setProperty('display', 'none', 'important');
+    }
+    nudge();
+  };
   // 3. The test page that reached under both bars drew its grid as a plain div.
   const plainGrid = (): void => {
     const grid = document.createElement('div');
@@ -99,7 +106,8 @@ export function showRunwayReadout(): void {
     document.createElement('br'),
     trial('1 Nudge scroll', nudge),
     trial('2 Hide fixed', hideFixed),
-    trial('3 Plain grid', plainGrid)
+    trial('3 Plain grid', plainGrid),
+    trial('4 Hide sheet only', hideSheet)
   );
   const show = (): void => {
     if (!box.isConnected) document.body.append(box);

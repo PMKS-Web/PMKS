@@ -16,6 +16,9 @@
           : 'closed'
     "
     id="rightPanel"
+    (@openClose.start)="parked = false"
+    (@openClose.done)="parked = $event.toState === 'phoneClosed'"
+    [class.parked]="parked"
     [attr.data-canvas-inset]="viewport.isPhone() ? 'bottom' : 'right'"
     [class.soleTutorial]="tutorialShowing() && !getIsOpen()"
     [class.insisting]="attention"

@@ -133,6 +133,15 @@ export class RightPanelComponent implements DoCheck {
     return RightPanelComponent.isOpen || this.tutorialShowing();
   }
 
+  /**
+   * The phone's drawer has finished sliding shut, and is taken out of the
+   * layout until it next moves. Slid off and hidden is not gone to iOS 26
+   * Safari: a fixed box on the window's bottom edge, at any height and however
+   * hidden, made it paint solid bars over the canvas's runway at both edges
+   * (#396, read on the hardware). Only `display: none` takes a box off its list.
+   */
+  protected parked = false;
+
   constructor() {
     // A setup drawer answers a question about one mode, so it goes when that
     // mode does. The tab service announces the change; the drawer reacts here

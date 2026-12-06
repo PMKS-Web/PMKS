@@ -374,3 +374,8 @@
     }
   }
 }
+
+// Shut on a phone, and out of the layout: see `parked`.
+#rightPanel.parked {
+  display: none !important;
+}
