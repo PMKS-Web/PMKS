@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, Injector, effect, inject } from '@angular/core'
 import { ViewportService } from './viewport.service';
 import { SvgGridService } from './svg-grid.service';
 import { canvasOrigin } from './canvas-origin';
+import { showRunwayReadout } from './runway-readout';
 
 /** How far the canvas reaches past each edge of the screen, in CSS pixels. */
 export const RUNWAY_PX = 80;
@@ -50,6 +51,7 @@ export class CanvasRunwayService {
 
   /** Watch for the phone layout, and lay the canvas on its runway while it lasts. */
   start(): void {
+    showRunwayReadout();
     if (typeof window === 'undefined' || !wanted()) return;
     effect(
       () => {
