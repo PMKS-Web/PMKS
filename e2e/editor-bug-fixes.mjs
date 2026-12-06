@@ -335,6 +335,9 @@ try {
   );
   await page.screenshot({ path: `${OUT}/narrow-export.png` });
   await page.keyboard.press('Escape');
+  // A phone's Edit has no transport (#396) and its analysis tabs stay shut
+  // until the machine runs, so the sentence is read at desk width.
+  await page.setViewportSize({ width: 1400, height: 950 });
   check(
     'the setup sentence uses input',
     (await page.locator('app-playback-bar').innerText()).includes(

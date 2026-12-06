@@ -35,7 +35,7 @@ export class NumberKeysComponent implements OnDestroy {
   ngOnDestroy(): void {
     document.removeEventListener('focusin', this.onFocus);
     document.removeEventListener('focusout', this.onBlur);
-    this.show(undefined);
+    this.publish(undefined);
   }
 
   /** Turn the number over, as typing or deleting a leading minus would. */
@@ -71,6 +71,14 @@ export class NumberKeysComponent implements OnDestroy {
   };
 
   private show(field: HTMLInputElement | undefined): void {
+    // Nothing to say, which off a phone is always: a focused field removed by
+    // a re-render blurs *during* that render, where a signal may not be written.
+    if (field === this.field()) return;
+    // And when there is, after the render that may have caused it.
+    queueMicrotask(() => this.publish(field));
+  }
+
+  private publish(field: HTMLInputElement | undefined): void {
     this.field.set(field);
     const root = document.documentElement.style;
     if (field) root.setProperty('--keys-height', `${ROW_PX}px`);

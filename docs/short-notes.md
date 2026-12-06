@@ -3583,8 +3583,20 @@ sheet and docked page stands on. While the keyboard is up the card takes everyth
 strip (`typingHeight`) and runs edge to edge: the stops counted the keyboard as transport and left
 the field in an 89px sliver, and nothing redraws until the field is finished anyway.
 
+A focused field that a re-render removes blurs *during* that render, so a document `focusout`
+listener that writes a signal throws NG0600. `app-number-keys` writes nothing when nothing changed
+(always, off a phone) and otherwise writes on a microtask after the render.
+
 ### A docked page closes by its X on a phone, as on a desk
 
 The phone's docked pages used to close when a part link inside them was tapped, so the panel
 showing the part could come up. That was the one way a page shut on a phone and not on a desk;
 it went (#396), so Escape and the X are the only ways out everywhere.
+
+### `startQuiet` also marks the phone sheet's swipe tip seen
+
+A first-time reader's sheet raises "Swipe up for more" over the canvas 1.5 s after load. On a slow
+CI runner it was already up when `posed-editing-adversarial`'s pinch put its second finger down,
+and that finger pressed the tip instead of the drawing, so the drag it should have cancelled
+committed. `QUIET_START` carries `sheetSwipeTipSeen` beside the tutorial's and the release notes'
+marks; a suite about the tip itself starts without it.

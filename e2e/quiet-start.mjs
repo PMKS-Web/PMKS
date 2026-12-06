@@ -4,7 +4,9 @@
  * PMKS greets a reader on arrival -- the tutorial for somebody new, the
  * release notes for somebody returning -- and both of them land on top of the
  * app. A suite about the export panel does not want either, so it says it has
- * read them.
+ * read them. On a phone the sheet greets one more way, a "Swipe up for more"
+ * tip that rises over the canvas a moment after load, where a suite's second
+ * finger of a pinch can land on it instead of the drawing.
  *
  * `whatsNewSeen` has to match `WHATS_NEW_VERSION` in `src/app/model/whats-new.ts`
  * to count. `e2e/whats-new.mjs` asserts the app writes exactly this value, so
@@ -14,6 +16,7 @@
 export const QUIET_START = {
   tutorialSeen: 'true',
   whatsNewSeen: '2026.09',
+  sheetSwipeTipSeen: 'true',
 };
 
 /** Apply it to a Playwright context before its first page is opened. */
