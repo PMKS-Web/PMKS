@@ -343,8 +343,12 @@ record(
   await page.evaluate(() => {
     const body = getComputedStyle(document.body);
     const root = document.documentElement;
+    // Fixed, or on an iPhone's runway (canvas-runway.mjs), where the root's
+    // overflow holds it still instead.
+    const pinned =
+      body.position === 'fixed' || document.documentElement.classList.contains('canvasRunway');
     return (
-      body.position === 'fixed' &&
+      pinned &&
       body.overscrollBehaviorX === 'none' &&
       root.scrollWidth <= window.innerWidth &&
       document.body.scrollWidth <= window.innerWidth

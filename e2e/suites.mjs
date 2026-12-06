@@ -138,6 +138,7 @@ export const SUITES = [
   { name: 'mechanism-audit', seconds: 15, lanes: NIGHTLY },
   { name: 'menu-focus', seconds: 16, lanes: BOTH },
   { name: 'mobile', seconds: 81, lanes: NIGHTLY },
+  { name: 'canvas-runway', seconds: 12, lanes: BOTH },
   { name: 'multi-mechanism-smoke', seconds: 3, lanes: BOTH },
   {
     name: 'multi-select-and-dxf',

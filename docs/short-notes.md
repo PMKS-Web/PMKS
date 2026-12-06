@@ -3608,3 +3608,34 @@ CI runner it was already up when `posed-editing-adversarial`'s pinch put its sec
 and that finger pressed the tip instead of the drawing, so the drag it should have cancelled
 committed. `QUIET_START` carries `sheetSwipeTipSeen` beside the tutorial's and the release notes'
 marks; a suite about the tip itself starts without it.
+
+### On an iPhone the canvas lies on a runway, because Safari paints only page content under its bars
+
+iOS 26 Safari floats its status bar and its address bar over the page and paints what is under
+them, but only ordinary page content: a `position: fixed` layer, and everything inside the fixed
+body (#298), is clipped to the strip between the bars, so the grid stopped a finger's width from
+each edge over white. Read on the hardware with five layouts side by side (a probe page on PR
+#401's preview): an opaque or `opacity: 0.99` fixed canvas, the root's background image, and a
+canvas in the page at `100lvh` all fall short; the canvas in the page reaches under the address
+bar but not the status bar at scroll 0, and `100lvh` stops about 60pt above the screen's bottom;
+only a **runway** reaches under both. `CanvasRunwayService` lays it in an iPhone tab at phone
+width: `html.canvasRunway`, the page a screen tall plus `RUNWAY_PX` above and below, held scrolled
+to the top margin.
+
+- The body is `position: absolute` at `top: var(--runway)`, so it stands exactly where the window
+  is and every absolutely positioned card measures from the same box as before. A static body
+  left them measuring from the scrolled page, 80px too high.
+- The root is `overflow: visible`, which hands the body's inline `hidden` to the page: the
+  service can scroll it and a finger cannot, and the body clips nothing, the canvas included.
+  `clip` refuses a script too. On the hardware a drag on a card moved nothing, nor brought a
+  parked drawer into view, and anything that scrolls the page anyway is put back.
+- The pan-zoom matrix is the canvas's, measured from its own corner, and `screenToModel` used to
+  hand it client pixels as they came, true only while the canvas sat at the window's corner.
+  `CanvasOriginService` holds the corner, and every client pixel goes through it: both
+  conversions, a pinch's center, and the unit change's zoom anchor. `freeCanvasRect` clamps the
+  canvas's top at 0, so nothing is framed under the status bar.
+- The keyboard scrolls the page to the field it is for, so while a text field has focus the app
+  goes back to its fixed layout, the one the keyboard handling was built and measured on, and
+  the drawing is panned by however far the canvas moved so it does not jump.
+- `pmksCanvasRunway = on` in localStorage forces it in any browser; `e2e/canvas-runway.mjs` uses
+  that. The top fade under the clock is for the fixed layout only.

@@ -52,6 +52,14 @@
     user-select: none;
   }
 
+  // On its runway, page content a screen tall plus a margin past each edge, and
+  // drawn under the status bar and the address bar (`CanvasRunwayService`).
+  :root.canvasRunway #canvas {
+    position: absolute;
+    top: calc(-1 * var(--runway));
+    height: var(--runway-canvas);
+  }
+
   // Where the drawing meets the top of a phone's screen. In a Safari tab
   // nothing the page draws can reach past the status bar (see the viewport
   // notes in index.html), so the grid's lines stopped dead at the edge of a
@@ -61,7 +69,7 @@
   // Installed to the Home Screen the drawing does run under the clock, so
   // there is no edge to soften and no fade.
   @media (max-width: nav.$phone-max-width) and (not (display-mode: standalone)) {
-    app-new-grid::after {
+    :root:not(.canvasRunway) app-new-grid::after {
       content: '';
       position: fixed;
       top: 0;

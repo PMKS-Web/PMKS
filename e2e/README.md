@@ -501,6 +501,10 @@ Not suites — import them from one.
 - `mobile.mjs` — the phone layout on an iPhone 13 profile with touch: a held finger opens the
   menu, taps and swipes do not, the mode panel is a sheet, the playback cluster clears it, and a
   link drawn with taps.
+- `canvas-runway.mjs` — the canvas on its iPhone runway (`CanvasRunwayService`), forced on in
+  Chromium: the cards stand where they always do, taps and drags land under the finger, a field
+  takes the app off the runway and back without the drawing moving, and nothing scrolls the page.
+  Whether Safari paints under its bars is read on the hardware, not here.
 - `menu-focus.mjs` — the project menu's focus ring appears for the keyboard and not for a click,
   including on the first open after a page load.
 - `notifications.mjs` — a second, different refusal within a second is shown, and a quiet period
