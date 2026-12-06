@@ -42,7 +42,65 @@ export function showRunwayReadout(): void {
     b.addEventListener('click', () => force(value));
     return b;
   };
-  box.append(text, button('Force runway on', 'on'), button('Clear force', null));
+  const tried: string[] = [];
+  const trial = (label: string, run: () => void): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    Object.assign(b.style, { margin: '8px 8px 0 0', padding: '8px 12px', fontSize: '14px' });
+    b.addEventListener('click', () => {
+      run();
+      tried.push(label);
+      b.disabled = true;
+    });
+    return b;
+  };
+  // 1. Safari is said to look at its bars again only when the page scrolls.
+  const nudge = (): void => {
+    const y = Math.round(window.scrollY);
+    window.scrollTo(0, y - 1);
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  };
+  // 2. A fixed box near an edge is said to make Safari paint a solid bar.
+  const hideFixed = (): void => {
+    for (const el of document.querySelectorAll<HTMLElement>('*')) {
+      if (el === box || box.contains(el)) continue;
+      if (getComputedStyle(el).position === 'fixed')
+        el.style.setProperty('display', 'none', 'important');
+    }
+    nudge();
+  };
+  // 3. The test page that reached under both bars drew its grid as a plain div.
+  const plainGrid = (): void => {
+    const grid = document.createElement('div');
+    Object.assign(grid.style, {
+      position: 'absolute',
+      left: '0',
+      top: 'calc(-1 * var(--runway, 0px))',
+      width: '100vw',
+      height: 'var(--runway-canvas, 100lvh)',
+      backgroundColor: 'white',
+      backgroundImage:
+        'linear-gradient(rgb(40 80 220 / 0.35), rgb(40 80 220 / 0.35)),' +
+        'linear-gradient(rgb(220 40 40 / 0.45), rgb(220 40 40 / 0.45)),' +
+        'linear-gradient(rgb(0 0 0 / 0.12) 1px, transparent 1px),' +
+        'linear-gradient(90deg, rgb(0 0 0 / 0.12) 1px, transparent 1px)',
+      backgroundSize: '100% 24px, 100% 24px, 40px 40px, 40px 40px',
+      backgroundPosition: 'top, bottom, 0 0, 0 0',
+      backgroundRepeat: 'no-repeat, no-repeat, repeat, repeat',
+    });
+    document.body.prepend(grid);
+    document.getElementById('canvas')?.style.setProperty('visibility', 'hidden');
+    nudge();
+  };
+  box.append(
+    text,
+    button('Force runway on', 'on'),
+    button('Clear force', null),
+    document.createElement('br'),
+    trial('1 Nudge scroll', nudge),
+    trial('2 Hide fixed', hideFixed),
+    trial('3 Plain grid', plainGrid)
+  );
   const show = (): void => {
     if (!box.isConnected) document.body.append(box);
     const root = getComputedStyle(document.documentElement);
@@ -80,6 +138,7 @@ export function showRunwayReadout(): void {
       `canvas top ${Math.round(canvas?.top ?? NaN)} bottom ${Math.round(canvas?.bottom ?? NaN)}`,
       `html ${root.overflowY} ${root.position}  body ${body.overflowY} ${body.position} ${body.top}`,
       `fixed near an edge: ${near.length ? '\n  ' + near.join('\n  ') : 'none'}`,
+      `tried: ${tried.join(', ') || 'nothing'}`,
       navigator.userAgent.match(/OS [\d_]+/)?.[0] ?? '',
     ].join('\n');
   };
