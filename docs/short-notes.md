@@ -3608,14 +3608,3 @@ CI runner it was already up when `posed-editing-adversarial`'s pinch put its sec
 and that finger pressed the tip instead of the drawing, so the drag it should have cancelled
 committed. `QUIET_START` carries `sheetSwipeTipSeen` beside the tutorial's and the release notes'
 marks; a suite about the tip itself starts without it.
-
-### The canvas is one percent short of opaque on an iPhone
-
-iOS 26 Safari floats its address bar over the page, and a scrolling page's content runs on beneath
-it. A `position: fixed` layer does too, but only a translucent one: an opaque fixed layer is
-clipped at the bar's top edge. The canvas is fixed and was opaque, so the grid stopped dead a
-finger's width above the bottom of the screen, over a white band, and once the Small card floated
-its gap off the bottom a slice of linkage showed in that gap, cut. `#canvas` takes `opacity: 0.99`
-in an iOS tab at phone width, which nobody can see and which Safari draws to the edge. The
-viewport notes in `index.html` (written before iOS 26) say nothing reaches past the bar; that is
-still true of an opaque layer.
