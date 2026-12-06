@@ -3575,13 +3575,21 @@ back: a number that changed every frame would re-frame the drawing every frame.
 ### A number field asks for the decimal pad, and `app-number-keys` supplies the minus
 
 The three field blocks carry `inputmode="decimal"`, the pad a length or a mass wants. On an
-iPhone that pad has no minus, so `app-number-keys` stands a row on the keyboard while a number
-field has focus on a touch phone: a sign key (`flipSign`, sent as an `input` event so the form
-hears typing) and Done (a blur, which is how the blocks commit). Its keys `preventDefault` their
-press so the field keeps focus. It publishes `--keys-height`, and `$keyboard-top` is what every
-sheet and docked page stands on. While the keyboard is up the card takes everything up to the top
-strip (`typingHeight`) and runs edge to edge: the stops counted the keyboard as transport and left
-the field in an 89px sliver, and nothing redraws until the field is finished anyway.
+iPhone that pad has no minus, so while a number field has focus on a touch phone
+`app-number-keys` draws a sign key at the end of the field's outlined box (`flipSign`, sent as an
+`input` event so the form hears typing), and the box gives up its room with `padding-right`. It was
+a row standing on the keyboard, with a Done, and on a real iPhone that row sat on top of Safari's
+own address bar and its row of field keys, which already has a Done: three bars between the thumb
+and the number. Pad the box, not the input: the input is content-box and grows by its padding,
+past its wrapper's border. The key `preventDefault`s its press so the field keeps focus, and
+follows the field on a frame loop outside the zone while the card slides. While the keyboard is up
+the card takes everything up to the top strip (`typingHeight`) and runs edge to edge: the stops
+counted the keyboard as transport and left the field in an 89px sliver, and nothing redraws until
+the field is finished anyway.
+
+Every field on a phone reads at 16px (`styles.scss`, `!important` because every block sets its
+own). iOS zooms the page in on a field that takes focus with smaller text, and leaves it zoomed,
+so the cards hung off the right side of the screen. Zoom itself stays enabled.
 
 A focused field that a re-render removes blurs *during* that render, so a document `focusout`
 listener that writes a signal throws NG0600. `app-number-keys` writes nothing when nothing changed
@@ -3600,3 +3608,14 @@ CI runner it was already up when `posed-editing-adversarial`'s pinch put its sec
 and that finger pressed the tip instead of the drawing, so the drag it should have cancelled
 committed. `QUIET_START` carries `sheetSwipeTipSeen` beside the tutorial's and the release notes'
 marks; a suite about the tip itself starts without it.
+
+### The canvas is one percent short of opaque on an iPhone
+
+iOS 26 Safari floats its address bar over the page, and a scrolling page's content runs on beneath
+it. A `position: fixed` layer does too, but only a translucent one: an opaque fixed layer is
+clipped at the bar's top edge. The canvas is fixed and was opaque, so the grid stopped dead a
+finger's width above the bottom of the screen, over a white band, and once the Small card floated
+its gap off the bottom a slice of linkage showed in that gap, cut. `#canvas` takes `opacity: 0.99`
+in an iOS tab at phone width, which nobody can see and which Safari draws to the edge. The
+viewport notes in `index.html` (written before iOS 26) say nothing reaches past the bar; that is
+still true of an opaque layer.

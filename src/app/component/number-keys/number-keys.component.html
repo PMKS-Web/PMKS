@@ -1,23 +1,16 @@
-@if (field()) {
-  <div class="numberKeys" role="toolbar" aria-label="Number keys">
-    <button
-      type="button"
-      class="key"
-      aria-label="Change sign"
-      (pointerdown)="hold($event)"
-      (mousedown)="hold($event)"
-      (click)="flip()"
-    >
-      <span class="sign" aria-hidden="true">+/&minus;</span>
-    </button>
-    <button
-      type="button"
-      class="key done"
-      (pointerdown)="hold($event)"
-      (mousedown)="hold($event)"
-      (click)="done()"
-    >
-      Done
-    </button>
-  </div>
+@if (field() && spot(); as at) {
+  <button
+    type="button"
+    class="signKey"
+    aria-label="Change sign"
+    [style.left.px]="at.left"
+    [style.top.px]="at.top"
+    [style.height.px]="at.height"
+    [style.width.px]="keyPx"
+    (pointerdown)="hold($event)"
+    (mousedown)="hold($event)"
+    (click)="flip()"
+  >
+    <span aria-hidden="true">+/&minus;</span>
+  </button>
 }

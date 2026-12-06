@@ -52,6 +52,20 @@
     user-select: none;
   }
 
+  // Under Safari's floating address bar (iOS 26), as a scrolling page's content
+  // is. Safari clips an *opaque* fixed layer at the bar's top edge and lets a
+  // translucent one run on beneath it, so the drawing stopped dead a finger's
+  // width short of the bottom of the screen, over a white band (#396). A
+  // canvas one percent short of opaque is drawn to the edge; nothing on it
+  // looks any different. iOS alone: the rule asks for the touch callout.
+  @supports (-webkit-touch-callout: none) {
+    @media (max-width: nav.$phone-max-width) and (not (display-mode: standalone)) {
+      #canvas {
+        opacity: 0.99;
+      }
+    }
+  }
+
   // Where the drawing meets the top of a phone's screen. In a Safari tab
   // nothing the page draws can reach past the status bar (see the viewport
   // notes in index.html), so the grid's lines stopped dead at the edge of a

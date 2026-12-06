@@ -172,9 +172,8 @@ $sheet-lift: calc(var(--sheet-float, 0) * #{$card-inset});
 $sheet-float-radius: calc(var(--sheet-float, 0) * var(--card-radius));
 /**
  * What the keyboard takes from the bottom of the window while a field has
- * focus: the keyboard itself, and the number keys standing on it
- * (`app-number-keys`) while the field is a number.
+ * focus, the browser's own bars on it included.
  */
-$keyboard-top: calc(var(--keyboard-inset, 0px) + var(--keys-height, 0px));
+$keyboard-top: var(--keyboard-inset, 0px);
 /** Where the sheet's foot stands: on the transport or the keyboard, lifted by the float. */
 $sheet-foot: calc(max(var(--controls-top, 0px), #{$keyboard-top}) + #{$sheet-lift});

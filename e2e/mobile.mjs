@@ -999,18 +999,29 @@ const screenOf = (id) =>
   record('without raising the sheet over it', (await sheetState()) === 'small');
 
   // A number field asks for the decimal pad, which on an iPhone has no minus,
-  // so a row of keys stands on the keyboard with a sign key and Done.
+  // so a sign key sits at the end of the field. Done is Safari's own.
   {
     const field = page.locator('app-left-tabs .panel input[inputmode="decimal"]').first();
     await field.focus();
     await page.waitForTimeout(300);
     const before = await field.inputValue();
+    const key = page.getByRole('button', { name: 'Change sign' });
+    const spot = await page.evaluate(() => {
+      const f = document.activeElement.closest('.mdc-text-field').getBoundingClientRect();
+      const k = document.querySelector('.signKey')?.getBoundingClientRect();
+      return {
+        font: parseFloat(getComputedStyle(document.activeElement).fontSize),
+        inside: !!k && k.left >= f.left && k.right <= f.right + 1 && k.top >= f.top - 1,
+        rows: document.querySelectorAll('.numberKeys').length,
+      };
+    });
     record(
-      'a number field asks for the decimal pad, and raises the number keys',
-      (await page.locator('.numberKeys').count()) === 1,
-      before
+      'a number field asks for the decimal pad, with a sign key inside it and no row over the keyboard',
+      (await key.count()) === 1 && spot.inside && spot.rows === 0,
+      { before, spot }
     );
-    await page.locator('.numberKeys').getByRole('button', { name: 'Change sign' }).tap();
+    record('and reads at 16px, so iOS does not zoom in on it', spot.font >= 16, spot);
+    await key.tap();
     await page.waitForTimeout(200);
     const flipped = await field.inputValue();
     record(
@@ -1019,13 +1030,13 @@ const screenOf = (id) =>
         (await field.evaluate((el) => el === document.activeElement)),
       { before, flipped }
     );
-    await page.locator('.numberKeys').getByRole('button', { name: 'Change sign' }).tap();
-    await page.locator('.numberKeys').getByRole('button', { name: 'Done' }).tap();
+    await key.tap();
+    await field.blur();
     await page.waitForTimeout(300);
     record(
-      'Done finishes the field and takes the keys away',
-      (await page.locator('.numberKeys').count()) === 0 &&
-        !(await field.evaluate((el) => el === document.activeElement)),
+      'finishing the field takes the key away and gives the text its room back',
+      (await key.count()) === 0 &&
+        (await field.evaluate((el) => el.closest('.mdc-text-field').style.paddingRight === '')),
       await field.inputValue()
     );
   }

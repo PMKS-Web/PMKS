@@ -249,8 +249,8 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   `data-canvas-inset="bottom"` so `freeCanvasRect` frames above it rather than beside it. At
   Small it floats -- inset, rounded, with the transport and the tutorial's band floating with it
   -- and it opens out to the window's edges as it grows (`--sheet-float`). Number fields ask for
-  the decimal pad, and `app-number-keys` stands a sign key and Done on the keyboard, since an
-  iPhone's pad has no minus. The sheet
+  the decimal pad, and `app-number-keys` puts a sign key at the end of the focused field, since
+  an iPhone's pad has no minus; fields read at 16px so iOS does not zoom in on them. The sheet
   publishes `--sheet-height`, and stands on `--controls-top` -- the measured
   distance from the bottom of the window to the top of the controls row. Every
   gap in the phone's bottom stack is `$card-inset`, the same one the top strip

@@ -3,6 +3,7 @@
 // Colors, shadows, radii and the card gap, as custom properties on :root. The
 // one place a hex color may be written; see the file for why.
 @use 'styles/tokens';
+@use 'app/component/left-tabs/left-tabs.vars' as nav;
 
 // A reader who has asked for reduced motion gets none, from every stylesheet at
 // once. Durations go to almost zero rather than to none so that a transition
@@ -22,6 +23,19 @@
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+}
+
+// A field on a phone is read at 16px or more. iOS zooms the whole page in on
+// any field that takes focus with smaller text, and leaves it zoomed when the
+// field is done, so the cards hung off the side of the screen (#396). Zoom is
+// left enabled for a reader who wants it (index.html); this only stops the
+// browser deciding to.
+@media (max-width: nav.$phone-max-width) and (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
   }
 }
 
