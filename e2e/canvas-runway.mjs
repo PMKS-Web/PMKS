@@ -80,6 +80,41 @@ try {
     laid
   );
 
+  // Nothing between the page and the canvas may clip it. Chromium hands a
+  // hidden body's overflow to the page and paints the runway either way;
+  // Safari kept it on the body, which cut the canvas off at the window's
+  // edges, so what is checked is the overflow each box declares.
+  const boxes = () =>
+    page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const body = getComputedStyle(document.body);
+      return {
+        root: root.overflowY,
+        rootPosition: root.position,
+        body: body.overflowY,
+        clipped: [...document.querySelectorAll('app-root, app-new-grid')]
+          .map((el) => getComputedStyle(el))
+          .some((s) => s.overflowY !== 'visible' || s.position === 'fixed'),
+      };
+    });
+  const clip = await boxes();
+  record(
+    'nothing clips the runway: the root is hidden to a finger, the body and what holds the canvas are not',
+    clip.root === 'hidden' &&
+      clip.rootPosition === 'static' &&
+      clip.body === 'visible' &&
+      !clip.clipped,
+    clip
+  );
+  await page.evaluate(() => document.documentElement.classList.add('cdk-global-scrollblock'));
+  const blocked = await boxes();
+  await page.evaluate(() => document.documentElement.classList.remove('cdk-global-scrollblock'));
+  record(
+    "a dialog's scroll block does not make the root fixed, which would clip the canvas behind it",
+    blocked.rootPosition === 'static' && blocked.root === 'hidden',
+    blocked
+  );
+
   const chrome = await page.evaluate(() => {
     const strip = document.querySelector('.topStrip').getBoundingClientRect();
     const sheet = document.querySelector('.panel.sheet').getBoundingClientRect();

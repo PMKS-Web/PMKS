@@ -3625,10 +3625,15 @@ to the top margin.
 - The body is `position: absolute` at `top: var(--runway)`, so it stands exactly where the window
   is and every absolutely positioned card measures from the same box as before. A static body
   left them measuring from the scrolled page, 80px too high.
-- The root is `overflow: visible`, which hands the body's inline `hidden` to the page: the
-  service can scroll it and a finger cannot, and the body clips nothing, the canvas included.
-  `clip` refuses a script too. On the hardware a drag on a card moved nothing, nor brought a
-  parked drawer into view, and anything that scrolls the page anyway is put back.
+- The root is `overflow: hidden`, so the service can scroll the page and a finger cannot, and the
+  body is `visible` (an inline value from the service, since index.html's inline
+  `hidden !important` beats any stylesheet), so it clips nothing. **The first try was a visible
+  root over the hidden body**, which by the spec hands the body's `hidden` to the page: Chromium
+  does, and the e2e suite passed, but on the phone Safari kept it on the body, which cut the
+  canvas off at the window's edges -- exactly where the bars begin, so it looked as if nothing
+  had changed. The pair is the one the probe page measured: a drag on a card moved nothing, nor
+  brought a parked drawer into view. A dialog's scroll block (`cdk-global-scrollblock`) would
+  make the root fixed, so the runway keeps it static.
 - The pan-zoom matrix is the canvas's, measured from its own corner, and `screenToModel` used to
   hand it client pixels as they came, true only while the canvas sat at the window's corner.
   `canvasOrigin` holds the corner, and every client pixel goes through it: both

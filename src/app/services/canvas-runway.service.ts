@@ -31,9 +31,10 @@ const KEYBOARD_PX = 80;
  * scrolled to the top margin, so there is drawing above the status bar's edge
  * and below the address bar's.
  *
- * The page cannot be scrolled by a finger (its root is `overflow: hidden`),
- * and anything that scrolls it anyway is put back -- except the keyboard,
- * which scrolls the page to the field it is for. While a field has focus the
+ * The page cannot be scrolled by a finger (its root is `overflow: hidden`; its
+ * body is `visible`, so it does not clip the canvas), and anything that
+ * scrolls it anyway is put back -- except the keyboard, which scrolls the page
+ * to the field it is for. While a field has focus the
  * app goes back to its fixed layout, which is the one the keyboard handling
  * was built and measured on, and the drawing is panned by however far the
  * canvas moved so it does not jump.
@@ -97,6 +98,10 @@ export class CanvasRunwayService {
   private lay(onRunway: boolean): void {
     const before = canvasTop();
     document.documentElement.classList.toggle(RUNWAY_CLASS, onRunway);
+    // Over the inline `hidden !important` in index.html, which only an inline
+    // value can beat: on the runway a hidden body cuts the canvas off at the
+    // window's edges in Safari (styles.scss says why).
+    document.body.style.setProperty('overflow', onRunway ? 'visible' : 'hidden', 'important');
     this.scrollTo(onRunway ? RUNWAY_PX : 0, before);
   }
 
