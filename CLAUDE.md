@@ -252,7 +252,7 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   the decimal pad, and `app-number-keys` puts a sign key at the end of the focused field, since
   an iPhone's pad has no minus; fields read at 16px so iOS does not zoom in on them. In an iPhone
   tab the canvas lies on a runway (`CanvasRunwayService`), page content past both of Safari's
-  bars, so client pixels reach the drawing through `CanvasOriginService`. The sheet
+  bars, so client pixels reach the drawing through `canvasOrigin`. The sheet
   publishes `--sheet-height`, and stands on `--controls-top` -- the measured
   distance from the bottom of the window to the top of the controls row. Every
   gap in the phone's bottom stack is `$card-inset`, the same one the top strip

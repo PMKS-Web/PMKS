@@ -1,4 +1,3 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
 import { Coord } from '../model/coord';
 
 /**
@@ -11,20 +10,14 @@ import { Coord } from '../model/coord';
  * under Safari's bars. The canvas moves on screen only when the page scrolls
  * or the window changes size, so the corner is measured again then and not on
  * every pointer move.
+ *
+ * One object for the page rather than a service: there is one canvas, and the
+ * conversions that need it are called from services that specs build in
+ * injectors of their own, or without a constructor at all.
  */
-@Injectable({ providedIn: 'root' })
-export class CanvasOriginService {
+class CanvasOrigin {
   private corner?: Coord;
-  private readonly forgetIt = (): void => this.forget();
-
-  constructor() {
-    window.addEventListener('scroll', this.forgetIt, { passive: true });
-    window.addEventListener('resize', this.forgetIt, { passive: true });
-    inject(DestroyRef).onDestroy(() => {
-      window.removeEventListener('scroll', this.forgetIt);
-      window.removeEventListener('resize', this.forgetIt);
-    });
-  }
+  private listening = false;
 
   /** The canvas has moved: measure it again when next asked. */
   forget(): void {
@@ -45,6 +38,8 @@ export class CanvasOriginService {
 
   private measure(): Coord {
     if (this.corner) return this.corner;
+    if (typeof document === 'undefined') return new Coord(0, 0);
+    this.listen();
     const canvas = document.getElementById('canvas');
     // Not kept until there is a canvas to measure: it is not yet anywhere.
     if (!canvas) return new Coord(0, 0);
@@ -52,4 +47,15 @@ export class CanvasOriginService {
     this.corner = new Coord(box.left, box.top);
     return this.corner;
   }
+
+  private listen(): void {
+    if (this.listening) return;
+    this.listening = true;
+    const forget = (): void => this.forget();
+    window.addEventListener('scroll', forget, { passive: true });
+    window.addEventListener('resize', forget, { passive: true });
+  }
 }
+
+/** The page's canvas corner. */
+export const canvasOrigin = new CanvasOrigin();

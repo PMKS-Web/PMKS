@@ -3,7 +3,7 @@ import { afterNextRender, DestroyRef, Injectable, Injector, NgZone, inject } fro
 // CommonJS (export =) modules - use default imports for these two.
 import svgPanZoom from 'svg-pan-zoom';
 import { Coord } from '../model/coord';
-import { CanvasOriginService } from './canvas-origin.service';
+import { canvasOrigin } from './canvas-origin';
 import { canvasHandle } from './canvas-handle';
 import { SettingsService } from './settings.service';
 import { DragStateService } from './drag-state.service';
@@ -139,7 +139,6 @@ const SETTLE_MAX_MS = 900;
 })
 export class SvgGridService {
   private settingsService = inject(SettingsService);
-  private readonly origin = inject(CanvasOriginService);
   private dragState = inject(DragStateService);
   private injector = inject(Injector);
   private destroyRef = inject(DestroyRef);
@@ -227,7 +226,7 @@ export class SvgGridService {
   setNewElement(root: HTMLElement) {
     var eventsHandler;
     const dragState = this.dragState;
-    const origin = this.origin;
+    const origin = canvasOrigin;
 
     eventsHandler = {
       haltEventListeners: ['touchstart', 'touchend', 'touchmove', 'touchleave', 'touchcancel'],
@@ -401,7 +400,7 @@ export class SvgGridService {
       return new Coord(0, 0);
     }
     // The matrix is the canvas's, and the canvas is not always at the corner.
-    const at = this.origin.toCanvas(screenPos).applyMatrix(this.CTM.inverse());
+    const at = canvasOrigin.toCanvas(screenPos).applyMatrix(this.CTM.inverse());
     return new Coord(at.x, -at.y);
   }
 
@@ -410,7 +409,7 @@ export class SvgGridService {
     if (this.CTM === undefined) {
       return new Coord(0, 0);
     }
-    return this.origin.toClient(new Coord(modelPos.x, -modelPos.y).applyMatrix(this.CTM));
+    return canvasOrigin.toClient(new Coord(modelPos.x, -modelPos.y).applyMatrix(this.CTM));
   }
 
   /**
@@ -425,7 +424,7 @@ export class SvgGridService {
    */
   compensateForUnitChange(fromUnit: LengthUnit, toUnit: LengthUnit): void {
     if (fromUnit === toUnit || !this.panZoomObject) return;
-    const origin = this.origin.toCanvas(this.modelToScreen(new Coord(0, 0)));
+    const origin = canvasOrigin.toCanvas(this.modelToScreen(new Coord(0, 0)));
     // Through `ourOwnMove`, because this is the app holding a view still across
     // a change of units rather than the reader choosing a new one: read as a
     // choice it would throw away a fit that is still perfectly fitted.

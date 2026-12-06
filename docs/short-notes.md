@@ -3631,7 +3631,7 @@ to the top margin.
   parked drawer into view, and anything that scrolls the page anyway is put back.
 - The pan-zoom matrix is the canvas's, measured from its own corner, and `screenToModel` used to
   hand it client pixels as they came, true only while the canvas sat at the window's corner.
-  `CanvasOriginService` holds the corner, and every client pixel goes through it: both
+  `canvasOrigin` holds the corner, and every client pixel goes through it: both
   conversions, a pinch's center, and the unit change's zoom anchor. `freeCanvasRect` clamps the
   canvas's top at 0, so nothing is framed under the status bar.
 - The keyboard scrolls the page to the field it is for, so while a text field has focus the app

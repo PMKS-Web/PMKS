@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, Injector, effect, inject } from '@angular/core';
 import { ViewportService } from './viewport.service';
 import { SvgGridService } from './svg-grid.service';
-import { CanvasOriginService } from './canvas-origin.service';
+import { canvasOrigin } from './canvas-origin';
 
 /** How far the canvas reaches past each edge of the screen, in CSS pixels. */
 export const RUNWAY_PX = 80;
@@ -42,7 +42,6 @@ const KEYBOARD_PX = 80;
 export class CanvasRunwayService {
   private readonly viewport = inject(ViewportService);
   private readonly grid = inject(SvgGridService);
-  private readonly origin = inject(CanvasOriginService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private on = false;
@@ -151,7 +150,7 @@ export class CanvasRunwayService {
    * leaves where it was.
    */
   private holdDrawingStill(dy: number): void {
-    this.origin.forget();
+    canvasOrigin.forget();
     const view = this.grid.panZoomObject;
     if (!view || dy === 0) return;
     this.grid.ourOwnMove(() => view.panBy({ x: 0, y: -dy }));
