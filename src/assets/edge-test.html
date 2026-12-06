@@ -90,7 +90,7 @@
     <div class="card">
       <b id="name"></b><br />
       <a href="?v=1">1</a><a href="?v=2">2</a><a href="?v=3">3</a><a href="?v=4">4</a
-      ><a href="?v=5">5</a>
+      ><a href="?v=5">5</a><a href="?v=6">6</a>
       <pre id="out"></pre>
     </div>
     <div class="probe" id="svh" style="height: 100svh"></div>
@@ -106,6 +106,7 @@
         3: 'Plain page, grid in the page, root overflow hidden',
         4: 'Grid painted as the page background (html)',
         5: 'Scroll runway: page 120px taller, scrolled 60px',
+        6: 'Runway, as the app would use it: drag the card every way, then type in the field and press Done',
       };
       document.getElementById('name').textContent = v + '. ' + names[v];
       document.querySelectorAll('.card a').forEach((a) => {
@@ -149,13 +150,56 @@
         css(document.documentElement, { overflow: 'hidden', overscrollBehavior: 'none' });
         css(grid, { position: 'absolute', height: 'calc(100lvh + 120px)' });
         requestAnimationFrame(() => window.scrollTo(0, 60));
+      } else if (v === '6') {
+        // The runway the app would use: a page a screen tall plus a margin
+        // above and below, held scrolled to the top margin, with what the
+        // app has that could move it -- a drawer parked off the right edge
+        // (#298) and a number field the keyboard scrolls to.
+        const RUNWAY = 80;
+        css(document.documentElement, { overflow: 'hidden', overscrollBehavior: 'none' });
+        css(document.body, { overflow: 'hidden', overscrollBehavior: 'none' });
+        css(grid, {
+          position: 'absolute',
+          height: screen.height + 2 * RUNWAY + 'px',
+          touchAction: 'none',
+        });
+        const drawer = document.createElement('div');
+        css(drawer, {
+          position: 'fixed',
+          top: '80px',
+          left: '100%',
+          width: '300px',
+          height: '300px',
+          background: 'rgb(220 40 40 / 0.3)',
+        });
+        document.body.append(drawer);
+        const field = document.createElement('input');
+        field.setAttribute('inputmode', 'decimal');
+        field.value = '12.5';
+        css(field, {
+          font: '16px -apple-system, system-ui',
+          padding: '6px 8px',
+          width: '120px',
+          marginTop: '6px',
+        });
+        document.querySelector('.card').append(field);
+        const settle = () => {
+          const vv = window.visualViewport;
+          const keyboard = innerHeight - vv.height > 80;
+          if (!keyboard && (Math.round(scrollY) !== RUNWAY || scrollX !== 0)) {
+            window.scrollTo(0, RUNWAY);
+          }
+        };
+        requestAnimationFrame(() => window.scrollTo(0, RUNWAY));
+        addEventListener('scroll', settle);
+        visualViewport.addEventListener('resize', () => setTimeout(settle, 50));
       }
       const px = (id) => Math.round(document.getElementById(id).getBoundingClientRect().height);
       const show = () => {
         const vv = window.visualViewport;
         document.getElementById('out').textContent = [
           `inner ${innerWidth}x${innerHeight}  screen ${screen.width}x${screen.height}`,
-          `visual ${Math.round(vv.width)}x${Math.round(vv.height)} top ${Math.round(vv.offsetTop)}  scrollY ${Math.round(scrollY)}`,
+          `visual ${Math.round(vv.width)}x${Math.round(vv.height)} top ${Math.round(vv.offsetTop)}  scroll ${Math.round(scrollX)},${Math.round(scrollY)}`,
           `svh ${px('svh')}  dvh ${px('dvh')}  lvh ${px('lvh')}  grid ${Math.round(grid.getBoundingClientRect?.().height || 0)}`,
           navigator.userAgent.match(/OS [\d_]+/)?.[0] ?? '',
         ].join('\n');
