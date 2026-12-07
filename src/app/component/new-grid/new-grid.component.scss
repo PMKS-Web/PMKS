@@ -55,9 +55,9 @@
   // Where the drawing meets Safari's bars on a phone (#396). A Safari tab
   // paints nothing of the page outside the strip between its status bar and
   // its floating address bar, so the grid stopped dead at two bands. They are
-  // made a frame instead: the bands are a quiet grey, the drawing is a white
-  // panel set into them with rounded corners, and its lines fade out before
-  // they reach either edge, the way a page's ruling stops short of its margin.
+  // made a frame instead: the bands are a quiet grey, and the drawing melts
+  // into them, its lines fading out into that grey before either edge, with
+  // corners concentric with the cards inside it.
   //
   // Only where Safari's bars are (`hasSafariBars`): another browser's bars
   // stand beside the page, and installed to the Home Screen the drawing runs
@@ -66,43 +66,21 @@
     :root.safariBars,
     :root.safariBars body {
       --screen-edge-radius: #{nav.$screen-edge-radius};
-      --screen-edge-band: #{nav.$screen-edge-band};
       background: var(--surface-chip);
     }
 
-    // The bands' color comes from the page, and not from `theme-color`, which
-    // Safari 26 ignores. On the phone neither the root's background nor the
-    // body's set it while white met the window's edge: Safari paints a band
-    // in the color the page shows along that edge, falling back to the
-    // page's background only where the edge is not one color (a map's
-    // imagery, say). So a strip of the band's own grey lies along each edge,
-    // over everything, and the cards at the bottom stand on it rather than
-    // over it (`$sheet-rise`) so that nothing white, shadow included, reaches
-    // the edge. On the root rather than in the body, so it can stand over
-    // every card the body holds.
-    :root.safariBars::before,
-    :root.safariBars::after {
-      content: '';
-      position: fixed;
-      left: 0;
-      right: 0;
-      height: nav.$screen-edge-band;
-      z-index: 1;
-      background: var(--surface-chip);
-      pointer-events: none;
-    }
-
-    :root.safariBars::before {
-      top: 0;
-    }
-
-    :root.safariBars::after {
-      bottom: 0;
-    }
-
-    // Inside the strips, the panel's corners and the fade. Painted over the
-    // canvas rather than clipping it, so nothing about the drawing's own
-    // layer changes; under every card, and they take no touch.
+    // The bands' color comes from the page, not from `theme-color`, which
+    // Safari 26 ignores, and not from the background alone: on the phone a
+    // grey root and body still gave white bands while the drawing's fade
+    // ended white at the edge. Safari appears to paint a band the color the
+    // page shows along that edge, falling back to the background where the
+    // edge is not one color (a map's imagery, say). So the fade ends in the
+    // band's grey: either way, the band comes out grey, and it takes no
+    // room. A strip of grey along the edge did it too, but cost the drawing
+    // 6px a side, and 1px was too thin for Safari to go by.
+    //
+    // Painted over the canvas rather than clipping it, so nothing about the
+    // drawing's own layer changes; under every card, and they take no touch.
     :root.safariBars app-new-grid::before,
     :root.safariBars app-new-grid::after {
       $r: var(--screen-edge-radius);
@@ -124,11 +102,11 @@
 
     :root.safariBars app-new-grid::after {
       $r: var(--screen-edge-radius);
-      top: nav.$screen-edge-band;
+      top: 0;
       background-image:
         radial-gradient(circle at $r $r, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
         radial-gradient(circle at 0 $r, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
-        linear-gradient(var(--surface), transparent);
+        linear-gradient(var(--surface-chip), transparent);
       background-position:
         top left,
         top right,
@@ -137,11 +115,11 @@
 
     :root.safariBars app-new-grid::before {
       $r: var(--screen-edge-radius);
-      bottom: nav.$screen-edge-band;
+      bottom: 0;
       background-image:
         radial-gradient(circle at $r 0, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
         radial-gradient(circle at 0 0, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
-        linear-gradient(transparent, var(--surface));
+        linear-gradient(transparent, var(--surface-chip));
       background-position:
         bottom left,
         bottom right,

@@ -3637,15 +3637,17 @@ What it does instead is make the stop look meant. In a Safari tab (`hasSafariBar
 `model/safari-bars.ts`, which reads the user agent because no API says whether a browser's bars
 float over the page) the two bands are one quiet grey, `--surface-chip`. Getting that grey took
 two tries on the phone. Safari 26 ignores `theme-color`, and setting the root's and then the
-body's background (which bug reports say it reads) still gave white bands. What did it is a strip
-of the grey along each edge, 1px (`:root::before` and `::after`, over every card), with the
-sheet and the transport standing on it (`$sheet-rise`, `$sheet-foot`). Our reading: Safari paints
-each band the color the page shows along that edge, and falls back to the background only when
-the edge is not one color, which is why Google Earth's map gets its dark page color. The drawing
-is drawn as a white panel set into the bands: `app-new-grid::after` and `::before`
-paint corners in the band's grey, concentric with the cards inside them (the cards' radius plus
-their gap from the strip, 21px today), and fade the grid out over 28px at each edge. The opened
-sheet stays square, the user's call: it covers the bottom corners rather than taking them. Chrome, Firefox and the other iOS browsers name themselves in the agent
+body's background (which bug reports say it reads) still gave white bands. Our reading: Safari
+paints each band the color the page shows along that edge, and falls back to the background only
+when the edge is not one color, which is why Google Earth's map gets its dark page color; our fade
+ended in white, so the bands were white. A 6px strip of the grey along each edge turned them grey
+on the phone, but cost the drawing 6px a side, and 1px was too thin for Safari to go by. So the
+fade ends in the band's grey instead (`app-new-grid::after` and `::before`, 28px), which takes no
+room: if Safari copies the edge, the edge is grey, and if it finds the gradient uneven, it falls
+back to the background, which is grey too. The same pseudo-elements paint corners in the grey,
+concentric with the cards inside them (the cards' radius plus their gap from the edge, 22px
+today), softened by the fade. The opened sheet stays square, the user's call, and while it is open
+its white meets the bottom edge, so expect that band to follow it. Chrome, Firefox and the other iOS browsers name themselves in the agent
 (`CriOS`, `FxiOS`...), keep their bars beside the page, and get no frame. Brave copies Safari's
 agent exactly, so it gets the frame too, which is harmless. `::before` needs `z-index: 1`: it is
 generated ahead of the canvas, which would otherwise paint over it.

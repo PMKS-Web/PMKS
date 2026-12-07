@@ -268,13 +268,11 @@ record(
   full.top >= stripBottom + Math.floor(0.3 * innerHeight) - 2,
   { full, stripBottom, innerHeight }
 );
-// Not quite to the bottom: this is Safari, where the bottom stack stands on
-// the 1px strip of band color along the edge, square over the frame's corners.
 record(
-  'and opened, it runs out to the sides square, and down to the strip along the bottom edge',
+  'and opened, it runs out to the edges and the bottom, square',
   full.left === 0 &&
     full.right === 0 &&
-    full.gap === 1 &&
+    full.gap === 0 &&
     full.radius === '0px' &&
     full.bottomRadius === '0px',
   full
@@ -369,12 +367,6 @@ const safariEdge = () =>
       marked: document.documentElement.classList.contains('safariBars'),
       frame: root.backgroundColor,
       bodyFrame: getComputedStyle(document.body).backgroundColor,
-      // Safari reads the band's color off the page's edge, so the edge itself
-      // is a strip of that color, over everything.
-      strips: ['::before', '::after'].map((at) => {
-        const strip = getComputedStyle(document.documentElement, at);
-        return strip.backgroundColor + ' ' + strip.height;
-      }),
       chip: getComputedStyle(document.body).getPropertyValue('--surface-chip').trim(),
       top: getComputedStyle(grid, '::after').backgroundImage,
       bottom: getComputedStyle(grid, '::before').backgroundImage,
@@ -387,9 +379,11 @@ record(
   edge.marked &&
     edge.frame === 'rgb(238, 240, 244)' &&
     edge.bodyFrame === edge.frame &&
-    edge.strips.every((strip) => strip === `${edge.frame} 1px`) &&
-    /radial-gradient.*linear-gradient/.test(edge.top) &&
-    /radial-gradient.*linear-gradient/.test(edge.bottom) &&
+    // Safari reads the band's color off the page's edge, so the fade ends
+    // in the band's grey there rather than in white.
+    edge.top.includes(`linear-gradient(${edge.frame}, `) &&
+    edge.bottom.endsWith(`, ${edge.frame})`) &&
+    /radial-gradient.*radial-gradient/.test(edge.top) &&
     edge.bottomOverCanvas === '1',
   edge
 );
@@ -548,8 +542,7 @@ record('and no control that would produce more', (await page.locator('.syncToggl
 // Back to one row. The controls are fixed to the bottom and the sheet opens
 // over the canvas above them: a control that changes place when a panel opens
 // is a control the reader has to find twice. They float with the Small card,
-// so opening settles them the float's 12px down onto the strip of band color
-// Safari's bottom edge keeps (1px), no more.
+// so opening settles them the float's 12px onto the window's edge, no more.
 await open(payloads['4-Bar']);
 await waitForReady(page).catch(() => undefined);
 await page.locator('.tabButton').nth(2).click({ force: true });
@@ -560,7 +553,7 @@ await page.waitForTimeout(700);
 const rowWhileOpen = (await box('.playbackRow')).y;
 record(
   'and they stay put when the sheet opens, but for the float',
-  rowWhileOpen - rowWhileSmall === 11,
+  rowWhileOpen - rowWhileSmall === 12,
   {
     rowWhileSmall,
     rowWhileOpen,
