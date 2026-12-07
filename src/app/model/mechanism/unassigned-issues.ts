@@ -31,7 +31,11 @@ export function unassignedIssues(
   ];
   const cylinders = cylindersIn(around);
 
-  const beside = jointsBeside(drawing, hiddenJoints(drawing));
+  // Only a floating chain asks, and a drawing that is all one machine has
+  // none: measured for every pair of joints, this was most of a large
+  // drawing's change-detection pass for an answer nothing read.
+  const beside =
+    unassigned.floatingChains.length > 0 ? jointsBeside(drawing, hiddenJoints(drawing)) : [];
   unassigned.floatingChains.forEach((chain) => {
     const sorted = shown(chain.joints, around).sort((a, b) => a.id.localeCompare(b.id));
     // Dropped beside a joint it was meant to land on: joining it is the fix,

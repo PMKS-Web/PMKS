@@ -1,7 +1,7 @@
 import { regularRateMatrix } from './rate-conditioning';
 import { Joint, PrisJoint, RealJoint } from '../joint';
 import { Link, RealLink } from '../link';
-import { matLeastSquares } from '../utils';
+import { leastSquaresFactor, LeastSquaresFactor, solveLeastSquares } from '../utils';
 import { Loop, LoopEdge } from './loop-solver';
 import { hasFixedOrientation, SlideAssembly, slideAssemblies } from '../slide-assembly';
 import { PositionSolver } from './position-solver';
@@ -22,6 +22,60 @@ interface SlotFrame {
   sign: number;
 }
 
+/**
+ * One stretch of rate solves, from a reset (or a restore) to the next.
+ * `endedAtSolve` is the solve count when the next stretch began.
+ */
+interface SolverGeneration {
+  endedAtSolve?: number;
+}
+
+/**
+ * The rate solver's carried state after one caller's solve, held by reference.
+ *
+ * A reset puts a new object in every field rather than clearing the old one,
+ * so a snapshot stays intact through another caller's reset-and-solve. It is
+ * spoiled only if someone solves on top of it without resetting first, which
+ * `generation` and `atSolve` detect.
+ */
+export interface KinematicsState {
+  readonly generation: SolverGeneration;
+  readonly atSolve: number;
+  readonly fields: Readonly<Record<KinematicsField, unknown>>;
+}
+
+/** Every static field that carries from one sample's solve to the next. */
+const CARRIED = [
+  'jointIndexMap',
+  'jointVelMap',
+  'jointAccMap',
+  'linkIndexMap',
+  'linkAngPosMap',
+  'linkAngVelMap',
+  'linkAngAccMap',
+  'linkCoMMap',
+  'linkVelMap',
+  'linkAccMap',
+  'A_matrix_AngVel',
+  'B_matrix_AngVel',
+  'A_matrix_AngAcc',
+  'B_matrix_AngAcc',
+  'velocityFactor',
+  'loopIndexMap',
+  'linkContainsInputMap',
+  'unknownLinkIndexMap',
+  'groundJointIndexMap',
+  'desiredAngleMap',
+  'slideRateMap',
+  'slideAccelMap',
+  'pinnedGrounds',
+  'inputJointIndex',
+  'inputLinkIndex',
+  'inputLinkId',
+  'slideAssemblyCache',
+] as const;
+type KinematicsField = (typeof CARRIED)[number];
+
 export class KinematicsSolver {
   static jointIndexMap = new Map<string, number>();
   static jointVelMap = new Map<string, [number, number]>();
@@ -38,11 +92,13 @@ export class KinematicsSolver {
   static A_matrix_AngVel: Array<Array<number>> = [];
   static B_matrix_AngVel: Array<Array<number>> = [];
   static A_matrix_AngAcc: Array<Array<number>> = [];
+  /** The velocity pass's rate matrix, its rank verdict and its factor, for the acceleration pass. */
+  private static velocityFactor?: {
+    rows: number[][];
+    regular: boolean;
+    factor: LeastSquaresFactor | undefined;
+  };
   static B_matrix_AngAcc: Array<Array<number>> = [];
-  static LinVelJointEq = new Map<string, [string, string]>();
-  static LinVelLinkEq = new Map<string, [string, string]>();
-  static LinAccJointEq = new Map<string, [string, string]>();
-  static LinAccLinkEq = new Map<string, [string, string]>();
   static requiredLoops: Loop[];
 
   static loopIndexMap = new Map<string, number>();
@@ -72,7 +128,49 @@ export class KinematicsSolver {
    */
   private static slideAssemblyCache: SlideAssembly[] = [];
 
+  /** Every rate solve, counted, so a snapshot can tell whether it was solved over. */
+  private static solveCount = 0;
+  private static generation: SolverGeneration = {};
+
+  /** This caller's carried state as it stands, to pick up from with `resume`. */
+  static saveState(): KinematicsState {
+    const solver = this as unknown as Record<KinematicsField, unknown>;
+    const fields = Object.fromEntries(CARRIED.map((name) => [name, solver[name]]));
+    return {
+      generation: this.generation,
+      atSolve: this.solveCount,
+      fields: fields as Record<KinematicsField, unknown>,
+    };
+  }
+
+  /**
+   * Pick up a caller's carried state, so its next sample solves as though
+   * nothing had run in between.
+   *
+   * A caller that solves a cycle a few samples at a time, between frames, can
+   * have another mechanism's solve land in a gap. The index maps are built
+   * only when empty, so carrying on with that mechanism's maps reads the wrong
+   * rows or none at all. Untouched, nothing is done; solved over without a
+   * reset, or never saved, the solver starts afresh.
+   */
+  static resume(state: KinematicsState | undefined): void {
+    if (state && state.generation === this.generation && state.atSolve === this.solveCount) return;
+    if (!state || state.generation.endedAtSolve !== state.atSolve) {
+      this.resetVariables();
+      return;
+    }
+    const solver = this as unknown as Record<KinematicsField, unknown>;
+    for (const name of CARRIED) solver[name] = state.fields[name];
+    this.beginGeneration();
+  }
+
+  private static beginGeneration(): void {
+    this.generation.endedAtSolve = this.solveCount;
+    this.generation = {};
+  }
+
   static resetVariables() {
+    this.beginGeneration();
     // Also forget the cached input joint so the next call re-derives it (and
     // inputLinkIndex) for the new mechanism instead of reusing stale indices.
     this.inputJointIndex = undefined;
@@ -103,14 +201,10 @@ export class KinematicsSolver {
     this.B_matrix_AngVel = [];
     this.A_matrix_AngAcc = [];
     this.B_matrix_AngAcc = [];
-
-    this.LinVelJointEq = new Map<string, [string, string]>();
-    this.LinVelLinkEq = new Map<string, [string, string]>();
-    this.LinAccJointEq = new Map<string, [string, string]>();
-    this.LinAccLinkEq = new Map<string, [string, string]>();
   }
 
   static determineKinematics(simJoints: Joint[], simLinks: Link[], initialAngularVelocity: number) {
+    this.solveCount++;
     this.pinnedGrounds = new Set(
       simJoints
         .filter(
@@ -682,18 +776,28 @@ export class KinematicsSolver {
   private static determineAng(simJoints: Joint[], simLinks: Link[], analysisType: string) {
     // 1st, determine arrays from loops and put that within their respective arrays
     const unknownLinks = this.determineArrays(simJoints, simLinks, analysisType);
-    const matrix = analysisType === 'Velocity' ? this.A_matrix_AngVel : this.A_matrix_AngAcc;
-    if (!regularRateMatrix(matrix)) return false;
-    // 2nd, store determine unknown Angular Velocities
-    let X: Array<Array<number>> = [];
-    switch (analysisType) {
-      case 'Velocity':
-        X = matLeastSquares(this.A_matrix_AngVel, this.B_matrix_AngVel);
-        break;
-      case 'Acceleration':
-        X = matLeastSquares(this.A_matrix_AngAcc, this.B_matrix_AngAcc);
-        break;
+    const velocity = analysisType === 'Velocity';
+    const matrix = velocity ? this.A_matrix_AngVel : this.A_matrix_AngAcc;
+    // The acceleration pass asks the same matrix the velocity pass just
+    // asked -- the loops' geometry at this pose, with new right-hand sides --
+    // so when it reads the same to the last entry, the rank test and the
+    // factor are taken from that pass rather than worked out again. Compared
+    // entry by entry, not assumed: where the two differ, both are redone.
+    const kept = velocity ? undefined : this.velocityFactor;
+    const reuse = kept !== undefined && sameMatrix(kept.rows, matrix);
+    if (velocity) this.velocityFactor = undefined;
+    const regular = reuse ? kept!.regular : regularRateMatrix(matrix);
+    if (!regular) {
+      if (velocity) this.velocityFactor = { rows: copyRows(matrix), regular, factor: undefined };
+      return false;
     }
+    const factor = reuse && kept!.factor ? kept!.factor : leastSquaresFactor(matrix);
+    if (velocity) this.velocityFactor = { rows: copyRows(matrix), regular, factor };
+    // 2nd, store determine unknown Angular Velocities
+    const X: Array<Array<number>> = solveLeastSquares(
+      factor,
+      velocity ? this.B_matrix_AngVel : this.B_matrix_AngAcc
+    );
     // 3rd, store unknown values to respected links
     for (let i = 0; i < X.length; i++) {
       const linkOrJoint = unknownLinks[i];
@@ -1212,149 +1316,39 @@ export class KinematicsSolver {
     const transAccel = this.crossProduct(this.linkAngAccMap.get(desiredLinkID)!, [xDist, yDist, 0]);
     // add both accelerations together
     const knownAng = this.addTwoArrays(angularAccel, transAccel);
-    let firstValue = '';
-    let firstSign = '';
-    let secondValue = '';
-    let secondSign = '';
-    let thirdValue = '';
-    let thirdSign = '';
-    let fourthValue = '';
-    let fourthSign = '';
-    let fifthValue = '';
-    let fifthSign = '';
-    let sixthValue = '';
-    let sixthSign = '';
-    let seventhValue = '';
-    let seventhSign = '';
-    let eighthValue = '';
-    let eighthSign = '';
-    // set link's acceleration
+    const baseVel = this.jointVelMap.get(firstJointID)!;
+    const baseAcc = this.jointAccMap.get(firstJointID)!;
+    const velocity: [number, number] = [arr[0] + baseVel[0], arr[1] + baseVel[1]];
+    const acceleration: [number, number] = [knownAng[0] + baseAcc[0], knownAng[1] + baseAcc[1]];
+    // A joint's own rates, or a link's center of mass. This also wrote each
+    // one out as an equation string -- "12.3 + 4.5" -- for an equations panel
+    // nothing opens, at every joint of every sample, and formatting the
+    // numbers was the biggest single cost of a chart drawn live.
     if (linkOrJoint === 'joint') {
-      // set joint velocity
-      firstValue = (Math.round(arr[0] * 1000) / 1000).toString();
-      secondValue = (Math.round(this.jointVelMap.get(firstJointID)![0] * 1000) / 1000).toString();
-      thirdValue = (Math.round(arr[1] * 1000) / 1000).toString();
-      fourthValue = (Math.round(this.jointVelMap.get(firstJointID)![1] * 1000) / 1000).toString();
-      fifthValue = (Math.round(knownAng[0] * 1000) / 1000).toString();
-      sixthValue = (Math.round(this.jointAccMap.get(firstJointID)![0] * 1000) / 1000).toString();
-      seventhValue = (Math.round(knownAng[1] * 1000) / 1000).toString();
-      eighthValue = (Math.round(this.jointAccMap.get(firstJointID)![1] * 1000) / 1000).toString();
-      [firstSign, firstValue, secondSign, secondValue] = this.determineValStrings(
-        firstValue,
-        secondValue
-      );
-      [thirdSign, thirdValue, fourthSign, fourthValue] = this.determineValStrings(
-        thirdValue,
-        fourthValue
-      );
-      [fifthSign, fifthValue, sixthSign, sixthValue] = this.determineValStrings(
-        fifthValue,
-        sixthValue
-      );
-      [seventhSign, seventhValue, eighthSign, eighthValue] = this.determineValStrings(
-        seventhValue,
-        eighthValue
-      );
-
-      this.jointVelMap.set(desiredID, [
-        arr[0] + this.jointVelMap.get(firstJointID)![0],
-        arr[1] + this.jointVelMap.get(firstJointID)![1],
-      ]);
-      this.LinVelJointEq.set(desiredID, [
-        firstValue + secondSign + secondValue,
-        thirdValue + fourthSign + fourthValue,
-      ]);
-
-      // set joint acceleration
-      this.jointAccMap.set(desiredID, [
-        knownAng[0] + this.jointAccMap.get(firstJointID)![0],
-        knownAng[1] + this.jointAccMap.get(firstJointID)![1],
-      ]);
-      this.LinAccJointEq.set(desiredID, [
-        fifthValue + sixthSign + sixthValue,
-        seventhValue + eighthSign + eighthValue,
-      ]);
+      this.jointVelMap.set(desiredID, velocity);
+      this.jointAccMap.set(desiredID, acceleration);
     } else {
-      // link
-      firstValue = (Math.round(arr[0] * 1000) / 1000).toString();
-      secondValue = (Math.round(this.jointVelMap.get(firstJointID)![0] * 1000) / 1000).toString();
-      thirdValue = (Math.round(arr[1] * 1000) / 1000).toString();
-      fourthValue = (Math.round(this.jointVelMap.get(firstJointID)![1] * 1000) / 1000).toString();
-      fifthValue = (Math.round(knownAng[0] * 1000) / 1000).toString();
-      sixthValue = (Math.round(this.jointAccMap.get(firstJointID)![0] * 1000) / 1000).toString();
-      seventhValue = (Math.round(knownAng[1] * 1000) / 1000).toString();
-      eighthValue = (Math.round(this.jointAccMap.get(firstJointID)![1] * 1000) / 1000).toString();
-      [firstSign, firstValue, secondSign, secondValue] = this.determineValStrings(
-        firstValue,
-        secondValue
-      );
-      [thirdSign, thirdValue, fourthSign, fourthValue] = this.determineValStrings(
-        thirdValue,
-        fourthValue
-      );
-      [fifthSign, fifthValue, sixthSign, sixthValue] = this.determineValStrings(
-        fifthValue,
-        sixthValue
-      );
-      [seventhSign, seventhValue, eighthSign, eighthValue] = this.determineValStrings(
-        seventhValue,
-        eighthValue
-      );
-      // set link's center of mass Velocity
-      this.linkVelMap.set(desiredID, [
-        arr[0] + this.jointVelMap.get(firstJointID)![0],
-        arr[1] + this.jointVelMap.get(firstJointID)![1],
-      ]);
-      this.LinVelLinkEq.set(desiredID, [
-        firstValue + secondSign + secondValue,
-        thirdValue + fourthSign + fourthValue,
-      ]);
-      // set link's center of mass Acceleration
-      this.linkAccMap.set(desiredID, [
-        knownAng[0] + this.jointAccMap.get(firstJointID)![0],
-        knownAng[1] + this.jointAccMap.get(firstJointID)![1],
-      ]);
-      this.LinAccLinkEq.set(desiredID, [
-        fifthValue + sixthSign + sixthValue,
-        seventhValue + eighthSign + eighthValue,
-      ]);
+      this.linkVelMap.set(desiredID, velocity);
+      this.linkAccMap.set(desiredID, acceleration);
     }
   }
 
   private static crossProduct(ang_vel: number, pos: number[]) {
     return [-ang_vel * pos[1], ang_vel * pos[0], 0];
   }
+}
 
-  private static determineValStrings(firstValue: string, secondValue: string) {
-    let firstSign = '';
-    let secondSign = '';
-    switch (firstValue[0]) {
-      case '-':
-        firstSign = '-';
-        break;
-      case '0':
-        firstSign = '';
-        firstValue = '';
-        break;
-      default:
-        firstSign = '+';
-        break;
-    }
-    if (firstValue !== '') {
-      switch (secondValue[0]) {
-        case '-':
-          secondSign = ' - ';
-          secondValue = secondValue.substring(1);
-          break;
-        case '0':
-          secondSign = '';
-          secondValue = '';
-          break;
-        default:
-          secondSign = ' + ';
-          break;
-      }
-    }
-    return [firstSign, firstValue, secondSign, secondValue];
+function copyRows(rows: number[][]): number[][] {
+  return rows.map((row) => row.slice());
+}
+
+function sameMatrix(a: number[][], b: number[][]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x.length !== y.length) return false;
+    for (let j = 0; j < x.length; j++) if (!Object.is(x[j], y[j])) return false;
   }
+  return true;
 }

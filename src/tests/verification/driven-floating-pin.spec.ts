@@ -3,7 +3,12 @@
 import '../../app/model/joint';
 import { Joint, PrisJoint, RevJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
-import { buildMechanism, buildMechanismAtScale } from '../../test-utils/verification/fixture';
+import {
+  buildDrawing,
+  buildMechanism,
+  buildMechanismAtScale,
+} from '../../test-utils/verification/fixture';
+import { Mechanism } from '../../app/model/mechanism/mechanism';
 import { fourBarDrivenAtFixture } from '../../test-utils/verification/fixtures';
 import { cylinderBoomFixture } from '../../test-utils/verification/slot-fixtures';
 import { MODEL_SCALE } from '../../app/model/render-scale';
@@ -223,4 +228,48 @@ describe('what a driven joint names', () => {
     const grounded = joints.find((joint) => joint.id === 'O')! as RevJoint;
     expect(incidentBodies(grounded).length).toBe(2);
   });
+});
+
+// While a hand is on a large drawing, its machines are solved a stride of
+// degrees a sample (`MechanismService.previewStride`). A driven pin has to step
+// that stride too, or its cycle is checked for closure a stride's share of the
+// way round and a mechanism that runs is refused for the length of the drag.
+describe('a driven pin solved as a coarse preview', () => {
+  const fixture = fourBarDrivenAtFixture('C');
+  const full = buildMechanism(fixture).mechanism;
+  const preview = (stride: number) => {
+    const { joints, links, forces } = buildDrawing(fixture);
+    return new Mechanism(
+      joints,
+      links,
+      forces,
+      [],
+      false,
+      'm',
+      fixture.inputAngVel,
+      'degree',
+      undefined,
+      undefined,
+      stride
+    );
+  };
+  const curveOf = (mechanism: Mechanism) =>
+    mechanism.joints.map((frame) => frame.find((joint) => joint.id === 'T')!);
+
+  for (const stride of [2, 4]) {
+    it(`still runs at a stride of ${stride}, in a stride's share of the samples, on the same curve`, () => {
+      const coarse = preview(stride);
+      expect(coarse.isMechanismValid()).toBe(true);
+      expect(Math.abs(coarse.joints.length * stride - full.joints.length)).toBeLessThanOrEqual(
+        2 * stride
+      );
+      const reference = curveOf(full);
+      const step = Math.max(
+        ...reference.slice(1).map((p, i) => Math.hypot(p.x - reference[i].x, p.y - reference[i].y))
+      );
+      for (const point of curveOf(coarse)) {
+        expect(distanceToCurve(point, reference)).toBeLessThan(step);
+      }
+    });
+  }
 });

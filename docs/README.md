@@ -34,6 +34,8 @@ In this order, the first time:
   and how to check an exported file. *Reference*
 - [short-notes.md](short-notes.md) — eighty-odd single surprises, searched by the symbol you are
   touching rather than read through. Where a new one goes. *Reference*
+- [performance.md](performance.md) — the frame budget, the largest drawing it is held to, the
+  rule that a speed-up never changes an answer, and how to measure a stutter. *Reference*
 - [brand.md](brand.md) — the logo, icons, favicons and link-preview card: what each file is for, the rules they are drawn from, and `npm run brand`. The landing page links to these files rather than copying them. *Reference*
 - [analytics.md](analytics.md) — what the app reports to Google Analytics, what it never sends,
   and how to add an event and register its parameters. *Reference*

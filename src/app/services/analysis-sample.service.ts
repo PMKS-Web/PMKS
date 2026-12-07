@@ -1,11 +1,12 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, NgZone, inject } from '@angular/core';
 import { ForceAnalysisMode } from '../model/mechanism/force-solver';
-import { KinematicsSolver } from '../model/mechanism/kinematic-solver';
+import { KinematicsSolver, KinematicsState } from '../model/mechanism/kinematic-solver';
 import { fillRatesByDifference } from '../model/mechanism/finite-difference-kinematics';
 import { Mechanism } from '../model/mechanism/mechanism';
 import { FORCE_TO_N, siUnitFactorsForLength } from '../model/unit-conversions';
 import { MODEL_SCALE } from '../model/render-scale';
 import { SettingsService } from './settings.service';
+import { runInIdleSlices } from './idle-slices';
 
 /**
  * A solved value below anything a mechanism can mean is float noise, not data.
@@ -53,20 +54,32 @@ function snapNoiseToZero(value: number): number {
  * visible staircase. Nothing needed it: every place that shows one of these
  * numbers formats it, the header to two decimals and the CSV at its own edge.
  */
+/**
+ * The sampler that last started warming rates. Only its warms carry on.
+ *
+ * The app has one sampler. A spec run builds one per test, and a warm moves a
+ * slice at a time, about once per test: hundreds of them were left half done,
+ * each keeping its service and its solved mechanisms, until the worker ran
+ * out of memory. An older sampler's warm drops at its next slice.
+ */
+let newestWarmer: AnalysisSampleService | undefined;
+
 @Injectable({ providedIn: 'root' })
 export class AnalysisSampleService {
   private settingsService = inject(SettingsService);
+  private injector = inject(Injector);
 
   /**
-   * The mechanism the solver's static state was last prepared for.
+   * Where each mechanism's last sample left the rate solver's statics.
    *
    * KinematicsSolver keeps its answers in statics, including a cached input
    * joint index, so a sample of a second mechanism taken without a reset would
    * be solved against the first one's indices. Resetting per sample instead
-   * would throw away the maps this fills 360 times per graph, so it is done
-   * once per mechanism — the same granularity the plotting loop always used.
+   * would throw away the maps this fills 360 times per graph. So each
+   * mechanism's state is kept, and put back when someone else has solved in
+   * between, as another machine's idle slices can.
    */
-  private preparedFor: Mechanism | undefined;
+  private solverStates = new WeakMap<Mechanism, KinematicsState>();
 
   /**
    * The solver's answer at each sample, kept per mechanism.
@@ -191,6 +204,78 @@ export class AnalysisSampleService {
     }
   }
 
+  /**
+   * Whether the rates at every sample of this mechanism are already in hand,
+   * so a whole cycle can be read without solving anything.
+   */
+  hasKinematics(mechanism: Mechanism): boolean {
+    return (this.solved.get(mechanism)?.size ?? 0) >= this.solvableSamples(mechanism);
+  }
+
+  /**
+   * Whether a plot of this quantity reads the rate solve. A joint's position
+   * is read straight off the solved poses, so it never waits for one.
+   */
+  readsRates(analysis: string, mechProp: string): boolean {
+    return analysis === 'kinematic' && mechProp !== 'Linear Joint Pos';
+  }
+
+  /** Mechanisms whose rates are being worked out in idle slices. */
+  private warming = new WeakSet<Mechanism>();
+
+  /**
+   * Counts the idle solves that have finished. A display that held its last
+   * answer while one ran reads this to know when to look again.
+   */
+  idleSolves = 0;
+
+  /**
+   * Work out the rates at every sample in idle slices, so a whole cycle is in
+   * hand before anything asks for it.
+   *
+   * A large drawing's rates cost more than a frame: solved when a graph opens
+   * or a drag ends, they held the page for a tenth of a second or more. Warmed
+   * between frames, the same answers are waiting when they are asked for.
+   * Solved in sample order, the order the panel's own cycle read uses, because
+   * the solver's maps carry from one sample to the next. Dropped when
+   * `stillWanted` says the mechanism is no longer on the drawing.
+   */
+  solveKinematicsLater(mechanism: Mechanism, stillWanted: () => boolean): void {
+    if (this.warming.has(mechanism) || this.hasKinematics(mechanism)) return;
+    const count = this.solvableSamples(mechanism);
+    this.warming.add(mechanism);
+    newestWarmer = this;
+    let next = 0;
+    runInIdleSlices(
+      this.injector.get(NgZone, null),
+      () => {
+        // A solve that throws ends the warm; forgetting it lets the next ask
+        // start again rather than wait for an answer that will never come.
+        try {
+          this.kinematicsAt(mechanism, next++);
+        } catch (error) {
+          this.warming.delete(mechanism);
+          throw error;
+        }
+        return next < count;
+      },
+      () => {
+        if (newestWarmer === this && stillWanted()) return true;
+        this.warming.delete(mechanism);
+        return false;
+      },
+      () => {
+        this.warming.delete(mechanism);
+        this.idleSolves++;
+      }
+    );
+  }
+
+  /** The samples `kinematicSample` will solve: those with a pose to solve. */
+  private solvableSamples(mechanism: Mechanism): number {
+    return Math.min(mechanism.joints.length, mechanism.links.length);
+  }
+
   /** Rates and poses for one sample, left in the solver's static maps. */
   /** The solve at one sample, done the first time it is asked for. */
   private kinematicsAt(mechanism: Mechanism, index: number): KinematicsAt {
@@ -223,10 +308,12 @@ export class AnalysisSampleService {
   }
 
   private solve(mechanism: Mechanism, index: number): void {
-    if (this.preparedFor !== mechanism) {
-      KinematicsSolver.resetVariables();
-      this.preparedFor = mechanism;
-    }
+    // Picked up where this mechanism's last sample left the solver: between
+    // two idle slices, another mechanism may have solved over the statics.
+    KinematicsSolver.resume(this.solverStates.get(mechanism));
+    // Forgotten until this solve succeeds: one that throws part way has written
+    // into the carried maps, and resuming them would read its half-answer.
+    this.solverStates.delete(mechanism);
     // Every time, not only on a change of mechanism: the solvers hold their
     // state in statics, and a drawing with three machines in it has solved the
     // other two over the top of this one since the graphs were last drawn.
@@ -236,6 +323,7 @@ export class AnalysisSampleService {
       mechanism.links[index],
       mechanism.inputAngularVelocities[index]
     );
+    this.solverStates.set(mechanism, KinematicsSolver.saveState());
   }
 
   /**

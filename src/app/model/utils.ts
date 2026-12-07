@@ -133,7 +133,9 @@ export function matInverse(m: Array<Array<number>>) {
 
   let lum = matMake(n, n, 0.0); // combined lower & upper
   let perm = vecMake(n, 0.0); // out parameter
-  matDecompose(m, lum, perm); // ignore return
+  const sparse = decomposeSkippingZeros(m, lum, perm);
+  if (!sparse) matDecompose(m, lum, perm); // ignore return
+  const solve = sparse ? reduceSkippingZeros : reduce;
 
   let b = vecMake(n, 0.0);
   for (let i = 0; i < n; ++i) {
@@ -142,10 +144,121 @@ export function matInverse(m: Array<Array<number>>) {
       else b[j] = 0.0;
     }
 
-    let x = reduce(lum, b); //
+    let x = solve(lum, b); //
     for (let j = 0; j < n; ++j) result[j][i] = x[j];
   }
   return result;
+}
+
+/**
+ * `matDecompose`, without the multiplications by zero.
+ *
+ * The matrices this inverts -- a linkage's rate equations, and their normal
+ * equations -- are mostly zero, and inverting them at every sample of a cycle
+ * was most of the cost of the live graphs. A product with a zero factor is a
+ * signed zero, and subtracting one leaves every entry as it was, except that a
+ * zero entry may keep the other sign of zero. No later step can see that sign:
+ * a zero is skipped as a multiplier and as a pivot alike, and a zero entry in a
+ * product only ever makes another signed zero. A zero on the diagonal is the
+ * one place it would show, as the sign of an infinity in the solve, so then --
+ * and wherever a value is not finite, where 0 * Infinity is NaN rather than
+ * zero -- this answers false and the caller decomposes the matrix the full way.
+ */
+function decomposeSkippingZeros(m: number[][], lum: number[][], perm: number[]): boolean {
+  const n = m.length;
+  for (let i = 0; i < n; ++i) {
+    for (let j = 0; j < n; ++j) {
+      if (!Number.isFinite(m[i][j])) return false;
+      lum[i][j] = m[i][j];
+    }
+  }
+  for (let i = 0; i < n; ++i) perm[i] = i;
+  const live: number[] = [];
+  for (let j = 0; j < n - 1; ++j) {
+    let max = Math.abs(lum[j][j]);
+    let piv = j;
+    for (let i = j + 1; i < n; ++i) {
+      const xij = Math.abs(lum[i][j]);
+      if (xij > max) {
+        max = xij;
+        piv = i;
+      }
+    }
+    if (piv != j) {
+      const tmp = lum[piv];
+      lum[piv] = lum[j];
+      lum[j] = tmp;
+      const t = perm[piv];
+      perm[piv] = perm[j];
+      perm[j] = t;
+    }
+    const pivotRow = lum[j];
+    const xjj = pivotRow[j];
+    if (xjj != 0.0) {
+      live.length = 0;
+      for (let k = j + 1; k < n; ++k) {
+        const value = pivotRow[k];
+        if (!Number.isFinite(value)) return false;
+        if (value !== 0) live.push(k);
+      }
+      for (let i = j + 1; i < n; ++i) {
+        const row = lum[i];
+        const xij = row[j] / xjj;
+        row[j] = xij;
+        if (!Number.isFinite(xij)) return false;
+        if (xij === 0) continue;
+        for (let k = 0; k < live.length; k++) {
+          const at = live[k];
+          row[at] -= xij * pivotRow[at];
+        }
+      }
+    }
+  }
+  for (let i = 0; i < n; ++i) {
+    if (lum[i][i] === 0) return false;
+    for (let j = 0; j < n; ++j) if (!Number.isFinite(lum[i][j])) return false;
+  }
+  return true;
+}
+
+/**
+ * `reduce`, without the multiplications by zero, for a decomposition that
+ * `decomposeSkippingZeros` accepted. Every sum here starts from a column of
+ * the identity or from a sum before it, so none is ever -0, and a signed zero
+ * subtracted from it leaves it bit for bit as it was. A sum that overflows
+ * hands the column to `reduce`, where a zero times it is NaN.
+ */
+function reduceSkippingZeros(lum: number[][], b: number[]): number[] {
+  const n = lum.length;
+  const x = vecMake(n, 0.0);
+  for (let i = 0; i < n; ++i) x[i] = b[i];
+  for (let i = 1; i < n; ++i) {
+    const row = lum[i];
+    let sum = x[i];
+    for (let j = 0; j < i; ++j) {
+      const value = x[j];
+      if (value === 0) continue;
+      const factor = row[j];
+      if (factor !== 0) sum -= factor * value;
+    }
+    if (!Number.isFinite(sum)) return reduce(lum, b);
+    x[i] = sum;
+  }
+  x[n - 1] /= lum[n - 1][n - 1];
+  if (!Number.isFinite(x[n - 1])) return reduce(lum, b);
+  for (let i = n - 2; i >= 0; --i) {
+    const row = lum[i];
+    let sum = x[i];
+    for (let j = i + 1; j < n; ++j) {
+      const value = x[j];
+      if (value === 0) continue;
+      const factor = row[j];
+      if (factor !== 0) sum -= factor * value;
+    }
+    x[i] = sum / row[i];
+    if (!Number.isFinite(x[i])) return reduce(lum, b);
+  }
+  return x;
 }
 
 export function matDecompose(
@@ -240,11 +353,28 @@ export function matTranspose(m: Array<Array<number>>) {
  * is handed straight to `matLinearSystem`.
  */
 export function matLeastSquares(A: Array<Array<number>>, B: Array<Array<number>>) {
-  if (A.length === (A[0]?.length ?? 0)) {
-    return matLinearSystem(A, B);
-  }
+  return solveLeastSquares(leastSquaresFactor(A), B);
+}
+
+/**
+ * The part of `matLeastSquares` that depends on A alone, kept so that two
+ * right-hand sides against one matrix pay for one inverse: the square
+ * matrix's inverse, or the normal matrix's and the transpose.
+ */
+export interface LeastSquaresFactor {
+  inverse: number[][];
+  transpose?: number[][];
+}
+
+export function leastSquaresFactor(A: Array<Array<number>>): LeastSquaresFactor {
+  if (A.length === (A[0]?.length ?? 0)) return { inverse: matInverse(A) };
   const At = matTranspose(A);
-  return matLinearSystem(matProduct(At, A), matProduct(At, B));
+  return { inverse: matInverse(matProduct(At, A)), transpose: At };
+}
+
+/** The same products `matLinearSystem` forms, in the same order. */
+export function solveLeastSquares(factor: LeastSquaresFactor, B: Array<Array<number>>) {
+  return matProduct(factor.inverse, factor.transpose ? matProduct(factor.transpose, B) : B);
 }
 
 export function crossProduct(A: Array<number>, B: Array<number>) {

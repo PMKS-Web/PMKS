@@ -177,11 +177,14 @@ export class AnalysisSetupComponent {
    * have nothing for the force solver to react against. Hidden while already
    * in that mode — a button that goes where you are is a dead control.
    */
-  canEnterMode(): boolean {
+  canEnterMode(now = false): boolean {
     if (this.tabs.getCurrentTab() === this.modeTab) return false;
-    return this.mode() === 'force'
-      ? this.mechanism.forceAnalysisReady()
-      : this.mechanism.oneValidMechanismExists() && this.mechanism.blockerCount() === 0;
+    if (this.mode() !== 'force') {
+      return this.mechanism.oneValidMechanismExists() && this.mechanism.blockerCount() === 0;
+    }
+    // The press asks for the answer as it stands, never one still held while a
+    // large drawing's forces are worked out (`MechanismService.forceSetupIssues`).
+    return now ? this.mechanism.forceAnalysisReadyNow() : this.mechanism.forceAnalysisReady();
   }
 
   /** Title Case, because it is a control. */
@@ -190,7 +193,7 @@ export class AnalysisSetupComponent {
   }
 
   enterMode(): void {
-    if (!this.canEnterMode()) return;
+    if (!this.canEnterMode(true)) return;
     this.tabs.setTab(this.modeTab);
   }
 
@@ -296,28 +299,51 @@ export class AnalysisSetupComponent {
     return 'i_' + row.body.id;
   }
 
+  /**
+   * One field per mass and inertia cell, made, enabled or dropped to match the
+   * rows. The group's status is worked out once at the end rather than once a
+   * cell: `addControl` and `enable` each re-check the whole group, so a large
+   * drawing's table was quadratic in its rows, a tenth of a second on the
+   * horse the first time it opened.
+   */
   private ensureRowControls(rows: MassRow[]): void {
     const wanted = new Set<string>();
+    const added: [string, FormControl][] = [];
+    let toggled = false;
     for (const row of rows) {
       // A point mass has no inertia to type or show, so its cell holds no field.
       const cells: [string, 'mass' | 'moi'][] = [[this.massControlName(row), 'mass']];
       if (!row.isBlock) cells.push([this.moiControlName(row), 'moi']);
       for (const [name, kind] of cells) {
         wanted.add(name);
-        if (!this.tableForm.contains(name)) {
-          const control = new FormControl(kind === 'mass' ? this.massText(row) : this.moiText(row));
-          this.tableForm.addControl(name, control, { emitEvent: false });
+        let control = this.tableForm.get(name) ?? undefined;
+        if (!control) {
+          const made = new FormControl(kind === 'mass' ? this.massText(row) : this.moiText(row));
+          added.push([name, made]);
           this.tableSubscriptions.set(
             name,
-            control.valueChanges.subscribe((raw) => this.commitCell(row.body.id, kind, raw ?? ''))
+            made.valueChanges.subscribe((raw) => this.commitCell(row.body.id, kind, raw ?? ''))
           );
+          control = made;
         }
-        const control = this.tableForm.get(name)!;
         const editable = this.massEditable() && (kind === 'mass' || this.moiEditable(row));
-        if (editable && control.disabled) control.enable({ emitEvent: false });
-        if (!editable && control.enabled) control.disable({ emitEvent: false });
+        if (editable && control.disabled) {
+          control.enable({ onlySelf: true, emitEvent: false });
+          toggled = true;
+        }
+        if (!editable && control.enabled) {
+          control.disable({ onlySelf: true, emitEvent: false });
+          toggled = true;
+        }
       }
     }
+    // Registered quietly, all but the last; the last is added the ordinary way,
+    // which brings the group's status up to date and tells the form directive
+    // its set of controls changed.
+    added.forEach(([name, control], index) => {
+      if (index < added.length - 1) this.tableForm.registerControl(name, control);
+      else this.tableForm.addControl(name, control, { emitEvent: false });
+    });
     for (const [name, subscription] of [...this.tableSubscriptions]) {
       if (!wanted.has(name)) {
         subscription.unsubscribe();
@@ -325,6 +351,7 @@ export class AnalysisSetupComponent {
         this.tableForm.removeControl(name as never, { emitEvent: false });
       }
     }
+    if (toggled && added.length === 0) this.tableForm.updateValueAndValidity({ emitEvent: false });
   }
 
   private refreshTableValues(): void {

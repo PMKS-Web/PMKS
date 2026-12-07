@@ -113,6 +113,7 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
    */
   ngDoCheck(): void {
     this.comparison.sync();
+    if (this.showKinematic) this.mechanismService.warmKinematics();
   }
 
   /** A part is under the hand right now. */
