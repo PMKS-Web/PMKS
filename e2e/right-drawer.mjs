@@ -58,17 +58,20 @@ const openTutorial = async () => {
     .locator('app-tutorial-lessons')
     .getByRole('button', { name: /^(Build a|Resume Guided) Four-Bar/i })
     .click();
-  // Over a drawing the tutorial asks before clearing the grid.
-  const clear = page.getByRole('button', { name: 'Clear and Start' });
-  if (await clear.isVisible({ timeout: 1500 }).catch(() => false)) await clear.click();
-  await page.waitForTimeout(700);
-  // The clear leaves the export page nearly empty, and these checks are about a
-  // page too long to fit. The tutorial's own four-bar, built through step 4,
-  // fills it again and keeps the card pinned.
+  await page.getByRole('button', { name: 'Clear and Start', exact: true }).click();
+  const tutorial = page.locator('app-tutorial-panel');
+  const assist = tutorial.getByRole('button', { name: 'Do This Step For Me', exact: true });
+  const next = tutorial
+    .locator('.cardActions')
+    .getByRole('button', { name: 'Next Step', exact: true });
+
+  // Build a runnable mechanism so the export card has content. Each completed
+  // step stays open until the learner advances it, including the input step.
   for (let step = 0; step < 4; step++) {
-    await page.locator('.doItButton').click();
-    await page.waitForTimeout(3200);
+    await assist.click();
+    await next.click();
   }
+  await tutorial.getByRole('heading', { name: 'Tutorial Complete', exact: true }).waitFor();
 };
 
 /** The cards in the drawer and the view controls, as boxes. */

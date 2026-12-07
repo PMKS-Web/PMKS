@@ -326,9 +326,8 @@ describe('NewGridComponent welded SVG presentation', () => {
     mechanism.links = [];
     const fixture = TestBed.createComponent(NewGridComponent);
     const component = fixture.componentInstance;
-    // The fingerprint walks every link and every joint; `linkPaint` is its
-    // first step, so how often it runs is how often the walk did.
-    const walk = vi.spyOn(component as never, 'linkPaint' as never);
+    // Each fingerprint reads every link's paint through this accessor.
+    const walk = vi.spyOn(mechanism, 'getLinks');
 
     for (let i = 0; i < 50; i++) {
       component.channelList;
