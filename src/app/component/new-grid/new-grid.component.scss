@@ -66,7 +66,12 @@
   // browser's bars stand beside the page, and installed to the Home Screen the
   // drawing runs under the clock with no edge at all.
   @media (max-width: nav.$phone-max-width) and (not (display-mode: standalone)) {
-    :root.safariBars {
+    // The bands' color. Safari 26 ignores `theme-color` and takes it from the
+    // body's background, or from a fixed box at the edge, which the fixed
+    // body also is (WebKit bug 301756). The root takes it too, so nothing
+    // white shows past the body anywhere.
+    :root.safariBars,
+    :root.safariBars body {
       --screen-edge-radius: #{nav.$screen-edge-radius};
       background: var(--surface-chip);
     }

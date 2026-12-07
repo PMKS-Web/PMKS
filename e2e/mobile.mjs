@@ -362,6 +362,7 @@ const safariEdge = () =>
     return {
       marked: document.documentElement.classList.contains('safariBars'),
       frame: root.backgroundColor,
+      bodyFrame: getComputedStyle(document.body).backgroundColor,
       chip: getComputedStyle(document.body).getPropertyValue('--surface-chip').trim(),
       top: getComputedStyle(grid, '::after').backgroundImage,
       bottom: getComputedStyle(grid, '::before').backgroundImage,
@@ -373,6 +374,7 @@ record(
   'in Safari the drawing has a frame: grey bands, rounded corners, and a fade at the top and the bottom',
   edge.marked &&
     edge.frame === 'rgb(238, 240, 244)' &&
+    edge.bodyFrame === edge.frame &&
     /radial-gradient.*linear-gradient/.test(edge.top) &&
     /radial-gradient.*linear-gradient/.test(edge.bottom) &&
     edge.bottomOverCanvas === '1',
