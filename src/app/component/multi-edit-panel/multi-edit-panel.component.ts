@@ -36,6 +36,7 @@ import { RadioComponent } from '../BLOCKS/radio/radio.component';
 import { ToggleComponent } from '../BLOCKS/toggle/toggle.component';
 import { EditBannerComponent } from '../BLOCKS/banner/edit-banner.component';
 import { SegmentedComponent } from '../BLOCKS/segmented/segmented.component';
+import { DrawingSwitchesComponent } from '../drawing-switches/drawing-switches.component';
 import { JOINT_TYPES, JointTypeChoice } from '../../model/joint-type';
 
 /** The Edit drawer used when more than one typed mechanism part is selected. */
@@ -47,6 +48,7 @@ import { JOINT_TYPES, JointTypeChoice } from '../../model/joint-type';
   imports: [
     ButtonComponent,
     ColorPickerComponent,
+    DrawingSwitchesComponent,
     DualInputComponent,
     EditableTitleComponent,
     EditBannerComponent,

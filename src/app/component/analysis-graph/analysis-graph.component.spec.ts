@@ -1,4 +1,4 @@
-import { Component, NO_ERRORS_SCHEMA, input } from '@angular/core';
+import { Component, NO_ERRORS_SCHEMA, input, signal } from '@angular/core';
 import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -20,6 +20,10 @@ import { ActiveObjService } from '../../services/active-obj.service';
 import { AnalysisSampleService } from '../../services/analysis-sample.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { AnalysisCompareService } from '../../services/analysis-compare.service';
+import {
+  AnalysisPlotHeightService,
+  DESK_PLOT_HEIGHT,
+} from '../../services/analysis-plot-height.service';
 import { SettingsService } from '../../services/settings.service';
 import { BUILT_IN_TEMPLATE_IDS, TEMPLATE_LINKAGES } from '../MODALS/templates/template-linkages';
 import {
@@ -35,6 +39,7 @@ import {
   formatAxisTick,
   formatTimeLabel,
   niceAxisScale,
+  snugAxisScale,
 } from './analysis-graph.component';
 import { formatAnalysisValue } from '../../model/analysis-series';
 import { withTestInjector } from '../../../test-utils/mechanism-harness';
@@ -109,6 +114,11 @@ const PRODUCTION_FIXTURES = [
 ];
 
 /** No gesture, no record, the switch on: the state every fixture here is read in. */
+/** One plot open on a desk, whatever the fixture mounts. */
+function steadyPlotHeight(): Partial<AnalysisPlotHeightService> {
+  return { height: signal(DESK_PLOT_HEIGHT).asReadonly() };
+}
+
 function quietComparison(): Partial<AnalysisCompareService> {
   return {
     live: false,
@@ -131,6 +141,7 @@ function createComponent(fixture: MechanismFixture): AnalysisGraphComponent {
       // The comparison overlay asks the shared account what a gesture is
       // doing. Nothing is dragged in these fixtures, so it answers "nothing".
       { provide: AnalysisCompareService, useValue: quietComparison() },
+      { provide: AnalysisPlotHeightService, useValue: steadyPlotHeight() },
     ],
     () => new AnalysisGraphComponent()
   );
@@ -834,8 +845,39 @@ describe('niceAxisScale', () => {
     expect(niceAxisScale(0, 0)).toEqual({ min: -1, max: 1, tickAmount: 2 });
   });
 
+  it('divides into fewer intervals when asked, for a shorter plot', () => {
+    // -9.14 to 10.23 in four is -10 to 15 by fives; in three, -10 to 20 by tens.
+    expect(niceAxisScale(-9.14, 10.23)).toEqual({ min: -10, max: 15, tickAmount: 5 });
+    expect(niceAxisScale(-9.14, 10.23, 3)).toEqual({ min: -10, max: 20, tickAmount: 3 });
+  });
+
   it('declines an axis it cannot compute', () => {
     expect(niceAxisScale(Number.NaN, 1)).toBeUndefined();
     expect(niceAxisScale(2, 1)).toBeUndefined();
+  });
+});
+
+describe('snugAxisScale', () => {
+  it('never letters more than four intervals', () => {
+    for (const [low, high] of [
+      [0, 12.4],
+      [-191.6, 129.8],
+      [-9.14, 10.23],
+      [0.02, 4.55],
+      [-1.45, 4.68],
+    ]) {
+      expect(snugAxisScale(low, high)!.tickAmount).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('keeps the finer grid when it is as snug', () => {
+    // -200 to 200 either way: by hundreds rather than by two hundreds.
+    expect(snugAxisScale(-191.6, 129.8)).toEqual({ min: -200, max: 200, tickAmount: 4 });
+  });
+
+  it('picks the snuggest of the fits', () => {
+    // Three intervals alone gave -10 to 20; five by fives is lettered too often.
+    expect(snugAxisScale(-9.14, 10.23)).toEqual({ min: -10, max: 20, tickAmount: 3 });
+    expect(snugAxisScale(-1.45, 4.68)).toEqual({ min: -2.5, max: 5, tickAmount: 3 });
   });
 });

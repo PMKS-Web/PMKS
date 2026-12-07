@@ -128,6 +128,21 @@ export class BackgroundImageService {
   }
 
   /**
+   * Y coordinate of the rotation knob in SVG space. Flips inward inside the top
+   * border whenever placing the stalk above the image would bury the knob
+   * behind the floating top toolbar.
+   */
+  rotateKnobY(
+    image: BackgroundImage,
+    reach: number,
+    viewBoxMinY: number,
+    safeTopSvg: number
+  ): number {
+    const top = this.topOf(image);
+    return top - reach < viewBoxMinY + safeTopSvg ? top + reach : top - reach;
+  }
+
+  /**
    * The turn, as an SVG transform about the picture's own center.
    *
    * Negated: the stored angle is counter-clockwise-positive like every other

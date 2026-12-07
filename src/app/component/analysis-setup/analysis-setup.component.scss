@@ -31,6 +31,20 @@
     // does for every panel built out of blocks. This one is not, because it is a
     // single card rather than a stack of sections -- so it has to say the same
     // three things itself rather than inherit them.
+    // More of the list below, out of sight: the same cue every scrolling card
+    // in the panels uses.
+    .setup > .setupScrollMore {
+      position: sticky;
+      bottom: 0;
+      z-index: 3;
+      flex: 0 0 auto;
+      @include blocks.scroll-more-cue;
+    }
+
+    .setup.can-scroll-down > .setupScrollMore {
+      opacity: 1;
+    }
+
     .setup {
       display: flex;
       flex-direction: column;
@@ -46,7 +60,7 @@
       // Its sticky head is raised above this card's own contents and no further,
       // so it cannot come out over the drawer's close button beside it.
       isolation: isolate;
-      padding-bottom: 8px;
+      padding-bottom: 16px;
       background: var(--card-surface);
       border-top: 5px solid mat.m2-get-color-from-palette($primary-palette, 500);
       // 5px, matching the 5px accent bar above it: a border's inner edge is
@@ -79,6 +93,7 @@
     // Something above, out of sight: the list runs under the head, and without
     // this a scrolled card read as a card that simply started there.
     .setup.scrolled > .setupHead {
+      border-bottom: 1px solid var(--border-rule);
       box-shadow: var(--scroll-shadow);
     }
 
@@ -92,6 +107,13 @@
       line-height: 20px;
       color: var(--text-secondary);
       margin: 6px 0 0;
+    }
+
+    .setupEmptyActions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
     }
 
     .sectionHeader {
@@ -124,10 +146,14 @@
     }
 
     .mechLink {
-      text-decoration: underline;
+      text-decoration: none;
       text-underline-offset: 3px;
-      text-decoration-color: rgba(63, 81, 181, 0.35);
+      text-decoration-color: rgba(63, 81, 181, 0.45);
       cursor: pointer;
+
+      &:hover {
+        text-decoration: underline;
+      }
     }
 
     // The issues of one section, each an `issue-block`: 14px apart, and inset
@@ -196,15 +222,13 @@
       font-size: 13px;
 
       &.head {
-        font-size: 9px;
-        letter-spacing: 0.05em;
+        font-size: 10.5px;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
         color: var(--text-tertiary);
         font-weight: 600;
         padding-bottom: 5px;
         margin-bottom: 3px;
-        /* "Mass moment of inertia" is wider than its column: it wraps onto a
-           second line, sitting on the rule like the one-line headings. */
         align-items: end;
         line-height: 1.3;
         /* The rule belongs under the header, where the mock draws it — not
@@ -302,7 +326,7 @@
       gap: 6px;
       margin: 0;
       padding: 8px 0 0;
-      font-size: 10.5px;
+      font-size: 11.5px;
       color: var(--text-secondary);
       border-bottom: none;
 

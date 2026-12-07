@@ -62,6 +62,7 @@ function flowFor(payload: string, options: { forces?: boolean } = {}): Flow {
       },
     ],
     forceAnalysisReady: () => options.forces === true,
+    forceAnalysisReadyNow: () => options.forces === true,
   });
 
   const built = withTestInjector(
@@ -172,7 +173,10 @@ describe('the export drawer', () => {
     flow.goTo('forces');
     expect(flow.stepNumber()).toBe(3);
 
-    Object.assign(fixture.service, { forceAnalysisReady: () => false });
+    Object.assign(fixture.service, {
+      forceAnalysisReady: () => false,
+      forceAnalysisReadyNow: () => false,
+    });
     flow.refresh();
 
     expect(flow.forcesAvailable()).toBe(false);

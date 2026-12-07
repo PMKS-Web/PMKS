@@ -1,0 +1,53 @@
+@use 'sass:map';
+@use '@angular/material' as mat;
+
+@mixin css($theme) {
+  $color-config: mat.m2-get-color-config($theme);
+  $primary-palette: map.get($color-config, 'primary');
+
+  back-link {
+    display: flex;
+    flex: 0 0 auto;
+  }
+
+  // A text button in the primary ink, the way a part link reads: plainly the
+  // way out, and not part of the title under it. The arrow hangs 2px into the
+  // gutter so the words line up with the title's first letter.
+  .backLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: -2px;
+    padding: 2px;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: mat.m2-get-color-from-palette($primary-palette, 500);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      color: var(--text-disabled);
+      cursor: default;
+    }
+
+    mat-icon {
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+      line-height: 16px;
+    }
+  }
+}

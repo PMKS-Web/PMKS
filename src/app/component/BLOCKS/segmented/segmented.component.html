@@ -5,7 +5,11 @@
   <div class="row">
     <span class="label" [id]="idPrefix + '-label'">{{ name }}</span>
     @if (tooltip(); as help) {
-      <mat-icon class="label-help" [matTooltip]="help" matTooltipShowDelay="400"
+      <mat-icon
+        class="label-help"
+        [matTooltip]="help"
+        matTooltipPosition="right"
+        matTooltipShowDelay="400"
         >help_outline</mat-icon
       >
     }
@@ -30,6 +34,7 @@
   [class.weighted]="weighted()"
   [class.wrap]="wrap()"
   [class.disabled]="disabled()"
+  [class.settled]="isSettled()"
   [class.unchosen]="!hasChoice()"
 >
   <span class="thumb" aria-hidden="true"></span>

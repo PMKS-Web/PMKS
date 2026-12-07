@@ -341,11 +341,6 @@
               </button>
             </div>
           </app-template-card>
-          <app-template-card class="ghost" aria-hidden="true" [card]="neighbor">
-            <div class="cardActions">
-              <button class="openStandIn" type="button" tabindex="-1">Open</button>
-            </div>
-          </app-template-card>
         </div>
       </div>
 
@@ -389,7 +384,13 @@
       Cancel
     </button>
   }
-  <button class="btnFilled" type="submit" form="suggestForm" [disabled]="sending">
+  <button
+    class="btnFilled"
+    [class.incomplete]="form().invalid"
+    type="submit"
+    form="suggestForm"
+    [disabled]="sending"
+  >
     <mat-icon aria-hidden="true">{{ sending ? 'hourglass_top' : 'send' }}</mat-icon>
     {{ sending ? 'Sending…' : 'Send Suggestion' }}
   </button>

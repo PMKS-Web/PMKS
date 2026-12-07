@@ -4,6 +4,7 @@ import { TEMPLATE_LINKAGES } from '../../app/component/MODALS/templates/template
 import { RealJoint } from '../../app/model/joint';
 import { MODEL_SCALE } from '../../app/model/render-scale';
 import { AnalysisCompareService } from '../../app/services/analysis-compare.service';
+import { AnalysisPlotHeightService } from '../../app/services/analysis-plot-height.service';
 import { AnalysisSampleService } from '../../app/services/analysis-sample.service';
 import { MechanismService } from '../../app/services/mechanism.service';
 import { NumberUnitParserService } from '../../app/services/number-unit-parser.service';
@@ -47,6 +48,11 @@ function gripper(): { service: MechanismService; graph: AnalysisGraphComponent }
       { provide: SettingsService, useValue: settings },
       { provide: NumberUnitParserService, deps: [] },
       { provide: AnalysisSampleService, deps: [] },
+      // How tall a plot is drawn has nothing to say about what it plots.
+      {
+        provide: AnalysisPlotHeightService,
+        useValue: { height: () => 128 },
+      },
       // Nothing is under the hand here, so the comparison overlay has nothing
       // to say.
       {

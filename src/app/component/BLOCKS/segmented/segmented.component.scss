@@ -91,7 +91,7 @@
 
       // Chosen, and not valid as it stands.
       &.invalid {
-        color: var(--refusal-text);
+        color: var(--danger);
       }
     }
 
@@ -116,7 +116,7 @@
     }
 
     button.invalid .glyph {
-      color: var(--refusal-text);
+      color: var(--danger);
     }
 
     &.compact button {
@@ -165,12 +165,68 @@
       }
     }
 
-    // Grayed, not gone: the choice that was made is still readable.
+    // Disabled whole control (e.g. paused mid-cycle): keep the chosen option
+    // clearly readable in slate ink inside a bordered white pill while
+    // muting unavailable alternatives, without double-dimming via opacity.
     &.disabled {
-      opacity: 0.5;
+      background: var(--surface-subtle);
+      box-shadow: inset 0 0 0 1px var(--border-rule);
+
+      .thumb {
+        background: var(--surface-subtle);
+        box-shadow: inset 0 0 0 1px var(--border-divider);
+      }
 
       button {
         cursor: default;
+        color: var(--text-disabled);
+
+        .glyph {
+          color: var(--text-disabled);
+        }
+
+        &.chosen {
+          color: var(--text-muted);
+          font-weight: 500;
+
+          .glyph {
+            color: var(--text-muted);
+          }
+        }
+      }
+    }
+
+    // When alternatives are structurally unavailable (e.g. cylinder joint),
+    // keep the chosen option clearly marked with brand ink and a subtle border
+    // so selected segments read consistently across inspectors; only desaturate
+    // when the whole control is disabled (paused mid-cycle).
+    &.settled:not(.disabled) {
+      .thumb {
+        background: var(--surface);
+        box-shadow:
+          var(--segment-shadow),
+          inset 0 0 0 1px var(--selection-border);
+      }
+
+      button.chosen {
+        cursor: default;
+      }
+    }
+
+    &.disabled.settled {
+      .thumb {
+        background: var(--surface-subtle);
+        box-shadow: inset 0 0 0 1px var(--border-divider);
+      }
+
+      button.chosen {
+        color: var(--text-muted);
+        font-weight: 500;
+        cursor: default;
+
+        .glyph {
+          color: var(--text-muted);
+        }
       }
     }
   }

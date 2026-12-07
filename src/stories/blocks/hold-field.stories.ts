@@ -21,7 +21,7 @@ const meta: Meta = {
   component: HoldFieldComponent,
   tags: ['autodocs'],
   decorators: [inPanel()],
-  args: { disabled: false, lengthHelp: undefined, angleHelp: undefined },
+  args: { disabled: false, compact: false, lengthHelp: undefined, angleHelp: undefined },
   render: (args) => ({
     props: {
       ...args,
@@ -33,6 +33,7 @@ const meta: Meta = {
         [formGroup]="form"
         [link]="link"
         [disabled]="disabled"
+        [compact]="compact"
         [lengthHelp]="lengthHelp"
         [angleHelp]="angleHelp"
       ></hold-field-block>
@@ -84,3 +85,6 @@ export const LockedInPlace: Story = { decorators: withHold(undefined, ['A', 'B']
 
 /** A body of three or more joints has no single length or angle. */
 export const Disabled: Story = { decorators: withHold(undefined), args: { disabled: true } };
+
+/** Distance to Joints: marks for captions, the help on each mark. */
+export const Compact: Story = { decorators: withHold(undefined), args: { compact: true } };

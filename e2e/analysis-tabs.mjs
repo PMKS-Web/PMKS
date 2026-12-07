@@ -132,15 +132,17 @@ try {
     };
   });
   check(
-    'content aligns at 15px and the tab rule at 9px',
-    layout.edges.every((edge) => Math.abs(edge - 15) < 1) && Math.abs(layout.tabEdge - 9) < 1,
+    // The pill tabs sit 12px in, a little short of the content's 15px, so
+    // their rounded ends line up with the text inside them.
+    'content aligns at 15px and the tab pills at 12px',
+    layout.edges.every((edge) => Math.abs(edge - 15) < 1) && Math.abs(layout.tabEdge - 12) < 1,
     layout
   );
   check(
     'graph rows keep the shared typography and rules between rows',
     layout.fonts.every((size) => size === '13.5px') &&
       layout.borders.join('|') === '0px|1px|1px' &&
-      layout.tabHeight === 40 &&
+      layout.tabHeight === 30 &&
       // Two rows above the tabs, as the joint's head has: the title, then when
       // the readings are from, which holds the comparison when there is one.
       layout.subtitle,
@@ -193,7 +195,7 @@ try {
   });
   check(
     'tuning another part keeps the CoM mark and title on the graphed link',
-    during.title === 'Kinematics for Link AB' &&
+    during.title === 'Kinematics of Link AB' &&
       during.tuning &&
       during.mark &&
       during.chip.includes('Joint B'),
@@ -208,7 +210,8 @@ try {
   await contactSheet(`${OUT}/tuning-film/*-drag.png`, `${OUT}/tuning-film.png`, 5);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const expand = page.getByRole('button', { name: 'Expand the panel', exact: true });
+  // The handle names what it opens: "Expand Kinematic · Link AB".
+  const expand = page.getByRole('button', { name: /^Expand / });
   await expand.waitFor({ state: 'visible' });
   await expand.click();
   await tab('Center of Mass').click();
@@ -315,6 +318,38 @@ try {
     'the small charts hold still while the readings play',
     lefts.size === 1 && seen.size > 10 && [...lefts][0] !== '',
     { lefts: [...lefts], readings: seen.size }
+  );
+  // ...and while the reader switches a row between Magnitude and X & Y
+  // Components. The rows share one value column, as wide as the widest
+  // reading in the list, so a row that reserved room only for the way it reads
+  // now pushed every row's chart sideways when its pair took more room than
+  // its magnitude (PR #397). Every row keeps room for both.
+  const readAs = async (index, name) => {
+    if ((await rows.nth(index).getAttribute('aria-expanded')) !== 'true') {
+      await rows.nth(index).click();
+    }
+    await page
+      .locator('app-analysis-panel app-analysis-graph-section')
+      .nth(index)
+      .getByRole('button', { name, exact: true })
+      .click();
+    await rows.nth(index).click();
+    await page.waitForTimeout(400);
+    return sparkLefts();
+  };
+  const switched = [
+    await readAs(2, 'X & Y Components'),
+    await readAs(2, 'Magnitude'),
+    await readAs(1, 'X & Y Components'),
+    await readAs(1, 'Magnitude'),
+  ];
+  check(
+    'the small charts hold still, in one column, when a row switches what it reads',
+    // An open row draws no chart, so the lists differ in length; every chart
+    // that is drawn stands at the one left edge.
+    new Set([...lefts, ...switched].flatMap((left) => left.split(','))).size === 1 &&
+      switched.some((left) => left.split(',').length === 3),
+    { playing: [...lefts][0], switched }
   );
   check('no browser exceptions', errors.length === 0, errors);
 } finally {

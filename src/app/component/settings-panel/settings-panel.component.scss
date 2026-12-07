@@ -38,6 +38,20 @@
       flex: 1 1 auto;
       min-height: 0;
     }
+
+    // On shorter landscape tablet viewports (e.g. 1024x768), gently tighten
+    // section spacing so Snap to Alignment sits cleanly above the fold without
+    // being bisected across its label.
+    @media (max-height: 820px) {
+      .collapsibleSubsection .panel-header {
+        height: 34px;
+      }
+
+      .collapsibleSubsection .panel-content {
+        padding: 2px 15px 8px;
+        gap: 7px;
+      }
+    }
   }
 
   // The panel stretches its children to its own width, which is a content-box

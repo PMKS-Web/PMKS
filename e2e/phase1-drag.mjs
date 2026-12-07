@@ -777,7 +777,9 @@ await safe('a refused target is ringed red, shakes on release, and explains itse
   await shot(page, 'refused-ring.png');
 
   record('a red ring marks the joint that will not take the merge', red.count === 1, { red });
-  record('the red ring is red and unfilled', red.stroke === 'rgb(244, 67, 54)', { red });
+  record('the red ring is red and unfilled', red.stroke === 'rgb(211, 47, 47)' /* --danger */, {
+    red,
+  });
   record(
     'the red ring sits on the refused joint',
     Math.abs(red.cx - c.modelX) < 1e-6 && Math.abs(red.cy - c.modelY) < 1e-6,

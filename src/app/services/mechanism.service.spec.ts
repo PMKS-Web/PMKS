@@ -799,7 +799,7 @@ describe('MechanismService undo entries on a drawing large enough to defer solvi
   // edit routed through updateMechanism(true) — weld, ground, input, force
   // edits — still owes its undo entry.
   it('still saves a weld when the solve is deferred', () => {
-    const harness = createChain(26);
+    const harness = createChain(47);
 
     harness.service.weldJoint(harness.joints[1]);
 
@@ -808,7 +808,7 @@ describe('MechanismService undo entries on a drawing large enough to defer solvi
   });
 
   it('still saves a ground toggle when the solve is deferred', () => {
-    const harness = createChain(26);
+    const harness = createChain(47);
     harness.active.updateSelectedObj(harness.joints[0]);
 
     harness.service.toggleGround();
@@ -819,7 +819,7 @@ describe('MechanismService undo entries on a drawing large enough to defer solvi
   });
 
   it('can encode the URL an undo entry is made of while deferred', () => {
-    const harness = createChain(26);
+    const harness = createChain(47);
     harness.service.updateMechanism();
 
     expect(harness.service.solvingIsDeferred).toBe(true);
@@ -827,7 +827,7 @@ describe('MechanismService undo entries on a drawing large enough to defer solvi
   });
 
   it('does not defer at the threshold itself, and still saves', () => {
-    const harness = createChain(24);
+    const harness = createChain(45);
 
     harness.service.weldJoint(harness.joints[1]);
 

@@ -487,6 +487,24 @@ export class SettingsPanelComponent implements OnDestroy {
     return this.nup.unitLabel(unit);
   }
 
+  /** Concise summary shown on the Basic Settings header when collapsed. */
+  basicSettingsSummary(): string {
+    const lenUnit = this.settingsService.lengthUnit.value;
+    const len = this.nup.unitLabel(lenUnit);
+    const mass = this.nup.unitLabel(displayMassUnit(lenUnit, this.settingsService.massUnit.value));
+    const force = this.nup.unitLabel(this.settingsService.forceUnit.value);
+    const ang = this.settingsService.angleUnit.value === AngleUnit.RADIAN ? 'rad' : 'deg';
+    return `${len}, ${mass}, ${force}, ${ang}`;
+  }
+
+  /** Concise summary shown on the Visual Settings header when collapsed. */
+  visualSettingsSummary(): string {
+    const styles = ['Standard', 'Fine', 'Schematic'];
+    const style = styles[Number(this.objectDisplay.selectedStyle())] ?? 'Standard';
+    const grid = this.settingsService.isShowMajorGrid.value ? 'Grid' : 'No grid';
+    return `${style} · ${grid}`;
+  }
+
   settingsForm = this.fb.group(
     {
       drawingStyle: ['0', { updateOn: 'change' }],

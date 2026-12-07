@@ -23,9 +23,6 @@ import { TemplateID } from './template-linkages';
  * the moment a row names it.
  */
 export const TEMPLATE_CATEGORIES = [
-  // Development drawings first, because that is where whoever wants them is
-  // looking. The dialog only offers this category in a development build.
-  { id: 'dev', name: 'For Development' },
   { id: 'start', name: 'Start Here' },
   { id: 'realworld', name: 'Real Machines' },
   { id: 'backforth', name: 'Back-and-Forth Motion' },
@@ -34,6 +31,9 @@ export const TEMPLATE_CATEGORIES = [
   { id: 'forces', name: 'Forces' },
   { id: 'sixbar', name: 'Six-Bars and Beyond' },
   { id: 'machines', name: 'Multiple Mechanisms' },
+  // Development drawings last so working mechanisms always lead the library.
+  // The dialog only offers this category in a development build.
+  { id: 'dev', name: 'For Development' },
 ] as const;
 
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];

@@ -9,7 +9,6 @@ import {
   afterNextRender,
   effect,
   inject,
-  signal,
 } from '@angular/core';
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { SelectedTabService, TabID } from 'src/app/selected-tab.service';
@@ -18,7 +17,11 @@ import { EditPanelComponent } from '../edit-panel/edit-panel.component';
 import { AnalysisPanelComponent } from '../analysis-panel/analysis-panel.component';
 import { TutorialService } from '../../services/tutorial.service';
 import { ViewportService } from '../../services/viewport.service';
+import { ActiveObjService } from '../../services/active-obj.service';
+import { AnalysisPanelStateService } from '../../services/analysis-panel-state.service';
+import { ScrollShadowDirective } from '../../scroll-shadow.directive';
 import { CHROME_MOVED } from '../../model/chrome-motion';
+import { MatIcon } from '@angular/material/icon';
 
 /**
  * How long after the sheet stops changing size the canvas is re-framed.
@@ -44,12 +47,12 @@ const SLIDE_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
       // and the room its shadow needs on the other -- `$card-inset` and
       // `$shadow-room` in left-tabs.vars.scss. An animation state is a style
       // written onto the element, so it beats the stylesheet and these two have
-      // to be kept in step by hand: 250 + 12 + 16, and 400 + 12 + 16.
+      // to be kept in step by hand: 270 + 12 + 16, and 400 + 12 + 16.
       state(
         'open',
         style({
           transform: 'translateX(0)',
-          width: '278px', //Be careful, there are multiple places to change this value
+          width: '298px', //Be careful, there are multiple places to change this value
         })
       ),
       state(
@@ -64,13 +67,26 @@ const SLIDE_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
           width: '428px', //Be careful, there are multiple places to change this value
         })
       ),
+      state(
+        'openExpanded',
+        style({
+          width: '548px',
+        })
+      ),
       transition('open => openWide', [animate('0.1s ease-in-out')]),
       transition('openWide => open', [animate('0.1s ease-in-out')]),
+      transition('openWide <=> openExpanded', [animate('0.16s ease-in-out')]),
       transition('* => *', [animate('0.3s ease-in-out')]),
     ]),
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SynthesisPanelComponent, EditPanelComponent, AnalysisPanelComponent],
+  imports: [
+    SynthesisPanelComponent,
+    EditPanelComponent,
+    AnalysisPanelComponent,
+    MatIcon,
+    ScrollShadowDirective,
+  ],
 })
 /**
  * The panel down the left: whatever the current mode has to say about the
@@ -83,6 +99,8 @@ const SLIDE_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
 export class LeftTabsComponent implements AfterViewInit, OnDestroy {
   tabs = inject(SelectedTabService);
   viewport = inject(ViewportService);
+  private active = inject(ActiveObjService);
+  private panelState = inject(AnalysisPanelStateService);
   private tutorial = inject(TutorialService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   // `effect` is created in ngAfterViewInit, which is outside the injection
@@ -91,9 +109,42 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
 
   /** The sheet's state lives on the tab service: the canvas opens it too. */
   readonly sheetExpanded = this.tabs.sheetExpanded;
+  /** Wider analysis drawer on desktop/landscape tablet when viewing part graphs. */
+  get isAnalysisExpanded(): boolean {
+    return (
+      this.tabs.isAnalysisMode() &&
+      !this.viewport.isPhone() &&
+      this.panelState.widePanel() &&
+      (this.active.graphType === 'Joint' || this.active.graphType === 'Link')
+    );
+  }
 
   toggleSheet(): void {
     this.sheetExpanded.update((open) => !open);
+  }
+
+  get panelAnimationState(): string {
+    if (!this.tabs.isTabVisible()) return 'closed';
+    if (this.isAnalysisExpanded) return 'openExpanded';
+    return this.tabs.isWidePanel() ? 'openWide' : 'open';
+  }
+
+  /** Concise label on the collapsed mobile sheet pill so users know what opens. */
+  get sheetPeekLabel(): string {
+    const tab = this.tabs.getCurrentTab();
+    if (tab === TabID.SYNTHESIZE) return 'Synthesis';
+    const mode = tab === TabID.ANALYZE ? 'Kinematic' : tab === TabID.FORCE ? 'Force' : 'Edit';
+    const type = this.active.objType;
+    if (type === 'Joint' && this.active.selectedJoint) {
+      return `${mode} · Joint ${this.active.selectedJoint.name}`;
+    }
+    if (type === 'Link' && this.active.selectedLink) {
+      return `${mode} · Link ${this.active.selectedLink.name}`;
+    }
+    if (type === 'Force' && this.active.selectedForce) {
+      return `${mode} · ${this.active.selectedForce.name}`;
+    }
+    return `${mode} panel`;
   }
 
   /**
@@ -170,6 +221,10 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       // because of it, which is exactly the kind of gap this layout is supposed
       // not to have.
       this.write(panel);
+      // Only the phone's sheet takes the canvas by its height. Beside the
+      // canvas the card's height is its content, and a graph laying itself out
+      // after Widen announced a second settle a quarter second after the first.
+      if (!this.viewport.isPhone()) return;
       // The sheet is a card over the canvas that has just taken a different
       // amount of it, which is what `CHROME_MOVED` is for. Without it the inset
       // is correct and nothing acts on it: opening the sheet left the linkage

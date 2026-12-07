@@ -169,6 +169,21 @@ export class SegmentedComponent implements AfterViewInit, OnDestroy {
     return this.disabled() || this.disabledAt().includes(index);
   }
 
+  /**
+   * Every alternative is refused, so the chosen option is a read-only reading
+   * rather than an interactive control (e.g., Joint Type while paused mid-cycle).
+   */
+  protected isSettled(): boolean {
+    if (this.disabled() || !this.hasChoice()) return false;
+    const at = this.selected();
+    const count = this.options().length;
+    if (count <= 1) return false;
+    for (let i = 0; i < count; i++) {
+      if (i !== at && !this.disabledAt().includes(i)) return false;
+    }
+    return true;
+  }
+
   /** Why an option is grayed, when it is grayed and a reason was given. */
   protected reasonAt(index: number): string | undefined {
     return this.isDisabledAt(index) ? this.reasons()[index] || undefined : undefined;

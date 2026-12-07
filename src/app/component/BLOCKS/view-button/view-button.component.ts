@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { KeyboardShortcutsService, ShortcutId } from '../../../services/keyboard-shortcuts.service';
-import { ShortcutTipDirective } from '../shortcut-tip/shortcut-tip.directive';
+import { ShortcutTipDirective, ShortcutTipPosition } from '../shortcut-tip/shortcut-tip.directive';
 
 /**
  * One button in the view controls, in both kinds it comes in: a switch that
@@ -88,6 +88,8 @@ export class ViewButtonComponent {
   readonly disabledTooltip = input<string>();
   /** Explicit stable accessible name when tooltip text varies with state. */
   readonly ariaLabel = input<string>();
+  /** Preferred side for the hover tooltip. */
+  readonly tooltipPosition = input<ShortcutTipPosition>('below');
   readonly pressed = output<void>();
 
   /**
@@ -116,9 +118,12 @@ export class ViewButtonComponent {
     // whole story is its noun; a caller that has something else to say --
     // the analysis panel says *why* a switch is refused -- was having it
     // thrown away, because passing a noun used to be enough to silence it.
-    return (
-      this.tooltip() ?? (this.noun() ? `${this.shown() ? 'Hide' : 'Show'} ${this.noun()}` : '')
-    );
+    // A sentence, like every other tooltip: "Show center of mass." The noun is
+    // a control's name and so Title Case, which mid-sentence it is not.
+    const noun = this.noun();
+    if (this.tooltip() !== undefined) return this.tooltip()!;
+    if (!noun) return '';
+    return `${this.shown() ? 'Hide' : 'Show'} ${noun.charAt(0).toLowerCase()}${noun.slice(1)}.`;
   });
 
   /** The glyph draws the grid as it is: the crossed-out one means hidden. */

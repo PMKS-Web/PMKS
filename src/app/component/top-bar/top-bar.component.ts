@@ -208,6 +208,8 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    * width they need.
    */
   private lastFit = '';
+  /** The strip's width as `watchCard` last measured it. */
+  private stripWidth?: number;
 
   isDevMode(): boolean {
     return isDevMode();
@@ -268,6 +270,14 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   inviteOpen = false;
   /** Where the card stands: under the Kinematic Analysis tab, in window pixels. */
   inviteAt = { top: 0, left: 0 };
+
+  /**
+   * Defer the coachmark when paused mid-cycle in Edit so it never competes
+   * with the "Paused mid-cycle / Return to Start" edit banner.
+   */
+  get inviteVisible(): boolean {
+    return this.inviteOpen && (this.mechanism.isPlaying || this.mechanism.isAtStartPose());
+  }
 
   private readonly kinematicTab = viewChild<ElementRef<HTMLElement>>('kinematicTab');
   private inviteDone = readFlag(ANALYSIS_INVITE_KEY);
@@ -340,13 +350,24 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    */
   private fitLabels(): void {
     const strip = this.strip()?.nativeElement;
-    if (!strip || strip.clientWidth === 0) return;
+    if (!strip) return;
+    // The width the card watcher last saw, rather than read here: this runs
+    // after every pass, and on a pass that changed the page a layout read
+    // makes the browser lay the whole page out on the spot, then again at the
+    // end of the frame. A tenth of a frame on a quiet page, a frame and a half
+    // after a click on a large drawing. Read once, before the watcher's first
+    // report.
+    this.stripWidth ??= strip.clientWidth;
+    if (this.stripWidth === 0) {
+      this.stripWidth = undefined;
+      return;
+    }
 
     // Re-fit when the question changes, not on every pass: four class toggles
     // and four layout reads is cheap once and dear sixty times a second. The
     // chips are part of the question -- "Ready" is half of "3 to set".
     const question = [
-      strip.clientWidth,
+      this.stripWidth,
       this.statusOf(TabID.ANALYZE).text,
       this.statusOf(TabID.FORCE).text,
       this.tabs.getCurrentTab(),
@@ -357,12 +378,15 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     // What the strip wants at each level: its cards at their natural widths,
     // plus the gaps between them. Their laid-out widths would only tell us how
     // far they have already been squeezed.
-    const gaps = 12 * Math.max(strip.children.length - 1, 0);
+    const childCount = Math.max(strip.children.length - 1, 0);
     const restore = strip.className;
     const wants = [0, 1, 2, 3].map((level) => {
       strip.classList.remove('fit0', 'fit1', 'fit2', 'fit3');
       strip.classList.add(`fit${level}`);
-      return [...strip.children].reduce((total, card) => total + card.scrollWidth, 0) + gaps;
+      const gap = parseFloat(getComputedStyle(strip).columnGap) || 12;
+      return (
+        [...strip.children].reduce((total, card) => total + card.scrollWidth, 0) + gap * childCount
+      );
     });
     strip.className = restore;
     if (!(wants[3] > 0)) {
@@ -371,10 +395,8 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
       return;
     }
 
-    const level = wants.reduce(
-      (best, want, at) => (want <= strip.clientWidth ? Math.max(best, at) : best),
-      0
-    );
+    const width = this.stripWidth;
+    const level = wants.reduce((best, want, at) => (want <= width ? Math.max(best, at) : best), 0);
     if (level !== this.labelLevel) {
       this.labelLevel = level;
       this.changes.detectChanges();
@@ -418,6 +440,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     if (!card || this.cardWatch || typeof ResizeObserver === 'undefined') return;
     this.cardWatch = new ResizeObserver(() =>
       this.zone.run(() => {
+        this.stripWidth = card.clientWidth;
         this.lastFit = '';
         this.fitLabels();
       })
@@ -512,7 +535,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
 
   /** What pressing a mode does once its answer is known to exist. */
   private openOrRefuse(tab: TabID, setup: number): void {
-    if (!this.canAnalyze(tab)) {
+    if (!this.canAnalyze(tab, true)) {
       RightPanelComponent.insistOn(setup);
     } else if (this.isActive(tab)) {
       RightPanelComponent.tabClicked(setup);
@@ -558,11 +581,16 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     return null;
   }
 
-  /** Kinematics needs one mechanism that runs. Force analysis needs more. */
-  canAnalyze(tab: TabID): boolean {
-    return tab === TabID.FORCE
-      ? this.mechanism.forceAnalysisReady()
-      : this.mechanism.oneValidMechanismExists();
+  /**
+   * Kinematics needs one mechanism that runs. Force analysis needs more.
+   *
+   * `now` for the press itself: the chip may still be showing the answer from
+   * before the last edit while a large drawing's forces are worked out
+   * (`MechanismService.forceSetupIssues`), and the gate must not open on that.
+   */
+  canAnalyze(tab: TabID, now = false): boolean {
+    if (tab !== TabID.FORCE) return this.mechanism.oneValidMechanismExists();
+    return now ? this.mechanism.forceAnalysisReadyNow() : this.mechanism.forceAnalysisReady();
   }
 
   /**

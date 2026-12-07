@@ -257,6 +257,26 @@ export class ForceSolver {
     mechanism: MechanismFrames,
     mode: ForceAnalysisMode
   ): ForceAnalysisSeries {
+    const steps = this.analyzeMechanismInSteps(mechanism, mode);
+    for (;;) {
+      const next = steps.next();
+      if (next.done) return next.value;
+    }
+  }
+
+  /**
+   * The same analysis, paused after every frame, for a caller that spreads it
+   * over idle time rather than holding a frame of the page for all of it.
+   *
+   * Static mode only, if the steps are interleaved with anything else: a
+   * dynamic frame differentiates through the kinematics solver's shared
+   * statics, which whatever ran between two steps may have left describing
+   * another mechanism. A static frame reads nothing but the frame it is given.
+   */
+  static *analyzeMechanismInSteps(
+    mechanism: MechanismFrames,
+    mode: ForceAnalysisMode
+  ): Generator<void, ForceAnalysisSeries, void> {
     const frameCount = Math.min(mechanism.joints.length, mechanism.links.length);
     const fallback =
       mode === 'dynamic' ? this.finiteDifferenceKinematics(mechanism, frameCount) : [];
@@ -276,12 +296,14 @@ export class ForceSolver {
     // confused.
     for (let index = 0; index < frameCount; index++) {
       frames.push(this.frameAt(mechanism, mode, fallback, index, false));
+      yield;
     }
     const singular = frames.filter((frame) => frame.status !== 'ok').length;
     if (frameCount > 0 && singular * 2 > frameCount) {
       frames.length = 0;
       for (let index = 0; index < frameCount; index++) {
         frames.push(this.frameAt(mechanism, mode, fallback, index, true));
+        yield;
       }
     }
 
@@ -1325,13 +1347,51 @@ export class ForceSolver {
     return values.every(Number.isFinite) ? values : undefined;
   }
 
-  private static solveLinearSystem(A: number[][], b: number[]): LinearSolution | undefined {
+  /**
+   * Whether elimination may skip its multiplications by zero and still do
+   * exactly the arithmetic of the full sweep.
+   *
+   * A body's equations name only the reactions at its own joints, so most of
+   * every row is zero and stays zero: done in full, the sweep was cubic in the
+   * number of bodies at every one of a cycle's samples, a quarter of a second
+   * on the horse each time the readiness chip asked. A skipped product is a
+   * signed zero, and subtracting one changes an entry only when that entry is
+   * -0, which it turns to +0. Subtraction never makes a -0 of anything else,
+   * so a system with no -0 in it -- the usual case: every coefficient is summed
+   * from +0 -- never has one, and skipping is exact. A massless body's dynamic
+   * right-hand side can be -0, and a non-finite entry makes 0 * Infinity a NaN
+   * rather than a zero, so either sends the system the full way.
+   */
+  private static zeroSkippingIsExact(A: number[][], b: number[]): boolean {
+    for (let row = 0; row < A.length; row++) {
+      const coefficients = A[row];
+      for (let column = 0; column < coefficients.length; column++) {
+        const value = coefficients[column];
+        if (!Number.isFinite(value) || Object.is(value, -0)) return false;
+      }
+      if (!Number.isFinite(b[row]) || Object.is(b[row], -0)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Forward elimination with scaled partial pivoting, on a copy of `[A | b]`.
+   *
+   * Undefined for a pivot too small to trust. With `skipZeros`, 'overflowed'
+   * the moment an entry grows past what a double holds, where the full
+   * sweep's products by zero would be NaN: the caller then sweeps in full.
+   */
+  private static eliminate(
+    A: number[][],
+    b: number[],
+    skipZeros: boolean
+  ): { matrix: number[][]; rank: number; minPivot: number } | 'overflowed' | undefined {
     const n = A.length;
-    if (n === 0 || b.length !== n || A.some((row) => row.length !== n)) return undefined;
     const matrix = A.map((row, index) => [...row, b[index]]);
     const scales = A.map((row) => Math.max(...row.map(Math.abs), 0));
     let rank = 0;
     let minPivot = Infinity;
+    const live: number[] = [];
 
     for (let column = 0; column < n; column++) {
       let pivotRow = -1;
@@ -1360,14 +1420,44 @@ export class ForceSolver {
         [scales[column], scales[pivotRow]] = [scales[pivotRow], scales[column]];
       }
       rank++;
+      const pivot = matrix[column];
+      if (!skipZeros) {
+        for (let row = column + 1; row < n; row++) {
+          const factor = matrix[row][column] / pivot[column];
+          matrix[row][column] = 0;
+          for (let next = column + 1; next <= n; next++) {
+            matrix[row][next] -= factor * pivot[next];
+          }
+        }
+        continue;
+      }
+      // Only the pivot row's nonzero entries can change another row, and a row
+      // with nothing under the pivot is not changed at all.
+      live.length = 0;
+      for (let next = column + 1; next <= n; next++) if (pivot[next] !== 0) live.push(next);
       for (let row = column + 1; row < n; row++) {
-        const factor = matrix[row][column] / matrix[column][column];
-        matrix[row][column] = 0;
-        for (let next = column + 1; next <= n; next++) {
-          matrix[row][next] -= factor * matrix[column][next];
+        const target = matrix[row];
+        if (target[column] === 0) continue;
+        const factor = target[column] / pivot[column];
+        target[column] = 0;
+        for (const next of live) {
+          target[next] -= factor * pivot[next];
+          // From here the full sweep's products by zero would be NaN, and the
+          // pivots it chose could differ: let it make them.
+          if (!Number.isFinite(target[next])) return 'overflowed';
         }
       }
     }
+    return { matrix, rank, minPivot };
+  }
+
+  private static solveLinearSystem(A: number[][], b: number[]): LinearSolution | undefined {
+    const n = A.length;
+    if (n === 0 || b.length !== n || A.some((row) => row.length !== n)) return undefined;
+    let reduced = this.eliminate(A, b, this.zeroSkippingIsExact(A, b));
+    if (reduced === 'overflowed') reduced = this.eliminate(A, b, false);
+    if (reduced === undefined || reduced === 'overflowed') return undefined;
+    const { matrix, rank, minPivot } = reduced;
 
     const values = Array(n).fill(0);
     for (let row = n - 1; row >= 0; row--) {
@@ -1383,16 +1473,21 @@ export class ForceSolver {
     let matrixNorm = 0;
     let rhsNorm = 0;
     let solutionNorm = 0;
+    // Over each row's nonzero coefficients alone, in column order. A zero
+    // coefficient adds a signed zero to a sum that starts at +0, which leaves
+    // it exactly as it was, so these are the sums the full rows gave.
     for (let row = 0; row < n; row++) {
-      const calculated = A[row].reduce(
-        (sum, coefficient, column) => sum + coefficient * values[column],
-        0
-      );
+      const coefficients = A[row];
+      let calculated = 0;
+      let size = 0;
+      for (let column = 0; column < n; column++) {
+        const coefficient = coefficients[column];
+        if (coefficient === 0) continue;
+        calculated = calculated + coefficient * values[column];
+        size = size + Math.abs(coefficient);
+      }
       residualNorm = Math.max(residualNorm, Math.abs(calculated - b[row]));
-      matrixNorm = Math.max(
-        matrixNorm,
-        A[row].reduce((sum, value) => sum + Math.abs(value), 0)
-      );
+      matrixNorm = Math.max(matrixNorm, size);
       rhsNorm = Math.max(rhsNorm, Math.abs(b[row]));
       solutionNorm = Math.max(solutionNorm, Math.abs(values[row]));
     }

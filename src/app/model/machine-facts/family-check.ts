@@ -189,6 +189,10 @@ function straightLine(ctx: RelationContext, loop: FourBar): FamilyMatch | undefi
 /** A crank driving a pin in another link's slot, or a block on a fixed guide through a rod. */
 function sliders(ctx: RelationContext): FamilyMatch[] {
   const out: FamilyMatch[] = [];
+  const crankSliders = new Map<
+    Link,
+    { rider: PrisJoint; rod: Link; offset: number; r: number }[]
+  >();
   for (const rider of ctx.visible) {
     if (!(rider instanceof PrisJoint) || !ctx.samples.paths.has(rider.id)) continue;
     if (rider.carrier) {
@@ -242,10 +246,9 @@ function sliders(ctx: RelationContext): FamilyMatch[] {
           const uy = Math.sin(rider.angle_rad);
           const offset = Math.abs(-(g[0] - s[0]) * uy + (g[1] - s[1]) * ux);
           const r = distAt(ctx.samples, jointsOf(ctx, crank).find(isGroundPin)!, pin);
-          out.push({
-            family: offset < 0.02 * r ? 'in-line slider-crank' : 'offset slider-crank',
-            basis: `${ctx.bodyLabel(crank)} turns fully and drives slider ${rider.id} along a fixed guide through connecting rod ${ctx.bodyLabel(rod)}${offset < 0.02 * r ? '' : `; the guide is offset ${fmt(offset)} from the crank's pivot`}`,
-          });
+          const group = crankSliders.get(crank) ?? [];
+          group.push({ rider, rod, offset, r });
+          crankSliders.set(crank, group);
         } else if (beam && beam.includes(pin)) {
           const other = beam.find((j) => j !== pin)!;
           const drivenAtOther = ctx.bodies.some(
@@ -259,6 +262,21 @@ function sliders(ctx: RelationContext): FamilyMatch[] {
           }
         }
       }
+    }
+  }
+  for (const [crank, entries] of crankSliders) {
+    if (entries.length >= 2) {
+      const names = entries.map((e) => e.rider.id);
+      out.push({
+        family: 'radial slider-crank',
+        basis: `${ctx.bodyLabel(crank)} turns fully and drives ${entries.length} sliders (${listOf(names)}) along fixed guides`,
+      });
+    } else {
+      const { rider, rod, offset, r } = entries[0];
+      out.push({
+        family: offset < 0.02 * r ? 'in-line slider-crank' : 'offset slider-crank',
+        basis: `${ctx.bodyLabel(crank)} turns fully and drives slider ${rider.id} along a fixed guide through connecting rod ${ctx.bodyLabel(rod)}${offset < 0.02 * r ? '' : `; the guide is offset ${fmt(offset)} from the crank's pivot`}`,
+      });
     }
   }
   return out;

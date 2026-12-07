@@ -199,7 +199,7 @@ record(
   'a chip with the padlock and the length rides the bar',
   await page.evaluate(() => {
     const chip = document.querySelector('[data-hold-chip="AB"]');
-    return !!chip && /\d/.test(chip.textContent) && !!chip.querySelector('.holdChipGlyph');
+    return !!chip && /\d/.test(chip.textContent) && !!chip.querySelector('.canvasPillGlyph');
   })
 );
 record(

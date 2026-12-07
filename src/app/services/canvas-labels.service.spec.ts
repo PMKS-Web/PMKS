@@ -96,6 +96,7 @@ describe('laying out every body name for one redraw', () => {
     nameLookups = 0;
     const model = {
       solveRevision: 1,
+      drawingRevision: 1,
       mechanisms: [{ joints: [joints] }],
       forces: [],
       visibleJoints: () => joints,

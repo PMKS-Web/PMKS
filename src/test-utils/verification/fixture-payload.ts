@@ -74,9 +74,29 @@ function scaleBuiltToModelUnits(built: BuiltDrawing, size = 1): void {
   });
 }
 
+/** The parts that carry a weight of their own but are not links: the sliders. */
+const weighingJoints = (built: BuiltDrawing): PrisJoint[] =>
+  built.joints.filter((joint): joint is PrisJoint => joint instanceof PrisJoint);
+
+/**
+ * Hand a body's center of mass and inertia back to the app: derived from its
+ * shape, as on a bar a reader draws.
+ *
+ * Every fixture link is built custom (see `buildFixtureLink`), so that the
+ * MATLAB numbers survive and the URLs stay byte-identical. That is right for a
+ * verification fixture and wrong for a teaching example: the Edit panel said
+ * "Custom" and "set by you" about numbers nobody set, and a reader who gave a
+ * massless template link a mass got a body with no inertia, because the custom
+ * moment it kept was the zero it was published with.
+ */
+function followShape(link: RealLink): void {
+  link.moiIsCustom = false;
+  link.comIsCustom = false;
+}
+
 /**
  * Take the mass and inertia off a built copy, sliders and welded members
- * included.
+ * included, and leave each body's mass properties to follow its shape.
  *
  * Every body, not only the bars: the solver hangs a slider's weight from
  * gravity too, so a drawing whose only massive part is a ram is still a loaded
@@ -84,15 +104,12 @@ function scaleBuiltToModelUnits(built: BuiltDrawing, size = 1): void {
  * `docs/joint-type-and-cylinder-plan.md` -- it used to be a zero-length block
  * link, which is why walking `links` alone was once enough.
  */
-/** The parts that carry a weight of their own but are not links: the sliders. */
-const weighingJoints = (built: BuiltDrawing): PrisJoint[] =>
-  built.joints.filter((joint): joint is PrisJoint => joint instanceof PrisJoint);
-
 function stripMass(built: BuiltDrawing): void {
   const strip = (link: Link): void => {
     link.mass = 0;
     if (link instanceof RealLink) {
       link.massMoI = 0;
+      followShape(link);
       link.subset.forEach(strip);
     }
   };
@@ -132,12 +149,14 @@ function scaleLoading(built: BuiltDrawing, by: PublishedLoading): void {
   // actually saying anything: a template opens on the defaults a reader's own
   // drawing would have, and the two that are deliberately different stand out
   // because everything around them is not.
+  // Welded members included: unweld one and it is a body of its own again.
   const keep = new Set(by.keepMoi ?? []);
-  built.links.forEach((link) => {
-    if (!(link instanceof RealLink) || keep.has(link.id)) return;
-    link.moiIsCustom = false;
-    link.comIsCustom = false;
-  });
+  const release = (link: Link): void => {
+    if (!(link instanceof RealLink)) return;
+    if (!keep.has(link.id)) followShape(link);
+    link.subset.forEach(release);
+  };
+  built.links.forEach(release);
 
   Object.entries(by.offsetCom ?? {}).forEach(([id, where]) => {
     const link = built.links.find((candidate) => candidate.id === id);

@@ -17,6 +17,7 @@ import { MatIcon } from '@angular/material/icon';
 import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.directive';
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SelectedTabService, TabID } from '../../selected-tab.service';
 
 /**
  * The glyph that says which of the four this is before the sentence is read.
@@ -66,10 +67,22 @@ const ICONS: Record<NotificationKind, string> = {
 })
 export class NotificationComponent implements AfterViewInit, DoCheck {
   notifications = inject(NotificationService);
+  private readonly tabs = inject(SelectedTabService);
+
+  /**
+   * Synthesis has no transport, so there is nothing for the stack to stand on
+   * at the transport's clearance: it hung in mid-canvas. There it takes the
+   * transport's own place on the bottom line instead.
+   */
+  get withoutTransport(): boolean {
+    return this.tabs.getCurrentTab() === TabID.SYNTHESIZE;
+  }
 
   private readonly stack = viewChild.required<ElementRef<HTMLElement>>('stack');
   /** The newest message the stack was raised for. */
   private raisedFor?: number;
+  private readonly maxVisible = 2;
+  expanded = false;
 
   constructor() {
     // A message still up when a dialog opens would go under it: a failure the
@@ -87,10 +100,37 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
 
   /** Asked every pass, because a message arriving is a change to a plain array. */
   ngDoCheck(): void {
+    if (this.notifications.live.length <= this.maxVisible && this.expanded) {
+      this.expanded = false;
+    }
     const newest = this.notifications.live.at(-1)?.key;
     if (newest === undefined || newest === this.raisedFor) return;
     this.raisedFor = newest;
     this.raise();
+  }
+
+  get visibleNotifications(): readonly LiveNotification[] {
+    const live = this.notifications.live;
+    if (this.expanded || live.length <= this.maxVisible) return live;
+    const rank: Record<NotificationKind, number> = {
+      failure: 4,
+      warning: 3,
+      refusal: 2,
+      news: 1,
+      success: 0,
+    };
+    const indexed = live.map((item, idx) => ({ item, idx }));
+    indexed.sort((a, b) => rank[b.item.kind] - rank[a.item.kind] || b.idx - a.idx);
+    const keep = new Set(indexed.slice(0, this.maxVisible).map((entry) => entry.idx));
+    return live.filter((_, idx) => keep.has(idx));
+  }
+
+  get hiddenCount(): number {
+    return Math.max(0, this.notifications.live.length - this.visibleNotifications.length);
+  }
+
+  toggleExpanded(): void {
+    this.expanded = !this.expanded;
   }
 
   /**

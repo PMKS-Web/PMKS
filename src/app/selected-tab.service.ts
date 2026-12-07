@@ -153,6 +153,7 @@ export class SelectedTabService {
     if (this.getCurrentTab() === TabID.SYNTHESIZE) {
       this.mechanism.easeToStart();
       this.settings.animating.next(false);
+      this.sheetExpanded.set(true);
     } else if (this.getCurrentTab() === TabID.EDIT && this.isAnalysisMode(previousTab)) {
       // Paused where it stands, rather than eased home. Editing is refused
       // while displaced until Phase 2, and the panel's banner says so with the

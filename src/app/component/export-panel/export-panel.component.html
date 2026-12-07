@@ -15,12 +15,16 @@
         <div class="step">
           @if (flow.isBehind(mark.step)) {
             <button class="stepName done" (click)="goTo(mark.step)">
-              <mat-icon>check</mat-icon>{{ mark.number }}. {{ mark.name }}
+              <span class="stepNum done"><mat-icon>check</mat-icon></span>
+              <span class="stepLabel">{{ mark.name }}</span>
             </button>
           } @else {
-            <span class="stepName" [class.current]="mark.step === flow.step"
-              >{{ mark.number }}. {{ mark.name }}</span
-            >
+            <span class="stepName" [class.current]="mark.step === flow.step">
+              <span class="stepNum" [class.current]="mark.step === flow.step">{{
+                mark.number
+              }}</span>
+              <span class="stepLabel">{{ mark.name }}</span>
+            </span>
           }
           <span
             class="stepBar"
@@ -60,10 +64,14 @@
         <div class="mechHead">
           <span class="mechName">{{ group.id }}</span>
           <span class="mechNote">{{ groupNote(group) }}</span>
-          <span class="spacer"></span>
-          <button class="linkButton small" (click)="flow.setParts(group.parts, true)">All</button>
-          <span class="pickSep"></span>
-          <button class="linkButton small" (click)="flow.setParts(group.parts, false)">None</button>
+          @if (groups().length > 1) {
+            <span class="spacer"></span>
+            <button class="linkButton small" (click)="flow.setParts(group.parts, true)">All</button>
+            <span class="pickSep"></span>
+            <button class="linkButton small" (click)="flow.setParts(group.parts, false)">
+              None
+            </button>
+          }
         </div>
         <!-- The two kinds of part named, so a long machine reads as two short
              lists rather than one wall. See `sectionsIn`. -->

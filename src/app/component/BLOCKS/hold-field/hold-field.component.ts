@@ -1,4 +1,5 @@
 import { NumberDragDirective } from '../../../directives/number-drag.directive';
+import { FieldLockComponent } from '../field-lock/field-lock.component';
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
@@ -28,8 +29,8 @@ const ROWS: Which[] = ['length', 'angle'];
  * the number typed becomes the number locked, which the panel's commit solves
  * as a constraint -- so only the word and the padlock say it is locked.
  *
- * A link locked in place holds both already: the padlocks step aside, and the
- * panel's own strip under the title says why (`app-lock-banner`).
+ * A link locked in place holds both already: the Fixed padlocks step aside
+ * for `field-lock`, whose press wiggles the title bar's Lock.
  *
  * The form controls stay the panel's `length` and `angle`, so what a typed
  * number does is unchanged; this block only decides when one may be typed.
@@ -54,6 +55,7 @@ const ROWS: Which[] = ['length', 'angle'];
     ReactiveFormsModule,
     MatFormField,
     MatInput,
+    FieldLockComponent,
   ],
 })
 export class HoldFieldComponent {
@@ -61,6 +63,12 @@ export class HoldFieldComponent {
   readonly link = input.required<RealLink>();
   /** True for a link whose length and angle are not single numbers -- a body of three or more joints. */
   readonly disabled = input<boolean>(false);
+  /**
+   * Marks for captions instead of words, with the help on the mark: for a
+   * list of many bars, where "Length" and "Angle" with a (?) each took the
+   * width and the height the list needed (Distance to Joints).
+   */
+  readonly compact = input<boolean>(false);
   /** What the length row's help says, when this is not a plain bar. */
   readonly lengthHelp = input<string | undefined>(undefined);
   /** What the angle row's help says, when this is not a plain bar. */
@@ -144,7 +152,7 @@ export class HoldFieldComponent {
    * stretch from it, so locking its length or angle still means something,
    * and the padlocks stay.
    */
-  private lockedInPlace(): boolean {
+  protected lockedInPlace(): boolean {
     const frozen = this.gridUtils.frozenJointIds();
     const joints = this.pinned();
     return joints.length > 0 && joints.every((joint) => frozen.has(joint.id));

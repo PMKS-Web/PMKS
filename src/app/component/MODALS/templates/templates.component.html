@@ -46,20 +46,22 @@
               ></ng-container>
             }
           </div>
-          <!-- Pinned to the foot of the rail, so it is on screen whatever is
-               chosen or scrolled. -->
-          <div class="suggestCard">
-            <div class="suggestTop">
-              <span class="suggestIcon" aria-hidden="true"><mat-icon>lightbulb</mat-icon></span>
-              <div>
-                <div class="suggestTitle">Missing one?</div>
-                <div class="suggestSub">Suggest it for the library, with credit if you want.</div>
+          <!-- Pinned to the foot of the rail while results are shown; hidden on
+               zero-match search where the empty state itself presents the CTA. -->
+          @if (shown > 0) {
+            <div class="suggestCard">
+              <div class="suggestTop">
+                <span class="suggestIcon" aria-hidden="true"><mat-icon>lightbulb</mat-icon></span>
+                <div>
+                  <div class="suggestTitle">Missing one?</div>
+                  <div class="suggestSub">Suggest it for the library, with credit if you want.</div>
+                </div>
               </div>
+              <button class="btnOutlined wide" type="button" (click)="suggest()">
+                <mat-icon aria-hidden="true">add_circle</mat-icon>Suggest a Mechanism
+              </button>
             </div>
-            <button class="btnOutlined wide" type="button" (click)="suggest()">
-              <mat-icon aria-hidden="true">add_circle</mat-icon>Suggest a Mechanism
-            </button>
-          </div>
+          }
         </nav>
       }
 
@@ -98,6 +100,7 @@
           </div>
         } @else {
           <div class="emptyState">
+            <mat-icon class="emptyIcon" aria-hidden="true">search_off</mat-icon>
             @if (category === 'all') {
               <p>Nothing in the library matches “{{ query }}”.</p>
             } @else {
@@ -109,7 +112,6 @@
                 <mat-icon aria-hidden="true">add_circle</mat-icon>Suggest a Mechanism
               </button>
             </div>
-            <span class="emptyNote">Can’t find a mechanism? Suggest one.</span>
           </div>
         }
       </div>
@@ -161,16 +163,14 @@
 
   @if (view !== 'browse') {
     <div class="suggestHead">
-      <button
-        class="iconButton"
-        type="button"
-        aria-label="Back to the library"
-        [disabled]="drafts.sending"
-        (click)="backToLibrary()"
-      >
-        <mat-icon aria-hidden="true">arrow_back</mat-icon>
-      </button>
-      <h1 id="suggestTitle" tabindex="-1">Suggest a Mechanism</h1>
+      <div class="suggestHeadText">
+        <back-link
+          label="Mechanism Library"
+          [disabled]="drafts.sending"
+          (pressed)="backToLibrary()"
+        ></back-link>
+        <h1 id="suggestTitle" tabindex="-1">Suggest a Mechanism</h1>
+      </div>
       <close-button
         label="Close the library"
         [disabled]="drafts.sending"
@@ -224,6 +224,7 @@
     type="button"
     [attr.cdkFocusInitial]="sheet && category === chip.id ? '' : null"
     [class.on]="category === chip.id"
+    [class.empty]="chip.count === 0 && category !== chip.id"
     [attr.aria-pressed]="category === chip.id"
     (click)="sheet ? chooseFromSheet(chip.id) : selectCategory(chip.id)"
   >

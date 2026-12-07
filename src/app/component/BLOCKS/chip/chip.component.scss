@@ -19,8 +19,8 @@
        green has nothing to say. `neutral` is the plain chip above -- stated
        but not colored, which is what force analysis asks for a fourth time. */
     &.blocker {
-      background: var(--refusal-bg);
-      color: var(--refusal-text);
+      background: var(--danger-bg);
+      color: var(--danger);
     }
 
     &.warning {

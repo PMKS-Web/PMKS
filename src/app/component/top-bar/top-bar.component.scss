@@ -250,13 +250,94 @@
   // Strictly smaller matters: when the chips lived in a media query, crossing
   // it freed enough room to bring the labels *back*, so shrinking the window
   // made the strip grow.
+  .tabStatusDot {
+    display: none;
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid var(--card-surface);
+    box-sizing: border-box;
+    pointer-events: none;
+
+    .tabButton.active & {
+      border-color: var(--selection);
+    }
+
+    &--ok {
+      background: var(--success);
+    }
+
+    &--warning {
+      background: var(--warning);
+    }
+
+    &--blocker {
+      background: var(--danger);
+    }
+
+    &--neutral {
+      background: var(--text-secondary);
+    }
+  }
+
   .topStrip.fit2 {
+    gap: 8px;
+
     .tabButton .tabLabel.long {
       display: none;
     }
 
     .tabButton .tabLabel.short {
       display: inline;
+    }
+
+    .brandCard {
+      padding: 0 4px;
+
+      .logo {
+        height: 22px;
+        margin-inline: 2px 4px;
+      }
+    }
+
+    .tabCard {
+      padding: 0 4px;
+    }
+
+    // Collapse secondary action words (Undo, Redo, Export Data) to crisp icon
+    // buttons before dropping primary mode tab labels, so 768px–1024px tablets
+    // keep full labeled mode tabs consistently across Synthesis, Edit, Kinematic, and Force.
+    .historyCard {
+      gap: 2px;
+      padding: 0 4px;
+
+      .historyLabel {
+        display: none;
+      }
+    }
+
+    .historyButton {
+      padding: 0 5px;
+    }
+
+    .tabButton {
+      padding: 0 7px;
+      gap: 4px;
+      font-size: 13px;
+
+      mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        line-height: 18px;
+      }
+    }
+
+    .modeDivider {
+      margin: 0 3px;
     }
   }
 
@@ -273,8 +354,27 @@
   }
 
   .topStrip.fit0 {
+    gap: 6px;
+
+    .brandCard {
+      padding: 0 3px;
+    }
+
+    .tabCard {
+      padding: 0 4px;
+    }
+
+    .historyCard {
+      gap: 0;
+      padding: 0 3px;
+    }
+
     .tabButton chip-block {
       display: none;
+    }
+
+    .tabStatusDot {
+      display: block;
     }
 
     .logo {
@@ -301,15 +401,32 @@
     }
 
     .tabButton {
-      padding: 0 8px;
+      padding: 0 6px;
+      gap: 4px;
+
+      // Show the active mode's name on phone so users never have to decode
+      // unlabeled icons, while inactive tabs remain compact icon targets.
+      &.active {
+        padding: 0 8px;
+        font-size: 12.5px;
+
+        .tabLabel:not(.long),
+        .tabLabel.short {
+          display: inline;
+        }
+
+        &:has(.tabStatusDot) {
+          padding-right: 14px;
+        }
+      }
     }
 
     .modeDivider {
-      margin: 0 4px;
+      margin: 0 2px;
     }
 
     .historyButton {
-      padding: 0 8px;
+      padding: 0 5px;
     }
   }
 
@@ -440,18 +557,19 @@
     z-index: var(--layer-menu-scrim);
   }
 
-  // Under the card that opened it, the same distance below it as that card is
-  // from the top of the window and from the card beside it.
+  // Anchored cleanly 6px beneath the brand card that opened it, covering the
+  // left inspector's top accent corner without any peeking sliver.
   .projectMenu {
     position: absolute;
-    top: nav.$panel-top + nav.$shadow-room;
+    top: nav.$top-strip-bottom + 6px;
     left: nav.$card-inset;
-    width: 188px;
-    padding: 4px 0;
+    width: 256px;
+    padding: 6px 0;
     background: var(--card-surface);
-    border-radius: var(--border-radius);
+    border: 1px solid var(--border-divider);
+    border-radius: 8px;
     z-index: var(--layer-menu);
-    box-shadow: var(--card-shadow);
+    box-shadow: var(--menu-shadow);
   }
 
   .menuItemTipWrap {

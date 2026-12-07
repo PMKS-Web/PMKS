@@ -17,12 +17,16 @@ import { ShortcutTipComponent } from './shortcut-tip.component';
 const OPEN_DELAY_MS = 400;
 
 /** Which side of its control a tip sits on; the opposite side is the fallback. */
-export type ShortcutTipPosition = 'below' | 'left';
+export type ShortcutTipPosition = 'below' | 'above' | 'left';
 
 const POSITIONS: Record<ShortcutTipPosition, ConnectedPosition[]> = {
   below: [
     { originX: 'center', originY: 'bottom', overlayX: 'center', overlayY: 'top', offsetY: 6 },
     { originX: 'center', originY: 'top', overlayX: 'center', overlayY: 'bottom', offsetY: -6 },
+  ],
+  above: [
+    { originX: 'center', originY: 'top', overlayX: 'center', overlayY: 'bottom', offsetY: -8 },
+    { originX: 'center', originY: 'bottom', overlayX: 'center', overlayY: 'top', offsetY: 6 },
   ],
   // For a control at the edge of a card, whose tip below it would lie over
   // the rows the reader is about to choose from.
@@ -122,7 +126,8 @@ export class ShortcutTipDirective implements OnDestroy {
            near a corner squeezed the tip narrow enough to break "Reset View"
            over two lines. The tip is small and pushes into view instead. */
         .withFlexibleDimensions(false)
-        .withPush(true),
+        .withPush(true)
+        .withViewportMargin(8),
       scrollStrategy: this.overlay.scrollStrategies.close(),
       panelClass: 'shortcutTipPanel',
       // The tip is a label, not a target: a pointer that could land on it would

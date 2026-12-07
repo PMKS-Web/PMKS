@@ -75,19 +75,16 @@
     <div class="panelBand">
       <div class="bandOverline">Appearance</div>
       <div class="bandBody">
-        <toggle-block
-          [formGroup]="form"
-          _formControl="trace"
-          [disabled]="form.controls.trace.disabled"
-          dataAction="trace"
-          [mixed]="traceState().kind === 'mixed'"
-          tooltip="Show or hide the path each selected joint traces through the cycle."
-        >
-          Trace Path
-        </toggle-block>
         <color-picker type="joint" [parts]="joints" tooltip="The color of every selected joint."
           >Color</color-picker
         >
+      </div>
+    </div>
+
+    <div class="panelBand">
+      <div class="bandOverline">Show on Drawing</div>
+      <div class="bandBody">
+        <app-drawing-switches [parts]="joints" [showHeading]="false" />
       </div>
     </div>
   }
@@ -99,7 +96,7 @@
         @if (ordinaryBinaryLinks) {
           <dual-input-block
             label1="L"
-            label2="⊾"
+            label2="∠"
             formControl1="length"
             formControl2="angle"
             [formGroup]="form"
@@ -165,6 +162,13 @@
         <color-picker type="link" [parts]="links" tooltip="The color of every selected link."
           >Color</color-picker
         >
+      </div>
+    </div>
+
+    <div class="panelBand">
+      <div class="bandOverline">Show on Drawing</div>
+      <div class="bandBody">
+        <app-drawing-switches [parts]="links" [omit]="['force']" [showHeading]="false" />
       </div>
     </div>
   }

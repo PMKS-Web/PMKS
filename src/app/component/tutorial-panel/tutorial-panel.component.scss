@@ -363,12 +363,31 @@
   }
 
   .doItButton {
+    padding: 5px 10px;
+    border: 1px solid var(--selection-border);
+    border-radius: 5px;
+    background: var(--brand-wash);
     font-weight: 500;
-    color: $indigo;
+    color: var(--brand-dark);
+    transition:
+      background-color 0.12s ease,
+      border-color 0.12s ease;
+
+    &:hover {
+      background: var(--selection);
+      border-color: var(--brand-light);
+    }
   }
 
   .exitButton {
-    color: var(--text-tertiary);
+    padding: 5px 6px;
+    border-radius: 5px;
+    color: var(--text-secondary);
+
+    &:hover {
+      background: var(--hover-wash);
+      color: var(--text-primary);
+    }
   }
 
   // ---------- the completion card ----------

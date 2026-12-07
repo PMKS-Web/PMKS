@@ -264,10 +264,6 @@ export class RealLink extends Link {
    */
   private compoundRings: number[][][] = [];
 
-  //For debugging:
-  public unqiqueRandomID: string =
-    Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-
   // TODO: Have an optional argument of forces
 
   public static debugDesiredJointsIDs: unknown;

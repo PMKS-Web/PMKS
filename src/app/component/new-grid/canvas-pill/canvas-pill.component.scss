@@ -1,0 +1,63 @@
+// One pill spec, three tones. The body is white on a hairline, indigo, or the
+// selection yellow; the words are the canvas's ink on the two light ones and
+// white on indigo. Nothing else differs between them, the weight of the words
+// included: `pill-width.ts` measures them in this one font.
+:host {
+  pointer-events: none;
+}
+
+.canvasPillBody {
+  fill: var(--surface);
+  stroke: rgba(0, 0, 0, 0.12);
+}
+
+.canvasPillText {
+  fill: var(--canvas-ink);
+  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  font-weight: 500;
+  stroke: none;
+}
+
+.canvasPillGlyph {
+  fill: var(--canvas-ink);
+}
+
+.canvasPillBadge {
+  fill: var(--canvas-ink);
+}
+
+.canvasPillBadgeText {
+  fill: var(--text-on-accent);
+  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  font-weight: 600;
+  stroke: none;
+}
+
+:host([data-tone='consequence']) {
+  // A white rim, so an indigo pill still has an edge where it lands on an
+  // indigo link -- "Moves" sits on the very bar it is about.
+  .canvasPillBody {
+    fill: var(--brand);
+    stroke: var(--surface);
+  }
+
+  .canvasPillText {
+    fill: var(--text-on-accent);
+  }
+
+  .canvasPillGlyph,
+  .canvasPillBadge {
+    fill: var(--text-on-accent);
+  }
+
+  .canvasPillBadgeText {
+    fill: var(--brand);
+  }
+}
+
+:host([data-tone='selected']) {
+  .canvasPillBody {
+    fill: var(--accent);
+    stroke: rgba(0, 0, 0, 0.2);
+  }
+}

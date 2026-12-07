@@ -32,7 +32,7 @@
 
 .panelNotice--info {
   --notice-bg: var(--surface-sunken);
-  --notice-accent: var(--text-tertiary);
+  --notice-accent: var(--brand-pale);
   --notice-fg: var(--text-secondary);
   --notice-icon: var(--text-secondary);
 }
@@ -60,10 +60,10 @@
 }
 
 .panelNotice--error {
-  --notice-bg: var(--refusal-bg);
-  --notice-accent: var(--refusal-text);
-  --notice-fg: var(--refusal-text);
-  --notice-icon: var(--refusal-text);
+  --notice-bg: var(--danger-bg);
+  --notice-accent: var(--danger);
+  --notice-fg: var(--danger);
+  --notice-icon: var(--danger);
 }
 
 .panelNotice__row {

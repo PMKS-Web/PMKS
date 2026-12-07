@@ -45,9 +45,19 @@ export class RadioComponent {
     return Number.isInteger(value) && value >= 0 ? value : 0;
   }
 
+  /**
+   * Off when the block is told so, or when its control is: a panel freezes a
+   * choice by disabling the control, as it does a field. The pill used to hear
+   * only the input, so the Reference Frame a paused mid-cycle pose had frozen
+   * still drew live and took the press -- and the change went nowhere.
+   */
+  protected get refused(): boolean {
+    return this.disabled() || !!this.formGroup().get(this._formControl())?.disabled;
+  }
+
   protected choose(index: number): void {
     const control = this.formGroup().get(this._formControl());
-    if (!control || control.value === String(index)) return;
+    if (!control || control.disabled || control.value === String(index)) return;
     control.markAsDirty();
     control.setValue(String(index));
   }

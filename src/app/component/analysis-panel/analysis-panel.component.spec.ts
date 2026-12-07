@@ -105,7 +105,7 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
     }
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Forces for Joint A');
+    expect(fixture.nativeElement.textContent).toContain('Forces on Joint A');
     expect(fixture.nativeElement.textContent).not.toContain('Kinematics');
     expect(fixture.nativeElement.querySelectorAll('app-analysis-graph-section').length).toBe(
       rows.length + 1
@@ -174,7 +174,7 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
 
     // The panel names the analysis it is showing, which is the heading the
     // accordion inside it used to carry.
-    expect(fixture.nativeElement.textContent).toContain('Forces for Link BC');
+    expect(fixture.nativeElement.textContent).toContain('Forces on Link BC');
 
     const rows = fixture.componentInstance.linkForceRows();
     expect(rows.map((row) => row.jointId)).toEqual(['B', 'C']);
@@ -400,7 +400,7 @@ describe('AnalysisPanelComponent with a cylinder selected', () => {
 
       const body = fixtureData.service.links.find((link) => link.id === id)!;
       expect(fixtureData.service.bodyLabel(body)).toBe(expected);
-      expect(fixture.nativeElement.textContent).toContain(`Kinematics for ${expected}`);
+      expect(fixture.nativeElement.textContent).toContain(`Kinematics of ${expected}`);
       expect(fixture.nativeElement.textContent).not.toContain('for Cylinder');
       // And no row under the heading contradicts it: the rows name the quantity
       // alone, so there is no second place for the body's name to go wrong.

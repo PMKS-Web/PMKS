@@ -99,7 +99,16 @@ describe('label clearance', () => {
     expect(Math.abs(bodyLabelAngle(body, body.id, 0.2, 1))).toBeGreaterThan(89);
   });
   it('reads a steep name bottom to top, a few degrees either side of vertical', () => {
-    const turned = { '-90': -90, '90': -90, '85': -95, '-95': -95, '79': 79, '0': 0, '100': -80 };
+    const turned = {
+      '-90': -90,
+      '90': -90,
+      '85': -95,
+      '-95': -95,
+      '78': -102,
+      '74': 74,
+      '0': 0,
+      '105': -75,
+    };
     for (const [degrees, upright] of Object.entries(turned))
       expect(uprightAngle(+degrees)).toBeCloseTo(upright, 9);
     const bar = (dx: number) =>
