@@ -915,7 +915,7 @@
         calc(4px + env(safe-area-inset-left));
       // The foot of the floating card wears its bottom corners, and its
       // shadow falls on the drawing only, not up onto the card.
-      border-radius: 0 0 nav.$sheet-foot-radius nav.$sheet-foot-radius;
+      border-radius: 0 0 nav.$sheet-float-radius nav.$sheet-float-radius;
       box-shadow: var(--card-shadow);
       clip-path: inset(0 -24px -24px -24px);
       border-top: 1px solid var(--border-divider);

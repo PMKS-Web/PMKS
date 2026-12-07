@@ -56,12 +56,14 @@ $view-controls-clearance: 110px;
  */
 $phone-max-width: 600px;
 
-// The corners the drawing is given where it meets Safari's bars on a phone,
-// and that the opened sheet's foot takes to match them (new-grid's stylesheet).
-$screen-edge-radius: 22px;
-// The strip of band color along each edge there, which is what Safari reads
-// the band's color from (new-grid's stylesheet).
-$screen-edge-band: 6px;
+// The strip of band color along each edge where the drawing meets Safari's
+// bars on a phone, which is what Safari reads the band's color from
+// (new-grid's stylesheet).
+$screen-edge-band: 1px;
+// The drawing's corners there (the opened sheet stays square over them):
+// concentric with the cards inside, so the card's radius plus the gap
+// between the card and the drawing's edge.
+$screen-edge-radius: calc(var(--card-radius) + #{$card-inset - $screen-edge-band});
 
 /**
  * Where the lower line tightens.
@@ -183,17 +185,6 @@ $sheet-float-radius: calc(var(--sheet-float, 0) * var(--card-radius));
  * (`--screen-edge-band`, new-grid's stylesheet), which nothing may cover.
  */
 $sheet-rise: max(#{$sheet-lift}, var(--screen-edge-band, 0px));
-/**
- * The bottom corners of the bottom stack. Opened, a sheet that runs to the
- * edges meets the screen's own corners -- square in most browsers, and in a
- * Safari tab the rounded corners the drawing is given against its address bar
- * (`--screen-edge-radius`, new-grid's stylesheet), so the sheet and the
- * drawing end in one shape.
- */
-$sheet-foot-radius: calc(
-  var(--sheet-float, 0) * var(--card-radius) + (1 - var(--sheet-float, 0)) *
-    var(--screen-edge-radius, 0px)
-);
 /**
  * What the keyboard takes from the bottom of the window while a field has
  * focus, the browser's own bars on it included.

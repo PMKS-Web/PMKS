@@ -105,7 +105,7 @@
     // layer changes; under every card, and they take no touch.
     :root.safariBars app-new-grid::before,
     :root.safariBars app-new-grid::after {
-      $r: nav.$screen-edge-radius;
+      $r: var(--screen-edge-radius);
       content: '';
       position: fixed;
       left: 0;
@@ -123,11 +123,11 @@
     }
 
     :root.safariBars app-new-grid::after {
-      $r: nav.$screen-edge-radius;
+      $r: var(--screen-edge-radius);
       top: nav.$screen-edge-band;
       background-image:
-        radial-gradient(circle at $r $r, transparent calc($r - 0.5px), var(--surface-chip) $r),
-        radial-gradient(circle at 0 $r, transparent calc($r - 0.5px), var(--surface-chip) $r),
+        radial-gradient(circle at $r $r, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
+        radial-gradient(circle at 0 $r, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
         linear-gradient(var(--surface), transparent);
       background-position:
         top left,
@@ -136,11 +136,11 @@
     }
 
     :root.safariBars app-new-grid::before {
-      $r: nav.$screen-edge-radius;
+      $r: var(--screen-edge-radius);
       bottom: nav.$screen-edge-band;
       background-image:
-        radial-gradient(circle at $r 0, transparent calc($r - 0.5px), var(--surface-chip) $r),
-        radial-gradient(circle at 0 0, transparent calc($r - 0.5px), var(--surface-chip) $r),
+        radial-gradient(circle at $r 0, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
+        radial-gradient(circle at 0 0, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
         linear-gradient(transparent, var(--surface));
       background-position:
         bottom left,

@@ -340,8 +340,7 @@
       // A sheet over the drawing, the way a map app's is: no rule, a soft
       // shadow; a rounded card at Small, square to the screen's edges opened.
       border-top: 0;
-      border-radius: nav.$sheet-float-radius nav.$sheet-float-radius nav.$sheet-foot-radius
-        nav.$sheet-foot-radius;
+      border-radius: nav.$sheet-float-radius;
       // Up onto the drawing when it runs edge to edge, and all round as the
       // top strip's cards have when it floats. Clipped at a seam (below), so
       // one part of the sheet never shades another.

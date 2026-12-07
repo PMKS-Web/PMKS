@@ -269,14 +269,14 @@ record(
   { full, stripBottom, innerHeight }
 );
 // Not quite to the bottom: this is Safari, where the bottom stack stands on
-// the 6px strip of band color along the edge, and takes the frame's corners.
+// the 1px strip of band color along the edge, square over the frame's corners.
 record(
   'and opened, it runs out to the sides square, and down to the strip along the bottom edge',
   full.left === 0 &&
     full.right === 0 &&
-    full.gap === 6 &&
+    full.gap === 1 &&
     full.radius === '0px' &&
-    full.bottomRadius === '22px',
+    full.bottomRadius === '0px',
   full
 );
 record(
@@ -387,7 +387,7 @@ record(
   edge.marked &&
     edge.frame === 'rgb(238, 240, 244)' &&
     edge.bodyFrame === edge.frame &&
-    edge.strips.every((strip) => strip === `${edge.frame} 6px`) &&
+    edge.strips.every((strip) => strip === `${edge.frame} 1px`) &&
     /radial-gradient.*linear-gradient/.test(edge.top) &&
     /radial-gradient.*linear-gradient/.test(edge.bottom) &&
     edge.bottomOverCanvas === '1',
@@ -549,7 +549,7 @@ record('and no control that would produce more', (await page.locator('.syncToggl
 // over the canvas above them: a control that changes place when a panel opens
 // is a control the reader has to find twice. They float with the Small card,
 // so opening settles them the float's 12px down onto the strip of band color
-// Safari's bottom edge keeps (6px), no more.
+// Safari's bottom edge keeps (1px), no more.
 await open(payloads['4-Bar']);
 await waitForReady(page).catch(() => undefined);
 await page.locator('.tabButton').nth(2).click({ force: true });
@@ -560,7 +560,7 @@ await page.waitForTimeout(700);
 const rowWhileOpen = (await box('.playbackRow')).y;
 record(
   'and they stay put when the sheet opens, but for the float',
-  rowWhileOpen - rowWhileSmall === 6,
+  rowWhileOpen - rowWhileSmall === 11,
   {
     rowWhileSmall,
     rowWhileOpen,
