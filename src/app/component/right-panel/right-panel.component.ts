@@ -136,9 +136,9 @@ export class RightPanelComponent implements DoCheck {
   /**
    * The phone's drawer has finished sliding shut, and is taken out of the
    * layout until it next moves. Slid off and hidden is not gone to iOS 26
-   * Safari: a fixed box on the window's bottom edge, at any height and however
-   * hidden, made it paint solid bars over the canvas's runway at both edges
-   * (#396, read on the hardware). Only `display: none` takes a box off its list.
+   * Safari, which reads the fixed boxes on the window's edges, at any height
+   * and however hidden, when it decides what to paint behind its bars (#396,
+   * read on the hardware). Only `display: none` takes a box off its list.
    */
   protected parked = false;
 

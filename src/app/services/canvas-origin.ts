@@ -4,12 +4,12 @@ import { Coord } from '../model/coord';
  * Where the canvas's own top-left corner is on screen.
  *
  * The pan-zoom matrix maps the drawing into the canvas, not into the window,
- * so a client pixel is taken from this corner before it goes through it. On a
- * desk the corner is the window's, and on an iPhone it is a runway's length
- * above the screen (`CanvasRunwayService`), which is what lets the grid run
- * under Safari's bars. The canvas moves on screen only when the page scrolls
- * or the window changes size, so the corner is measured again then and not on
- * every pointer move.
+ * so a client pixel is taken from this corner before it goes through it. The
+ * corner is the window's today, but nothing about the conversions should
+ * depend on that: an iPhone layout that laid the canvas past the window's
+ * edges (#396, withdrawn) put every tap 80px off until they went through it.
+ * The canvas moves on screen only when the page scrolls or the window changes
+ * size, so the corner is measured again then and not on every pointer move.
  *
  * One object for the page rather than a service: there is one canvas, and the
  * conversions that need it are called from services that specs build in

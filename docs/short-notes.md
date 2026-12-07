@@ -3609,52 +3609,37 @@ and that finger pressed the tip instead of the drawing, so the drag it should ha
 committed. `QUIET_START` carries `sheetSwipeTipSeen` beside the tutorial's and the release notes'
 marks; a suite about the tip itself starts without it.
 
-### On an iPhone the canvas lies on a runway, because Safari paints only page content under its bars
+### On an iPhone the grid stops at Safari's bars, on purpose: the runway that reached under them was withdrawn
 
-iOS 26 Safari floats its status bar and its address bar over the page and paints what is under
-them, but only ordinary page content: a `position: fixed` layer, and everything inside the fixed
-body (#298), is clipped to the strip between the bars, so the grid stopped a finger's width from
-each edge over white. Read on the hardware with five layouts side by side (a probe page on PR
-#401's preview): an opaque or `opacity: 0.99` fixed canvas, the root's background image, and a
-canvas in the page at `100lvh` all fall short; the canvas in the page reaches under the address
-bar but not the status bar at scroll 0, and `100lvh` stops about 60pt above the screen's bottom;
-only a **runway** reaches under both. `CanvasRunwayService` lays it in an iPhone tab at phone
-width: `html.canvasRunway`, the page a screen tall plus `RUNWAY_PX` above and below, held scrolled
-to the top margin.
+iOS 26 Safari floats its status bar and its address bar over the page and paints only ordinary,
+scrolled page content behind them: a `position: fixed` layer, and everything inside the fixed
+body (#298), is clipped to the strip between the bars. PR #401 laid the canvas on a **runway**
+for a day -- the page a screen tall plus 80px above and below, held scrolled to the top margin --
+and on the hardware it did reach under both bars. It was withdrawn because it rested on
+undocumented behavior at every step, and each step broke on the phone while passing in Chromium:
 
-- The body is `position: absolute` at `top: var(--runway)`, so it stands exactly where the window
-  is and every absolutely positioned card measures from the same box as before. A static body
-  left them measuring from the scrolled page, 80px too high.
-- The root is `overflow: hidden`, so the service can scroll the page and a finger cannot, and the
-  body is `visible` (an inline value from the service, since index.html's inline
-  `hidden !important` beats any stylesheet), so it clips nothing. **The first try was a visible
-  root over the hidden body**, which by the spec hands the body's `hidden` to the page: Chromium
-  does, and the e2e suite passed, but on the phone Safari kept it on the body, which cut the
-  canvas off at the window's edges -- exactly where the bars begin, so it looked as if nothing
-  had changed. The pair is the one the probe page measured: a drag on a card moved nothing, nor
-  brought a parked drawer into view. A dialog's scroll block (`cdk-global-scrollblock`) would
-  make the root fixed, so the runway keeps it static.
-- The pan-zoom matrix is the canvas's, measured from its own corner, and `screenToModel` used to
-  hand it client pixels as they came, true only while the canvas sat at the window's corner.
-  `canvasOrigin` holds the corner, and every client pixel goes through it: both
-  conversions, a pinch's center, and the unit change's zoom anchor. `freeCanvasRect` clamps the
-  canvas's top at 0, so nothing is framed under the status bar.
-- The keyboard scrolls the page to the field it is for, so while a text field has focus the app
-  goes back to its fixed layout, the one the keyboard handling was built and measured on, and
-  the drawing is panned by however far the canvas moved so it does not jump.
-- **Laid right is not enough: Safari also has to agree to paint under its bars**, and it will
-  not while the page holds an open popover in the top layer or a box laid out on the window's
-  edge, however hidden. With the runway measured correct on the phone (scroll 80, canvas -80 to
-  954, nothing clipping), the bands stayed until every fixed box was hidden. Two did it: the
-  notification stack, a popover opened at boot and never closed, and the shut phone drawer,
-  slid off and `visibility: hidden` at zero height on the bottom edge. Both now take
-  `display: none` when they have nothing to show (`cardDone`, `parked`), and
-  `e2e/canvas-runway.mjs` checks the page at rest. A new popover or edge drawer has to do the
-  same.
-- **The sheet is page content on the runway too**, `absolute` where it was `fixed`, so its page
-  runs on under the bottom bar when opened out (`--runway-foot`, measured as the screen less the
-  window and the status bar), with as much room at its end so the last row scrolls clear. The
-  card's own box is untouched, so the heights the component writes keep their meaning; the page's
-  child is kept at its own height, because room after a squeezed flex child is not scrolling room.
-- `pmksCanvasRunway = on` in localStorage forces it in any browser; `e2e/canvas-runway.mjs` uses
-  that. The top fade under the clock is for the fixed layout only.
+- A visible root over the hidden body clips nothing by the spec, and in Chromium; Safari kept the
+  `hidden` on the body, which cut the canvas off exactly where the bars begin.
+- Laid right was not enough. Safari also declines to paint under its bars while the page holds an
+  open popover or a box laid out on the window's edge, however hidden or small: the notification
+  stack (opened at boot, never closed) and the shut phone drawer (slid off, zero tall) each kept
+  the bands. Both now take `display: none` when they have nothing to show (`cardDone`,
+  `parked`), which is worth keeping whatever the layout.
+- The keyboard scrolls the page to its field, so typing needed the fixed layout back; going back
+  to the runway afterwards left the bands for good, and the switch made the drawing jump.
+
+Every fix found the next undocumented rule, and only the phone could find it. If it is tried
+again, it needs to stay on the runway while typing (no layout switch), and to be judged on the
+hardware first; `canvasOrigin` already takes every client pixel from the canvas's own corner,
+which a canvas laid past the window needs.
+
+What it does instead is make the stop look meant. In a Safari tab (`hasSafariBars`, in
+`model/safari-bars.ts`, which reads the user agent because no API says whether a browser's bars
+float over the page) the root's background turns `--surface-chip`, so the two bands are one quiet
+grey. The drawing is drawn as a white panel set into them: `app-new-grid::after` and `::before`
+paint 22px corners in the band's grey and fade the grid out over 28px at each edge. The opened
+sheet's foot and the analysis transport take the same corners (`$sheet-foot-radius`, through
+`--screen-edge-radius`). Chrome, Firefox and the other iOS browsers name themselves in the agent
+(`CriOS`, `FxiOS`...), keep their bars beside the page, and get no frame. Brave copies Safari's
+agent exactly, so it gets the frame too, which is harmless. `::before` needs `z-index: 1`: it is
+generated ahead of the canvas, which would otherwise paint over it.

@@ -20,7 +20,7 @@ import { LoadingOverlayComponent } from './component/loading-overlay/loading-ove
 import { NumberKeysComponent } from './component/number-keys/number-keys.component';
 import { AnalysisCompareService } from './services/analysis-compare.service';
 import { SvgGridService } from './services/svg-grid.service';
-import { CanvasRunwayService } from './services/canvas-runway.service';
+import { hasSafariBars } from './model/safari-bars';
 
 /**
  * The longest the boot splash waits for the canvas to be framed. Far past any
@@ -53,7 +53,6 @@ export class AppComponent implements DoCheck {
   private domSanitizer = inject(DomSanitizer);
   private comparison = inject(AnalysisCompareService);
   private grid = inject(SvgGridService);
-  private runway = inject(CanvasRunwayService);
   private destroyRef = inject(DestroyRef);
 
   /**
@@ -68,8 +67,9 @@ export class AppComponent implements DoCheck {
   }
 
   constructor() {
-    // On an iPhone, the drawing under the browser's bars (#396).
-    this.runway.start();
+    // Where the drawing meets Safari's bars, it is given an edge (new-grid's
+    // stylesheet); other browsers' bars stand beside the page, not over it.
+    document.documentElement.classList.toggle('safariBars', hasSafariBars(navigator.userAgent));
     this.matIconRegistry.addSvgIcon(
       'four_bar',
       this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/four_bar.svg')

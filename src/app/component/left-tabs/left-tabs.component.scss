@@ -340,7 +340,8 @@
       // A sheet over the drawing, the way a map app's is: no rule, a soft
       // shadow; a rounded card at Small, square to the screen's edges opened.
       border-top: 0;
-      border-radius: nav.$sheet-float-radius;
+      border-radius: nav.$sheet-float-radius nav.$sheet-float-radius nav.$sheet-foot-radius
+        nav.$sheet-foot-radius;
       // Up onto the drawing when it runs edge to edge, and all round as the
       // top strip's cards have when it floats. Clipped at a seam (below), so
       // one part of the sheet never shades another.
@@ -729,47 +730,6 @@
   @media (prefers-reduced-motion: reduce) {
     .sheetTip {
       animation: none;
-    }
-  }
-
-  // On an iPhone's runway (`CanvasRunwayService`) the sheet is page content,
-  // as the canvas is: a fixed card is cut off where Safari's bottom bar
-  // begins, so an opened sheet stopped in mid-row above it with nothing
-  // under the bar. The body stands exactly where the window is, so `absolute`
-  // puts the card where `fixed` did. Opened out to the window's edges, its
-  // page then runs on under the bar by as far as the bar covers
-  // (`--runway-foot`, which the service measures), the way a map app's list
-  // scrolls under its toolbar, with as much room at its end so the last row
-  // can still be scrolled clear of the bar. At Small it floats, and nothing
-  // runs on. The card's own box is untouched, so the heights the component
-  // writes and the framing it publishes mean what they did.
-  :root.canvasRunway .panel.sheet:not(.onTransport) {
-    --sheet-overhang: calc((1 - var(--sheet-float, 0)) * var(--runway-foot, 0px));
-    position: absolute;
-    // The page carries the card's rounded foot instead (below), so the card
-    // can let it out.
-    overflow: visible;
-
-    &.banded {
-      clip-path: inset(0 -24px calc(-24px - var(--sheet-overhang)) -24px);
-    }
-
-    .page1,
-    .page2,
-    .page3 {
-      margin-bottom: calc(-1 * var(--sheet-overhang));
-      padding-bottom: var(--sheet-overhang);
-      background: var(--card-surface);
-      border-bottom-left-radius: nav.$sheet-float-radius;
-      border-bottom-right-radius: nav.$sheet-float-radius;
-
-      // The panel in the page is squeezed to the page's height and spills out
-      // of it, which the page scrolls -- but room after a squeezed child is
-      // not scrolling room, so the room under the bar would be lost. At its
-      // own height it scrolls exactly as it did, with the room after it.
-      > * {
-        flex-shrink: 0;
-      }
     }
   }
 }

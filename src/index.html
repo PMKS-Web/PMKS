@@ -86,11 +86,6 @@
       arrangement of `env()` or viewport units changes that -- all four insets
       read zero there, because the page is already inside the safe area.
 
-      iOS 26 moved part of that line. Its bars float over the page and paint
-      what is under them, but only ordinary page content, never a fixed layer;
-      so on an iPhone the canvas is laid on a scroll runway instead
-      (`CanvasRunwayService`, docs/short-notes.md).
-
       Installed to the Home Screen it is a different story: the page is the
       screen, the insets become real numbers, and the four `env(safe-area-*)`
       readers in the chrome finally have something to read. `black-translucent`

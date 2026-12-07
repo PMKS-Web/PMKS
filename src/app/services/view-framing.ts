@@ -71,7 +71,7 @@ export function freeCanvasRect(canvas: Element, doc: Document = document): Rect 
 /**
  * The part of the canvas the reader can actually reach.
  *
- * The canvas is the whole screen -- the large viewport, or more on its runway -- so on a phone browser
+ * The canvas is the whole screen -- the large viewport -- so on a phone browser
  * its last hundred points are behind the browser's own toolbar: painted, and
  * showing through, but not anywhere a drawing can be put. Framed into them, a
  * mechanism hangs half under Safari, and every card that stands on the bottom
@@ -88,16 +88,11 @@ function visibleCanvas(canvas: Element, doc: Document): Rect {
   const root = doc.documentElement;
   const bottom = root.clientHeight > 0 ? Math.min(bounds.bottom, root.clientHeight) : bounds.bottom;
   const right = root.clientWidth > 0 ? Math.min(bounds.right, root.clientWidth) : bounds.right;
-  // On its runway the canvas starts above the window, under the status bar
-  // (`CanvasRunwayService`), where a drawing would be as out of reach as it is
-  // under the address bar.
-  const top = Math.max(bounds.top, 0);
-  const left = Math.max(bounds.left, 0);
   return {
-    x: left,
-    y: top,
-    width: Math.max(0, right - left),
-    height: Math.max(0, bottom - top),
+    x: bounds.left,
+    y: bounds.top,
+    width: Math.max(0, right - bounds.left),
+    height: Math.max(0, bottom - bounds.top),
   };
 }
 

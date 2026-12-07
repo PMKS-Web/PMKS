@@ -78,37 +78,6 @@ body {
   user-select: none; /* Standard */
 }
 
-// On an iPhone the canvas is laid on a runway (`CanvasRunwayService`): the
-// page is a screen tall plus a margin above and below, held scrolled to the top
-// margin, because ordinary page content is the one thing iOS 26 Safari paints
-// under its bars. So the body is not fixed. It stays the box every card is
-// positioned in, standing exactly where the window is on the scrolled page,
-// and the canvas reaches out of it by the runway each way.
-//
-// The root is `hidden`, so the page can be scrolled by the service and not by
-// a finger, and the body is `visible` (set by the service, over the inline
-// `hidden` in index.html), so it clips nothing. A hidden body with a visible
-// root is not the same thing on an iPhone: Chromium hands the body's `hidden`
-// to the page, but Safari kept it on the body, which then cut the canvas off
-// at the window's edges, exactly where the bars begin. Measured on the
-// hardware that with this pair a drag on a card moves nothing, nor brings the
-// parked drawer of #298 into view.
-//
-// A dialog's scroll block makes the root fixed, which would clip the canvas
-// to the strip between the bars behind it and drop the page's scroll; the
-// root already cannot be scrolled by a finger, so it is left where it is.
-html.canvasRunway,
-html.canvasRunway.cdk-global-scrollblock {
-  position: static;
-  overflow: hidden;
-
-  body {
-    position: absolute;
-    top: var(--runway);
-    left: 0;
-  }
-}
-
 /* Remove all default margins and padding */
 p {
   margin: 0;

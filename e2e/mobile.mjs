@@ -343,18 +343,108 @@ record(
   await page.evaluate(() => {
     const body = getComputedStyle(document.body);
     const root = document.documentElement;
-    // Fixed, or on an iPhone's runway (canvas-runway.mjs), where the root's
-    // overflow holds it still instead.
-    const pinned =
-      body.position === 'fixed' || document.documentElement.classList.contains('canvasRunway');
     return (
-      pinned &&
+      body.position === 'fixed' &&
       body.overscrollBehaviorX === 'none' &&
       root.scrollWidth <= window.innerWidth &&
       document.body.scrollWidth <= window.innerWidth
     );
   })
 );
+
+// Where the drawing meets Safari's bars it is given an edge: a grey frame the
+// bars take as their color, corners rounded into it, and the grid fading out
+// before either edge (#396). The device here is an iPhone in Safari.
+const safariEdge = () =>
+  page.evaluate(() => {
+    const grid = document.querySelector('app-new-grid');
+    const root = getComputedStyle(document.documentElement);
+    return {
+      marked: document.documentElement.classList.contains('safariBars'),
+      frame: root.backgroundColor,
+      chip: getComputedStyle(document.body).getPropertyValue('--surface-chip').trim(),
+      top: getComputedStyle(grid, '::after').backgroundImage,
+      bottom: getComputedStyle(grid, '::before').backgroundImage,
+      bottomOverCanvas: getComputedStyle(grid, '::before').zIndex,
+    };
+  });
+const edge = await safariEdge();
+record(
+  'in Safari the drawing has a frame: grey bands, rounded corners, and a fade at the top and the bottom',
+  edge.marked &&
+    edge.frame === 'rgb(238, 240, 244)' &&
+    /radial-gradient.*linear-gradient/.test(edge.top) &&
+    /radial-gradient.*linear-gradient/.test(edge.bottom) &&
+    edge.bottomOverCanvas === '1',
+  edge
+);
+
+// Safari will not paint under its bars while anything is open in the top
+// layer or a fixed box sits on an edge, however hidden: on the hardware, an
+// empty message stack and a shut drawer were each enough (docs/short-notes.md).
+const atRest = () =>
+  page.evaluate(() => ({
+    openPopovers: [...document.querySelectorAll(':popover-open')].map((el) => el.className),
+    stack: getComputedStyle(document.querySelector('.notificationStack')).display,
+    drawer: getComputedStyle(document.getElementById('rightPanel')).display,
+  }));
+const rest = await atRest();
+record(
+  'at rest nothing is open in the top layer, and the shut drawer and the empty message stack are out of the layout',
+  rest.openPopovers.length === 0 && rest.stack === 'none' && rest.drawer === 'none',
+  rest
+);
+await page.evaluate(() => {
+  const stack = ng.getComponent(document.querySelector('app-notification-stack'));
+  stack.notifications.news('edge-probe', 'A message, to see the stack come and go.', {
+    durationMs: 600,
+  });
+});
+// A poke from outside is not a change Angular hears of: a real input is (e2e notes).
+await page.mouse.move(200, 300);
+await page.mouse.move(204, 304);
+await page.waitForTimeout(300);
+const showing = await atRest();
+await page.waitForTimeout(1500);
+await page.mouse.move(200, 300);
+await page.waitForTimeout(300);
+const gone = await atRest();
+record(
+  'a message opens the stack, and the stack shuts again once the message has gone',
+  showing.stack !== 'none' &&
+    showing.openPopovers.length === 1 &&
+    gone.stack === 'none' &&
+    gone.openPopovers.length === 0,
+  { showing, gone }
+);
+
+// Chrome on an iPhone keeps its bars beside the page rather than over it, so
+// the drawing simply runs to the page's edge there: no frame, no fade.
+{
+  const chromeOnIphone = await browser.newContext({
+    ...devices['iPhone 13'],
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 ' +
+      '(KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1',
+  });
+  const other = await chromeOnIphone.newPage();
+  await other.goto(`${BASE}/?${payloads['4-Bar']}`, { waitUntil: 'domcontentloaded' });
+  await other.waitForTimeout(2500);
+  const plain = await other.evaluate(() => {
+    const grid = document.querySelector('app-new-grid');
+    return {
+      marked: document.documentElement.classList.contains('safariBars'),
+      top: getComputedStyle(grid, '::after').content,
+      bottom: getComputedStyle(grid, '::before').content,
+    };
+  });
+  record(
+    'in Chrome on an iPhone the drawing runs to the edge, with no frame and no fade',
+    !plain.marked && plain.top === 'none' && plain.bottom === 'none',
+    plain
+  );
+  await chromeOnIphone.close();
+}
 
 // The transport docks to the bottom in the analyses, so the sheet has to stand
 // on it rather than over it.

@@ -154,10 +154,11 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
 
   /**
    * The last message has finished leaving: the stack leaves the top layer
-   * with it. An open popover is there whether or not it holds anything, and
-   * on an iPhone an empty one, opened at boot and never closed, was what made
-   * Safari paint solid bars over the canvas's runway at both edges (#396,
-   * read on the hardware). Shut, it is `display: none`.
+   * with it. An open popover is there whether or not it holds anything: an
+   * empty one, opened at boot and never closed, is a layer over the whole page
+   * for the whole session, and iOS 26 Safari reads the open top layer when it
+   * decides what to paint behind its bars (#396, read on the hardware). Shut,
+   * it is `display: none`.
    */
   protected cardDone(toState: string): void {
     if (toState !== 'void' || this.notifications.live.length > 0) return;

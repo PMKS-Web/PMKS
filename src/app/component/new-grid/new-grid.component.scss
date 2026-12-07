@@ -52,32 +52,69 @@
     user-select: none;
   }
 
-  // On its runway, page content a screen tall plus a margin past each edge, and
-  // drawn under the status bar and the address bar (`CanvasRunwayService`).
-  :root.canvasRunway #canvas {
-    position: absolute;
-    top: calc(-1 * var(--runway));
-    height: var(--runway-canvas);
-  }
-
-  // Where the drawing meets the top of a phone's screen. In a Safari tab
-  // nothing the page draws can reach past the status bar (see the viewport
-  // notes in index.html), so the grid's lines stopped dead at the edge of a
-  // white band above them, a cut a reader sees under the clock. A short fade
-  // to the band's own color takes the edge away, as iOS does with content
-  // under its bars. Over the canvas and under every card; it takes no touch.
-  // Installed to the Home Screen the drawing does run under the clock, so
-  // there is no edge to soften and no fade.
+  // Where the drawing meets Safari's bars on a phone (#396). A Safari tab
+  // paints nothing of the page outside the strip between its status bar and
+  // its floating address bar, only the root's background color (index.html),
+  // so the grid stopped dead at two bands. They are made a frame instead: the
+  // bands are a quiet grey, the drawing is a white panel set into them with
+  // rounded corners, and its lines fade out before they reach either edge,
+  // the way a page's ruling stops short of its margin.
+  //
+  // Corners and fades are painted over the canvas rather than clipping it, so
+  // nothing about the drawing's own layer changes; under every card, and they
+  // take no touch. Only where Safari's bars are (`hasSafariBars`): another
+  // browser's bars stand beside the page, and installed to the Home Screen the
+  // drawing runs under the clock with no edge at all.
   @media (max-width: nav.$phone-max-width) and (not (display-mode: standalone)) {
-    :root:not(.canvasRunway) app-new-grid::after {
+    :root.safariBars {
+      --screen-edge-radius: #{nav.$screen-edge-radius};
+      background: var(--surface-chip);
+    }
+
+    :root.safariBars app-new-grid::before,
+    :root.safariBars app-new-grid::after {
+      $r: nav.$screen-edge-radius;
+      $fade: 28px;
       content: '';
       position: fixed;
-      top: 0;
       left: 0;
       right: 0;
-      height: 20px;
-      background: linear-gradient(var(--surface), transparent);
+      height: $fade;
+      // Over the canvas, which `::before` would otherwise come under, being
+      // generated ahead of it; under every card, which stand on layers above.
+      z-index: 1;
       pointer-events: none;
+      background-repeat: no-repeat;
+      background-size:
+        $r $r,
+        $r $r,
+        100% 100%;
+    }
+
+    :root.safariBars app-new-grid::after {
+      $r: nav.$screen-edge-radius;
+      top: 0;
+      background-image:
+        radial-gradient(circle at $r $r, transparent calc($r - 0.5px), var(--surface-chip) $r),
+        radial-gradient(circle at 0 $r, transparent calc($r - 0.5px), var(--surface-chip) $r),
+        linear-gradient(var(--surface), transparent);
+      background-position:
+        top left,
+        top right,
+        0 0;
+    }
+
+    :root.safariBars app-new-grid::before {
+      $r: nav.$screen-edge-radius;
+      bottom: 0;
+      background-image:
+        radial-gradient(circle at $r 0, transparent calc($r - 0.5px), var(--surface-chip) $r),
+        radial-gradient(circle at 0 0, transparent calc($r - 0.5px), var(--surface-chip) $r),
+        linear-gradient(transparent, var(--surface));
+      background-position:
+        bottom left,
+        bottom right,
+        0 0;
     }
   }
 
