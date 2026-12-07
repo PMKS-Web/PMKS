@@ -74,7 +74,9 @@ export class CanvasRunwayService {
       '--runway-canvas',
       `${Math.max(screen.width, screen.height) + 2 * RUNWAY_PX}px`
     );
+    this.measureFoot();
     this.lay(true);
+    window.addEventListener('resize', this.measureFoot, { passive: true });
     window.addEventListener('scroll', this.settle, { passive: true });
     window.visualViewport?.addEventListener('resize', this.onViewport);
     document.addEventListener('focusin', this.onFocus);
@@ -84,6 +86,7 @@ export class CanvasRunwayService {
   private release(): void {
     if (!this.on) return;
     this.on = false;
+    window.removeEventListener('resize', this.measureFoot);
     window.removeEventListener('scroll', this.settle);
     window.visualViewport?.removeEventListener('resize', this.onViewport);
     document.removeEventListener('focusin', this.onFocus);
@@ -91,7 +94,24 @@ export class CanvasRunwayService {
     this.lay(false);
     document.documentElement.style.removeProperty('--runway');
     document.documentElement.style.removeProperty('--runway-canvas');
+    document.documentElement.style.removeProperty('--runway-foot');
   }
+
+  /**
+   * How far the browser's bottom bar covers below the window, published as
+   * `--runway-foot` for the sheet to run on under it. The window is the strip
+   * between the bars, so it is the screen's height, the way the phone is held,
+   * less the window and the status bar above it. While the keyboard is up the
+   * runway is off and this is not read.
+   */
+  private readonly measureFoot = (): void => {
+    if (keyboardUp()) return;
+    const long = Math.max(screen.width, screen.height);
+    const short = Math.min(screen.width, screen.height);
+    const tall = window.innerHeight >= window.innerWidth ? long : short;
+    const foot = Math.max(0, tall - window.innerHeight - safeTop());
+    document.documentElement.style.setProperty('--runway-foot', `${Math.round(foot)}px`);
+  };
 
   /**
    * Put the canvas on the runway or take it off, panning the drawing by the
@@ -174,6 +194,17 @@ function wanted(): boolean {
   const webkitTouch = typeof CSS !== 'undefined' && CSS.supports('-webkit-touch-callout', 'none');
   const installed = window.matchMedia?.('(display-mode: standalone)').matches;
   return webkitTouch && !installed;
+}
+
+/** The status bar's height, which the page is told as a safe-area inset. */
+function safeTop(): number {
+  const probe = document.createElement('div');
+  probe.style.cssText =
+    'position:absolute;visibility:hidden;pointer-events:none;height:env(safe-area-inset-top,0px)';
+  document.body.append(probe);
+  const height = probe.getBoundingClientRect().height;
+  probe.remove();
+  return height;
 }
 
 function canvasTop(): number | undefined {

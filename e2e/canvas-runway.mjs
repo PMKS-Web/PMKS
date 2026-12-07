@@ -286,6 +286,61 @@ try {
     swiped
   );
 
+  // Opened out, the sheet runs on under the browser's bottom bar, as the
+  // canvas does, and its last row can still be scrolled up clear of the bar.
+  const sheetPage = () =>
+    page.evaluate(async () => {
+      const sheet = document.querySelector('.panel.sheet');
+      const scroller = [...sheet.querySelectorAll('.page1, .page2, .page3')].find(
+        (one) => one.offsetParent
+      );
+      scroller.scrollTop = scroller.scrollHeight;
+      await new Promise((done) => requestAnimationFrame(() => done()));
+      const last = scroller.lastElementChild.getBoundingClientRect();
+      return {
+        position: getComputedStyle(sheet).position,
+        foot: parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue('--runway-foot')
+        ),
+        bottom: Math.round(scroller.getBoundingClientRect().bottom),
+        inner: innerHeight,
+        lastRowBottom: Math.round(last.bottom),
+      };
+    });
+  const floating = await sheetPage();
+  record(
+    'at Small the sheet stops at its own foot, above the bottom of the window',
+    floating.position === 'absolute' && floating.bottom < floating.inner,
+    floating
+  );
+  const grip = await page.locator('.sheetHandle').boundingBox();
+  const lift = await context.newCDPSession(page);
+  const gx = grip.x + grip.width / 2;
+  const gy = grip.y + grip.height / 2;
+  await lift.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: gx, y: gy, id: 1 }],
+  });
+  for (let i = 1; i <= 10; i++) {
+    await lift.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: gx, y: gy - (i * (gy - 150)) / 10, id: 1 }],
+    });
+    await page.waitForTimeout(30);
+  }
+  await lift.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await lift.detach();
+  await page.waitForTimeout(1200);
+  const opened = await sheetPage();
+  record(
+    'opened, its page runs on under the bottom bar, and its last row scrolls up to the bar',
+    opened.foot > 0 &&
+      Math.abs(opened.bottom - (opened.inner + opened.foot)) <= 1 &&
+      Math.abs(opened.lastRowBottom - opened.inner) <= 2,
+    opened
+  );
+  await page.screenshot({ path: 'artifacts/canvas-runway-sheet-open.png' }).catch(() => {});
+
   // A wider window is not a phone: the canvas comes off the runway.
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.waitForTimeout(600);

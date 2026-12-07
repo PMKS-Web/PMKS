@@ -3642,5 +3642,19 @@ to the top margin.
 - The keyboard scrolls the page to the field it is for, so while a text field has focus the app
   goes back to its fixed layout, the one the keyboard handling was built and measured on, and
   the drawing is panned by however far the canvas moved so it does not jump.
+- **Laid right is not enough: Safari also has to agree to paint under its bars**, and it will
+  not while the page holds an open popover in the top layer or a box laid out on the window's
+  edge, however hidden. With the runway measured correct on the phone (scroll 80, canvas -80 to
+  954, nothing clipping), the bands stayed until every fixed box was hidden. Two did it: the
+  notification stack, a popover opened at boot and never closed, and the shut phone drawer,
+  slid off and `visibility: hidden` at zero height on the bottom edge. Both now take
+  `display: none` when they have nothing to show (`cardDone`, `parked`), and
+  `e2e/canvas-runway.mjs` checks the page at rest. A new popover or edge drawer has to do the
+  same.
+- **The sheet is page content on the runway too**, `absolute` where it was `fixed`, so its page
+  runs on under the bottom bar when opened out (`--runway-foot`, measured as the screen less the
+  window and the status bar), with as much room at its end so the last row scrolls clear. The
+  card's own box is untouched, so the heights the component writes keep their meaning; the page's
+  child is kept at its own height, because room after a squeezed flex child is not scrolling room.
 - `pmksCanvasRunway = on` in localStorage forces it in any browser; `e2e/canvas-runway.mjs` uses
   that. The top fade under the clock is for the fixed layout only.
