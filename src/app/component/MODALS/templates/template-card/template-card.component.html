@@ -1,0 +1,25 @@
+<div class="thumb">
+  <!-- Decorative: the name is right underneath in text, so a screen reader
+       announcing the filename twice is noise. -->
+  @if (card().thumbnail) {
+    <img class="still" [src]="card().thumbnail" alt="" />
+    @if (card().animation; as animation) {
+      <img class="animated" [src]="animation" alt="" />
+    }
+  } @else {
+    <div class="thumbEmpty" aria-hidden="true">
+      <mat-icon>architecture</mat-icon>
+      <span>Preview appears with a valid link</span>
+    </div>
+  }
+</div>
+<div class="caption">
+  <span class="cardName">{{ card().name }}</span>
+  <span class="cardDescription">{{ card().description }}</span>
+  @if (card().credit; as credit) {
+    <span class="credit"
+      ><mat-icon aria-hidden="true">person</mat-icon>Suggested by <b>{{ credit }}</b></span
+    >
+  }
+</div>
+<ng-content />

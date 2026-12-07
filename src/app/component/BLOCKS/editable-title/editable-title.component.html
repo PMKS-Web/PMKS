@@ -1,57 +1,211 @@
-<div id="editable-title-block">
-  @if (!editMode) {
-    <div class="editModeRow">
-      <ng-container *ngTemplateOutlet="contentTpl"></ng-container>
-      {{ activeObjService.getSelectedObj().name }}
-      <!--    <button id='title-icon-button' mat-icon-button (click)='gotoEditMode()' matTooltip='Edit the name of this object.'-->
-      <!--            [matTooltipShowDelay]='1000' matTooltipPosition='above'>-->
-      <!--      <mat-icon>edit</mat-icon>-->
-      <!--    </button>-->
-    </div>
-  }
-  @if (editMode) {
-    <div class="editModeRow" [formGroup]="newIDForm">
-      <ng-container *ngTemplateOutlet="contentTpl"></ng-container>
-      <mat-form-field class="customInputForm">
-        <input
-          class="customInput"
-          id="title-input-box"
-          matInput
-          type="text"
-          #field
-          formControlName="newID"
-          (keyup.enter)="saveNewID()"
-          (keyup.escape)="exitEditModeWithoutSaving()"
-          appPrefixFocusAndSelect
-        />
-      </mat-form-field>
-      <!--    <input id='title-input-box' type='text' formControlName='newID' (keyup.enter)='saveNewID()'-->
-      <!--           (keyup.escape)='exitEditModeWithoutSaving()' appPrefixFocusAndSelect />-->
-      <!--    <button id='title-icon-button' mat-icon-button color='primary' (click)='saveNewID()'-->
-      <!--            matTooltip='Save this name. Escape to cancel.'-->
-      <!--            [matTooltipShowDelay]='1000' matTooltipPosition='above'>-->
-      <!--      <mat-icon>check</mat-icon>-->
-      <!--    </button>-->
-    </div>
-  }
-  <div class="row">
+<div id="editable-title-block" [class.editable-title--compact]="headerMode() === 'compact'">
+  @if (headerMode() === 'classic') {
     @if (!editMode) {
-      <button class="mini-buttons blue" mat-stroked-button color="primary" (click)="gotoEditMode()">
-        <mat-icon svgIcon="edit_outline"></mat-icon>
-        Edit Name
-      </button>
+      <div class="editModeRow titleRow">
+        <ng-container *ngTemplateOutlet="contentTpl"></ng-container>
+        <span class="objectName">{{
+          ' ' + (displayName() ?? activeObjService.getSelectedObj()?.name ?? '')
+        }}</span>
+      </div>
     }
     @if (editMode) {
-      <button class="mini-buttons blue" mat-stroked-button color="primary" (click)="saveNewID()">
-        <mat-icon>check</mat-icon>
-        Save Name
-      </button>
+      <div class="editModeRow" [formGroup]="newIDForm">
+        <ng-container *ngTemplateOutlet="contentTpl"></ng-container>
+        <mat-form-field class="customInputForm">
+          <input
+            class="customInput"
+            id="title-input-box"
+            aria-label="Title"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            data-1p-ignore
+            data-lpignore="true"
+            matInput
+            type="text"
+            #field
+            formControlName="newID"
+            (keyup.enter)="saveNewID()"
+            (keyup.escape)="exitEditModeWithoutSaving()"
+            appPrefixFocusAndSelect
+          />
+        </mat-form-field>
+      </div>
     }
-    <button class="mini-buttons red" mat-stroked-button color="warn" (click)="deleteAction()">
-      <mat-icon svgIcon="remove"></mat-icon>
-      Delete
-    </button>
-  </div>
+    <div class="row">
+      @if (renamable()) {
+        <button
+          class="mini-buttons blue"
+          mat-stroked-button
+          color="primary"
+          (click)="editMode ? saveNewID() : gotoEditMode()"
+        >
+          @if (editMode) {
+            <mat-icon>check</mat-icon>
+          } @else {
+            <mat-icon svgIcon="edit_outline"></mat-icon>
+          }
+          <span class="labelSwap">
+            <span [style.visibility]="editMode ? 'hidden' : 'visible'">Rename</span>
+            <span [style.visibility]="editMode ? 'visible' : 'hidden'">Save</span>
+          </span>
+        </button>
+      }
+      @if (showsLock()) {
+        <button
+          class="mini-buttons blue {{ lockWiggle() }}"
+          mat-stroked-button
+          color="primary"
+          (click)="toggleLock()"
+          [appShortcutTip]="isLocked() ? 'Unlock' : 'Lock'"
+          shortcutTipFor="edit.lock"
+        >
+          <mat-icon svgIcon="{{ isLocked() ? 'lock' : 'unlock' }}"></mat-icon>
+          <span class="labelSwap">
+            <span [style.visibility]="isLocked() ? 'visible' : 'hidden'">Unlock</span>
+            <span [style.visibility]="isLocked() ? 'hidden' : 'visible'">Lock</span>
+          </span>
+        </button>
+      }
+      <span
+        class="deleteTipWrap"
+        [class.iconOnlyWrap]="!deleteLabel()"
+        [attr.tabindex]="deleteDisabled() ? 0 : null"
+        [matTooltip]="
+          deleteDisabled()
+            ? (deleteReason() ?? deleteHint() ?? 'Cannot delete right now.')
+            : (deleteHint() ?? deleteLabel() ?? 'Delete')
+        "
+        [matTooltipShowDelay]="deleteDisabled() ? 400 : 600"
+      >
+        <button
+          class="mini-buttons red"
+          [class.iconOnly]="!deleteLabel()"
+          [disabled]="deleteDisabled()"
+          mat-stroked-button
+          color="warn"
+          [attr.aria-label]="deleteHint() ?? deleteLabel() ?? 'Delete'"
+          [attr.aria-description]="deleteDisabled() ? (deleteReason() ?? undefined) : undefined"
+          (click)="deleteAction()()"
+        >
+          <mat-icon svgIcon="remove"></mat-icon>
+          @if (deleteLabel(); as label) {
+            <span>{{ label }}</span>
+          }
+        </button>
+      </span>
+    </div>
+  } @else {
+    <!-- Compact single-row header: title + inline rename on the left, lock + trash on the right. -->
+    <div class="compactHead">
+      <div class="compactHead__main">
+        @if (!editMode) {
+          <div class="compactHead__titleLine">
+            <span class="compactHead__title">
+              <ng-container *ngTemplateOutlet="contentTpl"></ng-container>
+              <span class="objectName">{{
+                ' ' + (displayName() ?? activeObjService.getSelectedObj()?.name ?? '')
+              }}</span>
+            </span>
+            @if (renamable()) {
+              <button
+                type="button"
+                class="compactIconBtn compactIconBtn--rename"
+                matTooltip="Rename"
+                [matTooltipShowDelay]="500"
+                aria-label="Rename"
+                (click)="gotoEditMode()"
+              >
+                <mat-icon svgIcon="edit_outline"></mat-icon>
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="editModeRow compactRenameRow" [formGroup]="newIDForm">
+            <mat-form-field class="customInputForm">
+              <input
+                class="customInput"
+                id="title-input-box"
+                aria-label="Title"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                data-1p-ignore
+                data-lpignore="true"
+                matInput
+                type="text"
+                #field
+                formControlName="newID"
+                (keyup.enter)="saveNewID()"
+                (keyup.escape)="exitEditModeWithoutSaving()"
+                appPrefixFocusAndSelect
+              />
+            </mat-form-field>
+            <button
+              type="button"
+              class="compactIconBtn compactIconBtn--active"
+              matTooltip="Save name"
+              aria-label="Save name"
+              (click)="saveNewID()"
+            >
+              <mat-icon>check</mat-icon>
+            </button>
+            <button
+              type="button"
+              class="compactIconBtn"
+              matTooltip="Cancel rename"
+              aria-label="Cancel rename"
+              (click)="exitEditModeWithoutSaving()"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (!editMode) {
+        <div class="compactHead__actions">
+          @if (showsLock()) {
+            <button
+              type="button"
+              class="compactIconBtn {{ lockWiggle() }}"
+              [class.compactIconBtn--active]="isLocked()"
+              [attr.aria-pressed]="isLocked()"
+              [attr.aria-label]="isLocked() ? 'Unlock' : 'Lock'"
+              [appShortcutTip]="isLocked() ? 'Unlock' : 'Lock'"
+              shortcutTipFor="edit.lock"
+              (click)="toggleLock()"
+            >
+              <mat-icon svgIcon="{{ isLocked() ? 'lock' : 'unlock' }}"></mat-icon>
+            </button>
+          }
+          <span
+            class="deleteTipWrap iconOnlyWrap"
+            [attr.tabindex]="deleteDisabled() ? 0 : null"
+            [matTooltip]="
+              deleteDisabled()
+                ? (deleteReason() ?? deleteHint() ?? 'Cannot delete right now.')
+                : (deleteHint() ?? deleteLabel() ?? 'Delete')
+            "
+            [matTooltipShowDelay]="deleteDisabled() ? 400 : 600"
+          >
+            <button
+              type="button"
+              class="compactIconBtn compactIconBtn--danger"
+              [disabled]="deleteDisabled()"
+              [attr.aria-label]="deleteHint() ?? deleteLabel() ?? 'Delete'"
+              [attr.aria-description]="deleteDisabled() ? (deleteReason() ?? undefined) : undefined"
+              (click)="deleteAction()()"
+            >
+              <mat-icon svgIcon="remove"></mat-icon>
+            </button>
+          </span>
+        </div>
+      }
+    </div>
+  }
 </div>
 
 <ng-template #contentTpl>

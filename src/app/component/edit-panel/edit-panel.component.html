@@ -1,315 +1,860 @@
 <div id="editWrapper">
-  @if (hideEditPanel() && this.activeSrv.objType !== 'Grid') {
-    <panel-section-collapsible [warning]="true" [expanded]="false" id="placeholderContainer">
-      <title-block
-        alwaysShown
-        icon="expand_more"
-        description="Stop animation or reset the time slider to 0 to edit."
-        >Edit Help
-      </title-block>
-      <img src="assets/gifs/Stop.gif" />
-    </panel-section-collapsible>
-  }
+  <div class="editBody" [class.frozen]="panelIsFrozen()">
+    @if (this.activeSrv.objType == 'MultiSelection') {
+      <app-multi-edit-panel></app-multi-edit-panel>
+    }
 
-  @if (
-    (this.activeSrv.objType == 'Grid' || this.activeSrv.objType == 'Nothing') &&
-    mechanismService.joints.length == 0 &&
-    !hideEditPanel()
-  ) {
-    <panel-section-collapsible [warning]="true" [expanded]="false" id="placeholderContainer">
-      <title-block
-        alwaysShown
-        icon="expand_more"
-        description="Right click on the grid to create a link."
-        >Edit Help
-      </title-block>
-      <img src="assets/gifs/Create.gif" />
-    </panel-section-collapsible>
-  }
-
-  @if (
-    this.activeSrv.objType == 'Grid' && mechanismService.joints.length != 0 && !hideEditPanel()
-  ) {
-    <panel-section-collapsible [warning]="true" [expanded]="false" id="placeholderContainer">
-      <title-block
-        alwaysShown
-        icon="expand_more"
-        description="Select a joint or link to edit properties."
-        >Edit Help
-      </title-block>
-      <img src="assets/gifs/Click.gif" />
-    </panel-section-collapsible>
-  }
-
-  <!--  JOINT PANEL-->
-  @if (this.activeSrv.objType == 'Joint' && !hideEditPanel()) {
-    <panel-section>
-      <editable-title-block [deleteAction]="deleteJoint.bind(this)">
-        Edit Joint
-      </editable-title-block>
-      <collapsible-subseciton
-        titleLabel="Basic Settings"
-        [expanded]="sectionExpanded['JBasic']"
-        (opened)="sectionExpanded['JBasic'] = true"
-        (closed)="sectionExpanded['JBasic'] = false"
-      >
-        <dual-input-block
-          label1="X"
-          label2="Y"
-          formControl1="xPos"
-          formControl2="yPos"
-          [formGroup]="jointForm"
-          tooltip="The location of the joint in {{
-            this.settingsService.lengthUnit.value == 0
-              ? 'inches'
-              : this.settingsService.lengthUnit.value == 1
-                ? 'centimeters'
-                : 'meters'
-          }}."
+    @if (
+      this.activeSrv.objType == 'Grid' ||
+      this.activeSrv.objType == 'Nothing' ||
+      this.activeSrv.objType == 'Mechanism'
+    ) {
+      @if (mechanismService.partitions.length > 0) {
+        <app-mechanism-panel
+          [editable]="true"
+          [frozen]="panelIsFrozen()"
+          [structureFrozen]="structureRefused()"
         >
-          Joint Position
-        </dual-input-block>
-        <toggle-block
-          [formGroup]="jointForm"
-          _formControl="ground"
-          tooltip="Ground this joint, making it non-moving."
-        >
-          Ground
-        </toggle-block>
-        <toggle-block
-          [addInput]="true"
-          [disableInput]="!this.jointForm.controls['slider'].value"
-          [formGroup]="jointForm"
-          _formControl="slider"
-          _formControlForInput="prisAngle"
-          tooltip="Make this joint a prismatic joint. Only one joint can be a slider at a time."
-        >
-          Slider
-        </toggle-block>
-        <tri-button
-          [joint]="activeSrv.selectedJoint"
-          [btn1Disabled]="!isWeldable(activeSrv.selectedJoint)"
-          [btn1Action]="mechanismService.weldJoint.bind(mechanismService)"
-          [btn2Disabled]="!activeSrv.selectedJoint.isWelded"
-          [btn2Action]="mechanismService.unweldSelectedJoint.bind(mechanismService)"
-          [btn3Disabled]="!canToggleInput(activeSrv.selectedJoint)"
-          [btn3Action]="mechanismService.adjustInput.bind(mechanismService)"
-          [btn3Icon]="
-            gridUtils.isVisuallyInput(activeSrv.selectedJoint) ? 'remove_input' : 'add_input'
-          "
-          [btn3Text]="
-            gridUtils.isVisuallyInput(activeSrv.selectedJoint) ? 'Remove Input' : 'Make Input'
-          "
-        >
-        </tri-button>
-      </collapsible-subseciton>
-      @if (gridUtils.isVisuallyInput(activeSrv.selectedJoint)) {
-        <div class="inputSettings">
-          <collapsible-subseciton
-            titleLabel="Input Settings"
-            [expanded]="sectionExpanded['JInput']"
-            (opened)="sectionExpanded['JInput'] = true"
-            (closed)="sectionExpanded['JInput'] = false"
-          >
-            <button-block
-              [icon]="settingsService.isInputCW.value ? 'rotate_right' : 'rotate_left'"
-              [click]="flipInputDirection.bind(this)"
-              >{{ settingsService.isInputCW.value ? 'Clockwise' : 'Counter-Clockwise' }}
-            </button-block>
-            <input-block
-              [formGroup]="jointForm"
-              _formControl="inputSpeed"
-              [unitOptions]="speedUnitOptions"
-              unitFormControl="inputSpeedUnit"
-              tooltip="How fast this input joint turns, in the unit picked beside the value. A negative value flips the direction. Drives the animation and dynamic force analysis."
-              >Input Speed
-            </input-block>
-          </collapsible-subseciton>
+          <ng-container *ngTemplateOutlet="buildHints" />
+        </app-mechanism-panel>
+      } @else {
+        <div class="helpPanel" [attr.inert]="panelIsFrozen() || null">
+          <div class="helpTitle">Edit</div>
+          <div class="helpRule"></div>
+          <ng-container *ngTemplateOutlet="buildHints" />
         </div>
       }
-      <collapsible-subseciton
-        titleLabel="Visual Settings"
-        [expanded]="sectionExpanded['JVisual']"
-        (opened)="sectionExpanded['JVisual'] = true"
-        (closed)="sectionExpanded['JVisual'] = false"
-      >
-        <toggle-block
-          [formGroup]="jointForm"
-          _formControl="curve"
-          tooltip="Show / hide the path the joint takes."
-          >Show Joint Path
-        </toggle-block>
-        <color-picker type="joint"> Joint Color</color-picker>
-      </collapsible-subseciton>
-      <collapsible-subseciton
-        titleLabel="Distance To Joints"
-        [expanded]="sectionExpanded['JDistToJ']"
-        (opened)="sectionExpanded['JDistToJ'] = true"
-        (closed)="sectionExpanded['JDistToJ'] = false"
-      >
-        @for (joint of listOfOtherJoints; track joint; let i = $index) {
-          <div>
-            <!-- The repeated alias template -->
-            <dual-input-block
-              label1="D"
-              label2="⊾"
-              tooltip="TODO"
-              [formGroup]="jointForm"
-              formSubGroup="otherJoints"
-              [formControl1]="(i * 2).toString()"
-              [formControl2]="(i * 2 + 1).toString()"
-              (field1Entry)="setShowLinkLengthOverlay($event)"
-              (field2Entry)="setShowLinkAngleOverlay($event)"
-              [emitterOutputID]="i"
-            >
-              Joint {{ joint!.name }}</dual-input-block
+    }
+
+    <ng-template #buildHints>
+      <div class="createActions">
+        <div class="bandOverline">Add</div>
+        <div class="compactAttachStrip">
+          <button-block
+            customIcon="new_link"
+            [filled]="isArmedTool('addLink')"
+            [disabled]="!permission.may('create')"
+            [tooltip]="
+              createRefusal() ??
+              (isArmedTool('addLink')
+                ? 'Click two points on the grid to draw a link, or press again to cancel.'
+                : 'Click two points on the grid to draw a link.')
+            "
+            ariaLabel="Add Link"
+            [click]="toggleAddLink"
+          >
+            Link
+          </button-block>
+          <button-block
+            customIcon="add_cylinder"
+            [filled]="isArmedTool('addCylinder')"
+            [disabled]="!permission.may('create')"
+            [tooltip]="
+              createRefusal() ??
+              (isArmedTool('addCylinder')
+                ? 'Click two points on the grid to place a cylinder, or press again to cancel.'
+                : 'Click two points on the grid to place a cylinder.')
+            "
+            ariaLabel="Add Cylinder"
+            [click]="toggleAddCylinder"
+          >
+            Cylinder
+          </button-block>
+        </div>
+      </div>
+      <div class="helpRule"></div>
+      <div class="helpHints">
+        @if (!gridIsEmpty()) {
+          <div class="helpHint">
+            <mat-icon>touch_app</mat-icon>
+            <span
+              >{{ viewport.isTouch() ? 'Tap' : 'Click' }} a joint, link, or force to select it, or
+              drag to move it.</span
             >
           </div>
         }
-      </collapsible-subseciton>
-    </panel-section>
-  }
+        <div class="helpHint">
+          <mat-icon>add_circle_outline</mat-icon>
+          <span>
+            @if (gridIsEmpty()) {
+              {{ press }} the grid to add a link or a cylinder.
+            } @else {
+              {{ press }} the grid to add a link or a cylinder. {{ press }} any joint, link, or
+              force for more actions.
+            }
+          </span>
+        </div>
+      </div>
 
-  <!--  LINK PANEL-->
-  @if (this.activeSrv.objType == 'Link' && !hideEditPanel()) {
-    <panel-section>
-      <editable-title-block [deleteAction]="deleteLink.bind(this)"> Edit Link</editable-title-block>
-      <collapsible-subseciton
-        [expanded]="true"
-        titleLabel="Basic Settings"
-        [expanded]="sectionExpanded['LBasic']"
-        (opened)="sectionExpanded['LBasic'] = true"
-        (closed)="sectionExpanded['LBasic'] = false"
-      >
-        <dual-input-block
-          label1="L"
-          label2="⊾"
-          formControl1="length"
-          formControl2="angle"
-          [formGroup]="linkForm"
-          tooltip="The length and angle of this link. A counter-clockwise rotation is a positive angle (Right hand rule)."
-          (field1Entry)="setShowLinkLengthOverlay($event)"
-          (field2Entry)="setShowLinkAngleOverlay($event)"
-          [disabled]="activeSrv.selectedLink.joints.length > 2"
-          [emitterOutputID]="-1"
-        >
-          Link Length and Angle
-        </dual-input-block>
-        <dual-button
-          but1Text="Add Tracer"
-          but1Icon="add_tracer"
-          but2Text="Add Force"
-          but2Icon="add_force"
-          [but1Action]="mechanismService.addJointAtCOM.bind(mechanismService)"
-          [but2Action]="mechanismService.createForceAtCOM.bind(mechanismService)"
-        >
-        </dual-button>
-      </collapsible-subseciton>
-      <collapsible-subseciton
-        titleLabel="Visual Settings"
-        [expanded]="sectionExpanded['LVisual']"
-        (opened)="sectionExpanded['LVisual'] = true"
-        (closed)="sectionExpanded['LVisual'] = false"
-      >
-        <color-picker type="link" [link]="activeSrv.selectedLink">Link Color</color-picker>
-      </collapsible-subseciton>
-      <collapsible-subseciton
-        titleLabel="Mass Settings"
-        [expanded]="sectionExpanded['LMass']"
-        (opened)="sectionExpanded['LMass'] = true"
-        (closed)="sectionExpanded['LMass'] = false"
-      >
-        <input-block
-          [formGroup]="linkForm"
-          _formControl="mass"
-          tooltip="The mass used by force analysis."
-          >Link Mass</input-block
-        >
-        <input-block
-          wide
-          [formGroup]="linkForm"
-          _formControl="massMoI"
-          tooltip="The mass moment of inertia about the link's physical center of mass."
-          >Moment of Inertia</input-block
-        >
-        <dual-input-block
-          label1="X"
-          label2="Y"
-          formControl1="comX"
-          formControl2="comY"
-          [formGroup]="linkForm"
-          tooltip="The physical center of mass used by force analysis."
-          >Center of Mass Position</dual-input-block
-        >
-      </collapsible-subseciton>
-      @if (activeSrv.selectedLink.isCompound) {
-        <collapsible-subseciton
-          [expanded]="sectionExpanded['LCompound']"
-          (opened)="sectionExpanded['LCompound'] = true"
-          (closed)="sectionExpanded['LCompound'] = false"
-          titleLabel="Compound Link Settings"
-        >
-          <dual-button
-            but1Text="Un-weld All"
-            but1Icon="unweld_joint"
-            [but1Action]="mechanismService.unweldAll.bind(mechanismService)"
-          ></dual-button>
-        </collapsible-subseciton>
+      @if (tutorial.offerVisible()) {
+        <div class="helpRule"></div>
+        <div class="offer">
+          <mat-icon>school</mat-icon>
+          <div class="offerText">
+            <div class="offerTitle">First time here?</div>
+            <p class="offerWhy">
+              Build a four-bar mechanism on this grid, play it, and read a joint’s velocity. Five
+              steps, about three minutes.
+            </p>
+            <div class="offerButtons">
+              <button class="offerButton" (click)="startTutorial()">Start Tutorial</button>
+              <button class="offerDismiss" (click)="dismissTutorial()">No thanks</button>
+            </div>
+          </div>
+        </div>
       }
-    </panel-section>
-  }
+    </ng-template>
 
-  <!--  FORCE PANEL-->
+    <!-- ================================================================
+         BACKGROUND IMAGE PANEL
+         ================================================================ -->
+    @if (this.activeSrv.objType == 'BackgroundImage') {
+      @if (bgImage.image(); as bg) {
+        <panel-section [frozen]="panelIsFrozen()">
+          <!-- The compact header every part's panel wears, with nothing to
+               rename and nothing to lock: the trash sits where it does on a
+               joint, a link or a force. -->
+          <editable-title-block
+            headerMode="compact"
+            [renamable]="false"
+            displayName="Background Image"
+            [deleteAction]="deleteBackgroundImage.bind(this)"
+            deleteHint="Delete Background Image"
+          ></editable-title-block>
 
-  @if (this.activeSrv.objType == 'Force' && !hideEditPanel()) {
-    <panel-section>
-      <editable-title-block [deleteAction]="deleteForce.bind(this)"
-        >Edit Force</editable-title-block
-      >
-      <collapsible-subseciton
-        titleLabel="Basic Settings"
-        [expanded]="sectionExpanded['FBasic']"
-        (opened)="sectionExpanded['FBasic'] = true"
-        (closed)="sectionExpanded['FBasic'] = false"
-      >
-        <dual-input-block
-          label1="M"
-          label2="⊾"
-          formControl1="magnitude"
-          formControl2="angle"
-          [formGroup]="forceForm"
-          tooltip="The magnitude and angle of this force. A counter-clockwise rotation is a positive angle (Right hand rule)."
+          <div class="panelBand">
+            <div class="bandOverline">Placement</div>
+            <div class="bandBody">
+              <div class="bgFileName" [attr.title]="bg.fileName">{{ bg.fileName }}</div>
+              <dual-input-block
+                label1="X"
+                label2="Y"
+                formControl1="centerX"
+                formControl2="centerY"
+                [formGroup]="backgroundImageForm"
+                tooltip="Where the center of the image sits on the grid."
+              >
+                Image Center
+              </dual-input-block>
+              <input-block
+                [formGroup]="backgroundImageForm"
+                _formControl="width"
+                wide
+                tooltip="Width of the image on the grid. Height scales automatically to keep the aspect ratio."
+                >Image Width
+              </input-block>
+              <input-block
+                [formGroup]="backgroundImageForm"
+                _formControl="rotation"
+                wide
+                tooltip="Rotation angle of the image. Counter-clockwise is positive."
+                >Rotation
+              </input-block>
+              <input-block
+                [formGroup]="backgroundImageForm"
+                _formControl="opacity"
+                unit="%"
+                tooltip="Opacity of the image. Lower it to see the mechanism clearly over the image."
+                >Opacity
+              </input-block>
+            </div>
+          </div>
+
+          <div class="panelBand">
+            <div class="bandOverline">Actions</div>
+            <div class="bandBody">
+              <app-panel-notice class="bgNote" tone="info" icon="info_outline">
+                Background images aren’t saved in the project link, so reloading the page clears
+                this image.
+              </app-panel-notice>
+              <button-block icon="check" [click]="saveBackgroundImage.bind(this)"
+                >Save</button-block
+              >
+            </div>
+          </div>
+        </panel-section>
+      }
+    }
+
+    <!-- ================================================================
+         JOINT PANEL
+         ================================================================ -->
+    @if (this.activeSrv.objType == 'Joint') {
+      <panel-section [frozen]="panelIsFrozen()">
+        <editable-title-block
+          headerMode="compact"
+          [deleteAction]="deleteJoint.bind(this)"
+          [deleteDisabled]="jointDeleteRefused()"
+          [deleteReason]="jointDeleteReason()"
+          >Joint</editable-title-block
         >
-          Magnitude and Angle
-        </dual-input-block>
-        <dual-input-block
-          label1="X"
-          label2="Y"
-          formControl1="xComp"
-          formControl2="yComp"
-          [formGroup]="forceForm"
-          tooltip="The x and y components of the force in Newtons | lbf."
+        <app-edit-banner panelAttached />
+
+        <div class="panelBand">
+          <div class="bandOverline">Geometry</div>
+          <div class="bandBody">
+            <dual-input-block
+              label1="X"
+              label2="Y"
+              formControl1="xPos"
+              formControl2="yPos"
+              [formGroup]="jointForm"
+              [locked1]="jointLockedInPlace()"
+              [locked2]="jointLockedInPlace()"
+              tooltip="Where this joint sits on the grid."
+            >
+              Joint Position
+            </dual-input-block>
+            @if (jointTypeChoice; as choice) {
+              <segmented-block
+                class="jointType"
+                label="Joint Type"
+                tooltip="How the bodies meeting at this joint move against each other."
+                wrap
+                [options]="choice.labels"
+                [icons]="choice.icons"
+                [selected]="choice.chosen"
+                [disabled]="structureRefused()"
+                [disabledAt]="choice.disabledAt"
+                [reasons]="choice.reasons"
+                [invalid]="choice.invalid"
+                (selectedChange)="setJointType($event)"
+              ></segmented-block>
+              @if (jointIsOrphaned()) {
+                <app-panel-notice tone="error" icon="error_outline" [lead]="orphanedJoint.lead">
+                  {{ orphanedJoint.sentence }}
+                </app-panel-notice>
+              } @else if (choice.invalid) {
+                <app-panel-notice tone="error" icon="error_outline" [lead]="nowhereToSlide.lead">
+                  {{ nowhereToSlide.sentence }}
+                  <button-block
+                    noticeActions
+                    customIcon="joint_pin_in_slot"
+                    [filled]="isArmedTool('placeInSlot')"
+                    [disabled]="placeInSlotDisabled()"
+                    [tooltip]="placeInSlotTooltip()"
+                    (pressed)="togglePlaceInSlot()"
+                  >
+                    {{ isArmedTool('placeInSlot') ? 'Cancel Slot Pick' : 'Place in Slot' }}
+                  </button-block>
+                </app-panel-notice>
+              }
+            }
+            @if (isGroundedSlider || sealCylinder) {
+              <input-block
+                [formGroup]="jointForm"
+                _formControl="prisAngle"
+                dataField="sliderAngle"
+                [emitterOutputID]="-1"
+                (fieldEntry)="setSlotAngleOverlay($event !== -2)"
+                tooltip="The direction the slot runs. Counter-clockwise is positive."
+                >Slider Angle
+                @if (jointLockedInPlace()) {
+                  <field-lock fieldSuffix></field-lock>
+                }
+              </input-block>
+            }
+            @if (sealCylinder) {
+              <input-block
+                [formGroup]="jointForm"
+                _formControl="cylinderStart"
+                unit="%"
+                dataField="cylinderStart"
+                [emitterOutputID]="-1"
+                (fieldEntry)="setCylinderStartOverlay($event !== -2)"
+                tooltip="Where the rod begins its cycle, as a share of the stroke."
+                >Starts At
+                @if (jointLockedInPlace()) {
+                  <field-lock fieldSuffix></field-lock>
+                }
+              </input-block>
+            }
+          </div>
+        </div>
+
+        <div class="panelBand">
+          <div class="bandOverline">State</div>
+          <div class="bandBody">
+            @if (!groundRefused) {
+              <div
+                class="stateItem"
+                [attr.tabindex]="structureRefused() ? 0 : null"
+                [matTooltip]="structureReason() ?? ''"
+                [matTooltipDisabled]="!structureRefused()"
+                [matTooltipShowDelay]="400"
+              >
+                <toggle-block
+                  [formGroup]="jointForm"
+                  _formControl="ground"
+                  tooltip="Fixes this joint to the frame, so nothing can move it."
+                >
+                  Grounded
+                </toggle-block>
+              </div>
+            }
+
+            <div
+              class="stateItem nativeSwitchRow"
+              [class.nativeSwitchRow--disabled]="drivenInputDisabled()"
+              [attr.tabindex]="drivenInputDisabled() && inputRefusal() ? 0 : null"
+              [matTooltip]="drivenInputDisabled() ? (inputRefusal() ?? '') : ''"
+              [matTooltipDisabled]="!drivenInputDisabled() || !inputRefusal()"
+              [matTooltipShowDelay]="400"
+            >
+              <span class="nativeSwitchRow__label">Driven Input</span>
+              <mat-icon
+                class="label-help"
+                matTooltip="Drives the mechanism from this joint."
+                [matTooltipShowDelay]="400"
+                >help_outline</mat-icon
+              >
+              <div class="nativeSwitchRow__right">
+                <mat-slide-toggle
+                  color="primary"
+                  aria-label="Driven Input"
+                  [checked]="gridUtils.isVisuallyInput(activeSrv.selectedJoint)"
+                  [disabled]="drivenInputDisabled()"
+                  (change)="toggleDrivenInput()"
+                ></mat-slide-toggle>
+              </div>
+            </div>
+
+            @if (gridUtils.isVisuallyInput(activeSrv.selectedJoint)) {
+              <div class="driveInlineDrawer inputSettings">
+                @if (isSliderInput) {
+                  <input-block
+                    [formGroup]="jointForm"
+                    _formControl="inputSpeed"
+                    [unit]="linearSpeedUnitLabel"
+                    [tooltip]="inputSpeedHelp"
+                    >Input Speed
+                  </input-block>
+                } @else {
+                  <input-block
+                    [formGroup]="jointForm"
+                    _formControl="inputSpeed"
+                    [unitOptions]="speedUnitOptions"
+                    unitFormControl="inputSpeedUnit"
+                    tooltip="How fast this joint turns. Negative reverses it."
+                    >Input Speed
+                  </input-block>
+                }
+                <button-block
+                  [icon]="inputDirectionIcon"
+                  [disabled]="cylinderDirectionForced || driveIsFrozen()"
+                  [tooltip]="inputDirectionTooltip()"
+                  [click]="flipInputDirection.bind(this)"
+                  >{{ inputDirectionLabel }}
+                </button-block>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="panelBand">
+          <div class="bandOverline">Attach</div>
+          <div class="bandBody">
+            <div class="compactAttachStrip">
+              <button-block
+                customIcon="new_link"
+                [filled]="isArmedTool('attachLink')"
+                [disabled]="attachDisabled()"
+                [tooltip]="attachTooltip('link')"
+                (pressed)="toggleAttachLink()"
+                >Link</button-block
+              >
+              <button-block
+                customIcon="add_cylinder"
+                [filled]="isArmedTool('attachCylinder')"
+                [disabled]="attachDisabled()"
+                [tooltip]="attachTooltip('cylinder')"
+                (pressed)="toggleAttachCylinder()"
+                >Cylinder</button-block
+              >
+            </div>
+          </div>
+        </div>
+
+        <div class="panelBand">
+          <div class="bandOverline">Appearance</div>
+          <div class="bandBody">
+            <color-picker
+              type="joint"
+              [joint]="activeSrv.selectedJoint"
+              tooltip="The color of this joint."
+              >Color</color-picker
+            >
+          </div>
+        </div>
+
+        <!-- The same block the analysis panels end in, so a joint's path and
+             its vectors are switched on in one place in every mode. -->
+        <div class="panelBand">
+          <div class="bandOverline">Show on Drawing</div>
+          <div class="bandBody">
+            <app-drawing-switches [part]="activeSrv.selectedJoint" [showHeading]="false" />
+          </div>
+        </div>
+
+        <div class="panelBand">
+          <div class="bandOverline">Actions</div>
+          <div class="bandBody">
+            <div class="compactActionStack">
+              @if (!(jointTypeChoice?.invalid && !jointIsOrphaned())) {
+                <button-block
+                  customIcon="joint_pin_in_slot"
+                  [filled]="isArmedTool('placeInSlot')"
+                  [disabled]="placeInSlotDisabled()"
+                  [tooltip]="placeInSlotTooltip()"
+                  (pressed)="togglePlaceInSlot()"
+                >
+                  {{ isArmedTool('placeInSlot') ? 'Cancel Slot Pick' : 'Place in Slot' }}
+                </button-block>
+              }
+              <button-block
+                customIcon="joint_split"
+                ariaLabel="Split Joint"
+                [disabled]="splitDisabled()"
+                [tooltip]="structureReason() ?? splitJoints.choiceFor(activeSrv.selectedJoint).long"
+                (pressed)="splitJoints.split(activeSrv.selectedJoint)"
+              >
+                Split Joint
+              </button-block>
+            </div>
+          </div>
+        </div>
+
+        @if (sliderMassJoint) {
+          <collapsible-subsection
+            panelLive
+            [attr.inert]="playingNow() || null"
+            titleLabel="Mass Settings"
+            [summary]="sliderMassSummary"
+            [expanded]="sectionExpanded['JMass']"
+            (opened)="sectionExpanded['JMass'] = true"
+            (closed)="sectionExpanded['JMass'] = false"
+          >
+            <input-block
+              [formGroup]="jointForm"
+              _formControl="sliderMass"
+              tooltip="The sliding body's mass, acting at this pin. Zero is an idealized massless slide."
+              >Sliding Body</input-block
+            >
+          </collapsible-subsection>
+        }
+
+        @if (listOfOtherJoints.length) {
+          <collapsible-subsection
+            titleLabel="Distance to Joints"
+            [expanded]="sectionExpanded['JDistToJ']"
+            (opened)="sectionExpanded['JDistToJ'] = true"
+            (closed)="sectionExpanded['JDistToJ'] = false"
+          >
+            @for (joint of listOfOtherJoints; track joint; let i = $index) {
+              <!-- One name over each joint's fields and nothing between them:
+                   the names already part the list. The captions are marks, the
+                   dimension line and the angle, with the help on the mark, so
+                   the fields keep the width the unit needs. -->
+              @if (distanceRows[i]?.bar && distanceBarForms[i]) {
+                <div class="distance-bar" [attr.data-distance-bar]="distanceRows[i].bar!.id">
+                  <span class="distanceName">Joint {{ joint!.name }}</span>
+                  <hold-field-block
+                    [compact]="true"
+                    [formGroup]="distanceBarForms[i]!"
+                    [link]="distanceRows[i].bar!"
+                    [lengthHelp]="distanceBarHelp(distanceRows[i])"
+                    [angleHelp]="distanceBarAngleHelp(distanceRows[i])"
+                    (lengthEntry)="setShowLinkLengthOverlay($event === -1 ? i : $event)"
+                    (angleEntry)="setShowLinkAngleOverlay($event === -1 ? i : $event)"
+                  ></hold-field-block>
+                </div>
+              } @else {
+                <div class="distance-plate">
+                  <span class="distanceName" aria-hidden="true">Joint {{ joint!.name }}</span>
+                  <dual-input-block
+                    noHeader
+                    icon1="dimension"
+                    label1="Dist"
+                    label2="∠"
+                    tooltip="Distance and angle to the connected joint. Editing either moves that joint."
+                    [formGroup]="jointForm"
+                    formSubGroup="otherJoints"
+                    [formControl1]="(i * 2).toString()"
+                    [formControl2]="(i * 2 + 1).toString()"
+                    [locked1]="jointLockedInPlace(joint)"
+                    [locked2]="jointLockedInPlace(joint)"
+                    [lockedBy]="'Joint ' + joint!.name"
+                    (field1Entry)="setShowLinkLengthOverlay($event)"
+                    (field2Entry)="setShowLinkAngleOverlay($event)"
+                    [emitterOutputID]="i"
+                  >
+                    Joint {{ joint!.name }}</dual-input-block
+                  >
+                </div>
+              }
+            }
+          </collapsible-subsection>
+        }
+      </panel-section>
+    }
+
+    <!-- ================================================================
+         LINK PANEL
+         ================================================================ -->
+    @if (this.activeSrv.objType == 'Link') {
+      <panel-section [frozen]="panelIsFrozen()">
+        <editable-title-block
+          headerMode="compact"
+          [deleteAction]="deleteLink.bind(this)"
+          [deleteDisabled]="structureRefused()"
+          [deleteReason]="structureReason()"
+          [displayName]="bodyName"
+          [deleteHint]="selectedCylinder ? 'Delete Cylinder' : undefined"
+          >{{ bodyNoun }}</editable-title-block
         >
-          Force Components
-        </dual-input-block>
-        <radio-block
-          [formGroup]="forceForm"
-          _formControl="isGlobal"
-          tooltip="The frame of reference for the force."
-          option1="Local (Link {{ this.activeSrv.selectedForce.link.name }})"
-          option2="Global"
+        <app-edit-banner panelAttached />
+
+        <div class="panelBand">
+          <div class="bandOverline">Geometry</div>
+          <div class="bandBody">
+            <!-- A body of three or more joints has no one length or angle, so
+                 it shows the notice in their place rather than two gray
+                 fields that could never be typed in. -->
+            @if (!selectedCylinder && activeSrv.selectedLink.joints.length > 2) {
+              <app-panel-notice tone="info" icon="info_outline">
+                Links with three or more joints are sized from their joints. To resize, select a
+                joint and use its Distance to Joints.
+              </app-panel-notice>
+            } @else {
+              <hold-field-block
+                [formGroup]="linkForm"
+                [link]="activeSrv.selectedLink"
+                [lengthHelp]="memberLengthHelp"
+                [angleHelp]="memberAngleHelp"
+                (lengthEntry)="setShowLinkLengthOverlay($event)"
+                (angleEntry)="setShowLinkAngleOverlay($event)"
+              ></hold-field-block>
+            }
+          </div>
+        </div>
+
+        @if (!selectedCylinder) {
+          @let attachmentRefusal = permission.linkAttachmentRefusal(activeSrv.selectedLink);
+          <div class="panelBand">
+            <div class="bandOverline">Attach</div>
+            <div class="bandBody">
+              <div class="compactAttachStrip">
+                <button-block
+                  customIcon="add_tracer"
+                  ariaLabel="Add Tracer Point"
+                  [disabled]="!!attachmentRefusal"
+                  [tooltip]="
+                    attachmentRefusal?.long ?? 'Place a tracer point at this link’s center of mass.'
+                  "
+                  (pressed)="addTracerAtCOM()"
+                  >Tracer</button-block
+                >
+                <button-block
+                  customIcon="add_force"
+                  ariaLabel="Add Force"
+                  [disabled]="!!attachmentRefusal"
+                  [tooltip]="
+                    attachmentRefusal?.long ??
+                    'Attach an external force at this link’s center of mass.'
+                  "
+                  (pressed)="addForceAtCOM()"
+                  >Force</button-block
+                >
+              </div>
+            </div>
+          </div>
+        }
+
+        <div class="panelBand">
+          <div class="bandOverline">Appearance</div>
+          <div class="bandBody">
+            <div
+              class="shapeToggle"
+              [attr.tabindex]="!canDrawAsDisc() ? 0 : null"
+              [matTooltip]="whyNotCircular()"
+              [matTooltipDisabled]="canDrawAsDisc()"
+              [matTooltipShowDelay]="400"
+              matTooltipPosition="above"
+            >
+              <toggle-block
+                [formGroup]="linkForm"
+                _formControl="drawAsDisc"
+                [disabled]="!canDrawAsDisc()"
+                tooltip="Draws this link as a solid disc around its fixed pin. Mass stays the same; center of mass and inertia come from the disc."
+              >
+                Draw as a Disc
+              </toggle-block>
+            </div>
+            <color-picker
+              type="link"
+              [link]="activeSrv.selectedLink"
+              [tooltip]="selectedCylinder ? 'The color of this part.' : 'The color of this link.'"
+              >Color</color-picker
+            >
+          </div>
+        </div>
+
+        <!-- A link's center of mass: its path, velocity and acceleration. A
+             reaction is carried at a joint, so a link has no Force switch. -->
+        <div class="panelBand">
+          <div class="bandOverline">Show on Drawing</div>
+          <div class="bandBody">
+            <app-drawing-switches
+              [part]="activeSrv.selectedLink"
+              [omit]="['force']"
+              [showHeading]="false"
+            />
+          </div>
+        </div>
+
+        <collapsible-subsection
+          panelLive
+          [attr.inert]="playingNow() || null"
+          titleLabel="Mass Settings"
+          [summary]="linkMassSummary"
+          [expanded]="sectionExpanded['LMass']"
+          (opened)="sectionExpanded['LMass'] = true"
+          (closed)="sectionExpanded['LMass'] = false"
         >
-          Force Base Frame
-        </radio-block>
-      </collapsible-subseciton>
-      <collapsible-subseciton
-        titleLabel="Visual Settings"
-        [expanded]="sectionExpanded['FVisual']"
-        (opened)="sectionExpanded['FVisual'] = true"
-        (closed)="sectionExpanded['FVisual'] = false"
-      >
-        <color-picker type="force" [force]="activeSrv.selectedForce">Force Color</color-picker>
-      </collapsible-subseciton>
-    </panel-section>
-  }
+          <div class="massArea">
+            <input-block
+              [formGroup]="linkForm"
+              _formControl="mass"
+              tooltip="The mass of this link. Zero is an idealized massless bar, which gravity and inertia skip."
+              >Mass</input-block
+            >
+            @if (weldedInto(); as compound) {
+              <app-panel-notice tone="info" icon="info_outline" class="massNoticeWrap">
+                Welded into
+                <part-link [part]="compound">{{ mechanismService.bodyLabel(compound) }}</part-link
+                >. A compound link has a single mass, distributed across its links by length. Set it
+                on the compound link.
+              </app-panel-notice>
+            } @else if (memberMassDerived()) {
+              <app-panel-notice tone="info" icon="info_outline" class="massNoticeWrap massNote">
+                Each part's rotational inertia and center of mass are computed from its own shape
+                and the mass you give it.
+              </app-panel-notice>
+            } @else if (activeSrv.selectedLink.mass > 0) {
+              <div class="dotLegend">
+                <span class="dot"></span> from shape <span class="dot filled"></span> set by you
+                <span
+                  class="resetAllWrap"
+                  [attr.tabindex]="
+                    !activeSrv.selectedLink.moiIsCustom && !activeSrv.selectedLink.comIsCustom
+                      ? 0
+                      : null
+                  "
+                  matTooltip="All mass properties already follow the link shape."
+                  [matTooltipDisabled]="
+                    activeSrv.selectedLink.moiIsCustom || activeSrv.selectedLink.comIsCustom
+                  "
+                  [matTooltipShowDelay]="400"
+                >
+                  <button
+                    type="button"
+                    class="resetAll"
+                    [disabled]="
+                      !activeSrv.selectedLink.moiIsCustom && !activeSrv.selectedLink.comIsCustom
+                    "
+                    (click)="useUniformBody()"
+                  >
+                    Reset All
+                  </button>
+                </span>
+              </div>
+              <div class="dotRow comFrameRow">
+                <span class="dotRowLabel" id="comFrameLabel"
+                  >CoM Measured From ({{ lengthUnitLabel }})</span
+                >
+                <mat-icon
+                  class="label-help"
+                  [matTooltip]="comFrameHelp"
+                  matTooltipPosition="right"
+                  matTooltipShowDelay="400"
+                >
+                  help_outline
+                </mat-icon>
+              </div>
+              <div class="dotRow">
+                <div
+                  class="selectTipWrap"
+                  [attr.tabindex]="!permission.may('properties') ? 0 : null"
+                  [matTooltip]="comFrameDisabledReason() ?? ''"
+                  [matTooltipDisabled]="permission.may('properties') || !comFrameDisabledReason()"
+                  [matTooltipShowDelay]="400"
+                >
+                  <select
+                    class="comFrameSelect"
+                    [disabled]="!permission.may('properties')"
+                    (change)="setComFrame($any($event.target).value)"
+                    aria-labelledby="comFrameLabel"
+                  >
+                    <option value="centroid" [selected]="comFrame === 'centroid'">
+                      Shape's centroid
+                    </option>
+                    @for (joint of comFrameJoints; track joint.id) {
+                      <option
+                        [value]="'joint:' + joint.id"
+                        [selected]="comFrame === 'joint:' + joint.id"
+                      >
+                        Joint {{ joint.name || joint.id }}
+                      </option>
+                    }
+                    <option value="grid" [selected]="comFrame === 'grid'">
+                      Grid origin (0, 0)
+                    </option>
+                  </select>
+                </div>
+              </div>
+              <div class="comPairRow" [class.derived]="!activeSrv.selectedLink.comIsCustom">
+                <span class="axisTag" [numberDrag]="comX.field()?.nativeElement">X</span>
+                <state-input
+                  #comX
+                  [formGroup]="linkForm"
+                  _formControl="comX"
+                  [state]="activeSrv.selectedLink.comIsCustom ? 'custom' : 'auto'"
+                  clearTitle="Back to the shape's centroid"
+                  (cleared)="useUniformBodyCoM()"
+                  (hovered)="setComPreview('x', $event)"
+                />
+                <span class="axisTag" [numberDrag]="comY.field()?.nativeElement">Y</span>
+                <state-input
+                  #comY
+                  [formGroup]="linkForm"
+                  _formControl="comY"
+                  [state]="activeSrv.selectedLink.comIsCustom ? 'custom' : 'auto'"
+                  clearTitle="Back to the shape's centroid"
+                  (cleared)="useUniformBodyCoM()"
+                  (hovered)="setComPreview('y', $event)"
+                />
+              </div>
+              <input-block
+                [formGroup]="linkForm"
+                _formControl="massMoI"
+                class="moiBlock"
+                tooltip="Mass moment of inertia about the link's center of mass. Derived from its shape until you type a value."
+                [class.derived]="!activeSrv.selectedLink.moiIsCustom"
+                >Inertia
+                <span fieldSuffix class="stateSuffix">
+                  <span class="dot" [class.filled]="activeSrv.selectedLink.moiIsCustom"></span>
+                  @if (activeSrv.selectedLink.moiIsCustom) {
+                    <button
+                      type="button"
+                      class="clearDot"
+                      title="Back to the shape's own inertia"
+                      (click)="useUniformBodyMoI()"
+                    >
+                      &#10005;
+                    </button>
+                  }
+                </span>
+              </input-block>
+              @if (drawnAsDisc()) {
+                <app-panel-notice tone="info" icon="info_outline" class="massNoticeWrap">
+                  Drawn and modeled as a solid disc centered on its ground pin, so the shape's
+                  centroid is at the pin.
+                </app-panel-notice>
+              }
+            }
+          </div>
+        </collapsible-subsection>
+      </panel-section>
+    }
+
+    <!-- ================================================================
+         FORCE PANEL
+         ================================================================ -->
+    @if (this.activeSrv.objType == 'Force') {
+      <panel-section [frozen]="panelIsFrozen()">
+        <editable-title-block
+          headerMode="compact"
+          [deleteAction]="deleteForce.bind(this)"
+          [deleteDisabled]="forceDeleteRefused()"
+          [deleteReason]="forceDeleteReason()"
+          >Force</editable-title-block
+        >
+        <app-edit-banner panelAttached />
+
+        <div class="panelBand">
+          <div class="bandOverline">Load &amp; Direction</div>
+          <div class="bandBody">
+            <dual-input-block
+              label1="M"
+              label2="∠"
+              formControl1="magnitude"
+              formControl2="angle"
+              [formGroup]="forceForm"
+              [locked2]="!!activeSrv.selectedForce.locked"
+              tooltip="The magnitude and angle in this force’s reference frame. Counter-clockwise is positive."
+              [emitterOutputID]="0"
+              (field2Entry)="setForceAngleGuide($event !== -2)"
+            >
+              Magnitude and Angle
+            </dual-input-block>
+            <radio-block
+              [formGroup]="forceForm"
+              _formControl="isGlobal"
+              tooltip="Grid keeps the direction fixed; Link turns it with the link. Force Components always use the grid’s X and Y."
+              option1="{{ forceFrameOption }}"
+              option2="Grid"
+            >
+              Reference Frame
+            </radio-block>
+            <dual-input-block
+              label1="X"
+              label2="Y"
+              formControl1="xComp"
+              formControl2="yComp"
+              [formGroup]="forceForm"
+              [locked1]="!!activeSrv.selectedForce.locked"
+              [locked2]="!!activeSrv.selectedForce.locked"
+              tooltip="Components along the global grid X and Y axes, in {{
+                forceUnitLabel
+              }}, regardless of the Reference Frame above."
+            >
+              Force Components
+            </dual-input-block>
+          </div>
+        </div>
+
+        <div class="panelBand">
+          <div class="bandOverline">Appearance</div>
+          <div class="bandBody">
+            <color-picker
+              type="force"
+              [force]="activeSrv.selectedForce"
+              tooltip="The color of this force."
+              >Color</color-picker
+            >
+          </div>
+        </div>
+
+        <div class="panelBand">
+          <div class="bandOverline">Actions</div>
+          <div class="bandBody">
+            <button-block
+              customIcon="switch_force_dir"
+              [disabled]="activeSrv.selectedForce.locked || forceLoadRefused()"
+              (pressed)="flipForce()"
+              [tooltip]="flipForceTooltip()"
+              >Flip Force</button-block
+            >
+          </div>
+        </div>
+      </panel-section>
+    }
+
+    @if (tutorial.resumeVisible()) {
+      <button class="resumeCard" (click)="startTutorial()">
+        <mat-icon>school</mat-icon>
+        <span>{{ tutorial.resumeLabel() }}</span>
+      </button>
+    }
+  </div>
 </div>

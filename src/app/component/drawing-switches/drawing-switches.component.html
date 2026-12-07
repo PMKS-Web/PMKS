@@ -1,0 +1,31 @@
+@if (shown.length > 0) {
+  <div class="drawingSwitches">
+    @if (showHeading()) {
+      <div class="drawingSwitchesHead">
+        Show on Drawing
+        <mat-icon class="drawingSwitchesHelp" [matTooltip]="help()" matTooltipShowDelay="400"
+          >help_outline</mat-icon
+        >
+      </div>
+    }
+    <!-- One row of four outlined chips when they fit, two by two when they do
+         not. On, the glyph takes the arrow's own ink. Gray carries the menu's
+         reason on hover. -->
+    <div class="drawingChips" [class.threeChips]="shown.length === 3">
+      @for (one of shown; track one.key) {
+        <app-view-button
+          grow
+          [attr.data-switch]="one.key"
+          [caption]="label(one)"
+          [noun]="label(one)"
+          [svg]="glyph(one)"
+          [ink]="ink(one)"
+          [shown]="isOn(one)"
+          [refused]="!!one.row.refusal"
+          [tooltip]="tip(one)"
+          (pressed)="flip(one)"
+        ></app-view-button>
+      }
+    </div>
+  </div>
+}

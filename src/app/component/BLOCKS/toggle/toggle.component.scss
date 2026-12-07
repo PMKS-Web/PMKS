@@ -11,9 +11,91 @@
   $background: map.get($theme, background);
   $foreground: map.get($theme, foreground);
 
+  // On a subtitle's line rather than on a row of its own: the label at the
+  // subtitle's size, the help mark beside it, and the switch scaled to the
+  // line's height. Written in `analysis-panel.component.scss` before this, as
+  // four rules reaching into this block's private ids from outside.
+  #toggle-block.compact {
+    .row {
+      gap: 6px;
+    }
+
+    .label {
+      font-size: 12.5px;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .label-help {
+      width: 16px;
+      height: 16px;
+      font-size: 15px;
+      line-height: 16px;
+    }
+
+    .spacer {
+      display: none;
+    }
+
+    mat-slide-toggle {
+      transform: scale(0.8);
+      transform-origin: right center;
+      margin-left: -6px;
+    }
+  }
+
+  // The switch alone, on a row that has already said what it is. Written in
+  // `synthesis-panel.component.scss` before this, as rules naming this block's
+  // private ids from outside it.
+  #toggle-block.bare {
+    .label,
+    .label-help,
+    .spacer {
+      display: none;
+    }
+
+    mat-slide-toggle {
+      transform: scale(0.8);
+      transform-origin: right center;
+    }
+  }
+
   #toggle-block {
+    mat-slide-toggle {
+      transform: scale(0.84);
+      transform-origin: right center;
+    }
+
+    .mixed-state {
+      color: var(--brand-dark);
+      background: var(--brand-tint);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 500;
+      line-height: 15px;
+    }
+
     .disabled {
-      opacity: 0.5;
+      opacity: 0.72;
+    }
+
+    // The switch is disabled through its form control (`holdDisabled` in the
+    // component), so Material draws it disabled; this dims it further and the
+    // label with it, because that is the look a disabled switch here has always
+    // had, and the label is ours rather than Material's. No pointer on the
+    // switch, so a hover reaches the wrapper around the block that carries the
+    // reason.
+    &.toggle-block--disabled {
+      .label {
+        color: var(--text-tertiary);
+        opacity: 0.85;
+      }
+
+      mat-slide-toggle {
+        opacity: 0.55;
+        pointer-events: none;
+      }
     }
 
     .angle-label {
@@ -28,6 +110,7 @@
     .customInputForm {
       .customInput {
         @include mat.m2-typography-level($typography-config, 'body-2');
+        font-variant-numeric: tabular-nums;
       }
 
       .mat-mdc-form-field-subscript-wrapper {
@@ -35,18 +118,45 @@
       }
 
       .mat-mdc-form-field-infix {
-        padding: 6px 0;
+        padding: 5px 0;
+        min-height: 28px;
+      }
+
+      .mdc-line-ripple {
+        display: none;
       }
 
       .mdc-text-field--filled:not(.mdc-text-field--disabled) {
-        //background-color: #eff1f8;
-        background-color: #f0f1f5;
+        background-color: var(--surface);
+        border: 1px solid var(--border-control);
+        border-radius: 5px;
+        transition:
+          border-color 0.12s ease,
+          background-color 0.12s ease,
+          box-shadow 0.12s ease;
+
+        &:hover {
+          border-color: var(--border-control-hover);
+        }
+      }
+
+      .mdc-text-field--filled.mdc-text-field--focused:not(.mdc-text-field--disabled) {
+        background-color: var(--surface);
+        border-color: var(--brand);
+        box-shadow: 0 0 0 1px var(--brand);
+      }
+
+      .mdc-text-field--filled.mdc-text-field--disabled {
+        background-color: var(--surface-field);
+        border: 1px solid var(--border-divider);
+        border-radius: 5px;
       }
 
       .mat-mdc-text-field-wrapper {
         height: 30px;
         width: 70px;
-        padding: 0 6px;
+        padding: 0 8px;
+        box-sizing: border-box;
       }
     }
   }

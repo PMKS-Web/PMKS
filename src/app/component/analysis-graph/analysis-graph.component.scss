@@ -1,5 +1,11 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use 'src/app/component/left-tabs/left-tabs.vars' as nav;
+
+// The floor before the first measurement lands. The plot's real height is
+// `AnalysisPlotHeightService`'s -- shorter on a phone -- and the template sets
+// it on the host and the placeholder inline.
+$plot-height: 128px;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -11,110 +17,152 @@
   $background: map.get($theme, background);
   $foreground: map.get($theme, foreground);
 
-  #graph-checkbox-list-three {
+  // Stands where the chart would, at the chart's own height.
+  //
+  // Shorter, it was: turning the last series off shrank the card by ninety
+  // pixels, and in a panel scrolled to the bottom the browser clamps the scroll
+  // to the shorter content and does not put it back -- so a click on the legend
+  // of the last graph scrolled the panel out from under the pointer.
+  .graphPlaceholder {
     display: flex;
-    flex-direction: row;
-    justify-content: space-between;
     align-items: center;
-    padding-left: 4px;
-    padding-right: 10px;
-    margin-top: -10px;
-    margin-bottom: -25px;
-  }
-
-  #graph-checkbox-list-two {
-    display: flex;
-    flex-direction: row;
-    justify-content: start;
-    align-items: center;
-    gap: 20px;
-    padding-left: 4px;
-    padding-right: 10px;
-    margin-top: -10px;
-    margin-bottom: -25px;
-  }
-
-  #graph-checkbox-list-three,
-  #graph-checkbox-list-two {
-    // The negative bottom margin above pulls the chart up into this row, so the
-    // chart's SVG paints over the labels and swallows clicks meant for them.
-    // Lifting the row restores the label as a hit target for its checkbox.
-    position: relative;
-    z-index: 1;
-
-    .mdc-form-field {
-      align-items: center;
-    }
-
-    .mdc-label {
-      line-height: 20px;
-    }
-
-    .series-x {
-      --mat-checkbox-selected-focus-icon-color: #313aa7;
-      --mat-checkbox-selected-hover-icon-color: #313aa7;
-      --mat-checkbox-selected-icon-color: #313aa7;
-      --mat-checkbox-selected-pressed-icon-color: #313aa7;
-      --mat-checkbox-selected-focus-state-layer-color: #313aa7;
-      --mat-checkbox-selected-hover-state-layer-color: #313aa7;
-      --mat-checkbox-selected-pressed-state-layer-color: #313aa7;
-    }
-
-    .series-y {
-      --mat-checkbox-selected-focus-icon-color: #ea2b29;
-      --mat-checkbox-selected-hover-icon-color: #ea2b29;
-      --mat-checkbox-selected-icon-color: #ea2b29;
-      --mat-checkbox-selected-pressed-icon-color: #ea2b29;
-      --mat-checkbox-selected-focus-state-layer-color: #ea2b29;
-      --mat-checkbox-selected-hover-state-layer-color: #ea2b29;
-      --mat-checkbox-selected-pressed-state-layer-color: #ea2b29;
-    }
-
-    .series-z {
-      --mat-checkbox-selected-focus-icon-color: #fdb50e;
-      --mat-checkbox-selected-hover-icon-color: #fdb50e;
-      --mat-checkbox-selected-icon-color: #fdb50e;
-      --mat-checkbox-selected-pressed-icon-color: #fdb50e;
-      --mat-checkbox-selected-focus-state-layer-color: #fdb50e;
-      --mat-checkbox-selected-hover-state-layer-color: #fdb50e;
-      --mat-checkbox-selected-pressed-state-layer-color: #fdb50e;
-    }
-  }
-
-  #shift-up {
-    margin-top: -100px;
-    background-color: red;
-  }
-
-  #graphHide {
-    background-color: rgb(255, 255, 255);
-    position: absolute;
-    top: 100px;
-    left: 0;
-    width: 100%;
-    height: 240px;
-    z-index: 100;
-    display: flex;
     justify-content: center;
-    align-items: start;
-    color: black;
+    min-height: $plot-height - 6px;
+    margin: 4px 0 8px;
+    border: 1px dashed var(--border-divider);
     border-radius: var(--border-radius);
-    pointer-events: none;
-    padding-top: 80px;
-
-    &.compact-single-series {
-      top: 60px;
-    }
+    background: var(--surface-subtle);
+    color: var(--text-tertiary);
+    font-size: 13px;
+    text-align: center;
+    padding: 0 16px;
   }
 
-  app-analysis-apex-chart.compact-single-series {
+  app-analysis-apex-chart.hidden {
+    display: none;
+  }
+
+  // The floor is the height the chart draws itself at. Apex empties its host
+  // for an instant while it re-lays a chart out, and a host that collapses to
+  // nothing takes the panel's scroll position with it.
+  app-analysis-apex-chart {
     display: block;
-    margin-top: -40px;
+    min-height: $plot-height;
   }
 
+  // A host shorter than the chart does not make a shorter chart, it cuts the
+  // bottom off one -- which is where the time axis's label lives.
   app-analysis-apex-chart > div:not(.chart-render-error) {
     min-height: 0 !important;
-    height: 225px !important;
+    height: auto !important;
+  }
+
+  // Keep clean air below Time (s) so it never crowds the MAX/MIN row.
+  .apexcharts-canvas {
+    margin-bottom: -2px;
+  }
+
+  @media (max-width: nav.$phone-max-width) {
+    app-analysis-apex-chart {
+      min-height: 118px;
+    }
+
+    .graphPlaceholder {
+      min-height: 112px;
+    }
+  }
+
+  // Apex clips at its own SVG, which sits a few pixels inside the row -- so a
+  // marker riding the playhead lost its edge at the end of a cycle, and its top
+  // at the peak of a curve. The series are clipped by a mask of their own
+  // rather than by this, so letting the SVG overflow frees the marks and moves
+  // nothing else. The row outside it still clips, with a margin wide enough to
+  // hold a mark and no more.
+  .apexcharts-svg {
+    overflow: visible !important;
+  }
+
+  // A container Apex leaves in the DOM with a border on it whether or not there
+  // is anything to say. Empty, it reads as a stray box floating over the plot,
+  // and half of one while the row is opening.
+  // The card that follows the pointer (hover-card.ts): a card of the panel's
+  // own, where Apex's had a gray title bar, large round markers and its own
+  // corners and shadow.
+  .apexcharts-tooltip.apexcharts-theme-light {
+    border: 1px solid var(--border-divider);
+    border-radius: 8px;
+    background: var(--card-surface);
+    box-shadow: var(--menu-shadow);
+  }
+
+  .hoverCard {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    column-gap: 8px;
+    row-gap: 3px;
+    align-items: center;
+    padding: 7px 10px 8px;
+    font-family: Roboto, 'Helvetica Neue', sans-serif;
+    font-size: 12px;
+    color: var(--text-strong);
+  }
+
+  .hoverCardTime {
+    grid-column: 1 / -1;
+    margin-bottom: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Each row's cells take part in the card's columns, so every name and every
+  // number lines up however many curves there are.
+  .hoverCardRow {
+    display: contents;
+  }
+
+  // The same short stroke the table under the plot names a curve with.
+  .hoverCardMark {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--mark);
+
+    &.is-dashed {
+      background: repeating-linear-gradient(to right, var(--mark) 0 4px, transparent 4px 7px);
+    }
+  }
+
+  .hoverCardName {
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .hoverCardValue {
+    justify-self: end;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hoverCardUnit {
+    margin-left: 3px;
+    font-weight: 400;
+    color: var(--text-tertiary);
+  }
+
+  .hoverCardRow.is-before {
+    .hoverCardName,
+    .hoverCardValue {
+      font-weight: 400;
+      color: var(--text-tertiary);
+    }
+  }
+
+  .apexcharts-tooltip:not(.apexcharts-active),
+  .apexcharts-xaxistooltip:not(.apexcharts-active),
+  .apexcharts-yaxistooltip:not(.apexcharts-active) {
+    display: none !important;
   }
 
   .chart-render-error {
@@ -127,37 +175,205 @@
     color: mat.m2-get-color-from-palette($primary-palette, 900);
   }
 
-  #csvDownload {
-    width: 100%;
-    border-color: mat.m2-get-color-from-palette($primary-palette, 500) !important;
-    margin-top: 6px;
-    margin-bottom: 10px;
-
-    .mdc-button__label {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      line-height: 20px;
-      white-space: nowrap;
-    }
-
-    .mat-icon {
-      margin: 0;
-      height: 20px;
-      width: 20px;
-      font-size: 20px;
-      line-height: 20px;
-    }
-  }
-
+  // Sized like its siblings — the gap strip above the chart and the
+  // placeholder that stands in for one. Left to inherit, this spoke at the
+  // panel's base size out of a 16px-padded box, and read as a headline
+  // rather than as one more quiet note about the chart.
   .analysis-diagnostic {
-    margin: 16px 4px 12px;
-    padding: 16px;
+    margin: 4px 0 8px;
+    padding: 8px 12px;
     border: 1px solid mat.m2-get-color-from-palette($primary-palette, 200);
     border-radius: var(--border-radius);
     background: mat.m2-get-color-from-palette($primary-palette, 50);
     color: mat.m2-get-color-from-palette($primary-palette, 900);
-    line-height: 1.4;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+.analysis-gap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 12.5px;
+
+  .gapIcon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+
+  .gapShow {
+    margin-left: auto;
+    border: none;
+    background: none;
+    color: var(--warning-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    text-decoration: underline;
+  }
+}
+
+.chartHeaderBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  // Flush with the card's text edge, where the widest tick label also starts,
+  // so the unit reads as the axis's own heading.
+  margin: 0 0 -8px;
+  min-height: 16px;
+}
+
+.chartYUnit {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
+  color: var(--text-secondary);
+}
+
+.compareLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
+  color: var(--text-primary);
+}
+
+.compareLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+
+  .statsSwatch {
+    width: 14px;
+  }
+
+  &.is-before {
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+}
+
+// The numbers under the plot: a column each for the maximum and the minimum,
+// a row per series, and under a series its values from before the drag while
+// there is a comparison to make. The first column is the name column, and it
+// is fixed so the numbers line up down the table whatever the names are.
+.statsTable {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 5px 0 4px;
+  border-top: 1px solid var(--border-rule);
+  font-variant-numeric: tabular-nums;
+}
+
+.statsInlineItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.statsInlineLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+// One set of columns for every plot's table, so a panel of three plots reads
+// its maxima down one line and its minima down another. The first column is
+// as wide as its longest name, "Before drag"; the single-series row leaves it
+// empty and puts Max and Min in the other two.
+.statsHead,
+.statsRow,
+.statsInlineRow {
+  display: grid;
+  grid-template-columns: 94px 1fr 1fr;
+  gap: 2px 10px;
+  align-items: baseline;
+}
+
+.statsTable.singleSeries {
+  padding: 6px 0 4px;
+}
+
+.statsHead span {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.statsName,
+.statsBeforeName {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.statsName {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+// The swatch is the legend: the same ink the curve is drawn in, and for the
+// earlier curve the same dashes.
+.statsSwatch {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+
+  &--inline {
+    display: inline-block;
+    width: 12px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+}
+
+.statsValue {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong);
+
+  .statsUnit {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--text-secondary);
+  }
+}
+
+.statsBeforeName,
+.statsBefore {
+  font-size: 12px;
+  color: var(--text-secondary);
+
+  .statsUnit {
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+
+  svg {
+    display: block;
+    flex: 0 0 auto;
   }
 }
