@@ -78,14 +78,17 @@ export class TutorialPanelComponent implements DoCheck {
     summary: boolean;
   }[] {
     const viewed = this.tutorial.viewedStep;
-    const reached = this.tutorial.step();
+    const reached = this.tutorial.drawingStep();
     const count = this.tutorial.stepCount();
     return Array.from({ length: count + 1 }, (_, index) => {
       const number = index + 1;
       const here = number === viewed;
       return {
         number,
-        done: this.tutorial.done || number < reached || (here && this.tutorial.viewingCompleted()),
+        done:
+          number > count
+            ? this.tutorial.done
+            : number < reached || (here && this.tutorial.viewingCompleted()),
         here,
         reachable: this.tutorial.canVisitStep(number),
         summary: number > count,
@@ -94,7 +97,11 @@ export class TutorialPanelComponent implements DoCheck {
   }
 
   get needsCorrection(): boolean {
-    return !this.tutorial.viewingCompleted() && this.tutorial.requiresCorrection();
+    return (
+      this.tutorial.viewedStep === this.tutorial.drawingStep() &&
+      !this.tutorial.viewingCompleted() &&
+      this.tutorial.requiresCorrection()
+    );
   }
 
   get lead(): string {

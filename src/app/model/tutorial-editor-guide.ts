@@ -1,6 +1,7 @@
 import { Joint } from './joint';
 import { Link } from './link';
 import { MODEL_SCALE } from './render-scale';
+import type { Cylinder } from './cylinder';
 import type { ShortcutId } from '../services/keyboard-shortcuts.service';
 import type { JointType } from './joint-type';
 import type { BuildAction } from './tutorial-lessons/builds';
@@ -15,6 +16,7 @@ export interface TutorialEditorGuide {
   action: BuildAction | 'observe' | 'review' | 'correction';
   joints?: readonly Joint[];
   correction?: 'ground' | 'type';
+  correctionCylinder?: Cylinder;
   link?: Link;
   angleJoint?: Joint;
   slotJoint?: Joint;

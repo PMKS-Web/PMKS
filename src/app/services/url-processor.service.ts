@@ -4,6 +4,7 @@ import { MechanismService } from './mechanism.service';
 import { recallDrawing } from './last-drawing';
 import { readViewTraces } from './transcoding/view-traces';
 import { StringTranscoder } from './transcoding/string-transcoder';
+import { SaveHistoryService } from './save-history.service';
 import { SettingsService } from './settings.service';
 import { MechanismBuilder } from './transcoding/mechanism-builder';
 import { SvgGridService } from './svg-grid.service';
@@ -450,6 +451,9 @@ export class UrlProcessorService {
     // `finishStructuralEdit` threw away the ones it had just taken, and every
     // freshly opened mechanism had no anchor at all until its first edit.
     mechanismSrv.forgetAnchors();
+    // An arriving template is a project edit even if it was picked during practice.
+    if (replaced && !continuingHistory && save)
+      this.injector.get(SaveHistoryService).endTutorialReplay();
     mechanismSrv.finishStructuralEdit(save);
 
     // Undo rewinds. A saved URL stores the drawing at its start pose, so this

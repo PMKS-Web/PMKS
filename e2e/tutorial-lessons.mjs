@@ -135,6 +135,11 @@ async function replayBuild(page, guided, drawing, previousDrawing, title, line, 
   if (film) await film.during(55, 7, 'replay-step-one', () => first.click());
   else await first.click();
   check(title + ' returns to the empty grid to redo step one', (await drawing()).length === 0);
+  check(
+    title + ' shows fresh practice progress while keeping Summary available',
+    (await guided.locator('.stepBar.done:not(.summaryBar)').count()) === 0 &&
+      (await summary(guided).isEnabled())
+  );
   if (film) {
     await film.during(65, 8, 'manual-replay', async () => {
       await page.mouse.click(560, 420, { button: 'right' });
@@ -669,6 +674,33 @@ try {
       await nextStep(guided).click();
       await guided.locator('.doneCard').waitFor();
       await playSaw(page);
+    }
+    if (id === 'crosshead' && !captureSteps) {
+      const groundedEnd = await page.evaluate(() => {
+        const m = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+        const [cylinder] = m.sealedStructures();
+        const end = cylinder.rodRoot.joints.find(
+          (joint) => joint !== cylinder.mountB && joint !== cylinder.seal
+        );
+        m.activeObjService.updateSelectedObj(end);
+        m.toggleGround();
+        return end.name;
+      });
+      await page.mouse.move(20, 450);
+      await guided
+        .locator('.warnHint')
+        .filter({ hasText: 'The moving bar needs to stay free' })
+        .waitFor();
+      check(
+        'the final Small Press card explains which extra ground must be removed',
+        /Step 7 of 7/.test(await guided.locator('.cardLead').innerText()) &&
+          (await guided.locator('.warnHint').innerText()).includes(
+            'Grounded for joint ' + groundedEnd
+          )
+      );
+      await page.getByRole('switch', { name: 'Grounded', exact: true }).click();
+      await nextStep(guided).click();
+      await guided.locator('.doneCard').waitFor();
     }
     if (id === 'crosshead') {
       check(

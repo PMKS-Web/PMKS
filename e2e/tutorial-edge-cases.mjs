@@ -146,22 +146,25 @@ const EXTEND = `
   check('which resumes without asking', (await dialogText(page)) === '');
   check('at step 1', (await stepOn(page)) === 1);
 
-  // ---- 3. a template opened mid-tutorial ----
+  // ---- 3. a template opened during tutorial replay ----
   await page.locator('.doItButton').click();
-  await page.waitForTimeout(700);
-  await page.locator('.brandCard .iconButton').click();
-  await page.waitForTimeout(350);
-  await page.locator('#templatesButton').click();
-  await page.waitForTimeout(900);
-  await page.locator('#templates app-template-card').first().click();
-  await page.waitForTimeout(600);
-  // The library asks before it replaces a drawing.
-  await page.getByRole('button', { name: 'Replace', exact: true }).click();
-  await page.waitForTimeout(1800);
+  await nextStep(page).click();
+  await page.locator('.doItButton').click();
+  await nextStep(page).click();
+  const projectJoints = await jointCount(page);
+  await page.getByRole('button', { name: 'Step 2', exact: true }).click();
+  check('the template is opened from the earlier practice drawing', (await jointCount(page)) === 2);
+  // Exercise the library's saved replacement path directly while the replay menu is disabled.
+  await poke(page, 'tutorial.urlProcessor.updateFromURL(value, true, true, true);', SIX_BAR);
   check('a template closes the tutorial', !(await cardShowing(page)));
   check(
     'and leaves no resume line pointing at the template',
     (await page.locator('.resumeCard').count()) === 0
+  );
+  const templateJoints = await jointCount(page);
+  check(
+    'the template actually replaced the replay drawing',
+    templateJoints > 0 && templateJoints !== projectJoints
   );
   await page.screenshot({ path: `${OUT}/04-template.png` });
   // The library says that replacing can be undone, and undoing it puts the
@@ -169,9 +172,15 @@ const EXTEND = `
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.waitForTimeout(900);
   check(
-    'undoing the template offers the tutorial back',
-    await page.locator('.resumeCard').isVisible()
+    'undoing the template restores the saved project and offers the tutorial back',
+    (await jointCount(page)) === projectJoints && (await page.locator('.resumeCard').isVisible())
   );
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await page.waitForTimeout(900);
+  check('Redo restores the template', (await jointCount(page)) === templateJoints);
+  await page.reload({ waitUntil: 'networkidle' });
+  await waitForReady(page);
+  check('the template stays loaded after refresh', (await jointCount(page)) === templateJoints);
   await page.context().close();
 }
 
@@ -284,7 +293,7 @@ const EXTEND = `
   const stuck = await page.locator('.warnHint').allInnerTexts();
   check(
     'and says it cannot run yet',
-    stuck.some((t) => /can’t run yet/.test(t)),
+    stuck.some((t) => /can['’]t run yet/.test(t)),
     stuck.join(' | ')
   );
   check(
@@ -321,7 +330,9 @@ const EXTEND = `
   await page.waitForTimeout(800);
   check(
     'Do This Step For Me still draws in Edit',
-    (await stepOn(page)) !== null && (await page.locator('.warnHint').count()) === 0
+    (await stepOn(page)) === 1 &&
+      (await nextStep(page).isEnabled()) &&
+      (await page.locator('.warnHint').count()) === 0
   );
   await page.context().close();
 }
@@ -431,13 +442,14 @@ const startFresh = async (page) => {
   await startFresh(page);
   await doIt(page, 3);
   await poke(page, ADD_BAR, [8, 0, 8, 1]);
-  await poke(
+  const otherDrive = await poke(
     page,
-    'const base = srv.links.at(-1).joints[0]; srv.activeObjService.updateSelectedObj(base); srv.toggleGround(); srv.adjustInput();'
+    'const base = srv.links.at(-1).joints[0]; srv.activeObjService.updateSelectedObj(base); srv.toggleGround(); srv.adjustInput(); return base.input;'
   );
+  check('the separate machine receives the input', otherDrive === true);
   check(
-    'an input on the other machine does not complete the tutorial',
-    await nextStep(page).isDisabled()
+    'an input on the other machine leaves Add Input unfinished',
+    (await stepOn(page)) === 4 && (await nextStep(page).isDisabled())
   );
   await page.context().close();
 }

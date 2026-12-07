@@ -144,8 +144,8 @@ export class TutorialConstructionService {
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const along = Math.min(
-          1,
-          Math.max(0, ((joint.x - a.x) * dx + (joint.y - a.y) * dy) / (dx * dx + dy * dy))
+          0.9,
+          Math.max(0.1, ((joint.x - a.x) * dx + (joint.y - a.y) * dy) / (dx * dx + dy * dy))
         );
         this.mechanism.batched(() => {
           if (joint instanceof PrisJoint && slotOn(joint, carrier, a, b)) {

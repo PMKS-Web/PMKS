@@ -279,7 +279,7 @@ export class TutorialService {
     return this.replay.project?.frontier ?? this.drawingStep();
   }
 
-  private drawingStep(): number {
+  drawingStep(): number {
     return Math.min(this.rawStep(), this.stepCount());
   }
 
@@ -307,6 +307,7 @@ export class TutorialService {
         return {
           action: 'correction',
           correction: progress.correction.kind,
+          correctionCylinder: progress.correction.cylinder,
           joints: joint ? [joint] : [],
         };
       }
@@ -373,7 +374,10 @@ export class TutorialService {
     if (this.build) {
       const step = this.build.steps[this.viewedStep - 1];
       const progress = this.construction.progress(this.build);
-      const correction = this.viewedStep === progress.step ? progress.correction : undefined;
+      const correction =
+        this.viewedStep === Math.min(progress.step, this.stepCount())
+          ? progress.correction
+          : undefined;
       return {
         offScript: correction?.message,
         target: correction ? correction.joint : this.construction.buildTarget(step, progress),

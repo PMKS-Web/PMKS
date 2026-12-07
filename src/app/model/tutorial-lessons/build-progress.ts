@@ -8,7 +8,12 @@ export interface BuildProgress {
   step: number;
   joints: Joints;
   reversedCylinder?: boolean;
-  correction?: { message: string; joint?: RealJoint; kind?: 'ground' | 'type' };
+  correction?: {
+    message: string;
+    joint?: RealJoint;
+    kind?: 'ground' | 'type';
+    cylinder?: Cylinder;
+  };
 }
 
 const realJoints = (link: RealLink): RealJoint[] =>
@@ -114,27 +119,29 @@ function buildCorrection(
   const target = action && joints[action.at];
   if (action?.fromBar && cylinders.length) {
     const bar = buildLink(links, joints['A'], joints['B']);
-    const touchesBar = cylinders.some(({ mountA, mountB }) =>
+    const touchingBar = cylinders.find(({ mountA, mountB }) =>
       [mountA, mountB].some((mount) => bar?.joints.includes(mount))
     );
     const problem = reversedCylinder
       ? 'The thick end is attached to the moving bar.'
-      : touchesBar
+      : touchingBar
         ? 'The cylinder is attached to the wrong joint.'
         : 'The cylinder is separate from the moving bar.';
     return {
-      message: `${problem} Undo or delete that cylinder, then use Attach → Cylinder halfway along the bar itself.`,
+      message: `${problem} Undo its placement or right-click the cylinder and choose Delete Cylinder. Then use Attach → Cylinder halfway along the bar itself.`,
+      cylinder: touchingBar ?? cylinders[0],
     };
   }
   if (action?.action === 'cylinder' && target && cylinders.length) {
-    const attachedElsewhere = cylinders.some(({ mountA, mountB }) =>
+    const attachedElsewhere = cylinders.find(({ mountA, mountB }) =>
       Object.values(joints).some((joint) => joint === mountA || joint === mountB)
     );
     const problem = attachedElsewhere
       ? 'A cylinder is attached to the wrong joint.'
       : 'The cylinder is separate from the link.';
     return {
-      message: `${problem} Undo or delete that cylinder, then use Attach → Cylinder on joint ${target.name}.`,
+      message: `${problem} Undo its placement or right-click the cylinder and choose Delete Cylinder. Then use Attach → Cylinder on joint ${target.name}.`,
+      cylinder: attachedElsewhere ?? cylinders[0],
     };
   }
 
@@ -281,8 +288,8 @@ function linkMoves(
       return pins.filter((pin) => !bound.has(pin)).map((pin) => ({ [step.to!]: pin }));
     }
 
-    const fresh = pins.filter((pin) => !bound.has(pin));
-    if (fresh.length !== 2) return [];
+    if (pins.length !== 2 || pins.some((pin) => bound.has(pin))) return [];
+    const fresh = pins;
     if (upright) fresh.sort((a, b) => a.y - b.y);
     // A freely drawn second link might have been drawn from either end.
     return [

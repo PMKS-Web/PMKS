@@ -30,6 +30,7 @@ import { refuseAttach, refuseGround } from '../model/joint-operation-permission'
 import { MultiEditService } from './multi-edit.service';
 import { JointTypeService } from './joint-type.service';
 import { SplitJointService } from './split-joint.service';
+import type { TutorialEditorGuide } from '../model/tutorial-editor-guide';
 import { SelectionBatchService } from './selection-batch.service';
 
 /**
@@ -1266,5 +1267,31 @@ describe('the right-click menu, on a cylinder', () => {
       expect(lockedRow.refusal?.short).toBe('locked');
       expect(lockedRow.refusal?.long).toContain('Unlock this joint first');
     });
+  });
+});
+
+describe('tutorial menu locks', () => {
+  it('blocks locks in guided steps and review, and lets a learner unlock the target', () => {
+    const { builder, mechanism } = createBuilderHarness();
+    const { a } = fourBar(mechanism);
+    let guide: TutorialEditorGuide = { action: 'ground', joints: [a] };
+    const headerLock = () =>
+      builder.build(a, { ...noHandlers, tutorialGuide: () => guide }).header!.lock!;
+    const lock = headerLock();
+    expect(lock.refusal?.short).toBe('Follow the tutorial');
+    lock.action();
+    expect(mechanism.isLockedTarget(a)).toBe(false);
+
+    mechanism.setLocks([a], true);
+    const unlock = headerLock();
+    expect(unlock.refusal).toBeUndefined();
+    guide = { action: 'review' };
+    unlock.action();
+    expect(mechanism.isLockedTarget(a)).toBe(true);
+    expect(headerLock().refusal?.short).toBe('Step complete');
+
+    guide = { action: 'ground', joints: [a] };
+    headerLock().action();
+    expect(mechanism.isLockedTarget(a)).toBe(false);
   });
 });

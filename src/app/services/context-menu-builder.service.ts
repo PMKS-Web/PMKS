@@ -136,6 +136,13 @@ export class ContextMenuBuilderService {
       if (!current) return true;
       if (row.icon === 'new_link') return guidedCreation(current, 'bar', part);
       if (row.icon === 'add_cylinder') return guidedCreation(current, 'cylinder', part);
+      if (row.label === 'Delete Cylinder') {
+        return (
+          !!current.correctionCylinder &&
+          part instanceof RealLink &&
+          this.mechanism.cylinderOfBar(part) === current.correctionCylinder
+        );
+      }
       if (row.label === 'Grounded') return guidedGrounding(current, row.checked, selected);
       return (
         !row.checked &&
@@ -167,6 +174,26 @@ export class ContextMenuBuilderService {
       const action = option.action;
       option.action = () => {
         if (allowedType(option.label, live())) action();
+      };
+    }
+    const lock = model.header?.lock;
+    if (lock) {
+      const canUnlock = (current?: TutorialEditorGuide) =>
+        !current ||
+        (current.action !== 'review' &&
+          selected.length === 1 &&
+          (part instanceof RealJoint || part instanceof Link) &&
+          this.mechanism.isLockedTarget(part) &&
+          (part === current.link ||
+            part === current.slotLink ||
+            (part instanceof Joint &&
+              (part === current.slotJoint ||
+                current.joints?.includes(part) ||
+                current.dragJoints?.includes(part)))));
+      if (!canUnlock(guide)) lock.refusal ??= refusal;
+      const action = lock.action;
+      lock.action = () => {
+        if (canUnlock(live())) action();
       };
     }
     if (model.header?.crossing && guide.action !== 'observe') {

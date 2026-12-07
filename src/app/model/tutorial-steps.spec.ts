@@ -124,7 +124,7 @@ describe('which step the drawing is on', () => {
     expect(copyFor(progress).body).toContain('Add Input for joint A');
   });
 
-  it('reaches the last step once a joint drives it', () => {
+  it('records completed construction once a joint drives it', () => {
     const { joints, links, a, d } = chain();
     a.ground = true;
     d.ground = true;
@@ -132,7 +132,6 @@ describe('which step the drawing is on', () => {
     const progress = progressFor(joints, links);
     expect(progress.step).toBe(5);
     expect(progress.achieved).toBe('Joint A is the input');
-    expect(copyFor(progress).body).toContain('select joint B or C');
   });
 
   /**

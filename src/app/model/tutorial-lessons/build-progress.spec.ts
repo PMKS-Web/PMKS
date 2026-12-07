@@ -75,6 +75,21 @@ describe('guided build progress', () => {
     expect(step()).toBe(5);
   });
 
+  it('does not treat a link sharing the rider pin as a separate carrier', () => {
+    const a = new RevJoint('A', 0, 0);
+    const b = new RevJoint('B', 0, 1);
+    const c = new RevJoint('C', 3, 0);
+    const d = new RevJoint('D', -2, 2);
+    const shared = progressOfBuild(BUILDS.slot, [bar(a, b), bar(b, c, d)], [], identityRoot);
+    expect(shared.step).toBe(2);
+    expect(shared.correction?.message).toContain('share an end joint');
+    for (const rail of [bar(c, d), bar(d, c)]) {
+      const separate = progressOfBuild(BUILDS.slot, [bar(a, b), rail], [], identityRoot);
+      expect(separate.step).toBe(3);
+      expect(separate.correction).toBeUndefined();
+    }
+  });
+
   it('recognizes the floating slot on a welded carrier only for the defining pair', () => {
     const a = new RevJoint('A', 0, 0);
     const pin = new PrisJoint('B', 0, 1);

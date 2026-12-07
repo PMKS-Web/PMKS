@@ -64,10 +64,15 @@ check(
   await page.locator('.tutorialCard').evaluate((card) => {
     const body = card.querySelector('.stepBody');
     const action = card.querySelector('.doItButton');
+    const bounds = card.getBoundingClientRect();
     return (
+      bounds.top >= 0 &&
+      bounds.left >= 0 &&
+      bounds.bottom <= window.innerHeight + 1 &&
+      bounds.right <= window.innerWidth + 1 &&
       card.scrollHeight <= card.clientHeight + 1 &&
       body.scrollHeight <= body.clientHeight + 1 &&
-      action.getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom
+      action.getBoundingClientRect().bottom <= bounds.bottom
     );
   })
 );
