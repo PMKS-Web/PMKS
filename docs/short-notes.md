@@ -3650,3 +3650,13 @@ color). A 6px strip of grey along each edge did turn the bands grey, but cost th
 side; 1px was too thin for Safari to go by; and a fade into grey left white bands over a grey
 edge, which looked odd. Grey bands with rounded corners concentric with the cards were the design
 being chased, if anyone tries again.
+
+### The phone's Play button is pinned to the Edit card, so the title row under it must be pinned too
+
+`.sheetPlay` is drawn by `left-tabs`, not by the panel, so it stays live while the mechanism
+plays and the panel is frozen. It is absolutely positioned at the top of the card, over the end
+of the title row. Cards built of `panel-section` pin their head anyway. The machine overview, the
+machine list and the empty Edit panel are scrolled whole by the page, so their title row
+(`.mechEditTitle`, `.mechHead`, `.helpTitle`) is made sticky in the phone's Edit sheet. Without
+that, a scrolled card left Play floating over the facts below it (#396). A new Edit panel shown
+on a phone needs a pinned title row too. `e2e/mobile.mjs` checks it.
