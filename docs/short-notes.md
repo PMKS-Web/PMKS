@@ -3633,21 +3633,20 @@ again, it needs to stay on the runway while typing (no layout switch), and to be
 hardware first; `canvasOrigin` already takes every client pixel from the canvas's own corner,
 which a canvas laid past the window needs.
 
-What it does instead is make the stop look meant. In a Safari tab (`hasSafariBars`, in
+What it does instead is make the stop look meant: in a Safari tab (`hasSafariBars`, in
 `model/safari-bars.ts`, which reads the user agent because no API says whether a browser's bars
-float over the page) the two bands are one quiet grey, `--surface-chip`. Getting that grey took
-two tries on the phone. Safari 26 ignores `theme-color`, and setting the root's and then the
-body's background (which bug reports say it reads) still gave white bands. Our reading: Safari
-paints each band the color the page shows along that edge, and falls back to the background only
-when the edge is not one color, which is why Google Earth's map gets its dark page color; our fade
-ended in white, so the bands were white. A 6px strip of the grey along each edge turned them grey
-on the phone, but cost the drawing 6px a side, and 1px was too thin for Safari to go by. So the
-fade ends in the band's grey instead (`app-new-grid::after` and `::before`, 28px), which takes no
-room: if Safari copies the edge, the edge is grey, and if it finds the gradient uneven, it falls
-back to the background, which is grey too. The same pseudo-elements paint corners in the grey,
-concentric with the cards inside them (the cards' radius plus their gap from the edge, 22px
-today), softened by the fade. The opened sheet stays square, the user's call, and while it is open
-its white meets the bottom edge, so expect that band to follow it. Chrome, Firefox and the other iOS browsers name themselves in the agent
-(`CriOS`, `FxiOS`...), keep their bars beside the page, and get no frame. Brave copies Safari's
-agent exactly, so it gets the frame too, which is harmless. `::before` needs `z-index: 1`: it is
-generated ahead of the canvas, which would otherwise paint over it.
+float over the page) the grid fades out into white over 28px at both edges (`app-new-grid::after`
+and `::before`), so it runs out into the white bands rather than being cut off. Chrome, Firefox
+and the other iOS browsers name themselves in the agent (`CriOS`, `FxiOS`...), keep their bars
+beside the page, and get no fade. Brave copies Safari's agent exactly, so it gets the fade too,
+which is harmless. `::before` needs `z-index: 1`: it is generated ahead of the canvas, which would
+otherwise paint over it.
+
+The bands are white because Safari decides, and grey bands were tried on the phone and dropped.
+Safari 26 ignores `theme-color`; a grey root and body background still gave white bands. Our
+reading: it paints each band the color the page shows along that edge, falling back to the
+background only when the edge is not one color (which is why Google Earth's map gets its dark page
+color). A 6px strip of grey along each edge did turn the bands grey, but cost the drawing 6px a
+side; 1px was too thin for Safari to go by; and a fade into grey left white bands over a grey
+edge, which looked odd. Grey bands with rounded corners concentric with the cards were the design
+being chased, if anyone tries again.

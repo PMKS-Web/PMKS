@@ -251,8 +251,8 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   -- and it opens out to the window's edges as it grows (`--sheet-float`). Number fields ask for
   the decimal pad, and `app-number-keys` puts a sign key at the end of the focused field, since
   an iPhone's pad has no minus; fields read at 16px so iOS does not zoom in on them. In a Safari
-  tab the grid stops at Safari's bars, so it is framed there: grey bands, rounded corners and a
-  fade (`hasSafariBars`; other browsers get none, see short-notes). The sheet
+  tab the grid stops at Safari's bars, so it fades out into white there (`hasSafariBars`; other
+  browsers get no fade, see short-notes). The sheet
   publishes `--sheet-height`, and stands on `--controls-top` -- the measured
   distance from the bottom of the window to the top of the controls row. Every
   gap in the phone's bottom stack is `$card-inset`, the same one the top strip

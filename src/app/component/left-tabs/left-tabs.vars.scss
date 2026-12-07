@@ -56,11 +56,6 @@ $view-controls-clearance: 110px;
  */
 $phone-max-width: 600px;
 
-// The drawing's corners where it meets Safari's bars on a phone (new-grid's
-// stylesheet; the opened sheet stays square over them): concentric with the
-// cards inside, so the card's radius plus the gap between card and edge.
-$screen-edge-radius: calc(var(--card-radius) + #{$card-inset});
-
 /**
  * Where the lower line tightens.
  *

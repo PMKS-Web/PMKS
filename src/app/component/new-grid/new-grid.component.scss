@@ -54,36 +54,23 @@
 
   // Where the drawing meets Safari's bars on a phone (#396). A Safari tab
   // paints nothing of the page outside the strip between its status bar and
-  // its floating address bar, so the grid stopped dead at two bands. They are
-  // made a frame instead: the bands are a quiet grey, and the drawing melts
-  // into them, its lines fading out into that grey before either edge, with
-  // corners concentric with the cards inside it.
+  // its floating address bar, so the grid stopped dead at two white bands.
+  // Its lines fade out into white before either edge instead, so the drawing
+  // runs out rather than being cut off.
+  //
+  // White because that is the bands' color, and Safari picks it, not us:
+  // Safari 26 ignores `theme-color` and paints a band the color the page
+  // shows along that edge, and on the phone a grey background, a grey strip
+  // too thin to cost the drawing anything, and a fade into grey all left
+  // white or odd bands (docs/short-notes.md).
   //
   // Only where Safari's bars are (`hasSafariBars`): another browser's bars
   // stand beside the page, and installed to the Home Screen the drawing runs
-  // under the clock with no edge at all.
+  // under the clock with no edge at all. Painted over the canvas, under every
+  // card, and they take no touch.
   @media (max-width: nav.$phone-max-width) and (not (display-mode: standalone)) {
-    :root.safariBars,
-    :root.safariBars body {
-      --screen-edge-radius: #{nav.$screen-edge-radius};
-      background: var(--surface-chip);
-    }
-
-    // The bands' color comes from the page, not from `theme-color`, which
-    // Safari 26 ignores, and not from the background alone: on the phone a
-    // grey root and body still gave white bands while the drawing's fade
-    // ended white at the edge. Safari appears to paint a band the color the
-    // page shows along that edge, falling back to the background where the
-    // edge is not one color (a map's imagery, say). So the fade ends in the
-    // band's grey: either way, the band comes out grey, and it takes no
-    // room. A strip of grey along the edge did it too, but cost the drawing
-    // 6px a side, and 1px was too thin for Safari to go by.
-    //
-    // Painted over the canvas rather than clipping it, so nothing about the
-    // drawing's own layer changes; under every card, and they take no touch.
     :root.safariBars app-new-grid::before,
     :root.safariBars app-new-grid::after {
-      $r: var(--screen-edge-radius);
       content: '';
       position: fixed;
       left: 0;
@@ -93,37 +80,16 @@
       // generated ahead of it; under every card, which stand on layers above.
       z-index: 1;
       pointer-events: none;
-      background-repeat: no-repeat;
-      background-size:
-        $r $r,
-        $r $r,
-        100% 100%;
     }
 
     :root.safariBars app-new-grid::after {
-      $r: var(--screen-edge-radius);
       top: 0;
-      background-image:
-        radial-gradient(circle at $r $r, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
-        radial-gradient(circle at 0 $r, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
-        linear-gradient(var(--surface-chip), transparent);
-      background-position:
-        top left,
-        top right,
-        0 0;
+      background: linear-gradient(var(--surface), transparent);
     }
 
     :root.safariBars app-new-grid::before {
-      $r: var(--screen-edge-radius);
       bottom: 0;
-      background-image:
-        radial-gradient(circle at $r 0, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
-        radial-gradient(circle at 0 0, transparent calc(#{$r} - 0.5px), var(--surface-chip) $r),
-        linear-gradient(transparent, var(--surface-chip));
-      background-position:
-        bottom left,
-        bottom right,
-        0 0;
+      background: linear-gradient(transparent, var(--surface));
     }
   }
 

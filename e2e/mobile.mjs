@@ -356,34 +356,23 @@ record(
   })
 );
 
-// Where the drawing meets Safari's bars it is given an edge: a grey frame the
-// bars take as their color, corners rounded into it, and the grid fading out
-// before either edge (#396). The device here is an iPhone in Safari.
-const safariEdge = () =>
-  page.evaluate(() => {
-    const grid = document.querySelector('app-new-grid');
-    const root = getComputedStyle(document.documentElement);
-    return {
-      marked: document.documentElement.classList.contains('safariBars'),
-      frame: root.backgroundColor,
-      bodyFrame: getComputedStyle(document.body).backgroundColor,
-      chip: getComputedStyle(document.body).getPropertyValue('--surface-chip').trim(),
-      top: getComputedStyle(grid, '::after').backgroundImage,
-      bottom: getComputedStyle(grid, '::before').backgroundImage,
-      bottomOverCanvas: getComputedStyle(grid, '::before').zIndex,
-    };
-  });
-const edge = await safariEdge();
+// Where the drawing meets Safari's bars, its lines fade out into white before
+// either edge, so it runs out rather than being cut off (#396). The device
+// here is an iPhone in Safari.
+const edge = await page.evaluate(() => {
+  const grid = document.querySelector('app-new-grid');
+  return {
+    marked: document.documentElement.classList.contains('safariBars'),
+    top: getComputedStyle(grid, '::after').backgroundImage,
+    bottom: getComputedStyle(grid, '::before').backgroundImage,
+    bottomOverCanvas: getComputedStyle(grid, '::before').zIndex,
+  };
+});
 record(
-  'in Safari the drawing has a frame: grey bands, rounded corners, and a fade at the top and the bottom',
+  'in Safari the drawing fades out into white at the top and the bottom',
   edge.marked &&
-    edge.frame === 'rgb(238, 240, 244)' &&
-    edge.bodyFrame === edge.frame &&
-    // Safari reads the band's color off the page's edge, so the fade ends
-    // in the band's grey there rather than in white.
-    edge.top.includes(`linear-gradient(${edge.frame}, `) &&
-    edge.bottom.endsWith(`, ${edge.frame})`) &&
-    /radial-gradient.*radial-gradient/.test(edge.top) &&
+    edge.top.startsWith('linear-gradient(rgb(255, 255, 255), ') &&
+    edge.bottom.endsWith(', rgb(255, 255, 255))') &&
     edge.bottomOverCanvas === '1',
   edge
 );
@@ -428,7 +417,7 @@ record(
 );
 
 // Chrome on an iPhone keeps its bars beside the page rather than over it, so
-// the drawing simply runs to the page's edge there: no frame, no fade.
+// the drawing simply runs to the page's edge there, with no fade.
 {
   const chromeOnIphone = await browser.newContext({
     ...devices['iPhone 13'],
@@ -448,7 +437,7 @@ record(
     };
   });
   record(
-    'in Chrome on an iPhone the drawing runs to the edge, with no frame and no fade',
+    'in Chrome on an iPhone the drawing runs to the edge, with no fade',
     !plain.marked && plain.top === 'none' && plain.bottom === 'none',
     plain
   );
