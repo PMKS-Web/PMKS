@@ -222,7 +222,11 @@ Accessibility is one of the four principles, and it is checked, not assumed.
   registry: a shortcut gets an id, a section and a label there, and `appShortcutTip` shows its
   keys in the control's tooltip.
 - **Focus is visible.** A focused control shows a ring. Style `:focus-visible`, so a mouse click
-  does not draw one, and never write `outline: none` without putting a ring back. **Except where
+  does not draw one, and never write `outline: none` without putting a ring back. The ring is
+  `2px solid var(--focus-ring)`, and `styles.scss` gives it to every control that has none of its
+  own, Material's buttons included. A control left to the browser's ring gets whatever color the
+  browser picks, which on some Windows machines is the system's gold accent. `e2e/focus-rings.mjs`
+  tabs through the app looking for either a browser ring or a stop that shows nothing. **Except where
   the app moves focus itself** — a popover that takes focus as it opens, like the project menu or
   the right-click card. The browser reads a script moving focus as keyboard work unless the
   reader's last act was a pointer that moved focus too, so `:focus-visible` there draws a ring on

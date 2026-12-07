@@ -28,6 +28,7 @@ $row-columns: minmax(0, 1fr) 56px auto 20px;
   }
 
   .graphHeader {
+    position: relative;
     display: grid;
     grid-template-columns: $row-columns;
     align-items: start;
@@ -46,6 +47,22 @@ $row-columns: minmax(0, 1fr) 56px auto 20px;
 
     &:hover {
       background: rgba(0, 0, 0, 0.025);
+    }
+
+    // The app's ring, between the rules above and below the row and out into
+    // the 6px gutter beside it, so it frames the name rather than touching it.
+    // An outline can only grow or shrink on all four sides at once.
+    &:focus-visible {
+      outline: none;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0 -6px;
+        border: 2px solid var(--focus-ring);
+        border-radius: 4px;
+        pointer-events: none;
+      }
     }
   }
 

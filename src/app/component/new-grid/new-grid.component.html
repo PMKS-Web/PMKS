@@ -3023,12 +3023,16 @@
 <!-- The file dialog the Add background image menu item opens. Off-screen
      rather than display:none, because a hidden input cannot be driven by the
      browser's own picker on every platform. Its value is cleared after each
-     pick so choosing the same file twice still fires a change. -->
+     pick so choosing the same file twice still fires a change. Out of the tab
+     order too: only the menu item opens it, and Tab landing on an invisible
+     input reads as focus vanishing. -->
 <input
   #backgroundImageInput
   type="file"
   accept="image/*"
   class="offscreenFileInput"
+  tabindex="-1"
+  aria-hidden="true"
   (change)="onBackgroundImageChosen($event)"
 />
 @if (settings.isGridDebugOn) {

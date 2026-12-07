@@ -103,6 +103,21 @@ therefore passes whether or not the path solves. `oracle-export-boundary.spec.ts
 instead, and proves its own guard can fail by expecting calls from `buildMechanism`. Build a
 fixture with `buildDrawing` when you need its parts without a solve.
 
+### A `var()` naming an undefined token drops the whole declaration
+
+`outline: 2px solid var(--focus-ring)` with `--focus-ring` undefined does not fall back to a
+default color: the declaration is invalid at computed-value time and `outline` takes its initial
+value, `none`. Fifteen focus rings were written that way before the token existed, and none of them
+ever drew. Nothing warns — not the build, not stylelint, not the console. When a style "does
+nothing", read the computed value in the browser before reading the rule.
+
+### Material's buttons draw no focus ring here
+
+`.mdc-button` sets `outline: none` and leaves focus to Material's focus indicator, and `styles.scss`
+sets that indicator's width to 0 on `body`. So every Material button was unringed under the keyboard
+until `.mat-mdc-button-base:focus-visible` put the app's ring back. A new Material button gets it
+for free; a component rule that writes `outline: none` on one takes it away again.
+
 ### A dialog is in the browser's top layer, and no `z-index` reaches it
 
 Angular's CDK opens its overlays -- dialogs, menus, tooltips -- as `popover="manual"` elements in

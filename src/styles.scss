@@ -41,6 +41,33 @@ body {
   overscroll-behavior: none;
 }
 
+// Every control the keyboard reaches wears the same ring. A control with no
+// ring of its own otherwise shows the browser's, which some browsers color with
+// the operating system's accent -- a gold box round an analysis row on one
+// reviewer's Windows machine. `:where` keeps this at zero specificity, so any
+// component's own ring still wins.
+//
+// An element with tabindex="-1" is focused only by script -- a dialog's
+// heading, a list a menu hands focus back to -- and right after a page load a
+// browser treats a script's focus as keyboard work and would ring it. Those
+// draw nothing.
+:where(:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+:where([tabindex='-1']:focus-visible) {
+  outline: none;
+}
+
+// Material's buttons take their outline away and draw a focus indicator
+// instead, and the indicator is switched off on `body` below. Without this
+// every Material button was unringed under the keyboard.
+.mat-mdc-button-base:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 // Pinned to the window, so the document has nothing to pan. Safari on iOS does
 // not take `overflow: clip` on the root as a reason to stop a finger: anything
 // hanging past the right edge -- the closed drawer, parked a width off screen --

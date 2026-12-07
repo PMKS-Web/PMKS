@@ -503,6 +503,8 @@ Not suites — import them from one.
   link drawn with taps.
 - `menu-focus.mjs` — the project menu's focus ring appears for the keyboard and not for a click,
   including on the first open after a page load.
+- `focus-rings.mjs` — tabs through Edit and Kinematic Analysis: no stop wears the browser's own
+  ring, every stop shows something, and a mouse click on a fresh page leaves no ring.
 - `notifications.mjs` — a second, different refusal within a second is shown, and a quiet period
   counts from the last message rather than page load.
 - `ui-copy.mjs` — the words on screen: toggle state names matching the menu, tooltip length, and
