@@ -18,6 +18,7 @@ import { SelectedTabService } from '../selected-tab.service';
 export class SaveHistoryService {
   private urlGenerationService = inject(UrlGenerationService);
   private injector = inject(Injector);
+  private tutorialProject?: { history: string[]; ids: number[]; index: number };
 
   private history: string[] = [];
 
@@ -68,7 +69,24 @@ export class SaveHistoryService {
 
   /** Keep the state the reader is standing on, for the next page load. */
   private remember(): void {
-    rememberDrawing(this.history[this.index]);
+    if (!this.tutorialProject) rememberDrawing(this.history[this.index]);
+  }
+
+  /** Practice edits have their own undo stack and never replace the saved project. */
+  beginTutorialReplay(drawing: string): void {
+    this.tutorialProject ??= { history: this.history, ids: this.ids, index: this.index };
+    this.history = [drawing];
+    this.ids = [this.nextId++];
+    this.index = 0;
+  }
+
+  endTutorialReplay(): void {
+    const project = this.tutorialProject;
+    if (!project) return;
+    this.history = project.history;
+    this.ids = project.ids;
+    this.index = project.index;
+    this.tutorialProject = undefined;
   }
 
   /**

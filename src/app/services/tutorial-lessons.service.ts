@@ -7,6 +7,7 @@ export class TutorialLessonsService {
   private readonly completions = signal<ReadonlySet<BuildId>>(new Set());
 
   readonly visible = this.showing.asReadonly();
+  readonly replaying = signal(false);
 
   show(): void {
     this.showing.set(true);

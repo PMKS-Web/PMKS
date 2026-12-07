@@ -1,6 +1,6 @@
 /**
- * Real canvas gestures for the rocker tutorials: recover from a misplaced
- * cylinder, an in-progress placement, an endpoint merge, and the wrong slot type.
+ * Guard the cylinder and slot builds during canvas gestures, and check that
+ * drawings from earlier versions can still recover.
  *
  *   PMKS_PLAYWRIGHT_DIR=<dir> PMKS_BASE_URL=<origin> node e2e/tutorial-rocker-recovery.mjs
  */
@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { waitForReady } from './app-ready.mjs';
 import { filmstrip } from './filmstrip.mjs';
+import { inAngular, onGrid } from './in-angular.mjs';
 import { startQuiet } from './quiet-start.mjs';
 
 const { chromium } = await import(
@@ -22,8 +23,8 @@ const crankEnd = { x: 619, y: 285 };
 const armBase = { x: 920, y: 480 };
 const armEnd = { x: 500, y: 225 };
 const cylinderBase = { x: 846, y: 455 };
-const cylinderRocker = /^Build a Cylinder-Driven Rocker/;
-const slotRocker = /^Build a Pin-in-Slot Rocker/;
+const cylinderRocker = /^Build a Cylinder-Powered Link/;
+const slotRocker = /^Build a Link with a Slot/;
 const results = [];
 const pageErrors = [];
 
@@ -32,6 +33,13 @@ const assist = (page) => guide(page).getByRole('button', { name: 'Do This Step F
 const warning = (page) => guide(page).locator('.warnHint').first();
 const step = (page, n) => guide(page).getByRole('button', { name: 'Step ' + n, exact: true });
 const undo = (page) => page.getByRole('button', { name: 'Undo', exact: true });
+const currentStep = (page, n) => step(page, n).and(guide(page).locator('[aria-current="step"]'));
+
+async function next(page, n) {
+  await guide(page).locator('.nextButton').click();
+  await currentStep(page, n).waitFor();
+}
+
 const joint = (page, id) =>
   page
     .locator('#joint_' + id)
@@ -59,16 +67,24 @@ async function open(page, build) {
   await page.getByRole('button', { name: 'Project menu', exact: true }).click();
   await page.locator('#tutorialButton').click();
   await page.getByRole('button', { name: build }).click();
-  await step(page, 1).waitFor();
+  await currentStep(page, 1).waitFor();
 }
 
-async function openCanvasTool(page, at, label) {
+async function canvasMenu(page, at) {
   await page.mouse.move(at.x, at.y);
   await page.mouse.click(at.x, at.y, { button: 'right' });
-  await page
-    .locator('#contextMenu .cm-row')
-    .filter({ has: page.locator('.cm-row__label').getByText(label, { exact: true }) })
-    .click();
+  const menu = page.locator('#contextMenu');
+  await menu.waitFor();
+  return menu;
+}
+
+const menuTool = (menu, label) =>
+  menu.locator('.cm-row').filter({
+    has: menu.page().locator('.cm-row__label').getByText(label, { exact: true }),
+  });
+
+async function openCanvasTool(page, at, label) {
+  await menuTool(await canvasMenu(page, at), label).click();
 }
 
 async function place(page, from, to, tool = 'Link') {
@@ -90,14 +106,14 @@ async function drag(page, from, to) {
 
 async function drawCrank(page) {
   await place(page, crankBase, crankEnd);
-  await step(page, 2).click();
+  await next(page, 2);
   await waitForReady(page);
 }
 
 async function drawSlotArms(page) {
   await drawCrank(page);
   await place(page, armBase, armEnd);
-  await step(page, 3).click();
+  await next(page, 3);
   await waitForReady(page);
 }
 
@@ -124,12 +140,31 @@ async function check(name, build, run) {
 try {
   await mkdir(out, { recursive: true });
   await check(
-    'A missed cylinder attachment explains how to recover',
+    'The cylinder belongs on the named joint, with Undo recovery for an older drawing',
     cylinderRocker,
     async (page) => {
       await drawCrank(page);
       const pin = await joint(page, 'B');
-      await place(page, cylinderBase, { x: pin.x - 45, y: pin.y - 10 }, 'Cylinder');
+      const wrong = menuTool(await canvasMenu(page, cylinderBase), 'Cylinder');
+      assert.ok(await wrong.isDisabled());
+      await page.keyboard.press('Escape');
+      assert.equal((await state(page)).cylinders, 0);
+      assert.match(
+        await guide(page).locator('.stepText').innerText(),
+        /Attach a cylinder to joint B/
+      );
+
+      // A drawing already in progress can have a free cylinder from the earlier tutorial.
+      await onGrid(
+        page,
+        ({ mechanismSrv, svgGrid }, { base, pin }) => {
+          mechanismSrv.createCylinderFromGesture(
+            { at: svgGrid.screenToModelFromXY(base.x, base.y) },
+            { at: svgGrid.screenToModelFromXY(pin.x - 45, pin.y - 10) }
+          );
+        },
+        { base: cylinderBase, pin }
+      );
       assert.match(await warning(page).innerText(), /separate from the link.*Undo or delete/);
       assert.equal((await state(page)).cylinders, 1);
       assert.equal(await assist(page).isVisible(), false);
@@ -138,14 +173,23 @@ try {
       assert.equal((await state(page)).cylinders, 0);
 
       await place(page, await joint(page, 'B'), cylinderBase, 'Cylinder');
-      await step(page, 3).click();
+      await next(page, 3);
       assert.equal((await state(page)).cylinders, 1);
+      await assist(page).click();
+      await next(page, 4);
+      const drive = await page
+        .locator('app-new-grid')
+        .evaluate((host) => ng.getComponent(host).mechanismSrv.sealedStructures()[0].seal.name);
+      assert.equal(
+        await guide(page).locator('.stepText').innerText(),
+        'Press Add Input for joint ' + drive + '.'
+      );
     }
   );
 
   await check('Assistance clears the pending cylinder preview', cylinderRocker, async (page) => {
     await drawCrank(page);
-    await openCanvasTool(page, cylinderBase, 'Cylinder');
+    await openCanvasTool(page, await joint(page, 'B'), 'Cylinder');
     await page.mouse.move(658, 338, { steps: 8 });
     const preview = page.locator('.cylinder-preview');
     await preview.waitFor();
@@ -160,11 +204,33 @@ try {
     assert.equal((await state(page)).cylinders, 1);
     await page.mouse.move(710, 370, { steps: 6 });
     assert.equal(await preview.count(), 0);
-    await step(page, 3).click();
+    await next(page, 3);
   });
 
   await check(
-    'An accidental endpoint merge calls for Undo before adding an arm',
+    'Dragging a joint cannot change the cylinder attachment step',
+    cylinderRocker,
+    async (page) => {
+      await drawCrank(page);
+      const before = await joint(page, 'B');
+      const frames = filmstrip(page, out + '/held-drag', {
+        x: 470,
+        y: 205,
+        width: 620,
+        height: 410,
+      });
+      await frames.during(55, 10, 'refuse-drag', async () => {
+        await drag(page, before, { x: before.x + 85, y: before.y + 55 });
+      });
+      const after = await joint(page, 'B');
+      assert.ok(Math.hypot(after.x - before.x, after.y - before.y) < 1);
+      await assist(page).click();
+      assert.equal((await state(page)).cylinders, 1);
+    }
+  );
+
+  await check(
+    'The slot step blocks an endpoint merge and supports recovery for an older drawing',
     slotRocker,
     async (page) => {
       await drawSlotArms(page);
@@ -177,13 +243,30 @@ try {
         height: 475,
       });
       await frames.during(65, 10, 'merge', () => drag(page, from, to));
-      assert.match(await warning(page).innerText(), /share a joint.*Undo that connection/);
+      assert.ok(
+        Math.hypot((await joint(page, 'B')).x - from.x, (await joint(page, 'B')).y - from.y) < 1
+      );
+      assert.ok(!(await warning(page).isVisible()));
+      assert.equal((await state(page)).links, 2);
+
+      // Simulate an endpoint merge made before tutorial restrictions were enabled.
+      await onGrid(page, ({ mechanismSrv }) => {
+        const source = mechanismSrv.joints.find(({ id }) => id === 'B');
+        const target = mechanismSrv.joints.find(({ id }) => id === 'D');
+        mechanismSrv.mergeJoints(source, target);
+        mechanismSrv.updateMechanism(true);
+      });
+      assert.match(
+        await warning(page).innerText(),
+        /share an end joint.*Undo until they are separate/
+      );
       assert.equal((await state(page)).links, 2);
       assert.equal(await assist(page).isVisible(), false);
       await undo(page).click();
       await step(page, 3).click();
+      await currentStep(page, 3).waitFor();
       assert.equal((await state(page)).links, 2);
-      assert.match(await guide(page).locator('.stepTitle').innerText(), /Cut a Slot for Joint B/);
+      assert.match(await guide(page).locator('.stepTitle').innerText(), /Make a Slot for Joint B/);
     }
   );
 
@@ -192,12 +275,12 @@ try {
     slotRocker,
     async (page) => {
       await drawSlotArms(page);
-      const crankPin = await joint(page, 'B');
-      await page.mouse.click(crankPin.x, crankPin.y);
-      await page
-        .locator('app-edit-panel segmented-block')
-        .getByRole('button', { name: 'Prismatic' })
-        .click();
+      // A previously saved attempt can reach the slot step with the wrong joint type.
+      await inAngular(page, () => {
+        const { tutorial } = ng.getComponent(document.querySelector('app-tutorial-panel'));
+        const pin = tutorial.mechanism.joints.find(({ id }) => id === 'B');
+        tutorial.construction.jointTypes.set(pin, 'prismatic');
+      });
       const a = await joint(page, 'C');
       const b = await joint(page, 'D');
       const from = await joint(page, 'B');
@@ -211,11 +294,11 @@ try {
       await frames.during(65, 10, 'drop', () => drag(page, from, to));
       assert.deepEqual((await state(page)).pin, { rotates: false, carrier: 'CD' });
       await assist(page).click();
-      await step(page, 4).click();
+      await next(page, 4);
       assert.deepEqual((await state(page)).pin, { rotates: true, carrier: 'CD' });
 
       await undo(page).click();
-      await step(page, 3).click();
+      await currentStep(page, 3).waitFor();
       assert.deepEqual((await state(page)).pin, { rotates: false, carrier: 'CD' });
     }
   );

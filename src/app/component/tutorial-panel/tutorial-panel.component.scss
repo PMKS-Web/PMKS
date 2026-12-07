@@ -15,27 +15,59 @@
     @include card.frame;
   }
 
-  // On a phone the card floats over the canvas across its whole width, and at
-  // full height it left no clear grid at all: on a 390 x 650 window it ran to
-  // within sixty pixels of the controls, and the four-bar it built for the
-  // student -- the one whose joints it then names -- went underneath it. So
-  // the card stops short of half the window, and only the step's words
-  // scroll: the title, the progress and the buttons stay put.
-  @media (max-width: nav.$phone-max-width) {
-    .tutorialCard:not(.doneCard) {
-      display: flex;
-      flex-direction: column;
-      max-height: 42vh;
-      overflow: hidden;
+  // Keep the step controls in view when the drawer runs out of room.
+  .tutorialCard:not(.doneCard) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 
-      > * {
-        flex-shrink: 0;
+    > * {
+      flex-shrink: 0;
+    }
+
+    .stepBody {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    // Leave the grid visible below the full-width card on a phone.
+    @media (max-width: nav.$phone-max-width) {
+      max-height: 54dvh;
+    }
+
+    // Keep the instruction text at its regular size on compact screens.
+    @media (max-height: 650px), (max-width: nav.$phone-max-width) {
+      padding-block: 7px 8px;
+
+      .cardTitle {
+        line-height: 26px;
       }
 
-      .stepBody {
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
+      .stepBars {
+        margin-block: 3px;
+      }
+
+      .illustratedInstruction {
+        margin-top: 4px;
+      }
+
+      .hint {
+        margin-top: 6px;
+        padding-block: 7px;
+        padding-block: 7px;
+      }
+
+      .stepHint {
+        margin-top: 4px;
+
+        ul {
+          margin-top: 2px;
+        }
+      }
+
+      .cardRule {
+        margin-block: 6px;
       }
     }
   }
@@ -55,9 +87,6 @@
     overflow: visible;
   }
 
-  // Only where it goes; what it looks like is `close-button`'s business now.
-  // The `.flush` variant that used to live here -- static, 28px, for the
-  // completion card -- had no call site left and went with the rest.
   .closeCard {
     @include card.close;
   }
@@ -75,7 +104,7 @@
   }
 
   // The measure and the way back through it on one line: an arrow at each end
-  // and a segment per step between them.
+  // and a segment per step between them, ending at the summary.
   .stepBars {
     display: flex;
     align-items: center;
@@ -152,6 +181,30 @@
     }
   }
 
+  .summaryBar {
+    position: relative;
+    flex: 0 0 auto;
+    min-width: 49px;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 11px;
+    line-height: 12px;
+
+    span {
+      position: absolute;
+      inset: auto 0 calc(50% + 2px);
+    }
+
+    &:disabled {
+      color: var(--text-tertiary);
+    }
+
+    &.here {
+      font-weight: 600;
+      color: $indigo;
+    }
+  }
+
   .achieved {
     display: flex;
     align-items: center;
@@ -185,6 +238,10 @@
     font-weight: 500;
     line-height: 20px;
     color: var(--text-strong);
+
+    &.finished {
+      color: var(--success-text);
+    }
   }
 
   .stepText {
@@ -195,41 +252,49 @@
     text-wrap: pretty;
   }
 
-  // The tick beside a step that is behind the student. On the step they have
-  // just this second finished it arrives with a beat of its own, which is the
-  // whole point of holding the card there before moving on.
+  .illustratedInstruction {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    align-items: start;
+    gap: 10px;
+    margin-top: 6px;
+
+    .stepIllustration {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--border-rule);
+      border-radius: 4px;
+    }
+
+    .stepText {
+      margin: 0;
+    }
+  }
+
+  .stepHint {
+    margin: 10px 0 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 17px;
+
+    strong {
+      color: var(--text-strong);
+      font-weight: 700;
+    }
+
+    ul {
+      margin: 4px 0 0;
+      padding-inline-start: 16px;
+    }
+  }
+
   .stepTick {
     flex: 0 0 auto;
     font-size: 16px;
     width: 16px;
     height: 16px;
     line-height: 16px;
-    color: var(--success-text);
-
-    &.justNow {
-      animation: tutorialTick 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-  }
-
-  @keyframes tutorialTick {
-    0% {
-      opacity: 0;
-      transform: scale(0.4);
-    }
-    60% {
-      opacity: 1;
-      transform: scale(1.18);
-    }
-    100% {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  // While a finished step is being held up to be read. A tint rather than a
-  // banner: the words have not changed, and the card is about to move on by
-  // itself, so this says "that one is done" without taking a line to say it.
-  .settling .stepTitle {
     color: var(--success-text);
   }
 
@@ -243,6 +308,7 @@
     display: inline-flex;
     align-items: center;
     gap: 2px;
+    margin-inline-start: auto;
     padding: 0 2px;
     border: none;
     background: transparent;
@@ -251,6 +317,11 @@
     font-weight: 500;
     color: $indigo;
     cursor: pointer;
+
+    &:disabled {
+      color: var(--text-tertiary);
+      cursor: default;
+    }
 
     mat-icon {
       font-size: 18px;
@@ -268,6 +339,12 @@
     font-size: 13px;
     color: var(--text-tertiary);
     cursor: pointer;
+  }
+
+  .replayNote {
+    margin: 0 0 8px;
+    color: var(--text-secondary);
+    font-size: 12px;
   }
 
   .hint {
@@ -307,14 +384,6 @@
     }
   }
 
-  // The quoted chip sits above its sentence's first line rather than centered
-  // against a paragraph it is two lines shorter than.
-  .chipHint {
-    align-items: flex-start;
-    gap: 9px;
-    padding: 10px 11px;
-  }
-
   .cardRule {
     height: 1px;
     margin: 14px 0 10px;
@@ -323,28 +392,21 @@
 
   .cardActions {
     display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
     align-items: center;
     justify-content: space-between;
   }
 
-  .doItButton,
-  .exitButton,
-  .primaryButton {
+  .doItButton {
     padding: 0 2px;
     border: none;
     background: transparent;
     font-family: inherit;
     font-size: 13px;
     cursor: pointer;
-  }
-
-  .doItButton {
     font-weight: 500;
     color: $indigo;
-  }
-
-  .exitButton {
-    color: var(--text-tertiary);
   }
 
   // ---------- the completion card ----------
@@ -395,20 +457,5 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-  }
-
-  .doneActions {
-    justify-content: flex-start;
-    gap: 8px;
-    margin-top: 14px;
-  }
-
-  .primaryButton {
-    height: 32px;
-    padding: 0 14px;
-    border-radius: 4px;
-    background: $indigo;
-    color: var(--text-on-accent);
-    font-weight: 500;
   }
 }

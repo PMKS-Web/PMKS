@@ -20,7 +20,7 @@ import {
   releaseLabel,
 } from '../../model/link-holds';
 import { holdChips } from '../../model/hold-chips';
-import { overlayBarEnds } from '../../model/hover-dimension';
+import { angleGuideArc, angleGuideRays, overlayBarEnds } from '../../model/hover-dimension';
 import {
   OnDestroy,
   Component,
@@ -36,6 +36,13 @@ import { NgTemplateOutlet } from '@angular/common';
 import { fromEvent } from 'rxjs';
 import { MechanismService } from '../../services/mechanism.service';
 import { TutorialService } from '../../services/tutorial.service';
+import {
+  guidedCreation,
+  guidedDrag,
+  guidedShortcut,
+  tutorialDropRefusal,
+  tutorialPlacement,
+} from '../../model/tutorial-editor-guide';
 import { WhatsNewService } from '../../services/whats-new.service';
 import { UrlProcessorService } from '../../services/url-processor.service';
 import { GridUtilsService } from '../../services/grid-utils.service';
@@ -238,7 +245,7 @@ export class NewGridComponent implements OnDestroy {
   mechanismSrv = inject(MechanismService);
   protected linkTraces = inject(LinkTraceService);
   private placementTargets = inject(PlacementTargetService);
-  private tutorial = inject(TutorialService);
+  protected readonly tutorial = inject(TutorialService);
   private whatsNew = inject(WhatsNewService);
   private urlParser = inject(UrlProcessorService);
   gridUtils = inject(GridUtilsService);
@@ -499,7 +506,7 @@ export class NewGridComponent implements OnDestroy {
    * position.
    */
   isTutorialTarget(joint: Joint): boolean {
-    return this.tutorial.ringJoint() === joint;
+    return this.tutorial.isRingJoint(joint);
   }
 
   ngOnDestroy() {
@@ -576,6 +583,7 @@ export class NewGridComponent implements OnDestroy {
    */
   private menuHandlers(): MenuHandlers {
     return {
+      tutorialGuide: () => this.tutorial.editorGuide(),
       attachLink: () => this.startCreatingLink(),
       attachCylinder: () => this.startCreatingCylinder(),
       attachTracerPoint: () => this.addJoint(),
@@ -966,7 +974,11 @@ export class NewGridComponent implements OnDestroy {
    * has from Add Link, and the reason both live on both menus.
    */
   startCreatingCylinder() {
-    if (!this.permission.may('create')) return;
+    if (
+      !this.permission.may('create') ||
+      !guidedCreation(this.tutorial.editorGuide(), 'cylinder', this.lastRightClick)
+    )
+      return;
     this.fitObjectScaleToFirstPart();
     this.cylinderCreateOn =
       this.lastRightClick instanceof RealLink ? this.lastRightClick : undefined;
@@ -1872,6 +1884,7 @@ export class NewGridComponent implements OnDestroy {
   readonly forceRefusal = new ForceRefusalNotice(this.notify);
 
   beginDraggingForceBody(force: Force, event: PointerEvent): void {
+    if (this.tutorial.editorGuide()) return;
     // The arrow itself was grabbed, so neither handle is: a press on the
     // base or the head leaves that end selected, and a body grab that kept
     // it dragged that one end to the pointer instead of the whole arrow.
@@ -1971,7 +1984,11 @@ export class NewGridComponent implements OnDestroy {
   }
 
   startCreatingLink() {
-    if (!this.permission.may('create')) return;
+    if (
+      !this.permission.may('create') ||
+      !guidedCreation(this.tutorial.editorGuide(), 'bar', this.lastRightClick)
+    )
+      return;
     // The first part on an empty grid sets the object scale from the zoom, and
     // everything is sized from it — so it has to be settled before anything is
     // drawn at it. It used to be settled at the *commit*, which meant the ghost
@@ -2100,7 +2117,10 @@ export class NewGridComponent implements OnDestroy {
       case jointStates.creating:
         break;
       case jointStates.dragging: {
-        if (!this.canEditNow() || !this.pastDragThreshold($event)) {
+        if (
+          !this.canEditNow(this.activeObjService.selectedJoint) ||
+          !this.pastDragThreshold($event)
+        ) {
           return;
         }
         // A mount of a sealed cylinder drags parametrically: the whole
@@ -2684,13 +2704,16 @@ export class NewGridComponent implements OnDestroy {
    * animation is running is the thing they are watching. A message for it was
    * a fifth place saying the same word.
    */
-  private canEditNow(): boolean {
+  private canEditNow(joint?: Joint): boolean {
     // One question, asked of the one thing that answers it. This used to be
     // three tests here and near-identical tests in four other files, and they
     // did not agree: three read the *shared* clock, so with the machines
     // unsynced and one row scrubbed mid-cycle the canvas allowed a drag
     // against a displaced pose while undo refused. See `EditPermissionService`.
-    return this.permission.may('drag');
+    return (
+      guidedDrag(this.tutorial.editorGuide(), joint, this.dragState.hasModified) &&
+      this.permission.may('drag')
+    );
   }
 
   /**
@@ -3654,6 +3677,23 @@ export class NewGridComponent implements OnDestroy {
   }
 
   private finishMechanismDragNow($event: MouseEvent): void {
+    const refusal =
+      this.dragState.joint === jointStates.dragging &&
+      this.dragState.travelled &&
+      tutorialDropRefusal(
+        this.tutorial.editorGuide(),
+        this.activeObjService.selectedJoint,
+        this.snapTargetJoint,
+        this.slotCandidate?.carrier,
+        $event.altKey
+      );
+    if (refusal) {
+      this.abandonGesture();
+      this.setDropCandidate(undefined);
+      this.slotCandidate = undefined;
+      this.notify.refusal('tutorial.drop-target', refusal);
+      return;
+    }
     // Resolve the drop before releasing: the snap target is only meaningful
     // while the drag it belongs to is still in flight.
     const merged = this.completePendingJointMerge($event);
@@ -3934,7 +3974,7 @@ export class NewGridComponent implements OnDestroy {
   startPoseGesture(event: PointerEvent, id: number, mode: 'move' | 'rotate' | 'length'): void {
     // The left button only. A right-press is asking for the menu, and taking
     // the pointer for a drag took the menu with it.
-    if (event.button !== 0) return;
+    if (event.button !== 0 || this.tutorial.editorGuide()) return;
     event.stopPropagation();
     this.synthPressTaken = true;
     this.holdPointer(event);
@@ -3949,7 +3989,7 @@ export class NewGridComponent implements OnDestroy {
 
   /** Take hold of the ground-pivot region, or draw a new one. */
   startRegionGesture(event: PointerEvent, mode: 'move' | 'corner' | 'draw', corner?: string): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || this.tutorial.editorGuide()) return;
     event.stopPropagation();
     this.synthPressTaken = true;
     this.holdPointer(event);
@@ -4021,7 +4061,6 @@ export class NewGridComponent implements OnDestroy {
         this.dragState.cancel();
         this.linkCreateStart = undefined;
         this.linkCreateFrom = undefined;
-        this.linkCreateFrom = undefined;
         return;
       }
       this.mechanismSrv.capturingPose(this.creationAnchorPart(), () => this.mouseDownNow($event));
@@ -4048,40 +4087,39 @@ export class NewGridComponent implements OnDestroy {
     return a !== -1 && b !== -1 && a !== b;
   }
 
-  /**
-   * Whether this press would build something onto a joint that takes nothing.
-   *
-   * Asked once, above the six branches, because each of them wires the joint
-   * itself before any service sees it — so there is no later place that could
-   * still refuse without also having to undo. The joint it asks about is
-   * whichever end this gesture touches: the one it was started from, and the
-   * one the press has landed on.
-   *
-   * The menu already grays Attach at a cylinder's interior. That was the whole
-   * of the rule, and it only ever covered *starting* a gesture there: a link
-   * begun on bare grid finishes on whatever it is released over, and finishing
-   * is the same attachment seen from the other end.
-   *
-   * Left the way Escape leaves it — nothing built, nothing selected mid-air,
-   * no entry to undo.
-   */
+  /** Reject an invalid landing before the canvas wires up either end. */
   private refusesCreationHere(): boolean {
-    const armed =
-      this.dragState.isCreatingLink || this.dragState.grid === gridStates.createCylinder;
-    if (!armed) return false;
+    const cylinder = this.dragState.grid === gridStates.createCylinder;
+    if (!this.dragState.isCreatingLink && !cylinder) return false;
     const landed =
       this.lastLeftClickType === 'Joint' && this.lastLeftClick instanceof Joint
         ? this.lastLeftClick
         : undefined;
-    const ends: (Joint | Link | undefined)[] = [landed, this.linkCreateFrom, this.cylinderCreateAt];
-    const closed = ends
-      .map((part) => this.mechanismSrv.attachRefusal(part))
-      .find((refusal) => refusal !== undefined);
-    if (!closed) return false;
-    this.notify.refusal(closed.code, closed.long);
+    const from = cylinder ? (this.cylinderCreateAt ?? this.cylinderCreateOn) : this.linkCreateFrom;
+    const guide = this.tutorial.editorGuide();
+    const placement =
+      guide &&
+      tutorialPlacement(guide, {
+        kind: cylinder ? 'cylinder' : 'bar',
+        source: from,
+        target: landed ?? this.creationMergeTarget,
+        grid: this.lastLeftClickType === 'Grid',
+        start: cylinder ? this.cylinderCreateStart : this.linkCreateStart,
+        end: this.creationLanding(),
+      });
+    if (placement === 'retry') {
+      this.dragState.keepCreatingThroughRelease();
+      this.notify.refusal(
+        'tutorial.place-free-end',
+        'Place the new end on an open spot on the grid, away from the existing joints and links.'
+      );
+      return true;
+    }
+    const closed = this.mechanismSrv.attachRefusal(landed) ?? this.mechanismSrv.attachRefusal(from);
+    if (!closed && placement !== 'cancel') return false;
+    if (closed) this.notify.refusal(closed.code, closed.long);
     this.abandonGesture();
-    this.cylinderCreateOn = undefined;
-    this.cylinderCreateAt = undefined;
+    this.cylinderCreateOn = this.cylinderCreateAt = undefined;
     return true;
   }
 
@@ -4839,6 +4877,7 @@ export class NewGridComponent implements OnDestroy {
   draggingCoMLink?: RealLink;
 
   startComDrag(link: RealLink, event: PointerEvent): void {
+    if (this.tutorial.editorGuide()) return;
     event.stopPropagation();
     event.preventDefault();
     if (!this.permission.may('drag')) return;
@@ -6140,6 +6179,7 @@ export class NewGridComponent implements OnDestroy {
       this.dragState.grid === gridStates.createForce ||
       this.dragState.isDragging;
     if (!armed) return;
+    this.putBackTheDrag();
     this.letGoOfEverything(true);
     this.mechanismSrv.onMechUpdateState.next(3);
   }
@@ -6148,6 +6188,7 @@ export class NewGridComponent implements OnDestroy {
   // The keystroke is optional because only the nudges read it: every other
   // shortcut is the same action whatever was held down with it.
   private onShortcut(id: ShortcutId, event?: KeyboardEvent): void {
+    if (!guidedShortcut(this.tutorial.editorGuide(), id)) return;
     switch (id) {
       case 'edit.nudgeLeft':
         this.nudgeSelection(-1, 0, event?.altKey === true);
@@ -6417,78 +6458,12 @@ export class NewGridComponent implements OnDestroy {
   }
 
   getSVGAngleOverlayLines() {
-    //This function returns the SVG path of the angle overlay
-    //Is has one line that goes along the primary axis of the link starting at the first joint
-    //The 2nd line starts at the first joint and is parallel to the x axis
-    //The third arc connects the endpoint of the first line to the endpoint of the second line
-    const lengthOfIndicator = this.settings.drawingScale * 2;
-    let { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-
-    //Find the slope and the angle of the original line
-    let angle = Math.atan2(y2 - y1, x2 - x1);
-    let length = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
-
-    //Find the coordinates of the endpoints of the two lines that form the angle with the original line
-    let x3 = x1 + length * Math.cos(angle);
-    let y3 = y1 + length * Math.sin(angle);
-    let x4 = x1 + lengthOfIndicator;
-    let y4 = y1;
-
-    //Return the SVG paths of the angle overlay without the arrow
-    let line1 = 'M' + x3 + ' ' + y3 + ' L' + x1 + ' ' + y1;
-    let line2 = ' M' + x1 + ' ' + y1 + ' L' + x4 + ' ' + y4;
-
-    //Return the SVG path of the angle overlay with the arrow
-    return line1 + line2;
+    return angleGuideRays(this.findStartAndEndPoints(), this.settings.drawingScale);
   }
 
   getSVGAngleOverlayArc() {
-    //This function returns the SVG path of the angle overlay
-    //Is has one line that goes along the primary axis of the link starting at the first joint
-    //The 2nd line starts at the first joint and is parallel to the x axis
-    //The third arc connects the endpoint of the first line to the endpoint of the second line
-    const lengthOfIndicator = this.settings.drawingScale * 1.8;
-    let { x1, y1, x2, y2 } = this.findStartAndEndPoints();
-
-    //Find the slope and the angle of the original line
-    let angle = Math.atan2(y2 - y1, x2 - x1);
-
-    //Find the coordinates of the endpoints of the two lines that form the angle with the original line
-    let x3 = x1 + lengthOfIndicator * Math.cos(angle);
-    let y3 = y1 + lengthOfIndicator * Math.sin(angle);
-    let x4 = x1 + lengthOfIndicator;
-    let y4 = y1;
-
-    //Find the direction and flags for drawing the arc
-    //Assume that we want to draw a quarter circle with radius equal to lengthOfIndicator
-    let sweepFlag = angle > 0 ? 1 : 0;
-
-    //Return the SVG paths of the angle overlay without the arrow
-    let arc =
-      ' M' +
-      x4 +
-      ' ' +
-      y4 +
-      ' A' +
-      lengthOfIndicator +
-      ' ' +
-      lengthOfIndicator +
-      ' ' +
-      '90' +
-      ' ' +
-      0 +
-      ' ' +
-      sweepFlag +
-      ' ' +
-      x3 +
-      ' ' +
-      y3;
-
-    //Return the SVG path of the angle overlay with the arrow
-    return arc;
+    return angleGuideArc(this.findStartAndEndPoints(), this.settings.drawingScale);
   }
-
-  protected readonly AngleUnit = AngleUnit;
 
   getSVGLengthOverlayTextPos() {
     // On a bar, exactly where its length chip sits; otherwise the midpoint.

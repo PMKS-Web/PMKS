@@ -1,16 +1,31 @@
 import { TUTORIAL_STEP_COUNT } from '../tutorial-steps';
 
-export type BuildId = 'four-bar' | 'crosshead' | 'slider' | 'cylinder' | 'slot';
+export type BuildId = 'four-bar' | 'crosshead' | 'slider' | 'cylinder' | 'slot' | 'saw';
 export type BuildAction =
-  'bar' | 'attach' | 'weld' | 'point' | 'ground' | 'input' | 'slider' | 'cylinder' | 'slot';
+  'bar' | 'attach' | 'weld' | 'ground' | 'input' | 'slider' | 'prismatic' | 'cylinder' | 'slot';
+
+export const BUILD_CONTROLS: Record<BuildAction, { label: string; icon: string }> = {
+  bar: { label: 'Add → Link', icon: 'new_link' },
+  attach: { label: 'Attach → Link', icon: 'new_link' },
+  weld: { label: 'Welded', icon: 'joint_welded' },
+  ground: { label: 'Grounded', icon: 'add_ground' },
+  input: { label: 'Add Input', icon: 'add_input' },
+  slider: { label: 'Pin-in-slot', icon: 'joint_pin_in_slot' },
+  prismatic: { label: 'Prismatic', icon: 'joint_prismatic' },
+  cylinder: { label: 'Attach → Cylinder', icon: 'add_cylinder' },
+  slot: { label: 'Pin-in-slot', icon: 'joint_pin_in_slot' },
+};
 
 export interface BuildStep {
   action: BuildAction;
   at: string;
   to?: string;
-  point?: string;
+  fromBar?: boolean;
   title: string;
   instruction: string;
+  hints?: readonly string[];
+  groundTogether?: string;
+  horizontalSlot?: string;
 }
 
 export interface TutorialCatalogCard {
@@ -36,27 +51,38 @@ const first: BuildStep = {
   action: 'bar',
   at: 'A',
   to: 'B',
-  title: 'Draw the First Link',
-  instruction:
-    '{menu} on the empty grid and choose Add → Link. Place the second joint above the first.',
+  title: 'Draw Your First Link',
+  instruction: '{menu} on the grid and draw a link pointing up.',
 };
+
+const cylinderHints = [
+  'Creating a cylinder on the grid will place the barrel on the grid.',
+  'Creating a cylinder on a joint or link will place the rod on that joint or link.',
+];
 
 function attach(at: string, to: string, direction: string): BuildStep {
   return {
     action: 'attach',
     at,
     to,
-    title: 'Attach a Link',
-    instruction: `Open the menu on joint {${at}}, choose Attach → Link, and place the new joint ${direction}.`,
+    title: 'Add Another Link',
+    instruction: `Attach a link at joint {${at}}, extending ${direction}.`,
   };
 }
 
-function ground(at: string): BuildStep {
+function ground(at: string, groundTogether: string, horizontalSlot?: string): BuildStep {
   return {
     action: 'ground',
     at,
-    title: `Ground Joint {${at}}`,
-    instruction: `Select joint {${at}} and turn on Grounded in Edit. This attaches it to the frame.`,
+    groundTogether,
+    horizontalSlot,
+    title: 'Ground Joints',
+    instruction: horizontalSlot
+      ? `Ground joints {${at}} and {${groundTogether}}, then set Slider Angle to 0° at joint {${horizontalSlot}}.`
+      : `Ground joints {${at}} and {${groundTogether}}.`,
+    hints: horizontalSlot
+      ? ['Slider Angle becomes available after you ground the slot.']
+      : undefined,
   };
 }
 
@@ -64,8 +90,8 @@ function input(at: string): BuildStep {
   return {
     action: 'input',
     at,
-    title: at === 'drive' ? 'Drive the Cylinder' : `Drive Joint {${at}}`,
-    instruction: `Select joint {${at}} in Edit and press Add Input.`,
+    title: at === 'drive' ? 'Make the Cylinder Move' : `Make Joint {${at}} Turn`,
+    instruction: `Press Add Input for joint {${at}}.`,
   };
 }
 
@@ -82,7 +108,7 @@ function build(
     description,
     points,
     steps,
-    stepCount: steps.length + 1,
+    stepCount: steps.length,
     thumbnail: `assets/tutorial/${id}.png`,
   };
 }
@@ -90,76 +116,61 @@ function build(
 export const BUILDS = {
   crosshead: build(
     'crosshead',
-    'Build a Hydraulic Crosshead',
-    'Weld a press head to a cylinder rod and move it along a fixed frame.',
-    { A: [1.8, 1], B: [1.8, 2.2], C: [1.8, -0.2], D: [-2.2, 1], F: [-2.2, -0.33] },
+    'Build a Small Press',
+    'Use a cylinder to move a straight bar back and forth.',
+    { A: [1.8, -0.2], B: [1.8, 2.2], C: [1.8, 1], D: [-2.2, 1], F: [-2.2, -0.33] },
     [
-      { ...first, title: 'Draw Half of the Press Head' },
-      {
-        action: 'point',
-        at: 'A',
-        to: 'B',
-        point: 'C',
-        title: 'Finish the Press Head',
-        instruction:
-          'Open the menu on link {AB} and choose Attach → Tracer Point. Drag the new point along the link’s line and past joint {A}. Place it as far from {A} as joint {B} is, so {A} is halfway between the ends.',
-      },
+      { ...first, title: 'Draw the Moving Bar' },
       {
         action: 'cylinder',
-        at: 'A',
+        at: 'C',
         to: 'D',
-        title: 'Attach the Cylinder Rod',
-        instruction:
-          'Open the menu on joint {A} and choose Attach → Cylinder. Place the barrel several joint widths away on open grid, roughly at a right angle to the press head.',
+        fromBar: true,
+        title: 'Attach the Cylinder to the Middle',
+        instruction: 'Attach a cylinder to the middle of link {AB} from the left side.',
+        hints: cylinderHints,
       },
       {
         action: 'weld',
-        at: 'A',
-        title: 'Weld the Press Head to the Rod',
-        instruction:
-          'Select joint {A} and set Joint Type to Welded. The press head stays square to the rod throughout the stroke.',
+        at: 'C',
+        title: 'Join the Bar and Cylinder',
+        instruction: 'Set Joint Type to Welded for joint {C}.',
+        hints: ['A welded joint holds the parts at the same angle so they move together.'],
       },
-      attach(
-        'D',
-        'F',
-        'a few joint widths away from the barrel’s end joint, roughly parallel to the press head'
-      ),
+      attach('D', 'F', 'a short distance down'),
       {
         action: 'weld',
         at: 'D',
-        title: 'Weld the Barrel to Its Frame',
-        instruction:
-          'Select joint {D} and set Joint Type to Welded. The barrel and link {DF} now share one orientation.',
+        title: 'Join the Cylinder to Its Support',
+        instruction: 'Set Joint Type to Welded for joint {D}.',
       },
-      ground('D'),
-      ground('F'),
+      ground('D', 'F'),
       input('drive'),
     ]
   ),
   slider: build(
     'slider',
-    'Build a Slider-Crank',
-    'Connect a crank to a pin that travels along a straight slot.',
+    'Build a Sliding Link',
+    'Turn one link to make the end of another slide in a straight line.',
     { A: [-2, 0], B: [-2, 1], C: [2, 0] },
     [
       first,
       attach('B', 'C', 'well to the right, level with joint {A}'),
-      ground('A'),
-      ground('C'),
       {
         action: 'slider',
         at: 'C',
-        title: 'Give Joint {C} a Horizontal Slot',
-        instruction:
-          'Select joint {C}, set Joint Type to Pin-in-slot, and keep Slider Angle at zero. The slot stays grounded while link {BC} pivots.',
+        title: 'Set Joint {C} to Pin-in-slot',
+        instruction: 'Set Joint Type to Pin-in-slot for joint {C}.',
+        hints: ['The slot gives the joint a straight path while the attached link can still turn.'],
       },
+      ground('A', 'C', 'C'),
       input('A'),
     ]
   ),
   cylinder: build(
     'cylinder',
-    'Build a Cylinder-Driven Rocker',
-    'Open and close a cylinder to swing a rocker.',
+    'Build a Cylinder-Powered Link',
+    'Open and close a cylinder to swing a link back and forth.',
     { A: [-2, 0], B: [-1, 2], C: [2, 0] },
     [
       first,
@@ -168,18 +179,17 @@ export const BUILDS = {
         at: 'B',
         to: 'C',
         title: 'Attach the Cylinder to Joint {B}',
-        instruction:
-          'Open the menu on joint {B} and choose Attach → Cylinder. Place the barrel several joint widths away on open grid, roughly at a right angle to the rocker.',
+        instruction: 'Attach a cylinder to joint {B}, extending down and to the right.',
+        hints: cylinderHints,
       },
-      ground('A'),
-      ground('C'),
+      ground('A', 'C'),
       input('drive'),
     ]
   ),
   slot: build(
     'slot',
-    'Build a Pin-in-Slot Rocker',
-    'Slide a crank pin along a pivoted link to rock it back and forth.',
+    'Build a Link with a Slot',
+    'Slide a joint along a second link to swing it back and forth.',
     { A: [-2, 0], B: [-2, 1], C: [2, 0], D: [-3, 1.9] },
     [
       first,
@@ -187,19 +197,60 @@ export const BUILDS = {
         action: 'bar',
         at: 'C',
         to: 'D',
-        title: 'Draw the Slotted Link',
-        instruction:
-          '{menu} on empty grid to the right of joint {A} and choose Add → Link. Draw toward the upper left, passing close to joint {B}. Leave both ends separate from the crank.',
+        title: 'Draw a Separate Link',
+        instruction: 'Draw a separate link that passes close to joint {B}.',
       },
       {
         action: 'slot',
         at: 'B',
-        title: 'Cut a Slot for Joint {B}',
-        instruction:
-          'Drag joint {B} onto the middle of link {CD} and release when the slot preview appears. The joint can now slide while the crank rotates.',
+        title: 'Make a Slot for Joint {B}',
+        instruction: 'Drag joint {B} onto the middle of link {CD}.',
+        hints: ['Drop between the two end joints to give the pin room to slide.'],
       },
-      ground('A'),
-      ground('C'),
+      ground('A', 'C'),
+      input('A'),
+    ]
+  ),
+  saw: build(
+    'saw',
+    'Build a Reciprocating Saw',
+    'Turn a short link to move a saw blade back and forth in a straight line.',
+    { A: [-2, 0], B: [-0.8, 0], C: [-0.55, -1.7], D: [-0.55, 1.7], E: [2.8, -1.7] },
+    [
+      {
+        ...first,
+        title: 'Draw the Turning Link',
+        instruction: '{menu} on the grid and draw a short link pointing right.',
+      },
+      {
+        action: 'bar',
+        at: 'C',
+        to: 'D',
+        title: 'Draw the Upright Link',
+        instruction: 'Draw a separate upright link just to the right of joint {B}.',
+        hints: [
+          'Leave at least the length of the short link above and below joint {B} so the pin has room to travel.',
+        ],
+      },
+      {
+        action: 'slot',
+        at: 'B',
+        title: 'Make a Slot for Joint {B}',
+        instruction: 'Drag joint {B} onto the middle of link {CD}.',
+      },
+      {
+        ...attach('C', 'E', 'to the right, level with joint {C}'),
+        title: 'Attach the Saw Blade',
+        instruction: 'Attach a horizontal blade to joint {C}, extending to the right.',
+      },
+      {
+        action: 'prismatic',
+        at: 'C',
+        title: 'Make the Saw Blade Slide',
+        instruction: 'Set Joint Type to Prismatic for joint {C}.',
+        hints: ['A prismatic joint lets the two links slide together without turning.'],
+      },
+      ground('A', 'C', 'C'),
       input('A'),
     ]
   ),
@@ -209,7 +260,7 @@ export const BUILD_ORDER: readonly TutorialCatalogCard[] = [
   {
     id: 'four-bar',
     title: 'Build a Four-Bar',
-    description: 'Turn a crank to swing a rocker between two fixed pivots.',
+    description: 'Join three links and turn one to see how the others move.',
     thumbnail: 'assets/tutorial/four-bar.png',
     stepCount: TUTORIAL_STEP_COUNT,
   },

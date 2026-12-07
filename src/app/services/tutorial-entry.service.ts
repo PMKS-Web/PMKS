@@ -14,6 +14,7 @@ export class TutorialEntryService {
   private confirming = false;
 
   browse(): void {
+    this.tutorial.endReview();
     this.lessons.show();
   }
 
@@ -33,10 +34,6 @@ export class TutorialEntryService {
       },
       this.tutorial.started && this.tutorial.build?.id === build?.id
     );
-  }
-
-  restart(): void {
-    this.confirmThen(() => this.tutorial.restart(), true);
   }
 
   private confirmThen(begin: () => void, again: boolean): void {

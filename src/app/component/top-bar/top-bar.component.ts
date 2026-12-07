@@ -172,7 +172,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   private changes = inject(ChangeDetectorRef);
   private exportFlow = inject(ExportFlowService);
   private notify = inject(NotificationService);
-  private tutorial = inject(TutorialService);
+  protected readonly tutorial = inject(TutorialService);
   private tutorialEntry = inject(TutorialEntryService);
 
   TabID = TabID;
@@ -393,7 +393,9 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     'app.help': () => this.openHelp(),
   };
 
-  private keySub = this.shortcuts.pressed.subscribe((id) => this.keyed[id]?.());
+  private keySub = this.shortcuts.pressed.subscribe((id) => {
+    if (!this.tutorial.replaying || id.startsWith('mode.')) this.keyed[id]?.();
+  });
 
   ngOnDestroy(): void {
     this.keySub.unsubscribe();
@@ -508,6 +510,12 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     this.openOrRefuse(tab, setup);
   }
 
+  protected guidedModeLocked(tab: TabID): boolean {
+    const guide = this.tutorial.editorGuide();
+    if (!guide) return false;
+    return tab === TabID.SYNTHESIZE || tab === TabID.FORCE;
+  }
+
   /** What pressing a mode does once its answer is known to exist. */
   private openOrRefuse(tab: TabID, setup: number): void {
     if (!this.canAnalyze(tab)) {
@@ -617,6 +625,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    * here or it is not said at all.
    */
   nameOf(tab: TabID, name: string): string {
+    if (this.guidedModeLocked(tab)) return `${name}, unavailable during this tutorial`;
     if (this.locked(tab)) return `${name}, unavailable until a mechanism runs`;
     return this.hasStatus() ? `${name}: ${this.statusOf(tab).text}` : name;
   }
@@ -631,7 +640,10 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    * Kinematic Analysis has something to show.
    */
   locked(tab: TabID): boolean {
-    return tab === TabID.FORCE && !this.isActive(tab) && !this.mechanism.oneValidMechanismExists();
+    return (
+      this.guidedModeLocked(tab) ||
+      (tab === TabID.FORCE && !this.isActive(tab) && !this.mechanism.oneValidMechanismExists())
+    );
   }
 
   /**
@@ -642,6 +654,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    * find out by pressing.
    */
   tipFor(tab: TabID, name: string): string {
+    if (this.guidedModeLocked(tab)) return 'Close the tutorial to use this mode.';
     if (this.locked(tab)) return `${name} opens once a mechanism runs.`;
     if (this.canAnalyze(tab) && !this.isActive(tab)) return name;
     const shown =

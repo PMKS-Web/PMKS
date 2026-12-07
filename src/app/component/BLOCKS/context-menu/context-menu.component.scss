@@ -8,6 +8,12 @@
   $primary-palette: map.get($color-config, 'primary');
   $primary: mat.m2-get-color-from-palette($primary-palette, 500);
 
+  .cm-choice__cell.cm-tutorial-next,
+  .cm-row.cm-tutorial-next {
+    background: var(--accent-tint);
+    box-shadow: inset 0 0 0 2px $primary;
+  }
+
   .fade-in-out {
     opacity: 0;
     transition: 0.15s ease-in-out;

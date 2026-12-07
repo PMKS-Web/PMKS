@@ -4,10 +4,8 @@ import { ChangeDetectionStrategy, Component, DoCheck, inject } from '@angular/co
 import { animate, style, transition, trigger } from '@angular/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
-import { ChipComponent } from '../BLOCKS/chip/chip.component';
 import { TutorialService } from '../../services/tutorial.service';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
-import { MechanismService } from '../../services/mechanism.service';
 import { UrlGenerationService } from '../../services/url-generation.service';
 import { NotificationService } from '../../services/notification.service';
 import { ExportFlowService } from '../../services/export/export-flow.service';
@@ -41,11 +39,10 @@ import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.compon
       transition(':decrement', arrive(-26)),
     ]),
   ],
-  imports: [MatIcon, ChipComponent, CloseButtonComponent, BackLinkComponent, ActionCardComponent],
+  imports: [MatIcon, CloseButtonComponent, BackLinkComponent, ActionCardComponent],
 })
 export class TutorialPanelComponent implements DoCheck {
   tutorial = inject(TutorialService);
-  private mechanism = inject(MechanismService);
   private urlGeneration = inject(UrlGenerationService);
   private notify = inject(NotificationService);
   private exportFlow = inject(ExportFlowService);
@@ -64,54 +61,35 @@ export class TutorialPanelComponent implements DoCheck {
     this.tutorial.noticeStep();
   }
 
-  /**
-   * One segment per step: filled behind the student, hollow ahead, and only
-   * pressable as far as the drawing has actually got.
-   */
-  get bars(): { done: boolean; here: boolean; reachable: boolean }[] {
+  get bars(): {
+    number: number;
+    done: boolean;
+    here: boolean;
+    reachable: boolean;
+    summary: boolean;
+  }[] {
     const viewed = this.tutorial.viewedStep;
     const reached = this.tutorial.step();
-    return Array.from({ length: this.tutorial.stepCount() }, (_, index) => ({
-      done: index + 1 < reached,
-      here: index + 1 === viewed,
-      reachable: index + 1 <= reached,
-    }));
+    const count = this.tutorial.stepCount();
+    return Array.from({ length: count + 1 }, (_, index) => {
+      const number = index + 1;
+      const here = number === viewed;
+      return {
+        number,
+        done: this.tutorial.done || number < reached || (here && this.tutorial.viewingCompleted()),
+        here,
+        reachable: this.tutorial.canVisitStep(number),
+        summary: number > count,
+      };
+    });
   }
 
   get needsCorrection(): boolean {
-    return this.tutorial.viewedStep === this.tutorial.step() && this.tutorial.requiresCorrection();
+    return !this.tutorial.viewingCompleted() && this.tutorial.requiresCorrection();
   }
 
   get lead(): string {
-    return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}. Build ${this.tutorial.mechanismName} and read a velocity.`;
-  }
-
-  /**
-   * What the Kinematic Analysis chip says right now, quoted rather than
-   * retyped.
-   *
-   * The mock spelled it "1 to set", which is the *Force* chip's wording — the
-   * kinematic one counts fixes. Reading the real number is the only way the
-   * sentence cannot drift from the control it is teaching.
-   */
-  get chipText(): string {
-    const blockers = this.mechanism.blockerCount();
-    return blockers === 0 ? 'Ready' : `${blockers} ${blockers === 1 ? 'fix' : 'fixes'}`;
-  }
-
-  /**
-   * And in the color it is wearing, for the same reason.
-   *
-   * A quotation that reads the right number in the wrong color teaches the
-   * wrong thing about what the color means.
-   */
-  get chipKind(): 'blocker' | 'ok' {
-    return this.mechanism.blockerCount() === 0 ? 'ok' : 'blocker';
-  }
-
-  /** Step four is the one lesson about the app rather than about linkages. */
-  get showsChipHint(): boolean {
-    return this.tutorial.viewedStep === this.tutorial.stepCount() - 1;
+    return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}. Build ${this.tutorial.mechanismName} and see how it moves.`;
   }
 
   close(): void {
@@ -123,17 +101,8 @@ export class TutorialPanelComponent implements DoCheck {
   }
 
   /**
-   * Starting again clears the grid, so it asks — but only where there is
-   * something to lose. A confirmation over an empty drawing is a question with
-   * one answer.
-   */
-  restart(): void {
-    this.entry.restart();
-  }
-
-  /**
    * The last step, on a mechanism that will not run, cannot be done for the
-   * student: there is nothing to read. What can be done is to show them the
+   * student. What can be done is to show them the
    * list of what is missing, under the card that sent them there.
    */
   doStepForMe(): void {

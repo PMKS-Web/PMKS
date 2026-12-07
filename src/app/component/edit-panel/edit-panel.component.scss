@@ -28,6 +28,13 @@
     //}
   }
 
+  .tutorial-next {
+    display: block;
+    background: var(--accent-tint);
+    outline: 2px solid mat.m2-get-color-from-palette($primary-palette, 500);
+    border-radius: 6px;
+  }
+
   // The sections used to be the wrapper's own children, so they inherit its
   // column and its gap rather than being restacked by the freeze.
   //

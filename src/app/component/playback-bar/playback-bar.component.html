@@ -28,7 +28,12 @@
        compete with a 108px readout inside a card that was also holding a
        handle. -->
   @if (!inSynthesis && !viewport.isPhone()) {
-    <div class="transportCard" data-canvas-inset="bottom" @riseFromBottom>
+    <div
+      class="transportCard"
+      [attr.inert]="tutorialPlaybackLocked || null"
+      data-canvas-inset="bottom"
+      @riseFromBottom
+    >
       <ng-container *ngTemplateOutlet="transportButtons" />
     </div>
   }
@@ -36,6 +41,7 @@
   @if (!inSynthesis) {
     <div
       class="scrubCard"
+      [attr.inert]="tutorialPlaybackLocked || null"
       [class.phoneCard]="viewport.isPhone()"
       data-canvas-inset="bottom"
       @riseFromBottom

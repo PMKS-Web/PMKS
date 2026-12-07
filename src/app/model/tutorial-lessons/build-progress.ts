@@ -1,6 +1,6 @@
 import { Cylinder } from '../cylinder';
-import { PrisJoint, RealJoint } from '../joint';
-import { RealLink } from '../link';
+import { Joint, PrisJoint, RealJoint } from '../joint';
+import { Link, RealLink } from '../link';
 import { BuildStep, TutorialBuild } from './builds';
 
 type Joints = Record<string, RealJoint | undefined>;
@@ -8,11 +8,26 @@ export interface BuildProgress {
   step: number;
   joints: Joints;
   reversedCylinder?: boolean;
-  correction?: { message: string; joint?: RealJoint };
+  correction?: { message: string; joint?: RealJoint; kind?: 'ground' | 'type' };
 }
 
 const realJoints = (link: RealLink): RealJoint[] =>
   link.joints.filter((joint): joint is RealJoint => joint instanceof RealJoint);
+
+function movingBarEnds(link: RealLink): RealJoint[] {
+  const joints = realJoints(link);
+  let ends = joints.slice(0, 2);
+  let longest = 0;
+  for (const [index, a] of joints.entries()) {
+    for (const b of joints.slice(index + 1)) {
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      if (length <= longest) continue;
+      longest = length;
+      ends = [a, b];
+    }
+  }
+  return ends;
+}
 
 export function buildLink(
   links: readonly RealLink[],
@@ -31,24 +46,29 @@ export function buildLink(
 export function progressOfBuild(
   build: TutorialBuild,
   links: readonly RealLink[],
-  cylinders: readonly Cylinder[]
+  cylinders: readonly Cylinder[],
+  rootOf: (link: Link) => Link | undefined
 ): BuildProgress {
   let best: BuildProgress = { step: 1, joints: {} };
-  const sliderChains = new Set<string>();
+  const sliderChains = new Map<string, BuildProgress>();
   for (const link of links) {
-    const [a, b] = realJoints(link);
+    const [a, b] = build.id === 'crosshead' ? movingBarEnds(link) : realJoints(link);
     if (!a || !b) continue;
     for (const joints of [
       { A: a, B: b },
       { A: b, B: a },
     ]) {
-      const candidate = follow(build, links, cylinders, joints, 2);
+      const candidate = follow(build, links, cylinders, rootOf, joints, 2);
       if (build.id === 'slider' && candidate.joints['C']) {
-        // The first bar in a chain is the crank. A ground at the other end
-        // must not let the same two links qualify with their roles swapped.
         const key = sliderChainKey(candidate.joints);
-        if (sliderChains.has(key)) continue;
-        sliderChains.add(key);
+        const current = sliderChains.get(key);
+        // A working input identifies a rebuilt crank even if its link is newer.
+        // Before there is an input, order keeps a slot on the wrong end from
+        // silently reversing the lesson.
+        if (!current || sliderRoleEvidence(candidate) > sliderRoleEvidence(current)) {
+          sliderChains.set(key, candidate);
+        }
+        continue;
       }
       if (
         candidate.step > best.step ||
@@ -56,10 +76,18 @@ export function progressOfBuild(
       ) {
         best = candidate;
       }
-      if (best.step === build.stepCount) return withCorrection(build, best, cylinders, links);
+      if (best.step > build.stepCount) return withCorrection(build, best, cylinders, links);
     }
   }
+  for (const candidate of sliderChains.values()) {
+    if (candidate.step > best.step) best = candidate;
+  }
   return withCorrection(build, best, cylinders, links);
+}
+
+function sliderRoleEvidence(progress: BuildProgress): number {
+  const { A: crank, C: slider } = progress.joints;
+  return crank?.input && !(crank instanceof PrisJoint) ? (slider instanceof PrisJoint ? 2 : 1) : 0;
 }
 
 function sliderChainKey({ A: a, B: b, C: c }: Joints): string {
@@ -84,14 +112,21 @@ function buildCorrection(
 ): BuildProgress['correction'] {
   const action = build.steps[step - 1];
   const target = action && joints[action.at];
+  if (action?.fromBar && cylinders.length) {
+    const bar = buildLink(links, joints['A'], joints['B']);
+    const touchesBar = cylinders.some(({ mountA, mountB }) =>
+      [mountA, mountB].some((mount) => bar?.joints.includes(mount))
+    );
+    const problem = reversedCylinder
+      ? 'The thick end is attached to the moving bar.'
+      : touchesBar
+        ? 'The cylinder is attached to the wrong joint.'
+        : 'The cylinder is separate from the moving bar.';
+    return {
+      message: `${problem} Undo or delete that cylinder, then use Attach → Cylinder halfway along the bar itself.`,
+    };
+  }
   if (action?.action === 'cylinder' && target && cylinders.length) {
-    if (reversedCylinder) {
-      return {
-        joint: target,
-        message:
-          'The barrel is attached to the press head. Undo and attach the rod end to the highlighted joint.',
-      };
-    }
     const attachedElsewhere = cylinders.some(({ mountA, mountB }) =>
       Object.values(joints).some((joint) => joint === mountA || joint === mountB)
     );
@@ -99,14 +134,13 @@ function buildCorrection(
       ? 'A cylinder is attached to the wrong joint.'
       : 'The cylinder is separate from the link.';
     return {
-      joint: target,
       message: `${problem} Undo or delete that cylinder, then use Attach → Cylinder on joint ${target.name}.`,
     };
   }
 
   if (build.id === 'crosshead') {
     const grounded = [joints['A'], joints['B'], joints['C']].find((joint) => joint?.ground);
-    if (grounded) return removeExtraGround(grounded, 'The press head needs to move.');
+    if (grounded) return removeExtraGround(grounded, 'The moving bar needs to stay free.');
   }
 
   if (build.id === 'slider' && joints['C']) {
@@ -118,11 +152,12 @@ function buildCorrection(
     if (wrongType) {
       return {
         joint: wrongType,
+        kind: 'type',
         message: `Select joint ${wrongType.name} and set Joint Type to Revolute. The slot belongs on joint ${joints['C'].name}.`,
       };
     }
   }
-  if (build.id === 'slot') {
+  if (build.id === 'slot' || build.id === 'saw') {
     const { A: base, B: pin, C: anchor, D: other } = joints;
     if (action?.action === 'bar') {
       const crank = buildLink(links, base, pin);
@@ -131,20 +166,23 @@ function buildCorrection(
       );
       if (shared) {
         return {
-          joint: shared,
           message:
-            'The crank and slotted link share a joint. Undo that connection, then drop the crank pin onto the middle of the slotted link.',
+            'The two links share an end joint. Undo until they are separate. If Undo removed the second link, draw it again on empty grid. Then drag the end joint of the first link onto the middle of the second link.',
         };
       }
     }
-    if (anchor && pin?.ground) return removeExtraGround(pin, 'The crank pin needs to slide.');
+    if (anchor && pin?.ground) return removeExtraGround(pin, 'This joint needs to slide.');
+    if (build.id === 'saw') {
+      const groundedTip = [other, joints['E']].find((joint) => joint?.ground);
+      if (groundedTip) return removeExtraGround(groundedTip, 'This end moves with the saw blade.');
+    }
     if (anchor?.ground && other?.ground) {
-      return removeExtraGround(other, 'The slotted link needs one free end.');
+      return removeExtraGround(other, 'The link with the slot needs one end free to move.');
     }
   }
 
   if (build.id === 'cylinder' && joints['drive'] && joints['B']?.ground) {
-    return removeExtraGround(joints['B'], 'The cylinder needs to move the rocker at this joint.');
+    return removeExtraGround(joints['B'], 'The cylinder needs to move this joint.');
   }
   return undefined;
 }
@@ -155,6 +193,7 @@ function removeExtraGround(
 ): NonNullable<BuildProgress['correction']> {
   return {
     joint,
+    kind: 'ground',
     message: `${why} Turn off Grounded for joint ${joint.name}.`,
   };
 }
@@ -163,51 +202,46 @@ function follow(
   build: TutorialBuild,
   links: readonly RealLink[],
   cylinders: readonly Cylinder[],
+  rootOf: (link: Link) => Link | undefined,
   joints: Joints,
   step: number
 ): BuildProgress {
-  while (step < build.stepCount) {
+  // One past the last card means the final input was added.
+  while (step <= build.stepCount) {
     const action = build.steps[step - 1];
     if (action.action === 'attach' || action.action === 'bar') {
-      const candidates = linkMoves(links, joints, action);
+      const candidates = linkMoves(links, joints, action, build.id === 'saw');
       if (!candidates.length) break;
 
       return candidates
-        .map((move) => follow(build, links, cylinders, { ...joints, ...move }, step + 1))
+        .map((move) => follow(build, links, cylinders, rootOf, { ...joints, ...move }, step + 1))
         .reduce((best, candidate) => (candidate.step > best.step ? candidate : best));
     }
     if (action.action === 'cylinder') {
+      const { A: a, B: b } = joints;
+      const bar = action.fromBar ? buildLink(links, a, b) : undefined;
+      const attached = (mount: Joint) =>
+        action.fromBar
+          ? mount !== a && mount !== b && !!bar?.joints.includes(mount)
+          : mount === joints[action.at];
       const cylinder =
-        cylinders.find((part) => part.mountB === joints[action.at]) ??
-        cylinders.find((part) => part.mountA === joints[action.at]);
+        cylinders.find((part) => attached(part.mountB)) ??
+        cylinders.find((part) => attached(part.mountA));
       if (!cylinder) break;
 
-      const reversedCylinder = cylinder.mountA === joints[action.at];
-      if (reversedCylinder && build.id === 'crosshead') return { step, joints, reversedCylinder };
+      const reversedCylinder = !attached(cylinder.mountB);
+      if (reversedCylinder && action.fromBar) return { step, joints, reversedCylinder };
 
       const freeEnd = reversedCylinder ? cylinder.mountB : cylinder.mountA;
-      if (!(freeEnd instanceof RealJoint)) break;
+      const attachedEnd = reversedCylinder ? cylinder.mountA : cylinder.mountB;
+      if (!(freeEnd instanceof RealJoint) || !(attachedEnd instanceof RealJoint)) break;
       joints = {
         ...joints,
+        [action.at]: attachedEnd,
         [action.to!]: freeEnd,
         drive: cylinder.seal,
       };
-    } else if (action.action === 'point') {
-      const center = joints[action.at]!;
-      const tip = joints[action.to!]!;
-      const points = realJoints(buildLink(links, center, tip)!).filter(
-        (joint) => joint !== center && joint !== tip
-      );
-      const error = (pin: RealJoint) =>
-        Math.hypot(pin.x + tip.x - 2 * center.x, pin.y + tip.y - 2 * center.y);
-      const point = points.reduce<RealJoint | undefined>(
-        (best, pin) => (!best || error(pin) < error(best) ? pin : best),
-        undefined
-      );
-      joints = { ...joints, [action.point!]: point };
-      // Allow a quarter of the half-length for hand placement.
-      if (!point || error(point) > 0.25 * Math.hypot(tip.x - center.x, tip.y - center.y)) break;
-    } else if (!satisfied(action, joints, links)) {
+    } else if (!satisfied(action, joints, links, rootOf)) {
       break;
     }
     step++;
@@ -215,7 +249,29 @@ function follow(
   return { step, joints };
 }
 
-function linkMoves(links: readonly RealLink[], joints: Joints, step: BuildStep): Joints[] {
+export function slotOn(
+  joint: PrisJoint,
+  carrier: Link | undefined,
+  a: RealJoint | undefined,
+  b: RealJoint | undefined
+): boolean {
+  return (
+    !!carrier &&
+    !!a &&
+    !!b &&
+    joint.isSlotWellFormed &&
+    joint.carrier === carrier &&
+    ((joint.slotJointA === a && joint.slotJointB === b) ||
+      (joint.slotJointA === b && joint.slotJointB === a))
+  );
+}
+
+function linkMoves(
+  links: readonly RealLink[],
+  joints: Joints,
+  step: BuildStep,
+  upright: boolean
+): Joints[] {
   const bound = new Set(Object.values(joints));
   const at = joints[step.at];
   return links.flatMap((link) => {
@@ -227,6 +283,7 @@ function linkMoves(links: readonly RealLink[], joints: Joints, step: BuildStep):
 
     const fresh = pins.filter((pin) => !bound.has(pin));
     if (fresh.length !== 2) return [];
+    if (upright) fresh.sort((a, b) => a.y - b.y);
     // A freely drawn second link might have been drawn from either end.
     return [
       { [step.at]: fresh[0], [step.to!]: fresh[1] },
@@ -235,29 +292,39 @@ function linkMoves(links: readonly RealLink[], joints: Joints, step: BuildStep):
   });
 }
 
-function satisfied(step: BuildStep, joints: Joints, links: readonly RealLink[]): boolean {
+function satisfied(
+  step: BuildStep,
+  joints: Joints,
+  links: readonly RealLink[],
+  rootOf: (link: Link) => Link | undefined
+): boolean {
   const joint = joints[step.at];
   switch (step.action) {
-    case 'ground':
-      return !!joint?.ground;
+    case 'ground': {
+      const other = joints[step.groundTogether!];
+      const slot = step.horizontalSlot && joints[step.horizontalSlot];
+      return (
+        !!joint?.ground &&
+        !!other?.ground &&
+        (!step.horizontalSlot ||
+          (slot instanceof PrisJoint && Math.abs(Math.sin(slot.slotAngle)) < 0.01))
+      );
+    }
     case 'input':
       return !!joint?.input;
     case 'weld':
       return !!joint?.isWelded;
     case 'slider':
+      return joint instanceof PrisJoint && joint.rotates;
+    case 'prismatic':
+      return joint instanceof PrisJoint && !joint.rotates;
+    case 'slot': {
+      const { C: a, D: b } = joints;
+      const leaf = buildLink(links, a, b);
       return (
-        joint instanceof PrisJoint &&
-        joint.rotates &&
-        joint.ground &&
-        Math.abs(Math.sin(joint.slotAngle)) < 0.01
+        joint instanceof PrisJoint && joint.rotates && slotOn(joint, leaf && rootOf(leaf), a, b)
       );
-    case 'slot':
-      return (
-        joint instanceof PrisJoint &&
-        joint.rotates &&
-        joint.isSlotWellFormed &&
-        joint.carrier === buildLink(links, joints['C'], joints['D'])
-      );
+    }
     default:
       return false;
   }

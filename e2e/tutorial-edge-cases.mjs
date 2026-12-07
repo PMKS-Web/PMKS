@@ -1,7 +1,7 @@
 /**
  * The tutorial, driven by a student who does not follow it.
  *
- * `tutorial.mjs` walks the five steps the way they are written. This suite
+ * `tutorial.mjs` walks the four steps the way they are written. This suite
  * does everything else: starts it over somebody else's mechanism, undoes past
  * its start, opens a template in the middle, draws the wrong shape, grounds
  * the wrong joint, wanders into another mode. Each section is one way the
@@ -46,10 +46,11 @@ const stepOn = async (page) => {
     .locator('.cardLead')
     .innerText()
     .catch(() => '');
-  const found = lead.match(/Step (\d) of 5/);
+  const found = lead.match(/Step (\d) of 4/);
   return found ? Number(found[1]) : null;
 };
 const cardShowing = (page) => page.locator('.tutorialCard').isVisible();
+const nextStep = (page) => page.getByRole('button', { name: 'Next Step', exact: true });
 const jointCount = (page) => page.locator('#jointHolder [id^="joint_"]').count();
 const dialogText = (page) =>
   page
@@ -68,7 +69,7 @@ async function menuTutorial(page) {
   await page.locator('#tutorialButton').click();
   await page
     .locator('app-tutorial-lessons')
-    .getByRole('button', { name: /^(Build a|Resume Guided) Four-Bar/i })
+    .getByRole('button', { name: /^(Build a|Resume Guided|Review) Four-Bar/i })
     .click();
   await page.waitForTimeout(700);
 }
@@ -180,11 +181,11 @@ const EXTEND = `
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
   await page.waitForTimeout(600);
   await poke(page, ADD_BAR, [-3, 0, -3, 1]);
+  await nextStep(page).click();
   await poke(page, ADD_BAR, [3, 0, 3, 1]);
-  await page.waitForTimeout(3000);
   check('two loose bars are still step 2', (await stepOn(page)) === 2);
   await page.locator('.doItButton').click();
-  await page.waitForTimeout(3600);
+  await nextStep(page).click();
   const shape = await poke(
     page,
     `return srv.links.map((l) => {
@@ -214,9 +215,10 @@ const EXTEND = `
     )
   );
   await page.screenshot({ path: `${OUT}/08-middle-ground.png` });
-  await poke(
-    page,
-    `const j = srv.links[0].joints[1]; srv.activeObjService.updateSelectedObj(j); srv.toggleGround();`
+  await page.getByRole('switch', { name: 'Grounded', exact: true }).click();
+  check(
+    'the guided control can free the middle joint',
+    (await page.locator('.warnHint').count()) === 0
   );
 
   await page.context().close();
@@ -228,6 +230,7 @@ const EXTEND = `
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
   await page.waitForTimeout(600);
   for (const x of [-4, 0, 4]) await poke(page, ADD_BAR, [x, 0, x, 1]);
+  await nextStep(page).click();
   check(
     'three loose bars are told about Attach',
     /do not touch/.test(
@@ -239,12 +242,15 @@ const EXTEND = `
   );
   await page.screenshot({ path: `${OUT}/06-loose.png` });
 
-  await page.locator('.startOver').click();
-  await page.waitForTimeout(500);
-  check('Start Over asks first', /Start the tutorial again/.test(await dialogText(page)));
-  await page.getByRole('button', { name: 'Clear and Start' }).click();
-  await page.waitForTimeout(800);
-  check('and clears', (await jointCount(page)) === 0 && (await stepOn(page)) === 1);
+  check(
+    'the tutorial offers no Start Over action',
+    (await page.getByRole('button', { name: 'Start Over', exact: true }).count()) === 0
+  );
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  check(
+    'Undo can clear the loose bars',
+    (await jointCount(page)) === 0 && (await stepOn(page)) === 1
+  );
 
   // A chain of four, grounded at its ends and driven: it passes every step and
   // cannot run.
@@ -255,7 +261,8 @@ const EXTEND = `
   await poke(page, EXTEND, [ids2[2], 1, 2]);
   const ids3 = await poke(page, 'return srv.joints.map((j) => j.id);');
   await poke(page, EXTEND, [ids3[3], 3, 0]);
-  await page.waitForTimeout(3000);
+  await nextStep(page).click();
+  await nextStep(page).click();
   check(
     'a chain of four is warned about at the grounding step',
     /4 links/.test(
@@ -267,11 +274,13 @@ const EXTEND = `
   );
   await page.screenshot({ path: `${OUT}/07-four-links.png` });
 
-  for (let i = 0; i < 2; i++) {
-    await page.locator('.doItButton').click();
-    await page.waitForTimeout(3600);
-  }
-  check('it reaches step 5', (await stepOn(page)) === 5, String(await stepOn(page)));
+  await page.locator('.doItButton').click();
+  await nextStep(page).click();
+  await page.locator('.doItButton').click();
+  check(
+    'an unrunnable four-bar stays on Add Input',
+    (await stepOn(page)) === 4 && (await nextStep(page).isDisabled())
+  );
   const stuck = await page.locator('.warnHint').allInnerTexts();
   check(
     'and says it cannot run yet',
@@ -297,51 +306,47 @@ const EXTEND = `
   const page = await freshPage();
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
   await page.waitForTimeout(600);
-  await page.locator('app-top-bar').getByText('Synthesis', { exact: true }).first().click();
+  const synthesis = page.getByRole('button', { name: 'Synthesis', exact: true });
+  await page.keyboard.press('1');
   await page.waitForTimeout(600);
   check(
-    'step 1 in Synthesis points back to Edit',
-    /made in Edit/.test(
-      await page
-        .locator('.warnHint')
-        .innerText()
-        .catch(() => '')
-    )
+    'step 1 keeps the student in Edit and disables Synthesis',
+    (await synthesis.getAttribute('aria-disabled')) === 'true' &&
+      (
+        await page.getByRole('button', { name: 'Edit', exact: true }).getAttribute('class')
+      ).includes('active')
   );
   await page.screenshot({ path: `${OUT}/10-wrong-mode.png` });
   await page.locator('.doItButton').click();
   await page.waitForTimeout(800);
   check(
-    'Do This Step For Me goes back to Edit to do it',
+    'Do This Step For Me still draws in Edit',
     (await stepOn(page)) !== null && (await page.locator('.warnHint').count()) === 0
   );
   await page.context().close();
 }
 
-// ---- 7. a finished tutorial, started again from the menu ----
+// ---- 7. a finished tutorial reopened from the menu ----
 {
   const page = await freshPage();
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
   await page.waitForTimeout(600);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     await page.locator('.doItButton').click();
-    await page.waitForTimeout(3600);
+    await nextStep(page).click();
   }
   check('the tutorial finishes', await page.locator('.doneCard').isVisible());
-  await page.locator('.primaryButton').click();
+  await page.getByRole('button', { name: 'Close tutorial', exact: true }).click();
   await page.waitForTimeout(600);
   await menuTutorial(page);
   check(
-    'starting it again asks to clear the finished four-bar',
-    /clears the grid/.test(await dialogText(page))
+    'reopening a finished four-bar shows the summary',
+    await page.locator('.doneCard').isVisible()
   );
-  await page.getByRole('button', { name: 'Clear and Start' }).click();
-  await page.waitForTimeout(900);
   check(
-    'and starts at step 1 rather than reopening the finished card',
-    (await stepOn(page)) === 1 && (await page.locator('.doneCard').count()) === 0
+    'Summary has no Start Over action',
+    (await page.getByRole('button', { name: 'Start Over', exact: true }).count()) === 0
   );
-  await page.screenshot({ path: `${OUT}/11-again.png` });
   await page.context().close();
 }
 
@@ -350,22 +355,13 @@ const EXTEND = `
 const doIt = async (page, times = 1) => {
   for (let i = 0; i < times; i++) {
     await page.locator('.doItButton').click();
-    await page.waitForTimeout(3600);
+    await nextStep(page).click();
   }
 };
 const startFresh = async (page) => {
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
   await page.waitForTimeout(600);
 };
-const toKinematic = async (page) => {
-  await page
-    .locator('app-top-bar')
-    .getByText('Kinematic Analysis', { exact: true })
-    .first()
-    .click();
-  await page.waitForTimeout(700);
-};
-
 // 8. A tracer point on the coupler is not an end of the chain.
 {
   const page = await freshPage();
@@ -429,33 +425,20 @@ const toKinematic = async (page) => {
   await page.context().close();
 }
 
-// 10. A velocity read off a separate machine does not finish the tutorial.
+// 10. An input on a separate machine does not finish the tutorial.
 {
   const page = await freshPage();
   await startFresh(page);
-  await doIt(page, 4);
+  await doIt(page, 3);
   await poke(page, ADD_BAR, [8, 0, 8, 1]);
   await poke(
     page,
-    `const link = srv.links[srv.links.length - 1];
-     const [base] = link.joints;
-     srv.activeObjService.updateSelectedObj(base); srv.toggleGround();
-     srv.activeObjService.updateSelectedObj(base); srv.adjustInput();`
+    'const base = srv.links.at(-1).joints[0]; srv.activeObjService.updateSelectedObj(base); srv.toggleGround(); srv.adjustInput();'
   );
-  await toKinematic(page);
-  await page.getByRole('button', { name: 'Play' }).first().click();
-  await page.waitForTimeout(1200);
-  await poke(
-    page,
-    `const link = srv.links[srv.links.length - 1];
-     srv.activeObjService.updateSelectedObj(link.joints[1]);`
-  );
-  await page.waitForTimeout(600);
   check(
-    'the other machine’s joint does not complete it',
-    (await page.locator('.doneCard').count()) === 0
+    'an input on the other machine does not complete the tutorial',
+    await nextStep(page).isDisabled()
   );
-  await page.screenshot({ path: `${OUT}/13-other-machine.png` });
   await page.context().close();
 }
 
@@ -484,7 +467,7 @@ const toKinematic = async (page) => {
   await menuTutorial(page);
   await page.getByRole('button', { name: 'Clear and Start' }).click();
   await page.waitForTimeout(900);
-  await doIt(page, 5);
+  await doIt(page, 4);
   check('it finishes on a cleared grid', await page.locator('.doneCard').isVisible());
   for (let i = 0; i < 20 && (await jointCount(page)) !== before; i++) {
     await page.getByRole('button', { name: 'Undo' }).click();
@@ -514,52 +497,6 @@ const toKinematic = async (page) => {
   await doIt(page, 1);
   check('Do This Step For Me then draws the bar', (await stepOn(page)) === 2);
   await page.screenshot({ path: `${OUT}/15-cylinder.png` });
-  await page.context().close();
-}
-
-// 14. Scrubbing is not Play.
-{
-  const page = await freshPage();
-  await startFresh(page);
-  await doIt(page, 4);
-  await toKinematic(page);
-  await poke(
-    page,
-    `const mover = srv.joints.find((j) => !j.ground);
-     srv.activeObjService.updateSelectedObj(mover);
-     srv.animate(5, false);`
-  );
-  await page.waitForTimeout(600);
-  check('a scrub alone does not finish step 5', (await page.locator('.doneCard').count()) === 0);
-  // The real slider, not a poke: it publishes the moved pose as motion.
-  await page.locator('.rowScrubber').first().focus();
-  for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(400);
-  await poke(
-    page,
-    `srv.activeObjService.updateSelectedObj(srv.joints.find((j) => !j.ground && !j.input));`
-  );
-  await page.waitForTimeout(600);
-  check(
-    'dragging the slider does not finish step 5 either',
-    (await page.locator('.doneCard').count()) === 0
-  );
-  // A machine's own row Play, unsynced, runs it without the shared transport.
-  await poke(
-    page,
-    `srv.syncMechanisms = false;
-     const mover = srv.joints.find((j) => !j.ground && !j.input);
-     srv.toggleMechanismPlaying(srv.indexOfMechanismContaining(mover));
-     srv.activeObjService.updateSelectedObj(mover);`
-  );
-  await page.waitForTimeout(1200);
-  check(
-    'a row’s own Play, unsynced, counts as playing',
-    await page
-      .locator('.doneCard')
-      .isVisible()
-      .catch(() => false)
-  );
   await page.context().close();
 }
 

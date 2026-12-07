@@ -42,6 +42,7 @@ export class MenuRow {
   refusal?: MenuRefusal;
   /** Keys from the shortcut registry, so a hint cannot drift from its key. */
   shortcut?: string;
+  tutorialNext?: boolean;
   /** The footer row: red, and always last. */
   destructive = false;
   /**
@@ -88,6 +89,7 @@ export class MenuRow {
 
 /** One value of a choice: a glyph, a label, and what choosing it does. */
 export interface MenuChoiceOption {
+  tutorialNext?: boolean;
   label: string;
   /** A registered SVG icon name. */
   icon: string;

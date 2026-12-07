@@ -35,3 +35,56 @@ export function overlayBarEnds(
   const [from, to] = link.joints;
   return [from, to];
 }
+
+type Span = { x1: number; y1: number; x2: number; y2: number };
+
+/** Draw the two legs of the angle measurement against the horizontal reference. */
+export function angleGuideRays({ x1, y1, x2, y2 }: Span, scale: number): string {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const length = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+  const tipX = x1 + length * Math.cos(angle);
+  const tipY = y1 + length * Math.sin(angle);
+  return (
+    'M' +
+    tipX +
+    ' ' +
+    tipY +
+    ' L' +
+    x1 +
+    ' ' +
+    y1 +
+    ' M' +
+    x1 +
+    ' ' +
+    y1 +
+    ' L' +
+    (x1 + scale * 2) +
+    ' ' +
+    y1
+  );
+}
+
+/** Sweep from the horizontal reference to the link through the shorter angle. */
+export function angleGuideArc({ x1, y1, x2, y2 }: Span, scale: number): string {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const radius = scale * 1.8;
+  const arcX = x1 + radius * Math.cos(angle);
+  const arcY = y1 + radius * Math.sin(angle);
+  const sweep = angle > 0 ? 1 : 0;
+  return (
+    ' M' +
+    (x1 + radius) +
+    ' ' +
+    y1 +
+    ' A' +
+    radius +
+    ' ' +
+    radius +
+    ' 90 0 ' +
+    sweep +
+    ' ' +
+    arcX +
+    ' ' +
+    arcY
+  );
+}

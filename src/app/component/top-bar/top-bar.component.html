@@ -10,6 +10,7 @@
       class="iconButton"
       [class.on]="menuOpen"
       (click)="toggleMenu($event)"
+      [disabled]="tutorial.replaying"
       matTooltip="Project menu"
       aria-label="Project menu"
       aria-controls="projectMenu"
@@ -37,9 +38,13 @@
       <button
         class="tabButton"
         [class.active]="isActive(TabID.SYNTHESIZE)"
+        [class.locked]="guidedModeLocked(TabID.SYNTHESIZE)"
+        [attr.aria-disabled]="guidedModeLocked(TabID.SYNTHESIZE) || null"
         (click)="select(TabID.SYNTHESIZE)"
         aria-label="Synthesis"
-        appShortcutTip="Synthesis"
+        [appShortcutTip]="
+          guidedModeLocked(TabID.SYNTHESIZE) ? 'Close the tutorial to use this mode.' : 'Synthesis'
+        "
         shortcutTipFor="mode.synthesis"
       >
         <mat-icon svgIcon="synthesis"></mat-icon>
@@ -155,7 +160,7 @@
         <button
           class="historyButton"
           (click)="exportData()"
-          [disabled]="!canExport()"
+          [disabled]="tutorial.replaying || !canExport()"
           [matTooltip]="exportTooltip()"
           aria-label="Export Data"
         >

@@ -285,7 +285,7 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   drawing goes through `during` -- undo and redo deliberately do not, because a cover flashing on
   every undo is worse than the wait.
 - Onboarding is the **tutorial**. **Start Tutorial** in the empty Edit panel goes straight to the
-  five-step four-bar. **Tutorials** in the Project menu and **Guided Builds** on a completion card
+  four-step four-bar, which finishes after adding a working input. **Tutorials** in the Project menu and **Back to Tutorials** on a tutorial card
   open the catalog. Selecting a new build over an existing drawing asks for **Clear and Start**.
   Undo brings the old drawing back. Closing a build leaves its work on the grid and it can be resumed.
 - `TutorialService` reads the step from the drawing. The four-bar uses `model/tutorial-steps.ts`.

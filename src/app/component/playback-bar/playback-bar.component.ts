@@ -29,6 +29,7 @@ import { CHROME_MOVED } from '../../model/chrome-motion';
 import { READINESS } from '../../ui-text';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ViewportService } from '../../services/viewport.service';
+import { TutorialService } from '../../services/tutorial.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { LoadingService } from '../../services/loading.service';
 import { AngleUnit, TimeUnit } from '../../model/utils';
@@ -241,6 +242,11 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   shortcuts = inject(KeyboardShortcutsService);
   readonly viewport = inject(ViewportService);
   private permission = inject(EditPermissionService);
+  private tutorial = inject(TutorialService);
+
+  protected get tutorialPlaybackLocked(): boolean {
+    return this.tutorial.editorGuide()?.action === 'review';
+  }
   private loading = inject(LoadingService);
   private history = inject(SaveHistoryService);
   private analytics = inject(AnalyticsService);
@@ -395,7 +401,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // which was the same thing while the transport lived only there; now that
     // it is chrome, the question is whether the control the key stands for is
     // on screen and usable.
-    if (this.inSynthesis) return;
+    if (this.inSynthesis || this.tutorialPlaybackLocked) return;
     this.keyed[id]?.();
   });
 
@@ -426,7 +432,10 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // out, but pressing Play is exactly the request that works it out -- and a
     // greyed play button on a drawing that would run perfectly well says the
     // opposite of what is true.
-    return this.mechanism.oneValidMechanismExists() || this.mechanism.solvingIsDeferred;
+    return (
+      !this.tutorialPlaybackLocked &&
+      (this.mechanism.oneValidMechanismExists() || this.mechanism.solvingIsDeferred)
+    );
   }
 
   /**
@@ -550,6 +559,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * it back.
    */
   undoStartMove(): void {
+    if (this.tutorialPlaybackLocked) return;
     this.mechanism.clearStartMoved();
     this.history.undo();
   }
@@ -588,6 +598,12 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   /** Why "Move the start here" is grayed for this row, or nothing when it is live. */
   startRefusal(row: PlaybackRow): StartMoveRefusal | undefined {
+    if (this.tutorial.editorGuide()) {
+      return {
+        short: 'Tutorial',
+        long: 'Finish the tutorial or close it to change the start pose.',
+      };
+    }
     return this.mechanism.startMoveRefusal(row.index);
   }
 
@@ -1416,6 +1432,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * handle holds its place; the time is what jumps.
    */
   flipDirection(row: PlaybackRow): void {
+    if (this.tutorial.editorGuide()) return;
     // Any transport action is the reader moving on from the news that the
     // start moved, so the row stops carrying it.
     this.mechanism.clearStartMoved();

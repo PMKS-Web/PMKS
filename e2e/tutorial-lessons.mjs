@@ -9,7 +9,8 @@ const { chromium } = await import(
   (process.env.PMKS_PLAYWRIGHT_DIR ?? '/tmp/pmks-playwright') + '/node_modules/playwright/index.mjs'
 );
 const base = process.env.PMKS_BASE_URL ?? 'http://localhost:4200';
-const out = 'artifacts/tutorial-lessons';
+const captureSteps = process.env.PMKS_CAPTURE_TUTORIAL_STEPS;
+const out = captureSteps ? 'artifacts/tutorial-step-capture' : 'artifacts/tutorial-lessons';
 const browser = await chromium.launch();
 const checks = [];
 const errors = [];
@@ -22,6 +23,8 @@ const check = (name, result) => {
 function watch(page) {
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
+    // The capture can run before the new step illustrations are checked in.
+    if (captureSteps && message.location().url.includes('/assets/tutorial/steps/')) return;
     if (message.type() === 'error' && !/ERR_|favicon|fonts\./.test(message.text())) {
       errors.push(`${message.text()} ${message.location().url}`);
     }
@@ -39,40 +42,142 @@ async function jointCenter(page, id) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-async function crossheadRecovery(page, guided, step) {
-  if (step === 3) {
+const nextStep = (guided) =>
+  guided.locator('.cardActions').getByRole('button', { name: 'Next Step', exact: true });
+const summary = (guided) => guided.getByRole('button', { name: 'Summary', exact: true });
+
+async function crossheadGuidance(page, step) {
+  if (step === 2) {
     const tip = await jointCenter(page, 'B');
     await page.mouse.click(tip.x, tip.y, { button: 'right' });
-    await page.locator('#contextMenu').getByText('Cylinder', { exact: true }).click();
-    await page.mouse.move(tip.x - 215, tip.y, { steps: 10 });
-    await page.mouse.click(tip.x - 215, tip.y);
-    const misplaced = guided.getByText(/cylinder is attached to the wrong joint/i);
-    await misplaced.waitFor();
+    const wrongCylinder = page
+      .locator('#contextMenu .cm-row')
+      .filter({ has: page.locator('.cm-row__label', { hasText: /^Cylinder$/ }) });
+    await wrongCylinder.waitFor();
     check(
-      'a cylinder on the press-head tip offers recovery without a duplicate',
-      !(await guided.locator('.doItButton').isVisible())
+      'the press-head tip cannot take the cylinder in the attach-to-link step',
+      (await wrongCylinder.getAttribute('aria-disabled')) === 'true' &&
+        !(await wrongCylinder.evaluate((row) => row.classList.contains('cm-tutorial-next')))
     );
-    await page.getByRole('button', { name: 'Undo', exact: true }).click();
-    await misplaced.waitFor({ state: 'hidden' });
+    const rowBox = await wrongCylinder.boundingBox();
+    await page.mouse.click(rowBox.x + rowBox.width / 2, rowBox.y + rowBox.height / 2);
+    await page.keyboard.press('Escape');
+    await page.mouse.click(tip.x - 215, tip.y);
+    check(
+      'choosing the blocked cylinder row leaves the original two joints',
+      (await page.locator('[id^="joint_"]').count()) === 2
+    );
   }
 
-  if (step === 7) {
+  if (step === 6) {
+    check(
+      'the press highlights both remaining grounding joints',
+      (await page.locator('.tutorialRing').count()) === 2
+    );
     const center = await jointCenter(page, 'A');
     await page.mouse.click(center.x, center.y);
     const grounded = page
       .locator('app-edit-panel toggle-block')
       .filter({ hasText: 'Grounded' })
       .getByRole('switch');
-    await grounded.click();
-    const stopped = guided.getByText(/press head needs to move.*Turn off Grounded for joint A/i);
-    await stopped.waitFor();
     check(
-      'an accidentally grounded press head names the joint to unground',
-      !(await guided.locator('.doItButton').isVisible())
+      'grounding the moving press head is blocked in the Edit panel',
+      await grounded.evaluate(
+        (control) =>
+          control.disabled ||
+          control.getAttribute('aria-disabled') === 'true' ||
+          !!control.closest('[inert]')
+      )
+    );
+    const groundBox = await grounded.boundingBox();
+    await page.mouse.click(groundBox.x + groundBox.width / 2, groundBox.y + groundBox.height / 2);
+    check(
+      'clicking the blocked Grounded switch leaves the press head free',
+      await page.evaluate(() => {
+        const grid = ng.getComponent(document.querySelector('app-new-grid'));
+        return !grid.mechanismSrv.joints.find(({ id }) => id === 'A').ground;
+      })
+    );
+    const supportId = await page.evaluate(() => {
+      const grid = ng.getComponent(document.querySelector('app-new-grid'));
+      return grid.mechanismSrv.sealedStructures()[0].mountA.id;
+    });
+    const support = await jointCenter(page, supportId);
+    await page.mouse.click(support.x, support.y);
+    check(
+      'the Edit panel highlights Grounded on the intended support',
+      await grounded.evaluate((control) => !!control.closest('.tutorial-next'))
     );
     await grounded.click();
-    await stopped.waitFor({ state: 'hidden' });
+    check(
+      'grounding one press joint leaves only the other joint highlighted',
+      (await page.locator('.tutorialRing').count()) === 1 &&
+        (await page.locator(`.tutorialRing[data-tutorial-joint="${supportId}"]`).count()) === 0
+    );
   }
+}
+
+function nearDrawing(actual, expected) {
+  return (
+    actual.length === expected.length &&
+    actual.every(
+      ([id, x, y], index) =>
+        id === expected[index][0] &&
+        Math.abs(x - expected[index][1]) < 0.02 &&
+        Math.abs(y - expected[index][2]) < 0.02
+    )
+  );
+}
+
+async function replayBuild(page, guided, drawing, previousDrawing, title, line, film) {
+  const completed = await drawing();
+  const first = guided.getByRole('button', { name: 'Step 1', exact: true });
+  if (film) await film.during(55, 7, 'replay-step-one', () => first.click());
+  else await first.click();
+  check(title + ' returns to the empty grid to redo step one', (await drawing()).length === 0);
+  if (film) {
+    await film.during(65, 8, 'manual-replay', async () => {
+      await page.mouse.click(560, 420, { button: 'right' });
+      await page
+        .locator('#contextMenu .cm-tutorial-next')
+        .getByText('Link', { exact: true })
+        .click();
+      await page.mouse.move(770, 470, { steps: 6 });
+      await page.mouse.click(770, 470);
+    });
+    await nextStep(guided).waitFor();
+    const replayed = await drawing();
+    check(
+      'manually redrawing the first link creates a different shape in the replay',
+      replayed.length === 2 && !nearDrawing(replayed, previousDrawing)
+    );
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    check(
+      'Undo in replay removes only the practice link and disables Next Step',
+      (await drawing()).length === 0 && (await nextStep(guided).isDisabled())
+    );
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await nextStep(guided).click();
+    check(
+      'the replay advances to step two with the new link still on the grid',
+      (await guided.locator('.stepBar.here').getAttribute('aria-label')) === 'Step 2' &&
+        nearDrawing(await drawing(), replayed)
+    );
+  } else {
+    await guided.getByRole('button', { name: 'Do This Step For Me', exact: true }).click();
+    // Assistance places a fresh link in the space available beside the current card.
+    const replayed = await drawing();
+    check(
+      title + ' recreates the first link in the replay',
+      replayed.length === previousDrawing.length && (await nextStep(guided).isEnabled())
+    );
+  }
+  await summary(guided).click();
+  check(
+    title + ' restores the completed drawing and summary after replay',
+    nearDrawing(await drawing(), completed) &&
+      (await guided.locator('.doneLine').innerText()) === line
+  );
 }
 
 async function captureBuild(context, guided, id) {
@@ -101,6 +206,76 @@ async function captureBuild(context, guided, id) {
   }
 }
 
+// Render exactly the drawing the tutorial assistance made at each step.
+async function captureStepExamples(context, examples) {
+  const folder = out + '/steps';
+  await mkdir(folder, { recursive: true });
+  await writeFile(
+    out + '/step-examples.json',
+    JSON.stringify(Object.fromEntries(examples), null, 2)
+  );
+  const picture = await context.newPage();
+  await picture.setViewportSize({ width: 600, height: 300 });
+  const drawingOnly =
+    '.gridLineMinor, #axes, #axes_numbers, app-top-bar, app-bottombar, app-notification-stack,' +
+    'app-left-tabs, app-right-panel, app-playback-bar, app-view-controls { display: none !important }';
+  try {
+    for (const [name, query] of examples) {
+      await picture.goto(`${base}/?${query}`, { waitUntil: 'domcontentloaded' });
+      await waitForReady(picture);
+      await picture.addStyleTag({ content: drawingOnly });
+      await picture.evaluate(() =>
+        ng.getComponent(document.querySelector('app-new-grid')).svgGrid.scaleToFitLinkage(false)
+      );
+      await waitForReady(picture);
+      await picture.screenshot({
+        path: `${folder}/${name}.png`,
+        animations: 'disabled',
+      });
+    }
+  } finally {
+    await picture.close();
+  }
+}
+
+function illustrationIsBesideText(image) {
+  const text = image.nextElementSibling;
+  if (!text?.classList.contains('stepText')) return false;
+  const box = image.getBoundingClientRect();
+  const description = text.getBoundingClientRect();
+  return box.right < description.left && Math.abs(box.top - description.top) < 1;
+}
+
+async function playSaw(page) {
+  const motion = await page.evaluate(() => {
+    const model = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+    const pivot = model.joints.find(({ id }) => id === 'C');
+    const blade = model.joints.find(({ id }) => id === 'E');
+    const samples = model
+      .mechanismContaining(blade)
+      .joints.map((frame) => frame.find(({ id }) => id === 'E'));
+    const range = (axis) =>
+      Math.max(...samples.map((joint) => joint[axis])) -
+      Math.min(...samples.map((joint) => joint[axis]));
+    return { x: range('x'), y: range('y'), bladeSlope: Math.abs(blade.y - pivot.y) };
+  });
+  check(
+    'the saw blade stays horizontal and slides through a full cycle',
+    motion.x > 0.4 && motion.y < 1e-6 && motion.bladeSlope < 1e-6
+  );
+  const blade = page.locator('#joint_E').first();
+  const before = await blade.boundingBox();
+  const film = filmstrip(page, out + '/saw-playback');
+  await film.during(65, 12, 'play', async () => {
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction(
+      (x) => Math.abs(document.querySelector('#joint_E').getBoundingClientRect().x - x) > 15,
+      before.x
+    );
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  });
+}
+
 try {
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await startQuiet(desktop);
@@ -112,10 +287,13 @@ try {
   const choose = (title) =>
     panel.getByRole('button', { name: new RegExp(`^${title}`, 'i') }).click();
   const clear = page.getByRole('button', { name: 'Clear and Start', exact: true });
+  const stepExamples = new Map();
   const drawing = () =>
     page.evaluate(() => {
       const grid = ng.getComponent(document.querySelector('app-new-grid'));
-      return grid.mechanismSrv.joints.map(({ id, x, y }) => [id, x, y]);
+      return grid.mechanismSrv.joints
+        .map(({ id, x, y }) => [id, x, y])
+        .sort(([a], [b]) => a.localeCompare(b));
     });
 
   await page.goto(`${base}?${TEMPLATE_LINKAGES.Four_Bar}`, { waitUntil: 'domcontentloaded' });
@@ -128,9 +306,9 @@ try {
     JSON.stringify(await drawing()) === JSON.stringify(before)
   );
   check(
-    'the catalog shows five builds and their step counts',
-    (await panel.locator('.buildChoice').count()) === 5 &&
-      (await panel.getByText(/\d+ steps/).count()) === 5 &&
+    'the catalog shows six builds and their step counts',
+    (await panel.locator('.buildChoice').count()) === 6 &&
+      (await panel.getByText(/\d+ steps/).count()) === 6 &&
       (await panel.getByText('Start Here').count()) === 1
   );
   check(
@@ -154,8 +332,9 @@ try {
   await clear.click();
   await guided.waitFor();
   check(
-    'four-bar starts on the empty grid with five steps',
-    (await drawing()).length === 0 && (await guided.locator('.stepBar').count()) === 5
+    'four-bar starts on the empty grid with four steps',
+    (await drawing()).length === 0 &&
+      (await guided.locator('.stepBar:not(.summaryBar)').count()) === 4
   );
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await guided.waitFor({ state: 'hidden' });
@@ -170,12 +349,49 @@ try {
   await clear.click();
   await guided.waitFor();
 
-  for (const [id, title] of [
-    ['four-bar', 'Build a Four-Bar'],
-    ['crosshead', 'Build a Hydraulic Crosshead'],
-    ['slider', 'Build a Slider-Crank'],
-    ['cylinder', 'Build a Cylinder-Driven Rocker'],
-    ['slot', 'Build a Pin-in-Slot Rocker'],
+  for (const [id, title, stepIcons] of [
+    ['four-bar', 'Build a Four-Bar', ['new_link', 'new_link', 'add_ground', 'add_input']],
+    [
+      'crosshead',
+      'Build a Small Press',
+      [
+        'new_link',
+        'add_cylinder',
+        'joint_welded',
+        'new_link',
+        'joint_welded',
+        'add_ground',
+        'add_input',
+      ],
+    ],
+    [
+      'slider',
+      'Build a Sliding Link',
+      ['new_link', 'new_link', 'joint_pin_in_slot', 'add_ground', 'add_input'],
+    ],
+    [
+      'cylinder',
+      'Build a Cylinder-Powered Link',
+      ['new_link', 'add_cylinder', 'add_ground', 'add_input'],
+    ],
+    [
+      'slot',
+      'Build a Link with a Slot',
+      ['new_link', 'new_link', 'joint_pin_in_slot', 'add_ground', 'add_input'],
+    ],
+    [
+      'saw',
+      'Build a Reciprocating Saw',
+      [
+        'new_link',
+        'new_link',
+        'joint_pin_in_slot',
+        'new_link',
+        'joint_prismatic',
+        'add_ground',
+        'add_input',
+      ],
+    ],
   ]) {
     if (id !== 'four-bar') {
       await choose(title);
@@ -183,33 +399,277 @@ try {
       await guided.waitFor();
     }
     check(title + ' begins on a bare grid', (await drawing()).length === 0);
-    const count = await guided.locator('.stepBar').count();
+    const count = await guided.locator('.stepBar:not(.summaryBar)').count();
+    assert.equal(count, stepIcons.length, `${title} step count`);
+    check(
+      title + ' keeps Summary disabled before the build is complete',
+      await summary(guided).isDisabled()
+    );
+    let firstStepDrawing;
     for (let n = 1; n <= count; n++) {
       assert.equal(await guided.locator('.stepBar.here').getAttribute('aria-label'), 'Step ' + n);
-      if (id === 'crosshead' && n === 2) {
-        await page.evaluate(() => {
-          const grid = ng.getComponent(document.querySelector('app-new-grid'));
-          grid.mechanismSrv.activeObjService.updateSelectedObj(grid.mechanismSrv.links[0]);
-          grid.mechanismSrv.addJointAtCOM();
-          ng.applyChanges(grid);
-        });
+      if (n === 2) firstStepDrawing = await drawing();
+      if (id === 'crosshead' && n === 3 && !captureSteps) {
+        const currentDrawing = await drawing();
+        await guided.getByRole('button', { name: 'Previous step', exact: true }).click();
         check(
-          'the press head waits for its third joint to reach the opposite side',
-          (await guided.locator('.doItButton').isVisible()) && (await drawing()).length === 3
+          'replaying the cylinder attachment before completion starts with the bar alone',
+          nearDrawing(await drawing(), firstStepDrawing) &&
+            (await guided.locator('.doItButton').isVisible())
+        );
+        await guided.getByRole('button', { name: 'Return to Current Step', exact: true }).click();
+        check(
+          'returning from in-progress review restores the cylinder and weld step',
+          nearDrawing(await drawing(), currentDrawing) &&
+            (await guided.locator('.stepBar.here').getAttribute('aria-label')) === 'Step 3'
         );
       }
-      if (id === 'crosshead') await crossheadRecovery(page, guided, n);
-      if (n === count && process.env.PMKS_CAPTURE_TUTORIAL_STILLS === '1') {
-        await captureBuild(desktop, guided, id);
+      const tip = guided.locator('.hint:not(.warnHint):not(.chipHint)');
+      const illustration = guided.locator('.stepIllustration');
+      assert.equal(await illustration.count(), 1);
+      if (!captureSteps) {
+        await illustration.evaluate((img) => img.decode());
+        assert.ok(
+          await illustration.evaluate(illustrationIsBesideText),
+          'the example illustration sits to the left of its description'
+        );
+      }
+      const expectedIcon = stepIcons[n - 1];
+      assert.equal(await tip.count(), expectedIcon ? 1 : 0, `${title} step ${n} callout count`);
+      if (expectedIcon) {
+        const icon = tip.locator('mat-icon');
+        await icon.locator('svg').waitFor();
+        assert.equal(await icon.getAttribute('data-mat-icon-name'), expectedIcon);
+        if (id === 'crosshead' && n === 3) {
+          await guided.screenshot({ path: out + '/weld-hint.png' });
+        }
+      }
+      if (captureSteps === '1' || captureSteps === id) {
+        await guided.locator('.doItButton').click();
+        if (n < count) await nextStep(guided).click();
+        else await nextStep(guided).waitFor();
+        const query = await guided.evaluate((node) =>
+          ng.getComponent(node).urlGeneration.generateUrlQuery()
+        );
+        stepExamples.set(`${id}-${n}`, query);
+        continue;
+      }
+      if (id === 'slider' && n === 2) {
+        check(
+          'the attach-link step shows the menu label without a matching prose hint',
+          (await tip.locator('span').innerText()) === 'Attach → Link'
+        );
+        await guided.screenshot({ path: out + '/attach-link-control.png' });
+      }
+      if ((id === 'crosshead' || id === 'cylinder') && n === 2) {
+        const placementHint = guided.locator('.stepHint');
+        check(
+          'the shaded row shows only the cylinder action',
+          (await tip.innerText()).trim() ===
+            (id === 'crosshead' ? 'Attach Cylinder to Link' : 'Attach Cylinder to Joint')
+        );
+        check(
+          'the cylinder hint has a bold label and separate barrel and rod bullets',
+          (await placementHint.locator('strong').innerText()) === 'Hint' &&
+            (await placementHint.locator('ul > li').allTextContents()).join('|') ===
+              'Creating a cylinder on the grid will place the barrel on the grid.|Creating a cylinder on a joint or link will place the rod on that joint or link.'
+        );
+        await guided.screenshot({ path: out + '/cylinder-placement-hint.png' });
+      }
+      if (id === 'crosshead') await crossheadGuidance(page, n);
+      if (id === 'crosshead' && n === 2) {
+        check(
+          'press instructions attach a cylinder directly to the bar without a joint ring',
+          /middle of link AB from the left side/i.test(
+            await guided.locator('.stepText').innerText()
+          ) && (await page.locator('.tutorialRing').count()) === 0
+        );
+        const a = await jointCenter(page, 'A');
+        const b = await jointCenter(page, 'B');
+        const x = (a.x + b.x) / 2;
+        const y = (a.y + b.y) / 2;
+        await film.during(75, 7, 'attach-to-press-bar', async () => {
+          await page.mouse.click(x, y, { button: 'right' });
+          check(
+            'the cylinder command is highlighted on the intended press link',
+            await page
+              .locator('#contextMenu .cm-tutorial-next')
+              .getByText('Cylinder', { exact: true })
+              .isVisible()
+          );
+          await page.locator('#contextMenu').getByText('Cylinder', { exact: true }).click();
+          await page.mouse.move(x - 220, y, { steps: 8 });
+          await page.mouse.click(x - 220, y);
+        });
+        await nextStep(guided).click();
+        check(
+          'attaching directly creates the cylinder joint between the two existing joints',
+          await page.evaluate(() => {
+            const mechanism = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+            const [cylinder] = mechanism.sealedStructures();
+            const bar = mechanism.links.find(({ joints }) =>
+              ['A', 'B'].every((id) => joints.some((joint) => joint.id === id))
+            );
+            return bar.joints.length === 3 && bar.joints.includes(cylinder.mountB);
+          })
+        );
+        continue;
+      }
+      if (id === 'slider' && n === 4) {
+        check(
+          'the slot is set before either end is grounded',
+          await page.evaluate(() => {
+            const model = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+            const slot = model.joints.find(({ id }) => id === 'C');
+            return slot.rotates && model.joints.every(({ ground }) => !ground);
+          })
+        );
+      }
+      if (id === 'saw' && n === 5) {
+        const guideJoint = await jointCenter(page, 'C');
+        await page.mouse.click(guideJoint.x, guideJoint.y);
+        const prismatic = page.getByRole('button', { name: 'Prismatic', exact: true });
+        const welded = page.getByRole('button', { name: 'Welded', exact: true });
+        check(
+          'the saw highlights Prismatic and disables Welded on the guide joint',
+          (await prismatic.evaluate((choice) => choice.classList.contains('highlighted'))) &&
+            (await welded.isDisabled())
+        );
+        await prismatic.click();
+        await nextStep(guided).click();
+        continue;
+      }
+      if (id === 'saw' && n === count) {
+        const input = await jointCenter(page, 'A');
+        await page.mouse.click(input.x, input.y);
+        await page.getByRole('button', { name: 'Add Input', exact: true }).click();
+        continue;
+      }
+      if (id === 'slot' && n === 2) {
+        check(
+          'drawing a separate link does not ring a joint',
+          (await page.locator('.tutorialRing').count()) === 0
+        );
+      }
+      if (id === 'crosshead' && n === 3) {
+        check(
+          'the weld step explains why the parts move together',
+          (await guided
+            .locator('.stepHint')
+            .getByText(/a welded joint holds/i)
+            .isVisible()) && (await tip.innerText()).trim() === 'Welded'
+        );
+      }
+      if (id === 'crosshead' && n === 6) {
+        check(
+          'the first support step offers a keyboard multi-select tip',
+          await guided.getByText(/fix both joints at once/i).isVisible()
+        );
+      }
+      if (id === 'crosshead' && n === 5) {
+        const barrelMountName = await page.evaluate(() => {
+          const grid = ng.getComponent(document.querySelector('app-new-grid'));
+          return grid.mechanismSrv.sealedStructures()[0].mountA.name;
+        });
+        check(
+          'the second press weld names the actual barrel-mount joint',
+          (await guided.locator('.stepText').innerText()) ===
+            `Set Joint Type to Welded for joint ${barrelMountName}.`
+        );
+      }
+      if ((id === 'crosshead' || id === 'cylinder') && n === count) {
+        const driveName = await page.evaluate(() => {
+          const grid = ng.getComponent(document.querySelector('app-new-grid'));
+          return grid.mechanismSrv.sealedStructures()[0].seal.name;
+        });
+        check(
+          title + ' names the cylinder joint that receives the input',
+          (await guided.locator('.stepText').innerText()) ===
+            `Press Add Input for joint ${driveName}.`
+        );
       }
       await guided.locator('.doItButton').click();
-      if (n < count) await guided.locator('.nextButton').click();
+      if (id === 'four-bar' && n === 1) {
+        await nextStep(guided).waitFor();
+        // This outlasts the previous 2.6-second auto-advance.
+        await page.waitForTimeout(2900);
+        check(
+          'a completed step stays open until the reader selects Next Step',
+          (await guided.locator('.stepBar.here').getAttribute('aria-label')) === 'Step 1' &&
+            (await nextStep(guided).isEnabled())
+        );
+      }
+      if (n < count) {
+        if (id === 'slider' && n === 1) {
+          const frames = filmstrip(page, out + '/illustrated-step');
+          await frames.during(65, 8, 'next', () => nextStep(guided).click());
+        } else {
+          await nextStep(guided).click();
+        }
+      }
     }
+    await nextStep(guided).waitFor();
+    check(
+      title + ' stays on its final step until the learner opens Summary',
+      (await guided.locator('.stepBar.here').getAttribute('aria-label')) === 'Step ' + count &&
+        (await summary(guided).isEnabled()) &&
+        !(await guided.locator('.doneCard').isVisible())
+    );
+    await nextStep(guided).click();
     await guided.locator('.doneCard').waitFor();
     check(
-      title + ' finishes on a measured joint velocity',
-      /cm\/s/.test(await guided.locator('.doneLine').innerText())
+      title + ' finishes in Edit with a runnable linkage',
+      (await page.locator('.tabButton.active[aria-label="Edit"]').isVisible()) &&
+        (await page.getByRole('button', { name: 'Play', exact: true }).isEnabled()) &&
+        /Press Play when/.test(await guided.locator('.doneLine').innerText())
     );
+    check(
+      title + ' offers no Start Over action',
+      (await guided.getByRole('button', { name: 'Start Over', exact: true }).count()) === 0
+    );
+    if (['1', id].includes(process.env.PMKS_CAPTURE_TUTORIAL_STILLS)) {
+      await captureBuild(desktop, guided, id);
+    }
+    if (!captureSteps) {
+      await replayBuild(
+        page,
+        guided,
+        drawing,
+        firstStepDrawing,
+        title,
+        await guided.locator('.doneLine').innerText(),
+        id === 'four-bar' ? film : undefined
+      );
+    }
+    if (id === 'cylinder' && !captureSteps) {
+      const completeDrawing = await drawing();
+      await guided.getByRole('button', { name: 'Step 1', exact: true }).click();
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForReady(page);
+      await guided.locator('.doneCard').waitFor();
+      check(
+        'reloading while replaying restores the completed build',
+        nearDrawing(await drawing(), completeDrawing)
+      );
+      await guided.getByRole('button', { name: 'Step 2', exact: true }).click();
+      check(
+        'a reload keeps the actual earlier tutorial snapshots',
+        nearDrawing(await drawing(), firstStepDrawing)
+      );
+      await summary(guided).click();
+    }
+    if (id === 'saw') {
+      await page.getByRole('button', { name: 'Undo', exact: true }).click();
+      await guided.locator('.doneCard').waitFor({ state: 'hidden' });
+      check(
+        'undoing the input returns to the last card',
+        /Step 7 of 7/.test(await guided.locator('.cardLead').innerText())
+      );
+      await page.getByRole('button', { name: 'Redo', exact: true }).click();
+      await nextStep(guided).click();
+      await guided.locator('.doneCard').waitFor();
+      await playSaw(page);
+    }
     if (id === 'crosshead') {
       check(
         'the cylinder has a grounded welded frame and a welded press head',
@@ -230,17 +690,28 @@ try {
         style: 'app-notification-stack { visibility: hidden }',
       });
     }
-    await guided.getByRole('button', { name: 'Guided Builds' }).click();
-    check(
-      title + ' is marked Completed',
-      await panel.getByRole('button', { name: new RegExp(`^${title}.*Completed`, 'i') }).isVisible()
-    );
+    await guided.getByRole('button', { name: 'Back to Tutorials', exact: true }).click();
+    const reviewLabel = title.replace(/^Build (?:a|an) /, 'Review ');
+    const completedBuild = panel.getByRole('button', {
+      name: new RegExp(`^${reviewLabel}.*Completed`, 'i'),
+    });
+    check(title + ' is marked Completed and offers review', await completedBuild.isVisible());
+    if (id === 'four-bar') {
+      await completedBuild.click();
+      await guided.locator('.doneCard').waitFor();
+      check(
+        'the catalog reopens the completed four-bar without clearing it',
+        (await drawing()).length === 4
+      );
+      await guided.getByRole('button', { name: 'Back to Tutorials', exact: true }).click();
+    }
   }
   await page.screenshot({ path: out + '/catalog-completed.png' });
+  if (stepExamples.size) await captureStepExamples(desktop, stepExamples);
 
   await panel.getByRole('button', { name: 'Close tutorials' }).click();
   await openCatalog(page);
-  await choose('Build a Slider-Crank');
+  await choose('Build a Sliding Link');
   await clear.click();
   await guided.waitFor();
   const setup = await page.evaluate(() => {
@@ -261,13 +732,14 @@ try {
     ng.applyChanges(grid);
     return { slider: slider.id };
   });
-  await guided.getByRole('button', { name: 'Step 5', exact: true }).click();
+  await nextStep(guided).click();
+  await nextStep(guided).click();
   check(
     'a slider build follows the connected crank even when another bar was drawn first',
     (await guided.locator('.stepTitle').innerText()).includes(`Joint ${setup.slider}`)
   );
   await guided.locator('.doItButton').click();
-  await guided.locator('.nextButton').click();
+  await nextStep(guided).click();
   check(
     'assistance changes a grounded Prismatic joint to Pin-in-slot',
     await page.evaluate((id) => {
@@ -276,16 +748,21 @@ try {
       return joint.rotates && joint.ground && Math.abs(joint.slotAngle) < 0.01;
     }, setup.slider)
   );
+  check(
+    'the grounding page is still shown even when both joints were already grounded',
+    (await guided.locator('.stepBar.here').getAttribute('aria-label')) === 'Step 4'
+  );
+  await nextStep(guided).click();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForReady(page);
   await guided.waitFor();
   check(
-    'a reload resumes the slider-crank on step six',
-    /Step 6 of 7/.test(await guided.locator('.cardLead').innerText())
+    'a reload resumes the sliding build on the input step',
+    /Step 5 of 5/.test(await guided.locator('.cardLead').innerText())
   );
 
   await openCatalog(page);
-  await choose('Build a Cylinder-Driven Rocker');
+  await choose('Build a Cylinder-Powered Link');
   await clear.click();
   await guided.locator('.doItButton').click();
   await guided.locator('.nextButton').click();
@@ -303,11 +780,10 @@ try {
     return m.sealedStructures()[0].mountB.id;
   });
   await guided.locator('.nextButton').click();
-  await guided.locator('.doItButton').click();
-  await guided.locator('.nextButton').click();
+  await guided.locator('.stepTitle').getByText('Ground Joints', { exact: true }).waitFor();
   check(
-    'a rocker with its barrel attached targets the free rod joint for grounding',
-    (await guided.locator('.stepTitle').innerText()).includes(`Joint ${freeEnd}`)
+    'the cylinder build includes the free rod joint in its shared grounding step',
+    new RegExp(`joints A and ${freeEnd}\\.`).test(await guided.locator('.stepText').innerText())
   );
 
   const firstVisit = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -322,13 +798,13 @@ try {
   await fresh.getByRole('button', { name: 'Close tutorials' }).click();
   await fresh.getByRole('button', { name: 'Start Tutorial' }).click();
   check(
-    'Start Tutorial goes directly to the five-step four-bar',
-    (await fresh.locator('app-tutorial-panel .stepBar').count()) === 5
+    'Start Tutorial goes directly to the four-step four-bar',
+    (await fresh.locator('app-tutorial-panel .stepBar:not(.summaryBar)').count()) === 4
   );
 
   const firstGuide = fresh.locator('app-tutorial-panel');
   const firstAssist = firstGuide.getByRole('button', { name: 'Do This Step For Me' });
-  const firstNext = firstGuide.getByRole('button', { name: 'Next Step', exact: true });
+  const firstNext = nextStep(firstGuide);
   for (let n = 0; n < 3; n++) {
     await firstAssist.click();
     await firstNext.click();
@@ -341,6 +817,12 @@ try {
     (await fresh.locator('.tutorialRing').count()) === 0
   );
   await fresh.getByRole('button', { name: 'Close tutorials' }).click();
+  await firstGuide.waitFor({ state: 'hidden' });
+  check(
+    'closing Guided Builds closes the active tutorial and leaves it available to resume',
+    await fresh.locator('.resumeCard').isVisible()
+  );
+  await fresh.locator('.resumeCard').click();
   await fresh.locator('.tutorialRing').first().waitFor();
 
   await fresh.getByRole('button', { name: 'Project menu', exact: true }).click();
@@ -353,7 +835,6 @@ try {
   );
   await firstAssist.click();
   await firstNext.click();
-  await firstAssist.click();
   await firstGuide.locator('.doneCard').waitFor();
   const undoFilm = filmstrip(fresh, `${out}/completion-undo`, {
     x: 1060,
@@ -365,16 +846,15 @@ try {
     fresh.getByRole('button', { name: 'Undo', exact: true }).click()
   );
   check(
-    'Undo after completion removes the old reading and restores the input step',
+    'Undo after completion returns to the input step',
     !(await firstGuide.locator('.doneCard').isVisible()) &&
-      /Step 4 of 5/.test(await firstGuide.locator('.cardLead').innerText())
+      /Step 4 of 4/.test(await firstGuide.locator('.cardLead').innerText())
   );
   await fresh.getByRole('button', { name: 'Redo', exact: true }).click();
   await firstNext.click();
   check(
-    'Redo restores the input and still asks for a fresh velocity reading',
-    !(await firstGuide.locator('.doneCard').isVisible()) &&
-      /Step 5 of 5/.test(await firstGuide.locator('.cardLead').innerText())
+    'Redo restores the input and lets the learner open Summary',
+    await firstGuide.locator('.doneCard').isVisible()
   );
 
   const phone = await browser.newContext({
@@ -389,10 +869,46 @@ try {
   await openCatalog(mobile);
   await mobile.waitForFunction(() => document.activeElement?.id === 'lesson-panel-title');
   await mobile.screenshot({ path: `${out}/catalog-mobile.png`, animations: 'disabled' });
-  await mobile.getByRole('button', { name: /^Build a Slider-Crank/ }).click();
+  await mobile.getByRole('button', { name: /^Build a Four-Bar/ }).click();
+  const phoneIntro = mobile.locator('app-tutorial-panel .tutorialCard');
+  await phoneIntro.waitFor();
+  check(
+    'the first four-bar card fits on a phone with the hint and action visible',
+    await phoneIntro.evaluate((card) => {
+      const body = card.querySelector('.stepBody');
+      const action = card.querySelector('.doItButton');
+      return (
+        body.scrollHeight <= body.clientHeight + 1 &&
+        action.getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom
+      );
+    })
+  );
+  await openCatalog(mobile);
+  await mobile.getByRole('button', { name: /^Build a Sliding Link/ }).click();
   check(
     'touch build instructions say Press and hold',
     /Press and hold/.test(await mobile.locator('.stepText').innerText())
+  );
+  const touchGuide = mobile.locator('app-tutorial-panel');
+  check(
+    'the example remains to the left of the instructions on a phone',
+    await touchGuide.locator('.stepIllustration').evaluate(illustrationIsBesideText)
+  );
+  for (let step = 1; step <= 3; step++) {
+    await touchGuide.locator('.doItButton').click();
+    await touchGuide.locator('.nextButton').click();
+  }
+  const touchHint = touchGuide.getByText(
+    'Slider Angle becomes available after you ground the slot.'
+  );
+  await touchHint.scrollIntoViewIfNeeded();
+  check(
+    'touch learners can read the slider-angle hint while the step action stays in view',
+    (await touchHint.isVisible()) &&
+      (await touchGuide.locator('.doItButton').evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === button;
+      }))
   );
   check('the builds reported no browser errors', errors.length === 0);
 } finally {

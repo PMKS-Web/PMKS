@@ -58,6 +58,16 @@ describe('which step the drawing is on', () => {
     const progress = progressFor([a, b], [bar(a, b)]);
     expect(progress.step).toBe(2);
     expect(progress.achieved).toBe('First bar drawn');
+    expect(copyFor(progress).body).toContain('at joint A or B');
+  });
+
+  it('names the remaining open ends after another link is attached', () => {
+    const a = new RevJoint('A', 0, 0);
+    const b = new RevJoint('B', 0, 1);
+    const c = new RevJoint('C', 1, 2);
+    const progress = progressFor([a, b, c], [bar(a, b), bar(b, c)]);
+    expect(progress.attachEnds?.map((joint) => joint.id)).toEqual(['A', 'C']);
+    expect(copyFor(progress).body).toContain('at joint A or C');
   });
 
   /**
@@ -86,7 +96,7 @@ describe('which step the drawing is on', () => {
     expect(endJoints(joints).map((j) => j.id)).toEqual(['A', 'D']);
     const progress = progressFor(joints, links);
     expect([a, d]).toContain(progress.target);
-    expect(copyFor(progress).body).toContain('joint A');
+    expect(copyFor(progress).body).toContain('joints A and D');
   });
 
   /**
@@ -111,6 +121,7 @@ describe('which step the drawing is on', () => {
     expect(progress.step).toBe(4);
     expect(progress.achieved).toBe('Joints A and D grounded');
     expect(progress.target).toBe(a);
+    expect(copyFor(progress).body).toContain('Add Input for joint A');
   });
 
   it('reaches the last step once a joint drives it', () => {
@@ -121,6 +132,7 @@ describe('which step the drawing is on', () => {
     const progress = progressFor(joints, links);
     expect(progress.step).toBe(5);
     expect(progress.achieved).toBe('Joint A is the input');
+    expect(copyFor(progress).body).toContain('select joint B or C');
   });
 
   /**
@@ -180,7 +192,7 @@ describe('what the card says', () => {
     // Not "Add Ground" and "Add Input": those were labels that flipped as they
     // were used, and the menu writes states as states now.
     expect(copyFor({ step: 3, target: { id: 'A' } as never }).body).toContain('Grounded');
-    expect(copyFor({ step: 4, target: { id: 'A' } as never }).body).toContain('Driven Input');
+    expect(copyFor({ step: 4, target: { id: 'A' } as never }).body).toContain('Add Input');
   });
 
   it('never tells the student to add three links from the grid', () => {
@@ -205,16 +217,18 @@ describe('what the card says', () => {
   // wide enough to keep the side panel. Pointing it at the bottom of the window
   // for a panel down its left-hand side is what asking only one of them did.
   it('points at the panel by where the layout put it, not by the pointer', () => {
-    expect(copyFor({ step: 1 }).hint).toContain('on the left');
-    expect(copyFor({ step: 1 }, { touch: true }).hint).toContain('on the left');
-    expect(copyFor({ step: 1 }, { touch: true, sheetPanel: true }).hint).toContain('at the bottom');
-    expect(copyFor({ step: 1 }, { sheetPanel: true }).hint).toContain('at the bottom');
+    expect(copyFor({ step: 1 }).hints?.[0]).toContain('on the left');
+    expect(copyFor({ step: 1 }, { touch: true }).hints?.[0]).toContain('on the left');
+    expect(copyFor({ step: 1 }, { touch: true, sheetPanel: true }).hints?.[0]).toContain(
+      'at the bottom'
+    );
+    expect(copyFor({ step: 1 }, { sheetPanel: true }).hints?.[0]).toContain('at the bottom');
   });
 
   it('leaves no step telling a phone to click', () => {
-    for (const step of [1, 2, 3, 4, 5] as TutorialStepId[]) {
+    for (const step of [1, 2, 3, 4] as TutorialStepId[]) {
       const copy = copyFor({ step, target: { id: 'A' } as never }, { touch: true });
-      expect(`${copy.title} ${copy.body} ${copy.hint ?? ''}`).not.toMatch(/click/i);
+      expect(`${copy.title} ${copy.body} ${copy.hints?.join(' ') ?? ''}`).not.toMatch(/click/i);
     }
   });
 });

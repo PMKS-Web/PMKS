@@ -38,9 +38,17 @@ import { SelectedPart, SelectedPartRef } from '../model/selection';
 import { MultiEditService } from './multi-edit.service';
 import { JointTypeService } from './joint-type.service';
 import { SplitJointService } from './split-joint.service';
+import {
+  guidedCreation,
+  guidedGrounding,
+  guidedJointType,
+  TutorialEditorGuide,
+} from '../model/tutorial-editor-guide';
+import { JOINT_TYPE_LABEL } from '../model/joint-type';
 
 /** What the canvas does when a row asks for a gesture rather than an edit. */
 export interface MenuHandlers {
+  tutorialGuide?(): TutorialEditorGuide | undefined;
   attachLink(): void;
   attachCylinder(): void;
   attachTracerPoint(): void;
@@ -96,7 +104,71 @@ export class ContextMenuBuilderService {
 
   build(target: MenuTarget, handlers: MenuHandlers): ContextMenuModel {
     const model = this.buildFor(target, handlers);
+    this.restrictToTutorial(model, target, handlers.tutorialGuide);
     return this.freezeWhileRunning(model);
+  }
+
+  private restrictToTutorial(
+    model: ContextMenuModel,
+    target: MenuTarget,
+    live: MenuHandlers['tutorialGuide']
+  ): void {
+    const guide = live?.();
+    if (!guide || !live) return;
+    const refusal: MenuRefusal =
+      guide.action === 'review'
+        ? { short: 'Step complete', long: 'Choose Next Step to continue the tutorial.' }
+        : {
+            short: 'Follow the tutorial',
+            long: 'Use the highlighted control or follow the instruction on the tutorial card.',
+          };
+    const part = target instanceof Joint || target instanceof Link ? target : undefined;
+    const selected =
+      target instanceof Joint && this.activeObj.selectedParts.length > 1
+        ? this.activeObj.selectedParts
+        : [target];
+    const allMatch = (current: TutorialEditorGuide) =>
+      selected.every((one) => one instanceof Joint && current.joints?.includes(one));
+    const allowedRow = (row: MenuRow, current?: TutorialEditorGuide): boolean => {
+      if (!current) return true;
+      if (row.icon === 'new_link') return guidedCreation(current, 'bar', part);
+      if (row.icon === 'add_cylinder') return guidedCreation(current, 'cylinder', part);
+      if (row.label === 'Grounded') return guidedGrounding(current, row.checked, selected);
+      return (
+        !row.checked &&
+        allMatch(current) &&
+        current.action === 'input' &&
+        row.label === 'Driven Input'
+      );
+    };
+    const allowedType = (label: string, current?: TutorialEditorGuide): boolean => {
+      if (!current) return true;
+      const type = guidedJointType(current);
+      return (
+        selected.length === 1 && allMatch(current) && !!type && label === JOINT_TYPE_LABEL[type]
+      );
+    };
+    for (const group of model.groups) {
+      for (const row of group.rows) {
+        if (!allowedRow(row, guide)) row.refusal ??= refusal;
+        row.tutorialNext = !row.refusal;
+        const action = row.action;
+        row.action = () => {
+          if (allowedRow(row, live())) action();
+        };
+      }
+    }
+    for (const option of model.choice?.options ?? []) {
+      if (!allowedType(option.label, guide)) option.refusal ??= refusal;
+      option.tutorialNext = !option.refusal;
+      const action = option.action;
+      option.action = () => {
+        if (allowedType(option.label, live())) action();
+      };
+    }
+    if (model.header?.crossing && guide.action !== 'observe') {
+      model.header.crossing.refusal ??= refusal;
+    }
   }
 
   private buildFor(target: MenuTarget, handlers: MenuHandlers): ContextMenuModel {

@@ -52,6 +52,7 @@
         #option
         type="button"
         [class.chosen]="isChosen($index)"
+        [class.highlighted]="$index === highlighted() && !isDisabledAt($index)"
         [class.invalid]="isChosen($index) && invalid()"
         [attr.aria-pressed]="isChosen($index)"
         [attr.aria-describedby]="reasonAt($index) ? idPrefix + '-reason-' + $index : null"

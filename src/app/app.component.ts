@@ -17,6 +17,7 @@ import { NotificationComponent } from './component/notification/notification.com
 import { LoadingOverlayComponent } from './component/loading-overlay/loading-overlay.component';
 import { AnalysisCompareService } from './services/analysis-compare.service';
 import { SvgGridService } from './services/svg-grid.service';
+import { TutorialLessonsService } from './services/tutorial-lessons.service';
 
 /**
  * The longest the boot splash waits for the canvas to be framed. Far past any
@@ -44,6 +45,7 @@ const SPLASH_LONGEST_MS = 10_000;
   ],
 })
 export class AppComponent implements DoCheck {
+  protected readonly replayingTutorial = inject(TutorialLessonsService).replaying;
   private matIconRegistry = inject(MatIconRegistry);
   private domSanitizer = inject(DomSanitizer);
   private comparison = inject(AnalysisCompareService);

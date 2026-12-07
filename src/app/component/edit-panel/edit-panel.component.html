@@ -13,7 +13,20 @@
        joint's coordinates tick is the reason the panel stays at all. -->
   <div class="editBody" [class.frozen]="panelIsFrozen()">
     @if (this.activeSrv.objType == 'MultiSelection') {
-      <app-multi-edit-panel></app-multi-edit-panel>
+      @if (!tutorialEditing()) {
+        <app-multi-edit-panel></app-multi-edit-panel>
+      } @else {
+        <panel-section>
+          <div class="bgTitle">Edit Selection</div>
+          <button-block
+            customIcon="add_ground"
+            [class.tutorial-next]="tutorialGroupGroundActive()"
+            [disabled]="!tutorialGroupGroundActive()"
+            [click]="groundTutorialGroup.bind(this)"
+            >Grounded</button-block
+          >
+        </panel-section>
+      }
     }
 
     <!-- Nothing selected, or a whole machine picked: on a grid that holds a
@@ -31,8 +44,8 @@
              edits is frozen, inside the panel. -->
         <app-mechanism-panel
           [editable]="true"
-          [frozen]="panelIsFrozen()"
-          [structureFrozen]="structureRefused()"
+          [frozen]="panelIsFrozen() || tutorialEditing()"
+          [structureFrozen]="structureRefused() || tutorialEditing()"
         >
           <ng-container *ngTemplateOutlet="buildHints" />
         </app-mechanism-panel>
@@ -90,10 +103,7 @@
           <mat-icon>school</mat-icon>
           <div class="offerText">
             <div class="offerTitle">First time here?</div>
-            <p class="offerWhy">
-              Build a four-bar mechanism on this grid, play it, and read a joint’s velocity. Five
-              steps, about three minutes.
-            </p>
+            <p class="offerWhy">Build a four-bar mechanism on this grid in four steps.</p>
             <div class="offerButtons">
               <button class="offerButton" (click)="startTutorial()">Start Tutorial</button>
               <button class="offerDismiss" (click)="dismissTutorial()">No thanks</button>
@@ -106,7 +116,7 @@
     <!--  BACKGROUND IMAGE PANEL: the tracing underlay is scenery, not a part, so
         it has no name to rename and nothing to lock — just where it sits, how
         big it is drawn, and how far you can see through it. -->
-    @if (this.activeSrv.objType == 'BackgroundImage') {
+    @if (!tutorialEditing() && this.activeSrv.objType == 'BackgroundImage') {
       @if (bgImage.image(); as bg) {
         <panel-section [frozen]="panelIsFrozen()">
           <div class="bgTitle">Background Image</div>
@@ -183,7 +193,8 @@
       <panel-section [frozen]="panelIsFrozen()">
         <editable-title-block
           [deleteAction]="deleteJoint.bind(this)"
-          [deleteDisabled]="jointDeleteRefused()"
+          [deleteDisabled]="jointDeleteRefused() || tutorialEditing()"
+          [attr.inert]="tutorialEditing() || null"
         >
           Edit Joint
         </editable-title-block>
@@ -201,6 +212,7 @@
             formControl2="yPos"
             [formGroup]="jointForm"
             tooltip="Where this joint sits on the grid."
+            [attr.inert]="tutorialEditing() || null"
           >
             Joint Position
           </dual-input-block>
@@ -218,6 +230,7 @@
               [options]="choice.labels"
               [icons]="choice.icons"
               [selected]="choice.chosen"
+              [highlighted]="tutorialTypeIndex()"
               [disabledAt]="choice.disabledAt"
               [reasons]="choice.reasons"
               [invalid]="choice.invalid"
@@ -253,6 +266,9 @@
             <toggle-block
               [formGroup]="jointForm"
               _formControl="ground"
+              ariaLabel="Grounded"
+              [disabled]="tutorialEditing() && !tutorialGroundActive()"
+              [class.tutorial-next]="tutorialGroundActive()"
               tooltip="Fixes this joint to the frame, so nothing can move it."
             >
               Grounded
@@ -268,6 +284,8 @@
               [formGroup]="jointForm"
               _formControl="prisAngle"
               dataField="sliderAngle"
+              [attr.inert]="(tutorialEditing() && !tutorialAngleActive()) || null"
+              [class.tutorial-next]="tutorialAngleActive()"
               [emitterOutputID]="-1"
               (fieldEntry)="setSlotAngleOverlay($event !== -2)"
               tooltip="The direction the slot runs. Counter-clockwise is positive."
@@ -282,6 +300,7 @@
             <input-block
               [formGroup]="jointForm"
               _formControl="cylinderStart"
+              [attr.inert]="tutorialEditing() || null"
               unit="%"
               dataField="cylinderStart"
               [emitterOutputID]="-1"
@@ -303,19 +322,29 @@
               gridUtils.isVisuallyInput(activeSrv.selectedJoint) ? 'Remove Input' : 'Add Input'
             "
             but1WidthText="Remove Input"
-            [btn1Disabled]="structureRefused() || !canToggleInput(activeSrv.selectedJoint)"
+            [class.tutorial-next]="tutorialInputActive()"
+            [btn1Disabled]="
+              structureRefused() ||
+              !canToggleInput(activeSrv.selectedJoint) ||
+              (tutorialEditing() && !tutorialInputActive())
+            "
             [btn1Tooltip]="inputRefusal()"
-            [but1Action]="mechanismService.adjustInput.bind(mechanismService)"
+            [but1Action]="adjustInput.bind(this)"
             but2Icon="joint_split"
             but2Text="Split Joint"
             [btn2Disabled]="
-              structureRefused() || !!splitJoints.choiceFor(activeSrv.selectedJoint).refusal
+              tutorialEditing() ||
+              structureRefused() ||
+              !!splitJoints.choiceFor(activeSrv.selectedJoint).refusal
             "
             [btn2Tooltip]="structureReason() ?? splitJoints.choiceFor(activeSrv.selectedJoint).long"
             [but2Action]="splitJoints.split.bind(splitJoints, activeSrv.selectedJoint)"
           ></dual-button>
         </collapsible-subsection>
-        @if (gridUtils.isVisuallyInput(activeSrv.selectedJoint)) {
+        @if (
+          gridUtils.isVisuallyInput(activeSrv.selectedJoint) &&
+          (!tutorialEditing() || tutorialSpeedActive())
+        ) {
           <div class="inputSettings">
             <collapsible-subsection
               titleLabel="Input Settings"
@@ -335,7 +364,7 @@
                    rather than left to be pressed and silently undone. -->
               <button-block
                 [icon]="inputDirectionIcon"
-                [disabled]="cylinderDirectionForced || driveIsFrozen()"
+                [disabled]="tutorialEditing() || cylinderDirectionForced || driveIsFrozen()"
                 [click]="flipInputDirection.bind(this)"
                 >{{ inputDirectionLabel }}
               </button-block>
@@ -351,6 +380,7 @@
                 <input-block
                   [formGroup]="jointForm"
                   _formControl="inputSpeed"
+                  [class.tutorial-next]="tutorialSpeedActive()"
                   [unitOptions]="speedUnitOptions"
                   unitFormControl="inputSpeedUnit"
                   tooltip="How fast this joint turns. Negative reverses it."
@@ -366,7 +396,7 @@
            reached; before it, the mass table in the force-analysis drawer was
            the only door, and there was no sign from the joint's own panel that
            a slider weighed anything at all. -->
-        @if (sliderMassJoint) {
+        @if (sliderMassJoint && !tutorialEditing()) {
           <collapsible-subsection
             panelLive
             [attr.inert]="playingNow() || null"
@@ -385,6 +415,7 @@
         }
         <collapsible-subsection
           titleLabel="Visual Settings"
+          [attr.inert]="tutorialEditing() || null"
           [expanded]="sectionExpanded['JVisual']"
           (opened)="sectionExpanded['JVisual'] = true"
           (closed)="sectionExpanded['JVisual'] = false"
@@ -402,7 +433,7 @@
             >Joint Color</color-picker
           >
         </collapsible-subsection>
-        @if (listOfOtherJoints.length) {
+        @if (listOfOtherJoints.length && !tutorialEditing()) {
           <collapsible-subsection
             titleLabel="Distance to Joints"
             [expanded]="sectionExpanded['JDistToJ']"
@@ -459,7 +490,7 @@
         one end of the assembly rather than a joint, one bearing shared with
         the slide, and no tracer point and no force -- a member is placed by
         the layout, so there is nothing on it for either to hang from. -->
-    @if (this.activeSrv.objType == 'Link') {
+    @if (!tutorialEditing() && this.activeSrv.objType == 'Link') {
       <panel-section [frozen]="panelIsFrozen()">
         <!-- The trash can takes the whole cylinder from a member's panel, which
              the icon cannot say on its own, so the hover says it. -->
@@ -738,7 +769,7 @@
 
     <!--  FORCE PANEL-->
 
-    @if (this.activeSrv.objType == 'Force') {
+    @if (!tutorialEditing() && this.activeSrv.objType == 'Force') {
       <panel-section [frozen]="panelIsFrozen()">
         <editable-title-block
           [deleteAction]="deleteForce.bind(this)"

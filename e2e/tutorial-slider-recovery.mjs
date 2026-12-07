@@ -1,4 +1,4 @@
-// Slider-crank tutorial recovery, using the canvas menus and Edit controls a student sees.
+// Slider-crank tutorial guidance and recovery for previously saved drawings.
 // PMKS_PLAYWRIGHT_DIR=.. PMKS_BASE_URL=http://localhost:4392 node e2e/tutorial-slider-recovery.mjs
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -34,7 +34,7 @@ async function openBuild() {
   await waitForReady(page);
   await page.getByRole('button', { name: 'Project menu', exact: true }).click();
   await page.locator('#tutorialButton').click();
-  await page.getByRole('button', { name: /^Build a Slider-Crank/ }).click();
+  await page.getByRole('button', { name: /^Build a Sliding Link/ }).click();
   const guide = page.locator('app-tutorial-panel');
   await guide.waitFor();
   const step = (n) => guide.getByRole('button', { name: 'Step ' + n, exact: true });
@@ -56,6 +56,7 @@ async function openBuild() {
 
   // A short crank, a longer coupler, and a horizontal slot at the other end.
   await draw({ x: 450, y: 565 }, { x: 450, y: 470 });
+  await step(2).click();
   await draw(await joint('B'), { x: 850, y: 565 });
   await step(3).click();
   const select = async (id) => {
@@ -63,10 +64,11 @@ async function openBuild() {
     await page.mouse.click(point.x, point.y);
   };
   const edit = page.locator('app-edit-panel');
+  const groundSwitch = () =>
+    edit.locator('toggle-block', { hasText: 'Grounded' }).getByRole('switch');
   const ground = async (id, enabled = true) => {
     await select(id);
-    const control = edit.locator('toggle-block', { hasText: 'Grounded' }).getByRole('switch');
-    await control.setChecked(enabled);
+    await groundSwitch().setChecked(enabled);
   };
   const type = async (id, name) => {
     await select(id);
@@ -75,42 +77,88 @@ async function openBuild() {
   const angle = () => edit.locator('input-block', { hasText: 'Slider Angle' }).locator('input');
   const assist = () =>
     guide.getByRole('button', { name: 'Do This Step For Me', exact: true }).click();
-  const finish = async () => {
-    await step(7).click();
-    await assist();
-    await guide.locator('.doneCard').waitFor();
+  const showSummary = () =>
+    guide.locator('.cardActions').getByRole('button', { name: 'Next Step', exact: true }).click();
+  return {
+    context,
+    page,
+    guide,
+    step,
+    ground,
+    groundSwitch,
+    type,
+    angle,
+    assist,
+    select,
+    showSummary,
   };
-  return { context, page, guide, step, edit, ground, type, angle, assist, finish, select };
+}
+
+// Load the joint states an older session could have saved before guided controls existed.
+async function legacyJoint(page, id, change) {
+  await page.evaluate(
+    ({ id, change }) => {
+      const grid = ng.getComponent(document.querySelector('app-new-grid'));
+      const mechanism = grid.mechanismSrv;
+      const joint = mechanism.joints.find((part) => part.id === id);
+      if (typeof change === 'boolean') {
+        mechanism.activeObjService.updateSelectedObj(joint);
+        if (joint.ground !== change) mechanism.toggleGround();
+      } else if (typeof change === 'number') {
+        joint.angle_rad = (change * Math.PI) / 180;
+        mechanism.updateMechanism(true);
+      } else {
+        const guide = ng.getComponent(document.querySelector('app-tutorial-panel'));
+        guide.tutorial.construction.jointTypes.set(joint, change);
+      }
+      ng.applyChanges(grid);
+    },
+    { id, change }
+  );
 }
 
 try {
-  // An outer pivot can be grounded early. It cannot swap the crank and coupler.
+  // The current UI blocks early grounding. An older drawing may still have it.
   {
-    const { context, page, guide, step, ground, assist, select } = await openBuild();
-    await ground('C');
+    const { context, page, guide, step, groundSwitch, assist, select, showSummary } =
+      await openBuild();
+    await select('C');
+    const control = groundSwitch();
+    const box = await control.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     check(
-      'Ground C early keeps Ground A as the first outstanding ground',
+      'the Edit panel blocks grounding C before the joint type step',
+      !(await control.isChecked())
+    );
+    await legacyJoint(page, 'C', true);
+    check(
+      'previously grounded C still leaves the joint type step first',
       !(await step(4).isEnabled())
     );
-    await ground('A');
-    await step(5).click();
     check(
-      'the horizontal slot still belongs on C',
+      'Pin-in-slot is still requested on C before the grouped grounding step',
       /joint C/i.test(await guide.locator('.stepTitle').last().innerText())
     );
     await assist();
-    await step(6).click();
+    await step(4).click();
+    check(
+      'the grounding step names both outer joints',
+      /joints A and C/.test(await guide.locator('.stepText').last().innerText())
+    );
+    await assist();
+    await step(5).click();
     check(
       'the short crank still drives at A',
       /joint A/i.test(await guide.locator('.stepTitle').last().innerText())
     );
     await assist();
+    await showSummary();
+    await guide.locator('.doneCard').waitFor();
+    check(
+      'adding the input completes the sliding build in Edit',
+      await page.locator('.tabButton.active[aria-label="Edit"]').isVisible()
+    );
     const film = filmstrip(page, out + '/early-ground-finish');
-    await step(7).click();
-    await page
-      .getByRole('button', { name: /^Kinematic Analysis/ })
-      .first()
-      .click();
     const start = await page
       .locator('#joint_C')
       .first()
@@ -124,22 +172,19 @@ try {
       }, start);
       await page.getByRole('button', { name: 'Pause', exact: true }).click();
     });
-    await select('C');
     check(
-      'selecting the moving slider in Kinematic Analysis finishes the lesson',
+      'the completed build can be played from Edit',
       (await guide.locator('.doneCard').isVisible()) &&
-        /joint C.*cm\/s/.test(await guide.locator('.doneLine').innerText())
+        (await page.locator('.tabButton.active[aria-label="Edit"]').isVisible())
     );
-    await page.screenshot({ path: out + '/read-slider-velocity.png' });
+    await page.screenshot({ path: out + '/finished-slider.png' });
     await context.close();
   }
 
   // Grounding the shared hinge takes away motion. Fix that switch and continue.
   {
-    const { context, page, guide, step, ground, assist, finish } = await openBuild();
-    await ground('A');
-    await step(4).click();
-    await ground('B');
+    const { context, page, guide, step, ground, assist, showSummary } = await openBuild();
+    await legacyJoint(page, 'B', true);
     const warning = guide.locator('.warnHint').filter({ hasText: /(?=.*ground)(?=.*joint B)/i });
     check('wrong ground gives a targeted recovery at the shared hinge', await warning.isVisible());
     check(
@@ -149,12 +194,13 @@ try {
     await page.screenshot({ path: out + '/middle-ground.png' });
     await ground('B', false);
     check('the recovery clears when B is free again', !(await warning.isVisible()));
-    await ground('C');
+    await assist();
+    await step(4).click();
+    await assist();
     await step(5).click();
     await assist();
-    await step(6).click();
-    await assist();
-    await finish();
+    await showSummary();
+    await guide.locator('.doneCard').waitFor();
     check(
       'freeing B lets the student complete the lesson',
       await guide.locator('.doneCard').isVisible()
@@ -164,66 +210,89 @@ try {
 
   // Selecting a slot at the other end used to silently drive the long coupler.
   {
-    const { context, page, guide, step, ground, type, assist, finish } = await openBuild();
-    await ground('A');
-    await type('A', 'Pin-in-slot');
-    await ground('C');
+    const { context, page, guide, step, type, assist, showSummary } = await openBuild();
+    await legacyJoint(page, 'A', true);
+    await legacyJoint(page, 'A', 'pin-in-slot');
+    await legacyJoint(page, 'C', true);
     check(
       'a slot on the pivot cannot turn the coupler into the crank',
-      !(await step(6).isEnabled())
+      !(await step(5).isEnabled())
     );
-    await step(5).click();
+    await step(3).click();
     const warning = guide.locator('.warnHint').filter({ hasText: /(?=.*revolute)(?=.*joint A)/i });
     check('the guide names the Revolute fix at the crank pivot', await warning.isVisible());
     await page.screenshot({ path: out + '/wrong-slot.png' });
     await type('A', 'Revolute');
-    await step(5).click();
+    await step(3).click();
     check(
       'after fixing A the card names C for the slot',
       /joint C/i.test(await guide.locator('.stepTitle').last().innerText())
     );
     await assist();
-    await step(6).click();
+    await step(4).click();
+    await step(5).click();
     await assist();
-    await finish();
+    await showSummary();
+    await guide.locator('.doneCard').waitFor();
     check(
-      'repairing the crank pivot reaches a velocity',
+      'repairing the crank pivot finishes the build after adding the input',
       await guide.locator('.doneCard').isVisible()
     );
     await context.close();
   }
 
-  // Type and angle assistance are one undoable edit on the correct end.
+  // The ground step finishes the slot angle and adds the missing ground in one edit.
   {
-    const { context, page, step, edit, ground, type, angle, assist, select } = await openBuild();
-    await ground('A');
+    const { context, page, step, ground, type, angle, assist, select } = await openBuild();
+    await type('C', 'Pin-in-slot');
+    await step(4).click();
     await ground('C');
-    await step(5).click();
-    await type('C', 'Prismatic');
+    await legacyJoint(page, 'C', 25);
     const sliderAngle = angle();
-    await sliderAngle.fill('25 deg');
+    check(
+      'the Edit panel highlights Slider Angle during grounding',
+      await sliderAngle.evaluate((control) => !!control.closest('.tutorial-next'))
+    );
+    await sliderAngle.fill('50 deg');
     await sliderAngle.press('Enter');
+    const beforeAssist = await page.evaluate(() => {
+      const grid = ng.getComponent(document.querySelector('app-new-grid'));
+      return grid.mechanismSrv.joints.find(({ id }) => id === 'C').angle_rad;
+    });
+    check(
+      'the guide blocks an off-script slot angle',
+      Math.abs(beforeAssist - (25 * Math.PI) / 180) < 1e-6
+    );
     const film = filmstrip(page, out + '/correct-slot');
     await film.during(45, 8, 'assist', assist);
-    await step(6).click();
+    await step(5).click();
+    const grounded = (id) =>
+      page.evaluate((name) => {
+        const grid = ng.getComponent(document.querySelector('app-new-grid'));
+        return grid.mechanismSrv.joints.find(({ id }) => id === name).ground;
+      }, id);
     await select('C');
-    const picked = (name) =>
-      edit.locator('segmented-block button', { hasText: name }).getAttribute('aria-pressed');
     check(
-      'assistance makes C a horizontal pin-in-slot',
-      (await picked('Pin-in-slot')) === 'true' && parseFloat(await sliderAngle.inputValue()) === 0
+      'the ground step fixes the angle and adds the missing ground',
+      (await grounded('A')) &&
+        (await grounded('C')) &&
+        parseFloat(await sliderAngle.inputValue()) === 0
     );
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await select('C');
     check(
-      'one Undo restores both Prismatic and 25 degrees',
-      (await picked('Prismatic')) === 'true' && parseFloat(await sliderAngle.inputValue()) === 25
+      'one Undo restores the previous angle and preserves the early ground',
+      !(await grounded('A')) &&
+        (await grounded('C')) &&
+        parseFloat(await sliderAngle.inputValue()) === 25
     );
     await page.getByRole('button', { name: 'Redo', exact: true }).click();
     await select('C');
     check(
-      'one Redo restores the horizontal slot',
-      (await picked('Pin-in-slot')) === 'true' && parseFloat(await sliderAngle.inputValue()) === 0
+      'one Redo restores the horizontal grounded slot and fixed crank pivot',
+      (await grounded('A')) &&
+        (await grounded('C')) &&
+        parseFloat(await sliderAngle.inputValue()) === 0
     );
     await context.close();
   }

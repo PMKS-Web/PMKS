@@ -65,6 +65,8 @@ import { BackgroundImageService, MIN_WIDTH } from 'src/app/services/background-i
 import { NOT_A } from 'src/app/ui-text';
 import { MatIcon } from '@angular/material/icon';
 import { TutorialService } from '../../services/tutorial.service';
+import { MultiEditService } from '../../services/multi-edit.service';
+import { guidedGrounding, guidedJointType } from '../../model/tutorial-editor-guide';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
 import { MechanismPanelComponent } from '../mechanism-panel/mechanism-panel.component';
 import { PanelSectionComponent } from '../BLOCKS/panel-section/panel-section.component';
@@ -190,6 +192,77 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     return isOrphanedJoint(this.activeSrv.selectedJoint);
   }
   tutorial = inject(TutorialService);
+  private tutorialMultiEdit = inject(MultiEditService);
+
+  protected tutorialEditing(): boolean {
+    return !!this.tutorial.editorGuide();
+  }
+
+  protected tutorialGroundActive(): boolean {
+    const guide = this.tutorial.editorGuide();
+    const joint = this.activeSrv.selectedJoint;
+    return (
+      !!guide &&
+      guidedGrounding(
+        guide,
+        this.gridUtils.getGround(this.mechanismService.sliderFor(joint) ?? joint) === true,
+        [joint]
+      )
+    );
+  }
+
+  protected tutorialGroupGroundActive(): boolean {
+    const guide = this.tutorial.editorGuide();
+    return (
+      !!guide &&
+      guidedGrounding(guide, false, this.activeSrv.selectedParts) &&
+      this.activeSrv.selectedParts.some(
+        (part) =>
+          part instanceof RealJoint &&
+          !this.gridUtils.getGround(this.mechanismService.sliderFor(part) ?? part)
+      )
+    );
+  }
+
+  protected groundTutorialGroup(): void {
+    if (this.tutorialGroupGroundActive() && !this.structureRefused()) {
+      this.tutorialMultiEdit.setGrounded(this.activeSrv.selectedPartRefs, true);
+    }
+  }
+
+  protected tutorialTypeIndex(): number {
+    const guide = this.tutorial.editorGuide();
+    const type = guide && guidedJointType(guide);
+    return type && guide?.joints?.includes(this.activeSrv.selectedJoint)
+      ? JOINT_TYPES.indexOf(type)
+      : -1;
+  }
+
+  protected tutorialAngleActive(): boolean {
+    const guide = this.tutorial.editorGuide();
+    return !!guide?.angleJoint && guide.angleJoint === this.activeSrv.selectedJoint;
+  }
+
+  protected tutorialInputActive(): boolean {
+    const guide = this.tutorial.editorGuide();
+    const joint = this.activeSrv.selectedJoint;
+    return (
+      guide?.action === 'input' &&
+      guide.joints?.includes(joint) === true &&
+      !this.gridUtils.isVisuallyInput(joint)
+    );
+  }
+
+  protected tutorialSpeedActive(): boolean {
+    return (
+      this.tutorial.editorGuide()?.action === 'observe' &&
+      this.gridUtils.isVisuallyInput(this.activeSrv.selectedJoint)
+    );
+  }
+
+  protected adjustInput(): void {
+    if (!this.tutorialEditing() || this.tutorialInputActive()) this.mechanismService.adjustInput();
+  }
   private tutorialEntry = inject(TutorialEntryService);
 
   listOfOtherJoints: RealJoint[] = [];
@@ -699,8 +772,8 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     if (!wantsAngle && this.jointForm.get('prisAngle')?.enabled) {
       this.jointForm.get('prisAngle')?.disable({ emitEvent: true });
     }
-    if (this.jointForm.get('ground')?.disabled) {
-      this.jointForm.get('ground')?.enable({ emitEvent: true });
+    if (!this.tutorialEditing() && this.jointForm.get('ground')?.disabled) {
+      this.jointForm.get('ground')?.enable({ emitEvent: false });
     }
     // Nothing to do for the joint's type: which types it can take is asked of
     // the refusal model by the Joint Type choice each time it is drawn, not
@@ -1185,6 +1258,21 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     if (!(joint instanceof RealJoint)) return undefined;
     const choice = this.jointTypes.choiceFor(joint);
     const why = this.structureReason();
+    const guided = this.tutorialEditing();
+    const target = guided ? this.tutorialTypeIndex() : -1;
+    if (guided) {
+      const disabledAt = choice.labels.flatMap((_, index) =>
+        index === target || index === choice.chosen ? [] : [index]
+      );
+      return {
+        ...choice,
+        disabledAt: [...new Set([...disabledAt, ...choice.disabledAt])],
+        reasons: choice.reasons.map(
+          (reason, index) =>
+            reason ?? (disabledAt.includes(index) ? 'Follow the tutorial card.' : undefined)
+        ),
+      };
+    }
     if (!why) return choice;
     // Every other value grayed with the menu's reason, held so the control is
     // handed the same arrays on every pass rather than measuring again.
@@ -1210,6 +1298,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     const joint = this.activeSrv.selectedJoint;
     const type = JOINT_TYPES[index];
     if (!(joint instanceof RealJoint) || !type || this.structureRefused()) return;
+    if (this.tutorialEditing() && this.tutorialTypeIndex() !== index) return;
     this.jointTypes.set(joint, type);
     this.mechanismService.onMechUpdateState.next(2);
     // The type decides which rows the panel has -- Slider Angle, Mass
@@ -1417,7 +1506,8 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
 
     this.onDestroySubscriptions.push(
       this.jointForm.controls['prisAngle'].valueChanges.subscribe((val) => {
-        if (this.editingRefused()) return;
+        const guided = this.tutorialEditing();
+        if (this.editingRefused() || (guided && !this.tutorialAngleActive())) return;
         // Enabling and disabling this control emits (see
         // disableAndEnableJointFields), and a disabled control's emission is
         // not a reader typing an angle. Handled as one, grounding a slider's
@@ -1469,6 +1559,11 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
           this.settingsService.angleUnit.getValue()
         );
         if (val === shown) return;
+        if (guided && (!success || value !== 0)) {
+          this.notify.refusal('tutorial.slider-angle', 'Enter zero to make the slot horizontal.');
+          this.jointForm.controls['prisAngle'].setValue(shown, { emitEvent: false });
+          return;
+        }
         if (!success) {
           this.notify.refusal('value.angle', NOT_A.angle);
           // Two things had to be true for this to recurse until the stack ran
@@ -1543,9 +1638,12 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
 
     this.onDestroySubscriptions.push(
       this.jointForm.controls['ground'].valueChanges.subscribe((val) => {
-        if (this.structureRefused()) {
+        if (this.structureRefused() || (this.tutorialEditing() && !this.tutorialGroundActive())) {
           return;
         }
+        const joint = this.activeSrv.selectedJoint;
+        const grounded = this.gridUtils.getGround(this.mechanismService.sliderFor(joint) ?? joint);
+        if (val === (grounded === true)) return;
         // Through the service rather than straight onto the joint. A slider is
         // selected by its pin, and the pin's own ground flag is not the slot's
         // -- writing it here grounded the pin and left the guide floating, with

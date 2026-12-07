@@ -29,14 +29,19 @@ export class TutorialLessonsComponent {
 
   protected readonly builds = BUILD_ORDER;
 
+  protected close(): void {
+    if (this.guided.isRunning()) this.guided.exit();
+    this.lessons.hide();
+  }
+
   protected openBuild(build: TutorialCatalogCard): void {
     this.entry.open(build.id);
   }
 
   protected label(build: TutorialCatalogCard): string {
-    return this.guided.canResume() && (this.guided.build?.id ?? 'four-bar') === build.id
-      ? build.title.replace(/^Build (?:a|an) /, 'Resume Guided ')
-      : build.title;
+    if (!this.guided.canResume() || (this.guided.build?.id ?? 'four-bar') !== build.id)
+      return build.title;
+    return build.title.replace(/^Build (?:a|an) /, this.guided.done ? 'Review ' : 'Resume Guided ');
   }
 
   constructor() {
