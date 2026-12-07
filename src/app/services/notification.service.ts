@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import type { ShortcutId } from './keyboard-shortcuts.service';
 
 /**
  * How much the reader is meant to care.
@@ -37,6 +38,8 @@ export type NotificationKind = 'success' | 'refusal' | 'warning' | 'failure' | '
 export interface NotificationAction {
   label: string;
   run: () => void;
+  /** The key that does the same thing, drawn in the action's tooltip. */
+  shortcut?: ShortcutId;
 }
 
 export interface NotificationOptions {

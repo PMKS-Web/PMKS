@@ -70,6 +70,21 @@ the Joint Type control opens a top-row reason above the control and a bottom-row
 both give [`BLOCKS/tooltips-are-labels.ts`](../src/app/component/BLOCKS/tooltips-are-labels.ts) so
 the pane lets the pointer through when a small window flips a tooltip back over the grid anyway.
 
+### Tooltips
+
+**Every tooltip is left-aligned, at one width (280px).** `styles.scss` says it once for all of
+them; do not give a tooltip a `matTooltipClass` to change either. There is no choice to make
+per tooltip, because alignment only shows once the text wraps. A one-line tooltip (`Undo`,
+`Zoom in`) shrinks to its text and looks the same either way. A tooltip that wraps is a sentence,
+and centered wrapped text starts every line at a different place, which is the hardest way to read
+it. Material's own default is centered at 200px, which made a two-sentence tooltip five ragged
+lines.
+
+**A tooltip is at most two sentences and 140 characters**, about three lines at that width. The
+writing rules, and what not to spend one on, are in
+[ui-vocabulary.md](ui-vocabulary.md#voice). Longer than that, and the control needs a
+better label, or the text belongs in the panel where it can stay.
+
 ### One undo per gesture
 
 Undo is a stack of URL strings
@@ -153,6 +168,22 @@ file: panel, strip, status, cluster, drawer, menu, toast, loading, in that order
 stacking context keeps small literals (a sticky head over its rows, a thumb over its track), and
 `isolation: isolate` on the card keeps them local. Do not write a new number above 9 anywhere
 else; if two cards need a new order, name the layer.
+
+**Flat overline heading vs. collapsible section.** Use a **flat uppercase overline** (`.panelBand`
+/ `.bandOverline`, separated by a hairline) for short, always-relevant primary groups in an
+inspector (`Geometry`, `State`, `Attach`, `Appearance`, `Actions`, `Load & Direction`, `Add`) —
+groups of 1–4 controls the reader scans together and rarely wants to hide. Use a **collapsible
+section** (`collapsible-subsection` or `blocks.section-header`, blue title with chevron) only when
+folding does real work:
+
+- **Collapsed by default** for secondary or advanced detail that most edits do not need (e.g.,
+  Joint's *Mass Settings* and *Distance to Joints*, Link's *Mass & Inertia*).
+- **Expanded by default, foldable to make room** when a panel holds multiple long lists, graphs, or
+  independent sub-tasks where collapsing one brings another into view (e.g., *Mechanism Overview*
+  and *Links*, *Analysis* graphs, *Synthesis* stages, *Settings*, *Help*, *Equations*).
+
+Never wrap a 1–2 control primary group in a collapsible header just to label it; the chevron
+implies there is a reason to hide it and spends a 40px header row to say a one-word label.
 
 ---
 
@@ -279,14 +310,14 @@ Use the component that does the job:
 | A color | `color-picker` |
 | A choice of one option | `segmented-block` (`wrap` it into two columns, with glyphs, for four), or `radio-block` when bound to a form |
 | A switch | `toggle-block` |
-| The panel's stroked button | `button-block` |
-| Two buttons on one row | `dual-button` |
+| A part's path and vectors on the drawing | `app-drawing-switches` (Show on Drawing), never a toggle of its own |
+| The panel's stroked or filled button (including 2-column strips) | `button-block` |
 | A button in a dialog's action row | `dialogButton` on the `<button>`: Cancel `quiet`, the action the dialog asks about `filled`, a second way forward `outlined` |
 | A view toggle that shows its state | `app-view-button` |
-| A panel card, and a section of it that folds | `panel-section`, `collapsible-subsection` |
+| A panel card, a flat primary band, and a section that folds | `panel-section`, `.panelBand` / `.bandOverline`, `collapsible-subsection` |
 | A heading, large or small | `title-block`, `subtitle-block` |
-| The editable name at the top of a panel | `editable-title-block` |
-| The refusal strip under a panel's title | `app-edit-banner`, `app-lock-banner` |
+| The editable name at the top of a panel | `editable-title-block` (`headerMode="compact"` for inspector and mechanism headers) |
+| An inline note, state notice, or actionable refusal inside a card | `app-panel-notice` (`info`, `status`, `error`), `app-edit-banner`, `app-lock-banner` |
 | A message to the reader | `NotificationService`, never a snackbar of your own |
 | An action on a part | a row in `ContextMenuBuilderService` |
 

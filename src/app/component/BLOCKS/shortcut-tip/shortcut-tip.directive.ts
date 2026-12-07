@@ -79,9 +79,9 @@ export class ShortcutTipDirective implements OnDestroy {
   }
 
   @HostListener('mouseenter')
-  @HostListener('focus')
+  @HostListener('focusin')
   show(): void {
-    if (this.shortcutTipDisabled() || this.open || this.waiting) return;
+    if (this.shortcutTipDisabled() || !this.appShortcutTip() || this.open || this.waiting) return;
     this.waiting = setTimeout(() => {
       this.waiting = undefined;
       this.paint();
@@ -89,7 +89,7 @@ export class ShortcutTipDirective implements OnDestroy {
   }
 
   @HostListener('mouseleave')
-  @HostListener('blur')
+  @HostListener('focusout')
   // A click is an answer, and a tip explaining the thing that just happened is
   // in the way of seeing it.
   @HostListener('click')

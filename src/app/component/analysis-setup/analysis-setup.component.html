@@ -117,13 +117,30 @@
             @if (massEditable()) {
               <div class="dotLegend">
                 <span class="dot"></span> from shape <span class="dot filled"></span> set by you
-                <button
-                  class="resetAll"
-                  [disabled]="!anyInertiaIsCustom()"
-                  (click)="resetAllInertia()"
+                <span
+                  class="resetAllWrap"
+                  [attr.tabindex]="!anyInertiaIsCustom() ? 0 : null"
+                  [matTooltip]="
+                    anyInertiaIsCustom()
+                      ? 'Reset every custom mass moment of inertia to its link shape.'
+                      : 'All mass moments of inertia already match their link shapes.'
+                  "
+                  matTooltipPosition="above"
+                  [matTooltipShowDelay]="300"
                 >
-                  Reset All
-                </button>
+                  <button
+                    class="resetAll"
+                    [disabled]="!anyInertiaIsCustom()"
+                    [attr.aria-description]="
+                      !anyInertiaIsCustom()
+                        ? 'All mass moments of inertia already match their link shapes.'
+                        : null
+                    "
+                    (click)="resetAllInertia()"
+                  >
+                    Reset All
+                  </button>
+                </span>
               </div>
               <p class="note">
                 Gravity and inertia skip links with zero mass. Select a link to adjust its center of
@@ -192,7 +209,9 @@
        rather than in a list of headings that open onto nothing. -->
   @if (canEnterMode()) {
     <div class="enterRow">
-      <button class="enterButton" (click)="enterMode()">{{ enterModeLabel }}</button>
+      <button-block class="enterButton" filled (pressed)="enterMode()">{{
+        enterModeLabel
+      }}</button-block>
     </div>
   }
 </div>

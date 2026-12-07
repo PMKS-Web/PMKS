@@ -13,6 +13,7 @@ import {
   LinkData,
 } from './transcoder-data';
 import { GenericTranscoder } from './transcoder-interface';
+import { readViewTrace } from './view-traces';
 import { JOINT_FAMILIES } from '../../model/joint-colors';
 
 /*
@@ -489,12 +490,16 @@ export class StringTranscoder extends GenericTranscoder {
     // A fifth, 'H', for a bar that holds its length or its angle against
     // edits: 'Hl<link>' and 'Ha<link>'. A bar with no hold says nothing, so a
     // drawing with no holds is the URL it always was.
+    // A sixth, 'V', for what the reader asked to see drawn on a part: 'VvJB'
+    // for a velocity vector on joint B, 'VpLBC' for link BC's center-of-mass
+    // path (view-traces.ts). Only the switches that are on.
     const trailing = [
       ...this.lockedIds,
       ...this.comAnchors,
       ...this.synthesisMarks,
       ...this.partColors,
       ...this.holds,
+      ...this.viewTraces,
       ...preciseValues(this.numericRecords()),
     ];
     if (trailing.length > 0) {
@@ -630,6 +635,7 @@ export class StringTranscoder extends GenericTranscoder {
       else if (entry.charAt(0) === 'S') this.synthesisMarks.push(entry);
       else if (entry.charAt(0) === 'K') this.partColors.push(entry);
       else if (entry.charAt(0) === 'H') this.holds.push(entry);
+      else if (entry.charAt(0) === 'V') this.viewTraces.push(entry);
       else this.lockedIds.push(entry);
     }
 
@@ -790,6 +796,7 @@ export class StringTranscoder extends GenericTranscoder {
     });
     this.validateDecodedComAnchors(linkIDs);
     this.validateDecodedHolds();
+    this.validateDecodedViewTraces(jointIDs, linkIDs);
     this.validateDecodedSynthesis();
   }
 
@@ -875,6 +882,21 @@ export class StringTranscoder extends GenericTranscoder {
           : entry.charAt(1) === 'J' && jointID !== undefined && link.jointIDs.includes(jointID));
       if (!resolves) {
         throw new Error('URL anchors a center of mass to something it does not contain');
+      }
+    });
+  }
+
+  /*
+    A trace names a quantity this build draws, on a part the URL carries, of
+    the kind that quantity belongs to. Fails closed like every other trailing
+    entry: an arrow on a part that is not there is a hand-edit.
+    */
+  private validateDecodedViewTraces(jointIDs: Set<string>, linkIDs: Set<string>): void {
+    this.viewTraces.forEach((entry) => {
+      const read = readViewTrace(entry);
+      const resolves = read && (read.part === 'J' ? jointIDs : linkIDs).has(read.id);
+      if (!resolves) {
+        throw new Error('URL draws a trace on something it does not contain');
       }
     });
   }

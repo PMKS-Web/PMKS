@@ -145,8 +145,16 @@ record(
 );
 record(
   'the banner says why',
-  (playingState.banner ?? '').includes('Pause the animation'),
+  (playingState.banner ?? '').includes('Pause to drag parts'),
   playingState.banner
+);
+// And is the paused strip's shape, button and all, so Play and Pause do not
+// make the panel below it jump.
+record(
+  'with the same Return to Start button the paused strip has',
+  await page.evaluate(() =>
+    /Return to Start/.test(document.querySelector('.editBanner .bannerAction')?.textContent ?? '')
+  )
 );
 record('the old placeholder GIF is gone', playingState.placeholderGif === false);
 await page.screenshot({ path: `${SHOTS}/3-playing-in-edit.png` });
@@ -156,7 +164,7 @@ await page.locator('.playButton').click();
 await page.waitForTimeout(400);
 const pausedState = await page.evaluate(() => ({
   banner: document.querySelector('.editBanner .bannerText')?.textContent?.trim() ?? null,
-  backButton: document.querySelector('.bannerAction')?.textContent?.trim() ?? null,
+  backButton: document.querySelector('.bannerAction button')?.innerText?.trim() ?? null,
 }));
 // Phase 2 changed what this says, because it changed what is true: paused
 // mid-cycle, a drag is allowed and a typed coordinate is not, so the banner
@@ -166,11 +174,11 @@ record(
   (pausedState.banner ?? '').includes('Drag to move parts'),
   pausedState.banner
 );
-// The way out is a word inside the sentence rather than a button beside it.
+// The sentence names the way out, and the strip's own button takes it.
 record(
-  'and offers the way back, inside the sentence',
-  pausedState.backButton === 'return to the start' &&
-    (pausedState.banner ?? '').includes('return to the start to change anything else.'),
+  'and offers the way back',
+  (pausedState.backButton ?? '').endsWith('Return to Start') &&
+    (pausedState.banner ?? '').includes('return to the start for other edits.'),
   pausedState
 );
 await page.screenshot({ path: `${SHOTS}/4-paused-displaced.png` });
@@ -195,7 +203,8 @@ const gates = () =>
     // alone and is allowed wherever a drag is; Grounded restructures the
     // machine and is refused mid-cycle on purpose, so it is not the gate to
     // compare -- see `grounded` below, which is checked for that refusal.
-    const locked = rows.find((row) => row.label === 'Locked');
+    // Lock is the header's icon now rather than a row of its own.
+    const locked = grid.cMenu.header?.lock ?? rows.find((row) => row.label === 'Locked');
     const ground = rows.find((row) => row.label === 'Grounded');
     return {
       sharedStep: srv.mechanismTimeStep,
@@ -265,7 +274,7 @@ record('Analysis -> Edit keeps the pose', inAnalysis !== null && afterEdit === i
 record(
   'and Edit says what may be done at that pose',
   (await banner().count()) === 1 &&
-    (await banner().innerText()).includes('return to the start to change anything else.'),
+    (await banner().innerText()).includes('return to the start for other edits.'),
   await banner()
     .innerText()
     .catch(() => null)

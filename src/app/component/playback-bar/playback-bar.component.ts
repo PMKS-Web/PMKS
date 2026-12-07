@@ -30,6 +30,7 @@ import { READINESS } from '../../ui-text';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ViewportService } from '../../services/viewport.service';
 import { TutorialService } from '../../services/tutorial.service';
+import { TUTORIAL_START_MOVE_REFUSAL } from '../../model/tutorial-editor-guide';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { LoadingService } from '../../services/loading.service';
 import { AngleUnit, TimeUnit } from '../../model/utils';
@@ -460,6 +461,19 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     return this.permission.transportHint();
   }
 
+  get transportDisabledTip(): string {
+    return (
+      this.hint ??
+      this.permission.refusal('transport')?.long ??
+      'Add a valid mechanism with an input to animate.'
+    );
+  }
+
+  get stopDisabledTip(): string {
+    if (!this.canPlay) return this.transportDisabledTip;
+    return 'Already at the start pose.';
+  }
+
   /**
    * The rows this screen shows.
    *
@@ -578,6 +592,18 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     this.mechanism.seekMechanism(row.index, 0);
   }
 
+  /**
+   * The key a row's Return to Start answers to, where it has one.
+   *
+   * R returns every machine, so it is the same press as a row's button only
+   * when that row speaks for all of them: the combined row, or the only row
+   * there is. Unsynced, a row's button returns that machine alone, and a tip
+   * offering R there would offer a different action.
+   */
+  startShortcut(row: PlaybackRow): ShortcutId | undefined {
+    return row.index === -1 || this.rows.length === 1 ? 'playback.stop' : undefined;
+  }
+
   toggleStartMenu(row: PlaybackRow): void {
     this.startMenuFor = this.startMenuFor === row.index ? null : row.index;
   }
@@ -598,12 +624,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   /** Why "Move the start here" is grayed for this row, or nothing when it is live. */
   startRefusal(row: PlaybackRow): StartMoveRefusal | undefined {
-    if (this.tutorial.editorGuide()) {
-      return {
-        short: 'Tutorial',
-        long: 'Finish the tutorial or close it to change the start pose.',
-      };
-    }
+    if (this.tutorial.editorGuide()) return TUTORIAL_START_MOVE_REFUSAL;
     return this.mechanism.startMoveRefusal(row.index);
   }
 
@@ -1141,7 +1162,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    */
   selectMechanism(row: PlaybackRow, event?: Event): void {
     const from = event?.target as HTMLElement | null;
-    if (from?.closest?.('button, a, input, select, app-view-controls')) return;
+    if (from?.closest?.('button, a, input, select, app-view-controls, .transportTipWrap')) return;
     if (row.index >= 0) {
       this.activeObj.selectMechanism(row.index);
     }

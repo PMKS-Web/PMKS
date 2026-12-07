@@ -87,17 +87,96 @@
       white-space: nowrap;
     }
 
+    .cm-header__actions {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-right: -2px;
+    }
+
+    .cm-lock {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition:
+        background 120ms ease,
+        color 120ms ease,
+        border-color 120ms ease;
+
+      &:hover {
+        background-color: var(--surface-hover);
+        color: var(--text-strong);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 1px;
+      }
+
+      mat-icon {
+        width: 17px;
+        height: 17px;
+        font-size: 17px;
+        line-height: 17px;
+
+        svg {
+          display: block;
+          width: 17px;
+          height: 17px;
+        }
+
+        svg path {
+          fill: currentColor;
+        }
+      }
+    }
+
+    .cm-lock--active {
+      background-color: var(--brand-tint);
+      border-color: var(--brand-pale);
+      color: var(--brand);
+
+      &:hover {
+        background-color: var(--selection-hover);
+        color: var(--brand-dark);
+      }
+    }
+
+    .cm-lock--off {
+      color: var(--text-disabled);
+      cursor: default;
+
+      &:hover {
+        background-color: transparent;
+        color: var(--text-disabled);
+      }
+
+      &.cm-lock--active {
+        background-color: var(--surface-subtle);
+        border-color: var(--border-divider);
+      }
+    }
+
     .cm-cross {
       flex: none;
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 26px;
-      height: 26px;
-      margin-right: -2px;
+      width: 28px;
+      height: 28px;
       padding: 0;
       border: none;
-      border-radius: 4px;
+      border-radius: 5px;
       background: transparent;
       color: var(--text-secondary);
       cursor: pointer;

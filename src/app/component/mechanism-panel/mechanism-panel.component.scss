@@ -34,84 +34,22 @@
     }
   }
 
+  // The same title the compact header gives the machine in Edit, so moving
+  // between Edit and an analysis does not resize the machine's name.
   .mechTitle {
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 28px;
-    letter-spacing: 0.0125em;
-    color: var(--text-strong);
+    @include blocks.panel-title;
     overflow-wrap: anywhere;
     text-wrap: pretty;
   }
 
-  // Edit's head: the title block, on the card's edge (it pads itself), set in
-  // the panel's one title metric and allowed to wrap, with Rename and Delete
-  // sharing the row under it at equal width.
-  .mechanismPanel .mechEditTitle #editable-title-block {
-    padding: 12px 15px 14px;
-    white-space: normal;
-
-    // The block holds a row 34px high for the rename field; showing the name
-    // it is only the title's own 28px.
-    .editModeRow.titleRow {
-      min-height: 0;
-    }
-
-    .titleRow {
-      font-size: 20px;
-      font-weight: 500;
-      line-height: 28px;
-      letter-spacing: 0.0125em;
-      color: var(--text-strong);
-      overflow-wrap: anywhere;
-    }
-
-    .row {
-      margin-top: 8px;
-
-      > button {
-        flex: 1 1 0;
-      }
-    }
+  // Avoid a double hairline when a section header sits directly under the compact title.
+  .mechanismPanel .mechEditTitle + .sectionHeader {
+    border-top: 0;
   }
 
   // Readiness speaks in Edit only when something is wrong, and says where to go.
   .mechBanner {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 10px 15px;
-    background: var(--refusal-bg);
-    color: var(--refusal-text);
-    font-size: 13px;
-    line-height: 19px;
-
-    mat-icon {
-      flex: 0 0 auto;
-      width: 18px;
-      height: 19px;
-      font-size: 18px;
-      line-height: 19px;
-    }
-
-    span {
-      text-wrap: pretty;
-    }
-
-    b {
-      font-weight: 500;
-    }
-  }
-
-  .bannerLink {
-    padding: 0;
-    border: none;
-    background: none;
-    color: inherit;
-    font: inherit;
-    font-weight: 500;
-    text-decoration: underline;
-    cursor: pointer;
+    margin: 10px 15px;
   }
 
   .mechLead,
@@ -349,13 +287,14 @@
     padding: 0 15px;
 
     &:not(:empty) {
+      border-top: 1px solid var(--border-rule);
       padding-bottom: 8px;
     }
 
     // Edit's hints arrive under the last section, and their rule has to run
     // edge to edge like every other one here.
     .helpRule {
-      margin: 0 -15px 14px;
+      margin: 14px -15px;
       background: var(--border-rule);
     }
   }

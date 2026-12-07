@@ -2,6 +2,7 @@ import { Subject } from 'rxjs';
 import { Injectable, Injector, inject } from '@angular/core';
 import { MechanismService } from './mechanism.service';
 import { recallDrawing } from './last-drawing';
+import { readViewTraces } from './transcoding/view-traces';
 import { StringTranscoder } from './transcoding/string-transcoder';
 import { SettingsService } from './settings.service';
 import { MechanismBuilder } from './transcoding/mechanism-builder';
@@ -345,6 +346,12 @@ export class UrlProcessorService {
         // before the rebuild below, so the panel and the canvas come up
         // describing the same state.
         applySynthesisDesign(decoder.getSynthesisMarks(), this.synthesis);
+        // The switches drawn on the parts, put back here rather than by the
+        // builder, which also builds into scratch drawings (a pasted link read
+        // for the library) whose switches are nobody's. Through the service
+        // the builder filled, so a test harness's drawing keeps its own.
+        const traces = readViewTraces(decoder.getViewTraces());
+        mechanismSrv.replaceTraceSwitches?.(traces.vectorKeys, traces.pathLinkIds);
         // Ownership names joints this URL is supposed to carry. Anything it
         // names that is not here was removed by hand at some point, and a
         // claim on an object that does not exist is not a claim worth keeping.

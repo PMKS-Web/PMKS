@@ -5,6 +5,7 @@ import { SegmentedComponent } from '../BLOCKS/segmented/segmented.component';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
 import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { ToggleComponent } from '../BLOCKS/toggle/toggle.component';
+import { PanelNoticeComponent } from '../BLOCKS/panel-notice/panel-notice.component';
 import { KeyboardShortcutsService } from '../../services/keyboard-shortcuts.service';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import {
@@ -123,6 +124,7 @@ export function niceRound(value: number): number {
     ChipComponent,
     ButtonComponent,
     ToggleComponent,
+    PanelNoticeComponent,
   ],
 })
 export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
@@ -893,6 +895,15 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
   get primaryDisabled(): boolean {
     if (!this.primaryIsGenerate) return !this.canInsert;
     return this.solution.generating || !this.design.isFullyDefined();
+  }
+
+  get primaryDisabledReason(): string {
+    if (!this.primaryDisabled) return '';
+    if (this.primaryIsGenerate) {
+      if (this.solution.generating) return 'Searching for solutions…';
+      return 'Place all target positions first.';
+    }
+    return 'Generate and choose a solution to insert.';
   }
 
   primaryAction(): void {

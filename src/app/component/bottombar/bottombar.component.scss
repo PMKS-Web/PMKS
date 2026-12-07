@@ -50,10 +50,12 @@
       white-space: nowrap;
     }
 
-    // The units read exactly like the readouts beside them: a way into
-    // Settings for whoever goes looking, not a link announcing itself. Only
-    // the pointer and a faint wash on hover say it can be pressed.
-    .units {
+    // Readouts that also open the drawer that owns them: they read like the
+    // readouts beside them, and the pointer and faint wash on hover say they
+    // can be pressed.
+    .units,
+    .dof,
+    .statusAction {
       margin: 0 -6px;
       padding: 2px 6px;
       border: 0;
@@ -61,8 +63,8 @@
       background: none;
       font: inherit;
       cursor: pointer;
-      // The strip lets the pointer through to the canvas under it; this one
-      // control takes it back.
+      // The strip lets the pointer through to the canvas under it; these
+      // controls take it back.
       pointer-events: auto;
 
       &:hover {
@@ -82,6 +84,7 @@
     // Naming what is under the hand, in the ink the panel's chip uses for it.
     .status.tuning {
       color: var(--brand-dark);
+      font-weight: 600;
     }
 
     .spacer {

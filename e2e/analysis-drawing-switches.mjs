@@ -54,8 +54,12 @@ async function selectIn(selector, index, mode) {
  */
 const switches = () =>
   page.evaluate(() => {
-    const panel = ng.getComponent(document.querySelector('app-analysis-panel'));
-    const rows = panel.drawingSwitches;
+    // The Show on Drawing block owns the rows; the Edit panel ends in the same one.
+    const holder = document.querySelector('app-analysis-panel app-drawing-switches');
+    // Absent where a panel offers none, such as a link's Rotation tab.
+    if (!holder) return [];
+    const block = ng.getComponent(holder);
+    const rows = block.switches;
     return [...document.querySelectorAll('app-analysis-panel app-view-button')].map((host) => {
       const key = host.getAttribute('data-switch');
       const node = host.querySelector('.viewButton');
@@ -65,7 +69,7 @@ const switches = () =>
         label: node?.querySelector('.viewButtonLabel')?.textContent?.trim(),
         off: node?.getAttribute('aria-disabled') === 'true',
         why: one?.row.refusal?.short,
-        tip: one ? panel.drawingSwitchTip(one) : undefined,
+        tip: one ? block.tip(one) : undefined,
         on: node?.getAttribute('aria-pressed') === 'true',
       };
     });
@@ -90,7 +94,7 @@ record(
     await page.evaluate(
       () => document.querySelector('app-analysis-panel .drawingSwitchesHead')?.textContent ?? ''
     )
-  ).includes('Show Vectors on Drawing')
+  ).includes('Show on Drawing')
 );
 record(
   'in the menu’s order, under the menu’s names',
@@ -107,7 +111,7 @@ record(
 const forceChip = onB.find((one) => one.key === 'force');
 record(
   'and Force grayed while the force analysis is not set up, saying why',
-  !!forceChip && forceChip.off && /not ready/.test(forceChip.tip ?? ''),
+  !!forceChip && forceChip.off && /Nothing loads/.test(forceChip.tip ?? ''),
   forceChip
 );
 
@@ -205,6 +209,50 @@ record(
   inForce.length === 4 &&
     inForce.map((one) => one.key).join('|') === 'traces|velocity|acceleration|force',
   inForce
+);
+
+// --- the switches are part of the drawing -----------------------------------
+// They ride the URL ('V' entries), so a shared link opens with the arrows its
+// author was looking at, and a flip is one undo entry like any edit.
+await page.goto(`${BASE}/?${payloads['4-Bar']}`, { waitUntil: 'domcontentloaded' });
+await waitForReady(page);
+await page.locator('.tabButton', { hasText: 'Edit' }).click();
+await page.waitForTimeout(400);
+await page.locator('#jointHolder svg').nth(1).click({ force: true });
+await page.waitForTimeout(400);
+const editChips = page.locator('app-edit-panel app-drawing-switches');
+record('the Edit panel ends in the same Show on Drawing block', (await editChips.count()) === 1);
+await editChips.locator('app-view-button[data-switch="velocity"] .viewButton').click();
+await page.waitForTimeout(400);
+const shared = await page.evaluate(() =>
+  ng.getComponent(document.querySelector('app-top-bar')).urlGeneration.generateUrlQuery()
+);
+record('a velocity switch is written into the URL', /[.,]VvJ[A-Z]/.test(shared), shared.slice(-40));
+
+await page.goto(`${BASE}/?${shared}`, { waitUntil: 'domcontentloaded' });
+await waitForReady(page);
+await selectIn('#jointHolder svg', 1, 'Kinematic');
+const reopened = await switches();
+record(
+  'and opens switched on from that URL',
+  reopened.find((one) => one.key === 'velocity')?.on === true,
+  reopened
+);
+await page.locator('.tabButton', { hasText: 'Edit' }).click();
+await page.waitForTimeout(400);
+await page.locator('#jointHolder svg').nth(1).click({ force: true });
+await page.waitForTimeout(400);
+await editChips.locator('app-view-button[data-switch="velocity"] .viewButton').click();
+await page.waitForTimeout(300);
+await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+await page.waitForTimeout(600);
+const afterUndo = await page.evaluate(() => [
+  ...ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.vectorTraceKeys,
+]);
+record(
+  'switching it off is one undo entry, and undo puts it back',
+  afterUndo.some((key) => key.startsWith('velocity:')),
+  afterUndo
 );
 
 record('nothing threw', errors.length === 0, errors.slice(0, 2));

@@ -134,7 +134,8 @@
                   <button
                     class="startChipLabel"
                     (click)="backToStart(row); $event.stopPropagation()"
-                    title="Return to start pose"
+                    appShortcutTip="Return to start pose"
+                    [shortcutTipFor]="startShortcut(row)"
                   >
                     <mat-icon>first_page</mat-icon>
                     {{ away }}
@@ -170,7 +171,12 @@
                     (detach)="startMenuFor = null"
                   >
                     <div class="startMenu">
-                      <button (click)="backToStart(row)">
+                      <button
+                        (click)="backToStart(row)"
+                        appShortcutTip="Return to start pose"
+                        [shortcutTipFor]="startShortcut(row)"
+                        shortcutTipPosition="left"
+                      >
                         <mat-icon>first_page</mat-icon>
                         Return to Start
                       </button>
@@ -317,39 +323,57 @@
      puts both on a single line inside it. Same markup either way, so the
      two layouts cannot drift apart. -->
 <ng-template #transportButtons>
-  <button
-    class="speedButton"
-    (click)="cycleSpeed()"
-    [disabled]="!canPlay"
-    appShortcutTip="Animation Speed"
-    shortcutTipFor="playback.speed"
+  <span
+    class="transportTipWrap"
+    [attr.tabindex]="!canPlay ? 0 : null"
+    [appShortcutTip]="canPlay ? 'Animation Speed' : transportDisabledTip"
+    [shortcutTipFor]="canPlay ? 'playback.speed' : undefined"
   >
-    {{ speed }}x
-  </button>
-  <button
-    class="playButton"
-    [class.live]="canPlay"
-    (click)="play()"
-    [disabled]="!canPlay"
-    [appShortcutTip]="playing ? 'Pause' : 'Play'"
-    shortcutTipFor="playback.toggle"
-    [attr.aria-label]="playing ? 'Pause' : 'Play'"
+    <button
+      class="speedButton"
+      (click)="cycleSpeed()"
+      [disabled]="!canPlay"
+      [attr.aria-description]="!canPlay ? transportDisabledTip : null"
+    >
+      {{ speed }}x
+    </button>
+  </span>
+  <span
+    class="transportTipWrap"
+    [attr.tabindex]="!canPlay ? 0 : null"
+    [appShortcutTip]="canPlay ? (playing ? 'Pause' : 'Play') : transportDisabledTip"
+    [shortcutTipFor]="canPlay ? 'playback.toggle' : undefined"
   >
-    <mat-icon>{{ playing ? 'pause' : 'play_arrow' }}</mat-icon>
-  </button>
+    <button
+      class="playButton"
+      [class.live]="canPlay"
+      (click)="play()"
+      [disabled]="!canPlay"
+      [attr.aria-label]="playing ? 'Pause' : 'Play'"
+      [attr.aria-description]="!canPlay ? transportDisabledTip : null"
+    >
+      <mat-icon>{{ playing ? 'pause' : 'play_arrow' }}</mat-icon>
+    </button>
+  </span>
   <!-- Back to the pose the mechanism was drawn in, which is the one every
            other mode shows. Beside the play button rather than in the row of
            readings: it is the other half of the same question. -->
-  <button
-    class="stopButton"
-    (click)="stop()"
-    [disabled]="!canStop"
-    appShortcutTip="Return to start pose"
-    shortcutTipFor="playback.stop"
-    aria-label="Return to start pose"
+  <span
+    class="transportTipWrap"
+    [attr.tabindex]="!canStop ? 0 : null"
+    [appShortcutTip]="canStop ? 'Return to start pose' : stopDisabledTip"
+    [shortcutTipFor]="canStop ? 'playback.stop' : undefined"
   >
-    <mat-icon>stop</mat-icon>
-  </button>
+    <button
+      class="stopButton"
+      (click)="stop()"
+      [disabled]="!canStop"
+      aria-label="Return to start pose"
+      [attr.aria-description]="!canStop ? stopDisabledTip : null"
+    >
+      <mat-icon>stop</mat-icon>
+    </button>
+  </span>
 </ng-template>
 
 <ng-template #machineRail let-row>
@@ -372,7 +396,8 @@
           [class.covered]="at.covered"
           [style.--at]="at.percent"
           (click)="backToStart(row); $event.stopPropagation()"
-          title="Return to this mechanism’s start pose"
+          appShortcutTip="Return to this mechanism’s start pose"
+          [shortcutTipFor]="startShortcut(row)"
           aria-label="Return to start pose"
         ></button>
       }

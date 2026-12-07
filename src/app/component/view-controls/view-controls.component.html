@@ -34,13 +34,23 @@
 
       <button class="viewRow" [disabled]="noMassiveLink()" (click)="showCenterOfMass()">
         <mat-icon [svgIcon]="isShowingCoM() ? 'com' : 'com_off'"></mat-icon>
-        <span class="viewRowName">Center of mass</span>
+        <span class="viewRowName">
+          Center of mass
+          @if (noMassiveLink()) {
+            <span class="viewRowWhy">No link has mass yet</span>
+          }
+        </span>
         <span class="viewRowSwitch" [class.on]="isShowingCoM()"></span>
       </button>
 
       <button class="viewRow" [disabled]="noJointExists()" (click)="onShowIDPressed()">
         <mat-icon [svgIcon]="isShowingIDs() ? 'abc' : 'abc_off'"></mat-icon>
-        <span class="viewRowName">Joint and force names</span>
+        <span class="viewRowName">
+          Joint and force names
+          @if (noJointExists()) {
+            <span class="viewRowWhy">No joints drawn yet</span>
+          }
+        </span>
         <span class="viewRowSwitch" [class.on]="isShowingIDs()"></span>
       </button>
 
@@ -55,6 +65,12 @@
           }
         </span>
         <span class="viewRowSwitch" [class.on]="isShowingTraces()"></span>
+      </button>
+
+      <button class="viewRow" (click)="onToggleSnapToGrid()">
+        <mat-icon>{{ isSnappingToGrid() ? 'grid_on' : 'grid_off' }}</mat-icon>
+        <span class="viewRowName">Snap to Grid</span>
+        <span class="viewRowSwitch" [class.on]="isSnappingToGrid()"></span>
       </button>
 
       <div class="viewSheetRule" aria-hidden="true"></div>
@@ -76,13 +92,14 @@
 } @else {
   <div data-canvas-inset="bottom" class="viewControls">
     <!-- The switches. Each says what it is about; how a switch looks and reads
-       is app-view-button's business, so the three cannot drift apart again. -->
+       is app-view-button's business, so the switches cannot drift apart again. -->
     <app-view-button
       noun="Center of mass"
       shownIcon="com"
       hiddenIcon="com_off"
       [shown]="isShowingCoM()"
       [disabled]="noMassiveLink()"
+      disabledTooltip="Add mass to a link to show centers of mass."
       shortcut="view.centerOfMass"
       (pressed)="showCenterOfMass()"
     />
@@ -92,6 +109,7 @@
       hiddenIcon="abc_off"
       [shown]="isShowingIDs()"
       [disabled]="noJointExists()"
+      disabledTooltip="Add a joint to show joint and force names."
       shortcut="view.jointIds"
       (pressed)="onShowIDPressed()"
     />
@@ -103,8 +121,21 @@
       hiddenIcon="hide_path"
       [shown]="isShowingTraces()"
       [disabled]="noTracedJoint()"
+      disabledTooltip="Turn on Trace Path on a joint or link to show traced paths."
       shortcut="view.paths"
       (pressed)="onShowTracesPressed()"
+    />
+    <app-view-button
+      noun="Snap to Grid"
+      ariaLabel="Snap to Grid"
+      [icon]="isSnappingToGrid() ? 'grid_on' : 'grid_off'"
+      [shown]="isSnappingToGrid()"
+      [tooltip]="
+        isSnappingToGrid()
+          ? 'Snap to Grid is on. Click to turn off.'
+          : 'Snap to Grid is off. Click to turn on.'
+      "
+      (pressed)="onToggleSnapToGrid()"
     />
     <!-- The switches above say what the drawing shows and stay pressed; the
        actions below do something once and come back up. Two kinds of button

@@ -1,5 +1,5 @@
 /**
- * Checks the Input Settings section, the time field's width, and that playback
+ * Checks the input joint's drive settings, the time field's width, and that playback
  * interpolates between samples instead of snapping to them.
  *
  * Run: node e2e/input-settings-and-playback.mjs
@@ -57,9 +57,11 @@ if (await makeInput.isVisible().catch(() => false)) {
   await page.waitForTimeout(700);
 }
 
-const inputSection = page.locator('text=Input Settings').first();
+// The drive's settings open under the Driven Input switch, with no heading of
+// their own.
+const inputSection = page.locator('app-edit-panel .inputSettings').first();
 check(
-  'Input Settings section appears for an input joint',
+  'the input settings open under Driven Input for an input joint',
   await inputSection.isVisible().catch(() => false)
 );
 await page.screenshot({ path: `${OUT}/03-input-settings.png`, fullPage: true });

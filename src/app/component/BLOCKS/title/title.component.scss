@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '../blocks.common' as blocks;
 
 @mixin css($theme) {
   $color-config: mat.m2-get-color-config($theme);
@@ -28,8 +29,11 @@
     // came before.
     padding: 10px 15px 5px;
 
+    // The card title every panel shares, on the 32px line the drawer's close
+    // button takes beside Settings and Help.
     .row {
-      @include mat.m2-typography-level($typography-config, 'headline-6');
+      @include blocks.panel-title;
+      line-height: 32px;
     }
 
     #title-description {

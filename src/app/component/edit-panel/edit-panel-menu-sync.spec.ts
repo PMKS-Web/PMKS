@@ -132,7 +132,7 @@ describe('the Edit panel and the context menu agree', () => {
         const menu = select(parts.o);
         const panel = fixture.componentInstance;
         expect(panelButton('Delete').disabled).toBe(menuRow(menu, 'Delete Joint').disabled);
-        expect(panelButton('Add Input').disabled).toBe(menuRow(menu, 'Driven Input').disabled);
+        expect(panelButton('Driven Input').disabled).toBe(menuRow(menu, 'Driven Input').disabled);
         expect(panelButton('Split Joint').disabled).toBe(menuRow(menu, 'Split Joint').disabled);
         expect(panel.jointForm.controls['ground'].disabled).toBe(
           menuRow(menu, 'Grounded').disabled

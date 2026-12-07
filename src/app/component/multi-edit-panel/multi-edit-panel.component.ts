@@ -26,11 +26,11 @@ import { SelectionBatchService } from '../../services/selection-batch.service';
 import { SettingsService } from '../../services/settings.service';
 import { SvgGridService } from '../../services/svg-grid.service';
 import { ButtonComponent } from '../BLOCKS/button/button.component';
-import { CollapsibleSubsectionComponent } from '../BLOCKS/collapsible-subsection/collapsible-subsection.component';
 import { ColorPickerComponent } from '../BLOCKS/color-picker/color-picker.component';
 import { DualInputComponent } from '../BLOCKS/dual-input/dual-input.component';
 import { EditableTitleComponent } from '../BLOCKS/editable-title/editable-title.component';
 import { InputComponent } from '../BLOCKS/input/input.component';
+import { PanelNoticeComponent } from '../BLOCKS/panel-notice/panel-notice.component';
 import { PanelSectionComponent } from '../BLOCKS/panel-section/panel-section.component';
 import { RadioComponent } from '../BLOCKS/radio/radio.component';
 import { ToggleComponent } from '../BLOCKS/toggle/toggle.component';
@@ -46,12 +46,12 @@ import { JOINT_TYPES, JointTypeChoice } from '../../model/joint-type';
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ButtonComponent,
-    CollapsibleSubsectionComponent,
     ColorPickerComponent,
     DualInputComponent,
     EditableTitleComponent,
     EditBannerComponent,
     InputComponent,
+    PanelNoticeComponent,
     PanelSectionComponent,
     RadioComponent,
     SegmentedComponent,
@@ -301,7 +301,7 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
   }
 
   get selectionLabel(): string {
-    return `Edit ${selectionCount(this.active.selectedParts, 'title')}`;
+    return selectionCount(this.active.selectedParts, 'title');
   }
 
   private common<T>(values: readonly T[], equals: (left: T, right: T) => boolean = Object.is) {
@@ -512,6 +512,14 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
       return;
     }
     this.active.clearPartSelection();
+  }
+
+  get structureFreezeReason(): string | undefined {
+    return this.structureIsFrozen() ? this.permission.menuRefusal('design')?.long : undefined;
+  }
+
+  get duplicateTooltip(): string {
+    return this.structureFreezeReason ?? 'Copies the selected parts one grid step away.';
   }
 
   private refuseStructuralAction(): boolean {

@@ -71,6 +71,21 @@ const readMenu = () =>
           }
         : null,
       cross: cross ? (cross.classList.contains('cm-cross--off') ? 'off' : 'on') : null,
+      // The lock is the padlock in the header now, not a row in the ladder. Its
+      // key is in its accessible description, where the shortcut tip puts it.
+      lock: (() => {
+        const lock = card.querySelector('.cm-lock');
+        if (!lock) return null;
+        const described = (lock.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .map((id) => document.getElementById(id)?.textContent ?? '')
+          .join(' ');
+        return {
+          locked: lock.classList.contains('cm-lock--active'),
+          off: lock.classList.contains('cm-lock--off'),
+          key: described.match(/Keyboard shortcut: (\S+)/)?.[1] ?? '',
+        };
+      })(),
       // Upper-cased by the stylesheet, so the text node keeps its own case.
       groups: [...card.querySelectorAll('.cm-group__label')].map((one) =>
         one.textContent.trim().toUpperCase()
@@ -209,9 +224,11 @@ check(
 );
 check(
   'states are states, not verbs that rewrite themselves',
-  ['Grounded', 'Driven Input', 'Trace Path', 'Locked'].every((label) => rowNamed(jointA, label)) &&
+  ['Grounded', 'Driven Input', 'Trace Path'].every((label) => rowNamed(jointA, label)) &&
+    // The lock is a state too, worn as the header's padlock.
+    jointA?.lock?.locked === false &&
     !jointA?.rows.some((one) => /^(Add|Remove) /.test(one.label)),
-  jointA?.rows.map((one) => one.label)
+  { rows: jointA?.rows.map((one) => one.label), lock: jointA?.lock }
 );
 check(
   'and what the joint is is one choice above them, not two rows among them',
@@ -235,8 +252,8 @@ check(
 );
 check(
   'and carries its key from the registry',
-  ownDelete(jointA)?.slot === 'Delete' && rowNamed(jointA, 'Locked')?.slot === 'K',
-  { del: ownDelete(jointA)?.slot, lock: rowNamed(jointA, 'Locked')?.slot }
+  ownDelete(jointA)?.slot === 'Delete' && jointA?.lock?.key === 'K',
+  { del: ownDelete(jointA)?.slot, lock: jointA?.lock }
 );
 
 const groundO = await openOn('#joint_O');
@@ -293,14 +310,10 @@ check(
 
 // A lock, set from the menu, and read back from it.
 await openOn('#joint_A');
-await page.click('.cm-row:has(.cm-row__label:text-is("Locked"))');
+await page.click('#contextMenu .cm-lock');
 await page.waitForTimeout(700);
 const locked = await openOn('#joint_A');
-check(
-  'a locked joint ticks its own switch',
-  rowNamed(locked, 'Locked')?.on === true,
-  rowNamed(locked, 'Locked')
-);
+check('a locked joint shows its padlock closed', locked?.lock?.locked === true, locked?.lock);
 check(
   'still offers to delete it -- a lock is about position, not existence',
   ownDelete(locked)?.off === false && ownDelete(locked)?.slot !== 'unlock first',
@@ -311,11 +324,7 @@ check(
   rowNamed(locked, 'Link')?.off === false && rowNamed(locked, 'Link')?.slot !== 'unlock first',
   rowNamed(locked, 'Link')
 );
-check(
-  'while the switch that frees it stays live',
-  rowNamed(locked, 'Locked')?.off === false,
-  rowNamed(locked, 'Locked')
-);
+check('while the padlock that frees it stays live', locked?.lock?.off === false, locked?.lock);
 
 // ------------------------------------------------------------ analysis mode
 

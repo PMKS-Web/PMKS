@@ -31,42 +31,21 @@ await page.locator('#joint_B').click();
 const splitButton = page.getByRole('button', { name: 'Split Joint' });
 await page.screenshot({ path: `${OUT}/panel-before.png` });
 check('the panel offers Split Joint', await splitButton.isEnabled(), null);
-const addInput = page.getByRole('button', { name: 'Add Input' });
-const addBox = await addInput.boundingBox();
+// The drive is the Driven Input switch in the State band now, and Split Joint
+// stands alone in Actions; driving the joint must not reflow it sideways.
+const drive = page.locator('app-edit-panel [role="switch"][aria-label="Driven Input"]');
 const splitAddBox = await splitButton.boundingBox();
-await addInput.click();
-const removeInput = page.getByRole('button', { name: 'Remove Input' });
-const removeBox = await removeInput.boundingBox();
+await drive.click();
+await page.waitForTimeout(300);
 const splitRemoveBox = await splitButton.boundingBox();
 check(
-  'Add Input and Remove Input do not reflow either half of the action row',
-  Math.abs(addBox.width - removeBox.width) < 0.5 &&
-    Math.abs(addBox.x - removeBox.x) < 0.5 &&
-    Math.abs(splitAddBox.width - splitRemoveBox.width) < 0.5 &&
+  'driving the joint does not reflow Split Joint',
+  Math.abs(splitAddBox.width - splitRemoveBox.width) < 0.5 &&
     Math.abs(splitAddBox.x - splitRemoveBox.x) < 0.5,
-  { addBox, removeBox, splitAddBox, splitRemoveBox }
-);
-const labelRoom = await page.evaluate(() => {
-  const room = (name) => {
-    const button = [...document.querySelectorAll('button')].find(
-      (candidate) => candidate.getAttribute('aria-label') === name
-    );
-    const text = [...button.querySelectorAll('*')]
-      .flatMap((element) => [...element.childNodes])
-      .find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim() === name);
-    const range = document.createRange();
-    range.selectNodeContents(text);
-    return button.getBoundingClientRect().width - range.getBoundingClientRect().width;
-  };
-  return { remove: room('Remove Input'), split: room('Split Joint') };
-});
-check(
-  'the two labels retain equal surrounding room',
-  Math.abs(labelRoom.remove - labelRoom.split) < 1,
-  labelRoom
+  { splitAddBox, splitRemoveBox }
 );
 await page.screenshot({ path: `${OUT}/stable-input-width.png` });
-await removeInput.click();
+await drive.click();
 const newsDismiss = page.locator('.mat-mdc-snack-bar-container button');
 if (await newsDismiss.count()) {
   await newsDismiss.first().click();

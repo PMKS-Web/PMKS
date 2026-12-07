@@ -61,6 +61,11 @@
   }
 
   #toggle-block {
+    mat-slide-toggle {
+      transform: scale(0.84);
+      transform-origin: right center;
+    }
+
     .mixed-state {
       color: mat.m2-get-color-from-palette($primary-palette, 700);
       font-size: 11px;

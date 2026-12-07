@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '../BLOCKS/blocks.common.scss' as blocks;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -55,9 +56,10 @@
     // }
   }
 }
-// The head of a panel of graphs. Sized as the title block it replaced -- the
-// same 20px title on the same gutter -- with a chip on the title's line and a
-// switch on the subtitle's, each shown only while it has something to say.
+// The head of a panel of graphs: the card title every panel shares, on the
+// same gutter, with a chip on the title's line and a switch on the subtitle's,
+// each shown only while it has something to say. The title line keeps the
+// compact header's 28px whether or not the chip is on it.
 #analysisWrapper .panelHead {
   padding: 10px 15px 8px;
   background: var(--card-surface);
@@ -67,10 +69,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 30px;
-  color: var(--text-strong);
+  min-height: 28px;
+  @include blocks.panel-title;
 }
 
 #analysisWrapper .panelTitleText,
@@ -234,49 +234,12 @@
 // its own with the section's gutter, ruled off from the last graph. On, a
 // chip's glyph takes the arrow's own ink -- the color the trace is drawn in.
 // Gray carries the menu's reason on hover.
-#analysisWrapper .drawingSwitches {
-  container-type: inline-size;
-  margin: 0;
+// The Show on Drawing block, on the panel's own gutter. Its heading and chips
+// are its own (drawing-switches); this is only where it sits.
+#analysisWrapper app-drawing-switches {
   padding: 8px 15px 14px;
-
-  .drawingSwitchesHead {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin: 0 0 6px;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--text-primary);
-  }
-
-  .drawingSwitchesHelp {
-    width: 18px;
-    height: 18px;
-    font-size: 15px;
-    line-height: 18px;
-    color: var(--text-disabled);
-    cursor: help;
-  }
-
-  // The switches are `app-view-button` at its labelled size; what is left
-  // here is the row they sit in.
-  .drawingChips {
-    display: grid;
-    grid-template-columns: 0.75fr 1fr 1.4fr 0.85fr;
-    gap: 6px;
-  }
-
-  .drawingChips.threeChips {
-    grid-template-columns: 0.75fr 1fr 1.4fr;
-  }
-
-  @container (max-width: 360px) {
-    .drawingChips:not(.threeChips) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
 }
 
-#analysisWrapper .tabbedAnalysis .drawingSwitches {
+#analysisWrapper .tabbedAnalysis app-drawing-switches {
   padding-bottom: 0;
 }

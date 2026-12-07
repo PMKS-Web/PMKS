@@ -157,6 +157,9 @@
   --scrim: rgba(0, 0, 0, 0.32);
   /* The edge of a keycap drawn in a tooltip or a menu row. */
   --border-keycap: rgba(0, 0, 0, 0.18);
+  /* The hairline inside a color swatch, so the pale end of a palette still
+     reads as a swatch on a white card. */
+  --swatch-edge: rgba(0, 0, 0, 0.14);
 
   /* ---- Shadows and radii ------------------------------------------------- */
 

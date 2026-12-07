@@ -91,13 +91,28 @@
     // taking the numbers away are two different questions sharing one card.
     // The slot the export control arrives in. It clips, so nothing is drawn
     // outside the card while the width is still opening.
-    .exportSlot {
+    .exportSlot,
+    .helpSlot {
       display: flex;
       align-items: center;
       gap: 6px;
       flex: 0 0 auto;
       overflow: hidden;
       white-space: nowrap;
+    }
+
+    .historyTipWrap {
+      display: inline-flex;
+      border-radius: 6px;
+
+      &:focus {
+        outline: none;
+      }
+
+      &:focus-visible {
+        outline: 2px solid mat.m2-get-color-from-palette($primary-palette, 500);
+        outline-offset: -2px;
+      }
     }
 
     .historyRule {
@@ -280,7 +295,8 @@
     //
     // The capability stays -- Export Data is in the project menu, next to CAD
     // Export, at every width.
-    .exportSlot {
+    .exportSlot,
+    .helpSlot {
       display: none;
     }
 
@@ -361,10 +377,60 @@
       background: var(--hover-wash);
     }
 
+    &:focus {
+      outline: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid mat.m2-get-color-from-palette($primary-palette, 500);
+      outline-offset: -2px;
+      background: var(--hover-wash);
+    }
+
     &:disabled {
       color: var(--text-disabled);
       cursor: default;
       background: transparent;
+      pointer-events: none;
+    }
+  }
+
+  .helpButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+
+    mat-icon {
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
+      line-height: 20px;
+    }
+
+    &:hover {
+      background: var(--hover-wash);
+    }
+
+    &:focus {
+      outline: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid mat.m2-get-color-from-palette($primary-palette, 500);
+      outline-offset: -2px;
+      background: var(--hover-wash);
+    }
+
+    &.on {
+      background: mat.m2-get-color-from-palette($primary-palette, 50);
+      color: mat.m2-get-color-from-palette($primary-palette, 500);
     }
   }
 
@@ -386,6 +452,11 @@
     border-radius: var(--border-radius);
     z-index: var(--layer-menu);
     box-shadow: var(--card-shadow);
+  }
+
+  .menuItemTipWrap {
+    display: block;
+    width: 100%;
   }
 
   .menuItem {
@@ -432,6 +503,7 @@
     &:disabled {
       color: var(--text-disabled);
       cursor: default;
+      pointer-events: none;
 
       mat-icon {
         color: inherit;

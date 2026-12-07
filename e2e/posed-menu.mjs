@@ -63,16 +63,28 @@ const preserves = (name, before, after) => {
     measured
   );
 };
+// Locked is the padlock in the card's header rather than a row; it is asked
+// the same questions, with the reason read from the model it renders.
+const LOCK = 'Locked';
 const row = (label) =>
-  page.locator('.cm-row').filter({
-    has: page.locator('.cm-row__label', { hasText: new RegExp('^' + label + '$') }),
-  });
+  label === LOCK
+    ? page.locator('#contextMenu .cm-lock')
+    : page.locator('.cm-row').filter({
+        has: page.locator('.cm-row__label', { hasText: new RegExp('^' + label + '$') }),
+      });
 const rowState = (label) =>
-  row(label).evaluate((node) => ({
-    disabled: node.classList.contains('cm-row--off'),
-    checked: node.classList.contains('cm-row--on'),
-    reason: node.querySelector('.cm-row__reason')?.textContent.trim(),
-  }));
+  label === LOCK
+    ? row(label).evaluate((node) => ({
+        disabled: node.classList.contains('cm-lock--off'),
+        checked: node.classList.contains('cm-lock--active'),
+        reason: ng.getComponent(document.querySelector('app-new-grid')).cMenu?.header?.lock?.refusal
+          ?.short,
+      }))
+    : row(label).evaluate((node) => ({
+        disabled: node.classList.contains('cm-row--off'),
+        checked: node.classList.contains('cm-row--on'),
+        reason: node.querySelector('.cm-row__reason')?.textContent.trim(),
+      }));
 const screenPoint = (a, b = a, fraction = 0) =>
   page.evaluate(
     ({ a, b, fraction }) => {

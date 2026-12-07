@@ -8,9 +8,29 @@
 
   // A labelled switch shares the row it is in, so the last one in a row of
   // them ends on the panel's own edge.
-  app-view-button:has(> .viewButton.grow) {
+  app-view-button:has(.viewButton.grow) {
     flex: 1 1 auto;
     min-width: 0;
+  }
+
+  .viewButtonWrap {
+    display: flex;
+    flex: 0 0 auto;
+    border-radius: 6px;
+
+    &.grow {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    &:focus {
+      outline: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--brand-dark);
+      outline-offset: -2px;
+    }
   }
 
   .viewButton {
@@ -126,6 +146,7 @@
       color: var(--text-disabled);
       cursor: default;
       background: transparent;
+      pointer-events: none;
     }
   }
   // On a phone this row shares one line with the transport, and the two at

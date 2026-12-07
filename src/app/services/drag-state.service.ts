@@ -74,6 +74,18 @@ export class DragStateService {
     );
   }
 
+  /** True while any click-to-place or pick-a-target canvas tool is armed. */
+  get isPlacingTool(): boolean {
+    return (
+      this.isCreatingLink ||
+      this._grid === gridStates.pickLinkStart ||
+      this._grid === gridStates.pickCylinderStart ||
+      this._grid === gridStates.placeInSlot ||
+      this._grid === gridStates.createCylinder ||
+      this._grid === gridStates.createForce
+    );
+  }
+
   /**
    * The tracing underlay is being moved or resized by its handles.
    *
@@ -116,6 +128,18 @@ export class DragStateService {
   }
 
   // --- Creation ---------------------------------------------------------
+
+  beginPickingLinkStart(): void {
+    this._grid = gridStates.pickLinkStart;
+  }
+
+  beginPickingCylinderStart(): void {
+    this._grid = gridStates.pickCylinderStart;
+  }
+
+  beginPlacingInSlot(): void {
+    this._grid = gridStates.placeInSlot;
+  }
 
   beginCreatingLinkFromGrid(): void {
     this._grid = gridStates.createJointFromGrid;

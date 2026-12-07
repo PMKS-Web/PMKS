@@ -37,6 +37,7 @@ import { GridUtilsService } from '../../services/grid-utils.service';
 import { DrawingExportComponent } from '../MODALS/drawing-export/drawing-export.component';
 import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.directive';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
+import { EditPermissionService } from '../../services/edit-permission.service';
 
 /** A mode's chip: whether that analysis can be entered, and what is missing. */
 interface TabStatus {
@@ -183,6 +184,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   shortcuts = inject(KeyboardShortcutsService);
   private gridUtils = inject(GridUtilsService);
   private viewport = inject(ViewportService);
+  private permission = inject(EditPermissionService);
 
   readonly tabStrip = viewChild<ElementRef<HTMLElement>>('tabStrip');
   readonly strip = viewChild<ElementRef<HTMLElement>>('strip');
@@ -676,6 +678,22 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     return this.gridUtils.canRestoreHistory() && this.history.canRedo();
   }
 
+  /** Why Undo is disabled, or its plain label when available. */
+  undoTooltip(): string {
+    if (this.canUndo()) return 'Undo';
+    return this.permission.refusal('history')?.long ?? 'Nothing to undo yet.';
+  }
+
+  /** Why Redo is disabled, or its plain label when available. */
+  redoTooltip(): string {
+    if (this.canRedo()) return 'Redo';
+    return this.permission.refusal('history')?.long ?? 'Nothing to redo.';
+  }
+
+  isHelpOpen(): boolean {
+    return RightPanelComponent.isOpen && RightPanelComponent.openTab === 3;
+  }
+
   /**
    * Whether there is anything to take away.
    *
@@ -685,10 +703,11 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    * not serve.
    */
   canExport(): boolean {
-    return this.mechanism.oneValidMechanismExists();
+    return !this.tutorial.replaying && this.mechanism.oneValidMechanismExists();
   }
 
   exportTooltip(): string {
+    if (this.tutorial.replaying) return 'Return to the tutorial summary to export the build.';
     return this.canExport()
       ? 'Choose objects, quantities, and a file format.'
       : 'No mechanism has been solved yet, so there is no data to export.';

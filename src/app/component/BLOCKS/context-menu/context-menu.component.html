@@ -12,30 +12,55 @@
         <div class="cm-header__title">{{ header.title }}</div>
         <div class="cm-header__subtitle">{{ header.subtitle }}</div>
       </div>
-      <!-- The way into the other mode, as one icon: a row of its own would cost
-           height on every menu, and this costs none. -->
-      @if (header.crossing; as crossing) {
-        <button
-          type="button"
-          class="cm-cross"
-          [class.cm-cross--off]="!!crossing.refusal"
-          [attr.aria-label]="crossing.label"
-          [matTooltip]="crossing.refusal?.long ?? ''"
-          [matTooltipDisabled]="!crossing.refusal"
-          matTooltipPosition="left"
-          [matTooltipShowDelay]="500"
-          [appShortcutTip]="crossing.label"
-          [shortcutTipFor]="crossing.shortcut"
-          [shortcutTipDisabled]="!!crossing.refusal"
-          shortcutTipPosition="left"
-          (click)="cross(crossing)"
-        >
-          @if (crossing.material) {
-            <mat-icon>{{ crossing.icon }}</mat-icon>
-          } @else {
-            <mat-icon [svgIcon]="crossing.icon"></mat-icon>
+      @if (header.lock || header.crossing) {
+        <div class="cm-header__actions">
+          @if (header.lock; as lock) {
+            <button
+              type="button"
+              class="cm-lock"
+              [class.cm-lock--active]="lock.locked"
+              [class.cm-lock--off]="!!lock.refusal"
+              [attr.aria-pressed]="lock.mixed && !lock.locked ? 'mixed' : lock.locked"
+              [attr.aria-label]="lockLabel(lock)"
+              [matTooltip]="lock.refusal?.long ?? lock.refusal?.short ?? ''"
+              [matTooltipDisabled]="!lock.refusal"
+              matTooltipPosition="left"
+              [matTooltipShowDelay]="400"
+              [appShortcutTip]="lockLabel(lock)"
+              [shortcutTipFor]="lock.shortcut"
+              [shortcutTipDisabled]="!!lock.refusal"
+              shortcutTipPosition="left"
+              (click)="toggleHeaderLock(lock)"
+            >
+              <mat-icon [svgIcon]="lock.locked ? 'lock' : 'unlock'"></mat-icon>
+            </button>
           }
-        </button>
+          <!-- The way into the other mode, as one icon: a row of its own would cost
+               height on every menu, and this costs none. -->
+          @if (header.crossing; as crossing) {
+            <button
+              type="button"
+              class="cm-cross"
+              [class.cm-cross--off]="!!crossing.refusal"
+              [attr.aria-label]="crossing.label"
+              [matTooltip]="crossing.refusal?.long ?? ''"
+              [matTooltipDisabled]="!crossing.refusal"
+              matTooltipPosition="left"
+              [matTooltipShowDelay]="500"
+              [appShortcutTip]="crossing.label"
+              [shortcutTipFor]="crossing.shortcut"
+              [shortcutTipDisabled]="!!crossing.refusal"
+              shortcutTipPosition="left"
+              (click)="cross(crossing)"
+            >
+              @if (crossing.material) {
+                <mat-icon>{{ crossing.icon }}</mat-icon>
+              } @else {
+                <mat-icon [svgIcon]="crossing.icon"></mat-icon>
+              }
+            </button>
+          }
+        </div>
       }
     </div>
   }

@@ -50,11 +50,16 @@
 
       .illustratedInstruction {
         margin-top: 4px;
+
+        .stepIllustration {
+          width: auto;
+          max-width: 100%;
+          max-height: 68px;
+        }
       }
 
       .hint {
         margin-top: 6px;
-        padding-block: 7px;
         padding-block: 7px;
       }
 
@@ -112,6 +117,17 @@
     margin: 10px 0 14px;
   }
 
+  .stepArrowWrap {
+    display: inline-flex;
+    flex: 0 0 auto;
+    border-radius: 50%;
+
+    &:focus-visible {
+      outline: 2px solid var(--brand-mid);
+      outline-offset: 2px;
+    }
+  }
+
   .stepArrow {
     display: flex;
     flex: 0 0 auto;
@@ -133,6 +149,7 @@
     &:disabled {
       color: rgba(0, 0, 0, 0.18);
       cursor: default;
+      pointer-events: none;
     }
 
     mat-icon {
@@ -372,16 +389,11 @@
     }
   }
 
-  // A word about the drawing rather than about the step, in the warning colors
-  // the setup drawer uses for the same kind of news.
+  // A word about the drawing rather than about the step: the panels' own
+  // warning notice (`app-panel-notice`), spaced like the tip above it.
   .warnHint {
-    align-items: flex-start;
-    background: var(--warning-bg);
-
-    mat-icon,
-    span {
-      color: var(--warning-text);
-    }
+    display: block;
+    margin-top: 12px;
   }
 
   .cardRule {

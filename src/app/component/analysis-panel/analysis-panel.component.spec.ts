@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { DrawingSwitchesComponent } from '../drawing-switches/drawing-switches.component';
 import { MechanismPanelComponent } from '../mechanism-panel/mechanism-panel.component';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { AnalysisGraphSectionComponent } from '../analysis-graph-section/analysis-graph-section.component';
@@ -554,13 +556,17 @@ describe('AnalysisPanelComponent drawing switches', () => {
         on: node?.getAttribute('aria-pressed') === 'true',
       };
     });
+  /** The Show on Drawing block itself, which owns the switches now. */
+  const block = (fixture: ComponentFixture<AnalysisPanelComponent>) =>
+    fixture.debugElement.query(By.directive(DrawingSwitchesComponent))
+      .componentInstance as DrawingSwitchesComponent;
   const heading = (fixture: ComponentFixture<AnalysisPanelComponent>) =>
     fixture.nativeElement.querySelector('.drawingSwitchesHead')?.textContent?.trim();
 
   it('offers the four chips under a joint’s graphs, in the menu’s order', async () => {
     const { fixture } = await createPanel(TEMPLATE_LINKAGES['4-Bar'], 'B');
     fixture.detectChanges();
-    expect(heading(fixture)).toContain('Show Vectors on Drawing');
+    expect(heading(fixture)).toContain('Show on Drawing');
     const shown = switches(fixture);
     expect(shown.map((one) => one.key)).toEqual(['traces', 'velocity', 'acceleration', 'force']);
     expect(shown.map((one) => one.label)).toEqual(['Path', 'Velocity', 'Acceleration', 'Force']);
@@ -578,13 +584,12 @@ describe('AnalysisPanelComponent drawing switches', () => {
     expect(byKey['velocity'].off).toBe(true);
     expect(byKey['acceleration'].off).toBe(true);
     expect(byKey['traces'].off).toBe(false);
-    const velocity = fixture.componentInstance.drawingSwitches.find(
-      (one) => one.key === 'velocity'
-    )!;
-    expect(fixture.componentInstance.drawingSwitchTip(velocity)).toContain(
+    const velocity = block(fixture).switches.find((one) => one.key === 'velocity')!;
+    expect(block(fixture).tip(velocity)).toContain(
       'This joint is grounded, so its velocity is always zero.'
     );
-    expect(fixture.componentInstance.drawingSwitchTip(velocity)).toContain('Velocity Vectors');
+    // The chip already says its name; the tooltip starts with the reason.
+    expect(block(fixture).tip(velocity)).not.toContain('Velocity Vectors');
     fixture.destroy();
   });
 
@@ -597,8 +602,8 @@ describe('AnalysisPanelComponent drawing switches', () => {
     expect(byKey['force']).toBeUndefined();
     expect(byKey['velocity'].off).toBe(false);
     expect(byKey['acceleration'].off).toBe(false);
-    const traces = fixture.componentInstance.drawingSwitches.find((one) => one.key === 'traces')!;
-    expect(fixture.componentInstance.drawingSwitchTip(traces)).toContain('center of mass');
+    const traces = block(fixture).switches.find((one) => one.key === 'traces')!;
+    expect(block(fixture).tip(traces)).toContain('center of mass');
     fixture.destroy();
   });
 
@@ -630,8 +635,8 @@ describe('AnalysisPanelComponent drawing switches', () => {
     fixture.detectChanges();
     const byKey = Object.fromEntries(switches(fixture).map((one) => [one.key, one]));
     expect(byKey['force'].off).toBe(true);
-    const force = fixture.componentInstance.drawingSwitches.find((one) => one.key === 'force')!;
-    expect(fixture.componentInstance.drawingSwitchTip(force)).toContain('carries no load');
+    const force = block(fixture).switches.find((one) => one.key === 'force')!;
+    expect(block(fixture).tip(force)).toContain('zero throughout the cycle');
     fixture.destroy();
   });
 

@@ -18,15 +18,21 @@
   }
 
   <nav class="stepBars" aria-label="Tutorial steps">
-    <button
-      class="stepArrow"
-      (click)="tutorial.goBack()"
-      [disabled]="!tutorial.canGoBack()"
-      aria-label="Previous step"
-      title="Previous step"
+    <span
+      class="stepArrowWrap"
+      [attr.tabindex]="!tutorial.canGoBack() ? 0 : null"
+      [matTooltip]="tutorial.canGoBack() ? 'Previous step' : 'Already on the first step.'"
+      matTooltipPosition="above"
     >
-      <mat-icon>chevron_left</mat-icon>
-    </button>
+      <button
+        class="stepArrow"
+        (click)="tutorial.goBack()"
+        [disabled]="!tutorial.canGoBack()"
+        aria-label="Previous step"
+      >
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+    </span>
     @for (bar of bars; track bar.number) {
       <button
         class="stepBar"
@@ -43,15 +49,27 @@
         }
       </button>
     }
-    <button
-      class="stepArrow"
-      (click)="tutorial.goForward()"
-      [disabled]="!tutorial.canGoForward()"
-      aria-label="Next step"
-      title="Next step"
+    <span
+      class="stepArrowWrap"
+      [attr.tabindex]="!tutorial.canGoForward() ? 0 : null"
+      [matTooltip]="
+        tutorial.canGoForward()
+          ? 'Next step'
+          : summary
+            ? 'Already on Summary.'
+            : 'Complete the current step to continue.'
+      "
+      matTooltipPosition="above"
     >
-      <mat-icon>chevron_right</mat-icon>
-    </button>
+      <button
+        class="stepArrow"
+        (click)="tutorial.goForward()"
+        [disabled]="!tutorial.canGoForward()"
+        aria-label="Next step"
+      >
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </span>
   </nav>
 
   @if (!summary) {
@@ -117,22 +135,19 @@
       <!-- Off the script: the drawing still moves the steps on, but this is
            what will stop it later, said now rather than at Play. -->
       @if (tutorial.wrongMode()) {
-        <div class="hint warnHint">
-          <mat-icon>swap_horiz</mat-icon>
-          <span>This step is made in Edit, the second mode in the strip along the top.</span>
-        </div>
+        <app-panel-notice class="warnHint" tone="warning" icon="swap_horiz">
+          This step is made in Edit, the second mode in the strip along the top.
+        </app-panel-notice>
       }
       @if (!tutorial.viewingCompleted() && tutorial.viewedProgress().offScript; as offScript) {
-        <div class="hint warnHint">
-          <mat-icon>warning</mat-icon>
-          <span>{{ offScript }}</span>
-        </div>
+        <app-panel-notice class="warnHint" tone="warning" icon="warning">
+          {{ offScript }}
+        </app-panel-notice>
       }
       @if (tutorial.viewedStep === tutorial.stepCount() && tutorial.stuckReason(); as stuck) {
-        <div class="hint warnHint">
-          <mat-icon>warning</mat-icon>
-          <span>It can’t run yet: {{ stuck }}. Show What’s Missing lists the fix.</span>
-        </div>
+        <app-panel-notice class="warnHint" tone="warning" icon="warning">
+          It can't run yet: {{ stuck }}. Show What's Missing lists the fix.
+        </app-panel-notice>
       }
     </div>
 

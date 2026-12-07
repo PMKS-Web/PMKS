@@ -2,9 +2,11 @@ import './joint';
 import { PrisJoint, RealJoint, RevJoint } from './joint';
 import { RealLink } from './link';
 import {
+  eligibleSlotCarriers,
   MERGE_REFUSAL_MESSAGES,
   MergeRefusal,
   refuseJointMerge,
+  refusePlaceInSlot,
   resolveDropCandidate,
   resolveJointDropTarget,
 } from './drop-target';
@@ -361,5 +363,28 @@ describe('a slider and the link it rides', () => {
     const found = resolveJointDropTarget(scene.p, 0.05, 0, [scene.c, scene.d], 1);
 
     expect(found).toBeUndefined();
+  });
+});
+
+describe('eligibleSlotCarriers and refusePlaceInSlot', () => {
+  it('excludes links containing the source joint and returns other real links', () => {
+    const a = new RevJoint('A', 0, 0);
+    const b = new RevJoint('B', 2, 0);
+    const c = new RevJoint('C', 0, 3);
+    const d = new RevJoint('D', 2, 3);
+    const ab = connect('AB', [a, b]);
+    const cd = connect('CD', [c, d]);
+
+    expect(eligibleSlotCarriers(a, [ab, cd])).toEqual([cd]);
+    expect(refusePlaceInSlot(a, [ab, cd], [], false)).toBeUndefined();
+  });
+
+  it('refuses when locked or when no other link is available', () => {
+    const a = new RevJoint('A', 0, 0);
+    const b = new RevJoint('B', 2, 0);
+    const ab = connect('AB', [a, b]);
+
+    expect(refusePlaceInSlot(a, [ab], [], false)?.short).toBe('no other link');
+    expect(refusePlaceInSlot(a, [ab], [], true)?.short).toBe('locked');
   });
 });

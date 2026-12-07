@@ -11,6 +11,7 @@ import {
   ContextMenuModel,
   MenuChoice,
   MenuGroup,
+  MenuHeaderLock,
   MenuRefusal,
   MenuRow,
 } from '../component/BLOCKS/context-menu/menu-model';
@@ -24,6 +25,7 @@ import { labelForBody } from '../model/body-label';
 import { describeActuatorRefusal } from '../model/actuator';
 import { issueText } from '../model/mechanism/setup-issue';
 import { OperationRefusal, refuseAttach } from '../model/joint-operation-permission';
+import { refusePlaceInSlot } from '../model/drop-target';
 import { MechanismService } from './mechanism.service';
 import { GridUtilsService } from './grid-utils.service';
 import { SettingsService } from './settings.service';
@@ -53,6 +55,7 @@ export interface MenuHandlers {
   attachCylinder(): void;
   attachTracerPoint(): void;
   attachForce(onLink: RealLink): void;
+  placeInSlot?(joint: RealJoint): void;
   backgroundImage(): void;
   deletePosition(id: number): void;
   deleteAllPositions(): void;
@@ -210,23 +213,18 @@ export class ContextMenuBuilderService {
       header: {
         title: `${count} selected objects`,
         subtitle: selectionCount(parts),
+        lock: {
+          locked: allLocked,
+          mixed: someLocked && !allLocked,
+          shortcut: 'edit.lock',
+          action: () => this.mechanism.setLocks(parts, !allLocked),
+        },
       },
       choice: this.selectionJointTypeChoice(refs),
       groups: [
         {
           label: 'State',
-          rows: [
-            ...this.selectionStateRows(refs, parts).filter((row) => !row.alwaysAllowed),
-            new MenuRow({
-              label: 'Locked',
-              posePolicy: 'safe',
-              icon: 'lock',
-              kind: 'toggle',
-              checked: allLocked,
-              hint: someLocked && !allLocked ? 'Mixed' : undefined,
-              action: () => this.mechanism.setLocks(parts, !allLocked),
-            }),
-          ],
+          rows: this.selectionStateRows(refs, parts).filter((row) => !row.alwaysAllowed),
         },
         {
           label: 'Traces',
@@ -494,6 +492,7 @@ export class ContextMenuBuilderService {
     const header = {
       title: `Joint ${this.nameOf(joint)}`,
       subtitle: this.jointSubtitle(joint),
+      lock: joint instanceof RealJoint ? this.headerLock(joint, joint) : undefined,
       crossing: this.crossing(joint),
     };
     if (!(joint instanceof RealJoint)) return { header, groups: [] };
@@ -512,6 +511,7 @@ export class ContextMenuBuilderService {
         {
           label: 'Actions',
           rows: [
+            this.placeInSlotRow(joint, handlers),
             this.splitJointRow(joint),
             this.deleteJointRow(joint, sealed),
             this.deleteMechanismRow(joint),
@@ -640,7 +640,6 @@ export class ContextMenuBuilderService {
     // card now, where all four values are visible at once and each carries its
     // own refusal (D8). (A joint on a held bar says so in its subtitle, "on
     // fixed AB"; the hold itself is released on the bar.)
-    rows.push(this.lockRow(joint, joint));
     return rows;
   }
 
@@ -727,8 +726,11 @@ export class ContextMenuBuilderService {
           : this.gridUtils.getJointShowCurve(joint),
       alwaysAllowed: true,
       action: () => {
-        if (joint instanceof RealLink) this.linkTraces.toggle(joint);
-        else this.gridUtils.toggleCurve(joint);
+        // Saved like the joint's: the path is in the URL, so it is undone too.
+        if (joint instanceof RealLink) {
+          this.linkTraces.toggle(joint);
+          this.mechanism.save();
+        } else this.gridUtils.toggleCurve(joint);
         if (!this.settings.isShowTraces.value) this.settings.isShowTraces.next(true);
       },
     });
@@ -842,6 +844,23 @@ export class ContextMenuBuilderService {
       destructive: true,
       shortcut: this.keys.keysFor('edit.delete'),
       action: () => this.mechanism.deleteJoint(),
+    });
+  }
+
+  private placeInSlotRow(joint: RealJoint, handlers: MenuHandlers): MenuRow {
+    const refusal = refusePlaceInSlot(
+      joint,
+      this.mechanism.links,
+      this.mechanism.sealedStructures(),
+      this.mechanism.isLockedTarget(joint)
+    );
+    return new MenuRow({
+      label: 'Place in Slot',
+      icon: 'joint_pin_in_slot',
+      posePolicy: 'design',
+      hint: refusal?.short,
+      refusal,
+      action: () => handlers.placeInSlot?.(joint),
     });
   }
 
@@ -992,6 +1011,7 @@ export class ContextMenuBuilderService {
     const header = {
       title: labelForBody(link, undefined, this.mechanism.sealedStructures()),
       subtitle: this.linkSubtitle(link),
+      lock: link instanceof RealLink ? this.headerLock(link, undefined) : undefined,
       crossing: this.crossing(link),
     };
     // A slider's block is a body in the model and not one on the drawing: it
@@ -1044,12 +1064,13 @@ export class ContextMenuBuilderService {
       header: {
         title: this.mechanism.bodyLabel(member),
         subtitle: this.cylinderName(sealed),
+        lock: this.headerLock(member, undefined),
         crossing: this.crossing(member),
       },
       groups: [
         {
           label: 'State',
-          rows: [...this.memberHoldRows(member), this.lockRow(member, undefined)],
+          rows: this.memberHoldRows(member),
         },
         { label: 'Traces', rows: [this.traceRow(member), ...this.vectorRows(member)] },
         {
@@ -1145,7 +1166,6 @@ export class ContextMenuBuilderService {
             },
       }),
       ...this.holdRows(link),
-      this.lockRow(link, undefined),
     ];
   }
 
@@ -1369,6 +1389,7 @@ export class ContextMenuBuilderService {
       subtitle: `On ${labelForBody(force.link, undefined, this.mechanism.sealedStructures())} · ${
         force.local ? 'link' : 'grid'
       } frame`,
+      lock: this.headerLock(force, undefined),
       crossing: this.crossing(force),
     };
     return {
@@ -1412,7 +1433,6 @@ export class ContextMenuBuilderService {
               // The service maps a local direction back into the authored body frame.
               action: () => this.mechanism.changeForceLocal(),
             }),
-            this.lockRow(force, undefined),
           ],
         },
         {
@@ -1481,22 +1501,21 @@ export class ContextMenuBuilderService {
 
   // ----------------------------------------------------------------- locks
 
-  private lockRow(target: RealJoint | RealLink | Force, joint: RealJoint | undefined): MenuRow {
+  private headerLock(
+    target: RealJoint | RealLink | Force,
+    joint: RealJoint | undefined
+  ): MenuHeaderLock {
     const locked = this.mechanism.isLockedTarget(target);
     // A joint can be held still without carrying a mark of its own: the marks
-    // on its neighbors close over it. The switch says so and names them,
+    // on its neighbors close over it. The lock button says so and names them,
     // because the fix is on them rather than here.
     const held = joint && !locked ? this.heldRefusal(joint) : undefined;
-    return new MenuRow({
-      label: 'Locked',
-      posePolicy: 'safe',
-      icon: 'lock',
-      kind: 'toggle',
-      checked: locked || !!held,
-      shortcut: this.keys.keysFor('edit.lock'),
+    return {
+      locked: locked || !!held,
+      shortcut: 'edit.lock',
       action: () => this.mechanism.toggleLock(target),
       refusal: held,
-    });
+    };
   }
 
   /** The marks that hold this joint still, when none of them is its own. */
@@ -1577,6 +1596,15 @@ export class ContextMenuBuilderService {
 
   /** Apply the same pose-preservation rules in every mode, including at activation. */
   private freezeWhileRunning(model: ContextMenuModel): ContextMenuModel {
+    const lock = model.header?.lock;
+    if (lock) {
+      const refusal = this.permission.menuRefusal('safe');
+      if (refusal && !lock.refusal) lock.refusal = refusal;
+      const action = lock.action;
+      lock.action = () => {
+        if (!this.permission.menuRefusal('safe')) action();
+      };
+    }
     // The choice is a change of topology, so it is refused wherever a Slider or
     // a Welded row would have been -- value by value, since each value carries
     // its own reason, and rechecked when one is pressed.

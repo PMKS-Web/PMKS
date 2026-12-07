@@ -8,6 +8,9 @@ export * from './unit-enums';
 // The possible states the program could be in.
 export enum gridStates {
   waiting,
+  pickLinkStart,
+  pickCylinderStart,
+  placeInSlot,
   createJointFromGrid,
   createJointFromJoint,
   createJointFromLink,

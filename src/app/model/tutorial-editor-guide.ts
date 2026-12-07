@@ -5,6 +5,11 @@ import type { ShortcutId } from '../services/keyboard-shortcuts.service';
 import type { JointType } from './joint-type';
 import type { BuildAction } from './tutorial-lessons/builds';
 
+export const TUTORIAL_START_MOVE_REFUSAL = {
+  short: 'Tutorial',
+  long: 'Finish the tutorial or close it to change the start pose.',
+};
+
 /** Targets on the current drawing that a guided step can change. */
 export interface TutorialEditorGuide {
   action: BuildAction | 'observe' | 'review' | 'correction';

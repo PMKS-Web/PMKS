@@ -31,6 +31,7 @@ export class PanelFoldStateService {
   };
 
   /** The analysis panel's graphs. Only explicit choices are remembered; the
-   *  first graph starts open. */
+   *  primary graph (Velocity in Kinematic, Input Effort on driven parts in Force)
+   *  starts open. */
   readonly analysisGraphs: { [key: string]: boolean } = {};
 }

@@ -43,6 +43,57 @@ export function formatReading(value: number): string {
   return formatAnalysisValue(value).replace('-', '\u2212');
 }
 
+/** Below this a reading prints more than two decimals, so as not to read as zero. */
+const TWO_DECIMALS = 0.005;
+
+/**
+ * Whether a graph row prints this series at two decimals all through the cycle.
+ *
+ * A series that reaches 0.005 somewhere does. Passing through zero it would
+ * otherwise read 0.41, then 0.0036, then 0.38: four digits for a frame, which
+ * says nothing at a glance and made the row's number jump in width. A series
+ * that stays tiny the whole way round keeps its small-value precision, because
+ * there 0.00 would be all it ever said.
+ */
+export function readsAtTwoDecimals(values: number[]): boolean {
+  return values.some((value) => Math.abs(value) >= TWO_DECIMALS);
+}
+
+/** A graph row's reading, at two decimals where `readsAtTwoDecimals` said so. */
+export function formatRowReading(value: number, twoDecimals: boolean): string {
+  return formatReading(twoDecimals && Math.abs(value) < TWO_DECIMALS ? 0 : value);
+}
+
+/**
+ * The widest a row's reading gets over a cycle, written the way the row writes
+ * it: one series alone, two as "(x, y)".
+ *
+ * The row keeps this much room for its number, so the small chart beside it
+ * stays where it is while the reading plays. Without it the chart slid
+ * sideways every time a minus sign came or went. Each series is taken at its
+ * longest unsigned, with a minus sign in front if it is ever negative; the
+ * digits are all one width, so the longest string is the widest one.
+ */
+export function widestReading(series: number[][]): string {
+  const widest = series.map((values) => {
+    const twoDecimals = readsAtTwoDecimals(values);
+    // The digits and the sign apart: −0.10 is no wider than 12.50, but a
+    // series that reads both needs room for −12.50.
+    let digits = '';
+    let negative = false;
+    for (const value of values) {
+      if (!Number.isFinite(value)) continue;
+      const text = formatRowReading(value, twoDecimals);
+      const unsigned = text.replace('\u2212', '');
+      negative ||= unsigned !== text;
+      if (unsigned.length > digits.length) digits = unsigned;
+    }
+    return negative ? '\u2212' + digits : digits;
+  });
+  if (widest.length === 2) return `(${widest[0]}, ${widest[1]})`;
+  return widest[0] ?? '';
+}
+
 /**
  * What an angular series has to be multiplied by to be in the unit it is labeled with.
  *

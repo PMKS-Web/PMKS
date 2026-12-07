@@ -63,6 +63,7 @@
       @if (editable()) {
         <editable-title-block
           class="mechEditTitle"
+          headerMode="compact"
           [attr.inert]="frozen() || null"
           [displayName]="overview.title(index)"
           [renameTo]="rename"
@@ -70,23 +71,23 @@
           [takenNames]="overview.namesBesides(index)"
           [deleteAction]="deleteMechanism"
           [deleteDisabled]="structureFrozen()"
-          deleteLabel="Delete"
+          [deleteReason]="structureFreezeReason"
           deleteHint="Delete Mechanism"
-        >
-          Edit
-        </editable-title-block>
+        ></editable-title-block>
         <!-- Only when something is wrong. A large drawing waiting for Play is
              not ready and not broken, and said "0 things to fix" here. -->
         @if (overview.blocked(index)) {
-          <div class="mechBanner" role="status">
-            <mat-icon>error_outline</mat-icon>
-            <span
-              ><b>Can’t run yet.</b> {{ fixesBeforeAnalysis }} before analysis.
-              <button type="button" class="bannerLink" (click)="openSetup()">
-                Open Setup
-              </button></span
-            >
-          </div>
+          <app-panel-notice
+            class="mechBanner"
+            tone="error"
+            icon="error_outline"
+            lead="Can’t run yet."
+          >
+            {{ fixesBeforeAnalysis }} before analysis.
+            <button-block noticeActions icon="build" (pressed)="openSetup()">
+              Open Setup
+            </button-block>
+          </app-panel-notice>
         }
       } @else {
         <div class="mechHead" [class.underBack]="overview.count() > 1">

@@ -542,7 +542,7 @@ try {
       if (id === 'saw' && n === count) {
         const input = await jointCenter(page, 'A');
         await page.mouse.click(input.x, input.y);
-        await page.getByRole('button', { name: 'Add Input', exact: true }).click();
+        await page.getByRole('switch', { name: 'Add Input', exact: true }).click();
         continue;
       }
       if (id === 'slot' && n === 2) {

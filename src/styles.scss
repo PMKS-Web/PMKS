@@ -80,17 +80,18 @@ input {
   margin: 0;
 }
 
-/* A tooltip that carries a paragraph rather than a phrase. Material renders
-   these into an overlay at the end of the document, so the only place that can
-   reach one is here. */
-.exportTip {
-  max-width: 320px !important;
-}
-
-.exportTip .mdc-tooltip__surface {
-  max-width: 320px !important;
+/* Every tooltip, one way: left-aligned, at one width. Material centers its
+   text at 200px, which is invisible on a one-line label -- the bubble shrinks
+   to fit -- and ragged on a sentence that wraps, where each line starts
+   somewhere else. The rule is in docs/ui-style-guide.md (Tooltips). Material
+   renders tooltips into an overlay at the end of the document, so the only
+   place that can reach one is here. */
+.mat-mdc-tooltip .mdc-tooltip__surface {
+  max-width: 280px;
   text-align: left;
   line-height: 16px;
+  // No last word left alone on its line ("...nothing can move / it.").
+  text-wrap: pretty;
 }
 
 // A shortcut tooltip is a label, never a target. Without this the panel takes
