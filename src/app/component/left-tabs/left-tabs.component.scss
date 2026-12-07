@@ -376,6 +376,13 @@
         padding-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - #{nav.$sheet-lift}));
       }
 
+      // No "more below" fade: the sheet runs off the bottom of the screen,
+      // which says so already, and the fade read as a stray line against the
+      // browser's bar there.
+      .scrollFadeBottom {
+        display: none;
+      }
+
       // The page scrolls a card that does not scroll itself (the empty Edit
       // panel, the machine overview); a card that does, scrolls inside it.
       .page1,
@@ -621,6 +628,20 @@
     .helpTitle,
     .mechHead {
       padding-right: 52px;
+    }
+
+    // Play stays at the top of the card, so the row it ends stays there too:
+    // a title that scrolled away left Play floating over whatever passed
+    // under it. Cards built of sections pin their head already; these are
+    // the ones the page scrolls whole (the machine overview, the empty
+    // panel), so they pin theirs to the top of the page.
+    .mechEditTitle,
+    .mechanismPanel > .mechHead,
+    .helpPanel > .helpTitle {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      background: var(--card-surface);
     }
   }
 

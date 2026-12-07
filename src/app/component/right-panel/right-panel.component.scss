@@ -363,6 +363,13 @@
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
+    // No "more below" fade, as in the mode card: the page runs off the bottom
+    // of the screen, which says so already.
+    #rightPanel .scrollFadeBottom,
+    #rightPanel .setupScrollMore {
+      display: none;
+    }
+
     .closeDrawer {
       top: 0;
       right: 6px;

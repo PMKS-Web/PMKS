@@ -277,6 +277,33 @@ record(
     full.bottomRadius === '0px',
   full
 );
+// Play is pinned to the top of the card, so the title row it ends has to stay
+// there too: scrolled away, it left Play floating over the facts below.
+const pinned = await page.evaluate(async () => {
+  const scroller = document.querySelector('.panel.sheet .page2');
+  if (!scroller) return null;
+  scroller.scrollTop = 200;
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const play = document.querySelector('.sheetPlay')?.getBoundingClientRect();
+  const head = document.querySelector('.panel.sheet .mechEditTitle, .panel.sheet .helpTitle');
+  const row = head?.getBoundingClientRect();
+  const result = {
+    scrolled: Math.round(scroller.scrollTop),
+    play: play && Math.round(play.top + play.height / 2),
+    row: row && [Math.round(row.top), Math.round(row.bottom)],
+  };
+  scroller.scrollTop = 0;
+  return result;
+});
+record(
+  'scrolled, the card keeps the title row Play ends',
+  pinned !== null &&
+    pinned.scrolled > 0 &&
+    pinned.row !== undefined &&
+    pinned.play >= pinned.row[0] &&
+    pinned.play <= pinned.row[1],
+  pinned
+);
 record(
   'the grabber stays on the top edge in both states',
   full.grabberInset === small.grabberInset,
