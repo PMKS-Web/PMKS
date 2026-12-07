@@ -142,15 +142,17 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
   compareForm = this.fb.group({ compare: [true] });
 
   /**
-   * "Kinematics for Joint C": the mode as a noun, and the part.
+   * "Kinematics of Joint C" or "Forces on Joint C": the mode as a noun, and
+   * the part, joined the way a textbook joins them.
    *
    * It said "Kinematic Analysis for Joint C", which is the tab's name again
-   * over a panel the reader reached by pressing that tab.
+   * over a panel the reader reached by pressing that tab, and then "Kinematics
+   * for", which read as a menu item rather than as a subject.
    */
   get panelTitle(): string {
     const part =
       this.shownType === 'Joint' ? `Joint ${this.shownJoint.name}` : this.selectedBodyLabel;
-    return `${this.modeNoun} for ${part}`;
+    return `${this.modeNoun} ${this.modePreposition} ${part}`;
   }
 
   /**
@@ -623,6 +625,11 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
    */
   get modeNoun(): string {
     return this.tabs.getCurrentTab() === TabID.FORCE ? 'Forces' : 'Kinematics';
+  }
+
+  /** The kinematics *of* a part, and the forces *on* it. */
+  private get modePreposition(): string {
+    return this.tabs.getCurrentTab() === TabID.FORCE ? 'on' : 'of';
   }
 
   /**

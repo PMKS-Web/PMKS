@@ -195,7 +195,7 @@ try {
   });
   check(
     'tuning another part keeps the CoM mark and title on the graphed link',
-    during.title === 'Kinematics for Link AB' &&
+    during.title === 'Kinematics of Link AB' &&
       during.tuning &&
       during.mark &&
       during.chip.includes('Joint B'),
