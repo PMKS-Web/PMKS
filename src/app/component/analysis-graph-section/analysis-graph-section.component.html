@@ -62,9 +62,9 @@
           —
         }
       </span>
-      @if (widestReadout) {
+      @for (room of widestReadouts; track $index) {
         <span class="graphValueRoom" aria-hidden="true"
-          >{{ widestReadout }} <span class="graphUnit">{{ unit }}</span></span
+          >{{ room }} <span class="graphUnit">{{ unit }}</span></span
         >
       }
     </span>

@@ -319,6 +319,38 @@ try {
     lefts.size === 1 && seen.size > 10 && [...lefts][0] !== '',
     { lefts: [...lefts], readings: seen.size }
   );
+  // ...and while the reader switches a row between Magnitude and X & Y
+  // Components. The rows share one value column, as wide as the widest
+  // reading in the list, so a row that reserved room only for the way it reads
+  // now pushed every row's chart sideways when its pair took more room than
+  // its magnitude (PR #397). Every row keeps room for both.
+  const readAs = async (index, name) => {
+    if ((await rows.nth(index).getAttribute('aria-expanded')) !== 'true') {
+      await rows.nth(index).click();
+    }
+    await page
+      .locator('app-analysis-panel app-analysis-graph-section')
+      .nth(index)
+      .getByRole('button', { name, exact: true })
+      .click();
+    await rows.nth(index).click();
+    await page.waitForTimeout(400);
+    return sparkLefts();
+  };
+  const switched = [
+    await readAs(2, 'X & Y Components'),
+    await readAs(2, 'Magnitude'),
+    await readAs(1, 'X & Y Components'),
+    await readAs(1, 'Magnitude'),
+  ];
+  check(
+    'the small charts hold still, in one column, when a row switches what it reads',
+    // An open row draws no chart, so the lists differ in length; every chart
+    // that is drawn stands at the one left edge.
+    new Set([...lefts, ...switched].flatMap((left) => left.split(','))).size === 1 &&
+      switched.some((left) => left.split(',').length === 3),
+    { playing: [...lefts][0], switched }
+  );
   check('no browser exceptions', errors.length === 0, errors);
 } finally {
   await context.close();
