@@ -81,6 +81,10 @@ try {
     await menu(430, 430, 'Driven Input');
   }
   async function finish() {
+    await page.mouse.click(430, 430);
+    const speed = page.getByRole('textbox', { name: 'Input Speed', exact: true });
+    await speed.fill('12');
+    await speed.press('Enter');
     await next();
     assert.match(await guided.locator('.doneLine').innerText(), /Press Play/);
     assert.ok(await page.getByRole('button', { name: 'Play', exact: true }).isEnabled());

@@ -347,6 +347,7 @@
                   <input-block
                     [formGroup]="jointForm"
                     _formControl="inputSpeed"
+                    [class.tutorial-next]="tutorialSpeedActive()"
                     [unit]="linearSpeedUnitLabel"
                     [tooltip]="inputSpeedHelp"
                     >Input Speed
@@ -355,6 +356,7 @@
                   <input-block
                     [formGroup]="jointForm"
                     _formControl="inputSpeed"
+                    [class.tutorial-next]="tutorialSpeedActive()"
                     [unitOptions]="speedUnitOptions"
                     unitFormControl="inputSpeedUnit"
                     tooltip="How fast this joint turns. Negative reverses it."
@@ -373,14 +375,15 @@
           </div>
         </div>
 
-        <div class="panelBand" [attr.inert]="tutorialEditing() || null">
+        <div class="panelBand">
           <div class="bandOverline">Attach</div>
           <div class="bandBody">
             <div class="compactAttachStrip">
               <button-block
                 customIcon="new_link"
                 [filled]="isArmedTool('attachLink')"
-                [disabled]="attachDisabled()"
+                [disabled]="attachDisabled('link')"
+                [class.tutorial-next]="tutorialAttachActive('link')"
                 [tooltip]="attachTooltip('link')"
                 (pressed)="toggleAttachLink()"
                 >Link</button-block
@@ -388,7 +391,8 @@
               <button-block
                 customIcon="add_cylinder"
                 [filled]="isArmedTool('attachCylinder')"
-                [disabled]="attachDisabled()"
+                [disabled]="attachDisabled('cylinder')"
+                [class.tutorial-next]="tutorialAttachActive('cylinder')"
                 [tooltip]="attachTooltip('cylinder')"
                 (pressed)="toggleAttachCylinder()"
                 >Cylinder</button-block

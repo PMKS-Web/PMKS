@@ -165,7 +165,7 @@ try {
         },
         { base: cylinderBase, pin }
       );
-      assert.match(await warning(page).innerText(), /separate from the link.*Undo or delete/);
+      assert.match(await warning(page).innerText(), /separate from the link.*Delete Cylinder/);
       assert.equal((await state(page)).cylinders, 1);
       assert.equal(await assist(page).isVisible(), false);
       await undo(page).click();
@@ -182,7 +182,7 @@ try {
         .evaluate((host) => ng.getComponent(host).mechanismSrv.sealedStructures()[0].seal.name);
       assert.equal(
         await guide(page).locator('.stepText').innerText(),
-        'Press Add Input for joint ' + drive + '.'
+        'Press Add Input for joint ' + drive + ', then enter its Input Speed.'
       );
     }
   );
@@ -208,7 +208,7 @@ try {
   });
 
   await check(
-    'Dragging a joint cannot change the cylinder attachment step',
+    'A joint can move without skipping the cylinder attachment step',
     cylinderRocker,
     async (page) => {
       await drawCrank(page);
@@ -219,11 +219,12 @@ try {
         width: 620,
         height: 410,
       });
-      await frames.during(55, 10, 'refuse-drag', async () => {
+      await frames.during(55, 10, 'move-before-attaching', async () => {
         await drag(page, before, { x: before.x + 85, y: before.y + 55 });
       });
       const after = await joint(page, 'B');
-      assert.ok(Math.hypot(after.x - before.x, after.y - before.y) < 1);
+      assert.ok(Math.hypot(after.x - before.x, after.y - before.y) > 20);
+      assert.ok(await currentStep(page, 2).isVisible());
       await assist(page).click();
       assert.equal((await state(page)).cylinders, 1);
     }
@@ -248,6 +249,15 @@ try {
       );
       assert.ok(!(await warning(page).isVisible()));
       assert.equal((await state(page)).links, 2);
+
+      await frames.during(65, 10, 'move-on-grid', () =>
+        drag(page, from, { x: from.x + 15, y: from.y - 95 })
+      );
+      const moved = await joint(page, 'B');
+      assert.ok(Math.hypot(moved.x - from.x, moved.y - from.y) > 20);
+      assert.ok(await currentStep(page, 3).isVisible());
+      assert.equal((await state(page)).pin.carrier, undefined);
+      await undo(page).click();
 
       // Simulate an endpoint merge made before tutorial restrictions were enabled.
       await onGrid(page, ({ mechanismSrv }) => {

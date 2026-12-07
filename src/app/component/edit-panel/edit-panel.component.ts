@@ -72,7 +72,11 @@ import { NOT_A } from 'src/app/ui-text';
 import { MatIcon } from '@angular/material/icon';
 import { TutorialService } from '../../services/tutorial.service';
 import { MultiEditService } from '../../services/multi-edit.service';
-import { guidedGrounding, guidedJointType } from '../../model/tutorial-editor-guide';
+import {
+  guidedCreation,
+  guidedGrounding,
+  guidedJointType,
+} from '../../model/tutorial-editor-guide';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
 import { MechanismPanelComponent } from '../mechanism-panel/mechanism-panel.component';
 import { PanelSectionComponent } from '../BLOCKS/panel-section/panel-section.component';
@@ -264,10 +268,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   }
 
   protected tutorialSpeedActive(): boolean {
-    return (
-      this.tutorial.editorGuide()?.action === 'observe' &&
-      this.gridUtils.isVisuallyInput(this.activeSrv.selectedJoint)
-    );
+    return this.tutorial.inputSpeedTarget() === this.drivenJoint && !!this.drivenJoint;
   }
 
   private tutorialEntry = inject(TutorialEntryService);
@@ -432,9 +433,22 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     else canvasHandle()?.beginAttachCylinder(joint);
   };
 
-  attachDisabled(): boolean {
+  protected tutorialAttachActive(kind: 'link' | 'cylinder'): boolean {
+    const guide = this.tutorial.editorGuide();
+    return (
+      !!guide &&
+      guidedCreation(guide, kind === 'link' ? 'bar' : 'cylinder', this.activeSrv.selectedJoint)
+    );
+  }
+
+  attachDisabled(kind: 'link' | 'cylinder'): boolean {
     const joint = this.activeSrv.selectedJoint;
-    return !this.permission.may('create') || !joint || !!this.mechanismService.attachRefusal(joint);
+    return (
+      !this.permission.may('create') ||
+      !joint ||
+      !!this.mechanismService.attachRefusal(joint) ||
+      (this.tutorialEditing() && !this.tutorialAttachActive(kind))
+    );
   }
 
   attachTooltip(kind: 'link' | 'cylinder'): string {
@@ -443,6 +457,8 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     const joint = this.activeSrv.selectedJoint;
     const attachWhy = joint ? this.mechanismService.attachRefusal(joint)?.long : undefined;
     if (attachWhy) return attachWhy;
+    if (this.tutorialEditing() && !this.tutorialAttachActive(kind))
+      return 'Follow the instruction on the tutorial card.';
     const armed = this.isArmedTool(kind === 'link' ? 'attachLink' : 'attachCylinder');
     if (armed) return 'Click where the far end goes, or press again to cancel.';
     return kind === 'link'
@@ -1817,6 +1833,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
 
     this.onDestroySubscriptions.push(
       this.jointForm.controls['inputSpeed'].valueChanges.subscribe((val) => {
+        if (this.tutorialEditing() && !this.tutorialSpeedActive()) return;
         // The unit comes from the picker beside the field, never from the text, so
         // this reads as a plain number rather than going through the unit parser.
         const typed = Number(String(val ?? '').trim());
@@ -1844,6 +1861,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
             this.settingsService.isInputCW.next(clockwise);
           }
           this.mechanismService.updateMechanism(true);
+          if (joint) this.tutorial.recordInputSpeed(joint);
         } else {
           this.notify.refusal(
             'input.speed',

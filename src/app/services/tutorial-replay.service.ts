@@ -16,6 +16,7 @@ export interface TutorialPose {
 interface ProjectPose extends TutorialPose {
   card: number;
   frontier: number;
+  inputSpeedEntered: boolean;
   selection: ReturnType<ActiveObjService['snapshotPartSelection']>;
   mode: TabID;
 }
@@ -40,12 +41,13 @@ export class TutorialReplayService {
     };
   }
 
-  open(snapshot: TutorialPose, card: number, frontier: number): void {
+  open(snapshot: TutorialPose, card: number, frontier: number, inputSpeedEntered: boolean): void {
     canvasHandle()?.abandonGesture();
     this.project ??= {
       ...this.capture(),
       card,
       frontier,
+      inputSpeedEntered,
       selection: this.active.snapshotPartSelection(),
       mode: this.tabs.getCurrentTab(),
     };

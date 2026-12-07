@@ -2690,10 +2690,7 @@ export class NewGridComponent implements OnDestroy {
     // did not agree: three read the *shared* clock, so with the machines
     // unsynced and one row scrubbed mid-cycle the canvas allowed a drag
     // against a displaced pose while undo refused. See `EditPermissionService`.
-    return (
-      guidedDrag(this.tutorial.editorGuide(), joint, this.dragState.hasModified) &&
-      this.permission.may('drag')
-    );
+    return guidedDrag(this.tutorial.editorGuide(), joint) && this.permission.may('drag');
   }
 
   /**
@@ -3964,7 +3961,11 @@ export class NewGridComponent implements OnDestroy {
   }
 
   beginAttachLink(joint: RealJoint): void {
-    if (this.tutorial.editorGuide() || !this.permission.may('create')) return;
+    if (
+      !guidedCreation(this.tutorial.editorGuide(), 'bar', joint) ||
+      !this.permission.may('create')
+    )
+      return;
     const closed = this.mechanismSrv.attachRefusal(joint);
     if (closed) {
       this.notify.refusal(closed.code, closed.long);
@@ -3980,7 +3981,11 @@ export class NewGridComponent implements OnDestroy {
   }
 
   beginAttachCylinder(joint: RealJoint): void {
-    if (this.tutorial.editorGuide() || !this.permission.may('create')) return;
+    if (
+      !guidedCreation(this.tutorial.editorGuide(), 'cylinder', joint) ||
+      !this.permission.may('create')
+    )
+      return;
     const closed = this.mechanismSrv.attachRefusal(joint);
     if (closed) {
       this.notify.refusal(closed.code, closed.long);

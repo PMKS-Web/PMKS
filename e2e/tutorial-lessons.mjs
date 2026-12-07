@@ -520,6 +520,44 @@ try {
         );
         continue;
       }
+      if (id === 'slider' && n === 2 && !captureSteps) {
+        const beforeDrag = await drawing();
+        const firstJoint = await jointCenter(page, 'B');
+        await page.mouse.click(firstJoint.x + 55, firstJoint.y - 75);
+        await filmstrip(page, out + '/guided-joint-drag').during(60, 8, 'move-joint', async () => {
+          await page.mouse.move(firstJoint.x, firstJoint.y);
+          await page.mouse.down();
+          await page.mouse.move(firstJoint.x + 42, firstJoint.y - 25, { steps: 8 });
+          await page.mouse.up();
+        });
+        check(
+          'a joint can be moved after clicking empty grid in a guided build',
+          !nearDrawing(await drawing(), beforeDrag)
+        );
+        await page.getByRole('button', { name: 'Undo', exact: true }).click();
+        const joint = await jointCenter(page, 'B');
+        await page.mouse.click(joint.x, joint.y);
+        const attach = page
+          .locator('app-edit-panel .compactAttachStrip')
+          .getByRole('button', { name: 'Link', exact: true });
+        check(
+          'Edit allows attaching the expected link but not a cylinder',
+          (await attach.isEnabled()) &&
+            (await page
+              .locator('app-edit-panel .compactAttachStrip')
+              .getByRole('button', { name: 'Cylinder', exact: true })
+              .isDisabled())
+        );
+        await attach.click();
+        await page.mouse.move(joint.x + 120, joint.y + 45);
+        await page.mouse.click(joint.x + 120, joint.y + 45);
+        check(
+          'attaching from Edit completes the guided link step',
+          (await drawing()).length === 3 && (await nextStep(guided).isEnabled())
+        );
+        await nextStep(guided).click();
+        continue;
+      }
       if (id === 'slider' && n === 4) {
         check(
           'the slot is set before either end is grounded',
@@ -548,6 +586,26 @@ try {
         const input = await jointCenter(page, 'A');
         await page.mouse.click(input.x, input.y);
         await page.getByRole('switch', { name: 'Add Input', exact: true }).click();
+        const speed = page.getByRole('textbox', { name: 'Input Speed', exact: true });
+        check(
+          'adding the input prompts for its speed and leaves Next Step disabled',
+          (await guided.locator('.stepText').innerText()).includes('Enter a nonzero Input Speed') &&
+            (await speed.isVisible()) &&
+            (await nextStep(guided).isDisabled())
+        );
+        await speed.fill('0');
+        await speed.press('Enter');
+        check('zero does not complete the input step', await nextStep(guided).isDisabled());
+        await speed.fill('12');
+        await speed.press('Enter');
+        check(
+          'entering a valid speed completes the input step',
+          await nextStep(guided).isEnabled()
+        );
+        await page.getByRole('button', { name: 'Undo', exact: true }).click();
+        check('Undo restores the speed prompt', await nextStep(guided).isDisabled());
+        await page.getByRole('button', { name: 'Redo', exact: true }).click();
+        check('Redo restores the entered input speed', await nextStep(guided).isEnabled());
         continue;
       }
       if (id === 'slot' && n === 2) {
@@ -590,8 +648,24 @@ try {
         check(
           title + ' names the cylinder joint that receives the input',
           (await guided.locator('.stepText').innerText()) ===
-            `Press Add Input for joint ${driveName}.`
+            `Press Add Input for joint ${driveName}, then enter its Input Speed.`
         );
+
+        if (id === 'cylinder' && !captureSteps) {
+          const seal = await jointCenter(page, driveName);
+          await page.mouse.click(seal.x, seal.y);
+          await page.getByRole('switch', { name: 'Add Input', exact: true }).click();
+          const speed = page.getByRole('textbox', { name: 'Input Speed', exact: true });
+          check(
+            'the cylinder asks for a linear speed before completing the build',
+            (await page.locator('.inputSettings .input-unit').innerText()).includes('/s') &&
+              (await nextStep(guided).isDisabled())
+          );
+          await speed.fill('0.5');
+          await speed.press('Enter');
+          check('a cylinder speed completes the final step', await nextStep(guided).isEnabled());
+          continue;
+        }
       }
       await guided.locator('.doItButton').click();
       if (id === 'four-bar' && n === 1) {

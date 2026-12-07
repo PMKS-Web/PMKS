@@ -419,8 +419,8 @@ export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {})
       return {
         title: 'Add Input',
         body: target
-          ? `Press Add Input for joint ${target}.`
-          : 'Press Add Input for a grounded joint.',
+          ? `Press Add Input for joint ${target}, then enter its Input Speed.`
+          : 'Press Add Input for a grounded joint, then enter its Input Speed.',
         controlLabel: 'Add Input',
         hintSvgIcon: 'add_input',
       };

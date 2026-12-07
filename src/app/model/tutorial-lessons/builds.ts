@@ -91,7 +91,7 @@ function input(at: string): BuildStep {
     action: 'input',
     at,
     title: at === 'drive' ? 'Make the Cylinder Move' : `Make Joint {${at}} Turn`,
-    instruction: `Press Add Input for joint {${at}}.`,
+    instruction: `Press Add Input for joint {${at}}, then enter its Input Speed.`,
   };
 }
 

@@ -104,18 +104,8 @@ export function tutorialPlacement(
   return undefined;
 }
 
-export function guidedDrag(
-  guide?: TutorialEditorGuide,
-  joint?: Joint,
-  continuing = false
-): boolean {
-  return (
-    !guide ||
-    (!!joint &&
-      (guide.slotJoint === joint ||
-        guide.dragJoints?.includes(joint) === true ||
-        (continuing && guide.action !== 'review')))
-  );
+export function guidedDrag(guide?: TutorialEditorGuide, joint?: Joint): boolean {
+  return !guide || !!joint;
 }
 
 export function tutorialDropRefusal(
@@ -125,13 +115,13 @@ export function tutorialDropRefusal(
   slotLink: Link | undefined,
   noSnap: boolean
 ): string | undefined {
-  if (!guide) return undefined;
+  if (!guide || (!target && !slotLink)) return undefined;
   if (guide.slotJoint === joint) {
     return !noSnap && slotLink && slotLink === guide.slotLink
       ? undefined
       : 'Drop the joint along the indicated link, away from its end joints.';
   }
-  return target || slotLink ? 'Keep the joints separate while adjusting the linkage.' : undefined;
+  return 'Keep the joints separate while adjusting the linkage.';
 }
 
 export function guidedShortcut(guide: TutorialEditorGuide | undefined, id: ShortcutId): boolean {

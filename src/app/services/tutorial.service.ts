@@ -82,6 +82,8 @@ export class TutorialService {
   private readonly replay = inject(TutorialReplayService);
   private notify = inject(NotificationService);
   private before: TutorialPoses = {};
+  // History separates explicit speed entry from the fitted default, including in replay.
+  private readonly inputSpeedEntries = new Map<number, string>();
 
   get replaying(): boolean {
     return !!this.replay.project;
@@ -163,6 +165,7 @@ export class TutorialService {
           exited?: boolean;
           build?: BuildId;
           done?: boolean;
+          inputSpeedEntered?: boolean;
           before?: TutorialPoses;
           card?: number;
         }
@@ -185,6 +188,8 @@ export class TutorialService {
     this.knownStep = this.step();
     this.before = kept.before ?? {};
     this.before[this.knownStep] ??= this.replay.capture();
+    const input = this.chainInput();
+    if ((kept.inputSpeedEntered ?? kept.done) && input) this.recordInputSpeed(input);
     this.done = this.guidedBuildReady() && (kept.done === true || !this.build);
     if (this.done) {
       this.lessons.markCompleted(this.build?.id ?? 'four-bar');
@@ -205,6 +210,8 @@ export class TutorialService {
             exited: this.exited,
             build: this.build?.id,
             done: this.done,
+            inputSpeedEntered:
+              this.replay.project?.inputSpeedEntered ?? this.hasEnteredInputSpeed(),
             before: this.before,
             card: this.replay.project?.card ?? this.viewedStep,
           })
@@ -311,7 +318,7 @@ export class TutorialService {
           joints: joint ? [joint] : [],
         };
       }
-      if (!step) return { action: 'observe' };
+      if (!step) return this.inputSpeedGuide();
       const { joints } = progress;
       const pin = joints[step.at];
       const other = step.groundTogether ? joints[step.groundTogether] : undefined;
@@ -357,11 +364,39 @@ export class TutorialService {
       case 4:
         return { action: 'input', joints: target ? [target] : [], dragJoints };
       case 5:
-        return {
-          action: 'observe',
-          dragJoints,
-        };
+        return this.inputSpeedGuide(dragJoints);
     }
+  }
+
+  private inputSpeedGuide(dragJoints?: readonly Joint[]): TutorialEditorGuide {
+    const input = this.chainInput();
+    return input
+      ? { action: 'input', joints: [input], dragJoints }
+      : { action: 'observe', dragJoints };
+  }
+
+  inputSpeedTarget(): RealJoint | undefined {
+    if (!this.isRunning() || this.viewedStep !== this.stepCount() || this.requiresCorrection())
+      return undefined;
+    if (!this.ownsDrawing() || this.lessons.visible() || this.rawStep() <= this.stepCount())
+      return undefined;
+    return this.chainInput();
+  }
+
+  recordInputSpeed(joint: RealJoint): void {
+    if (!this.canResume()) return;
+    const entry = this.history.currentEntry();
+    if (entry !== undefined && this.chainInput() === joint)
+      this.inputSpeedEntries.set(entry, joint.id);
+  }
+
+  private hasEnteredInputSpeed(input = this.chainInput()): boolean {
+    return (
+      !!input &&
+      [...this.inputSpeedEntries].some(
+        ([entry, id]) => id === input.id && this.history.standsOnOrPast(entry)
+      )
+    );
   }
 
   private linkBetween(a?: RealJoint, b?: RealJoint): Link | undefined {
@@ -391,6 +426,20 @@ export class TutorialService {
   }
 
   copy(): TutorialCopy {
+    const copy = this.stepCopy();
+    const input = this.inputSpeedTarget();
+    return input && !this.hasEnteredInputSpeed(input)
+      ? {
+          ...copy,
+          body: `Enter a nonzero Input Speed for joint ${input.name} in Edit, then press Enter.`,
+          controlLabel: 'Input Speed',
+          hintSvgIcon: undefined,
+          hintGlyph: 'speed',
+        }
+      : copy;
+  }
+
+  private stepCopy(): TutorialCopy {
     const step = this.build?.steps[this.viewedStep - 1];
     if (step && this.build) {
       const progress = this.construction.progress(this.build);
@@ -500,7 +549,7 @@ export class TutorialService {
     } else {
       const before = this.before[step];
       if (!before) return;
-      this.replay.open(before, this.viewedStep, this.step());
+      this.replay.open(before, this.viewedStep, this.step(), this.hasEnteredInputSpeed());
       this.viewedStep = step;
     }
   }
@@ -536,7 +585,11 @@ export class TutorialService {
     if (this.rawStep() <= this.stepCount() || this.requiresCorrection()) return false;
     if (!this.build && this.progress().groundedMiddle?.length) return false;
     const input = this.chainInput();
-    return !!input && this.mechanism.mechanismContaining(input)?.isMechanismValid() === true;
+    return (
+      !!input &&
+      this.hasEnteredInputSpeed(input) &&
+      this.mechanism.mechanismContaining(input)?.isMechanismValid() === true
+    );
   }
 
   requiresCorrection(): boolean {
@@ -706,6 +759,7 @@ export class TutorialService {
     this.started = true;
     this.exited = false;
     this.done = false;
+    this.inputSpeedEntries.clear();
     this.replacedAt = undefined;
     // The entry the clear made, or the bare grid's own when there was nothing
     // to clear. Undo before it is somebody else's drawing.
@@ -775,6 +829,14 @@ export class TutorialService {
     }
     if (action && build) this.construction.assist(build, action);
     else if (!build && before <= this.stepCount()) this.construction.assistFourBar(before);
+    const input = this.inputSpeedTarget();
+    if (input && !this.hasEnteredInputSpeed(input)) {
+      if (before > this.stepCount()) {
+        this.mechanism.setDriveSpeed(input, this.mechanism.driveSpeedOf(input));
+        this.mechanism.updateMechanism(true);
+      }
+      this.recordInputSpeed(input);
+    }
     const didNotAdvance = before <= this.stepCount() && this.rawStep() === before;
     if (didNotAdvance) {
       this.notify.news(
