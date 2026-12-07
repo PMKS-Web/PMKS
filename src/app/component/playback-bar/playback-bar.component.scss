@@ -891,7 +891,7 @@
       // Floating with the Small sheet it carries (`$sheet-lift`). The
       // component measures the row's top without this, and the sheet adds it
       // back, so a float that changes every frame re-measures nothing.
-      bottom: nav.$sheet-lift;
+      bottom: nav.$sheet-rise;
       left: nav.$sheet-lift;
       right: nav.$sheet-lift;
     }

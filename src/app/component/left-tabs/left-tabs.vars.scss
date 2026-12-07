@@ -59,6 +59,9 @@ $phone-max-width: 600px;
 // The corners the drawing is given where it meets Safari's bars on a phone,
 // and that the opened sheet's foot takes to match them (new-grid's stylesheet).
 $screen-edge-radius: 22px;
+// The strip of band color along each edge there, which is what Safari reads
+// the band's color from (new-grid's stylesheet).
+$screen-edge-band: 6px;
 
 /**
  * Where the lower line tightens.
@@ -175,6 +178,12 @@ $sheet-handle-overhang: 14px;
 $sheet-lift: calc(var(--sheet-float, 0) * #{$card-inset});
 $sheet-float-radius: calc(var(--sheet-float, 0) * var(--card-radius));
 /**
+ * How far the bottom stack stands off the bottom of the window: the float's
+ * gap, or in a Safari tab at least the strip of band color along the edge
+ * (`--screen-edge-band`, new-grid's stylesheet), which nothing may cover.
+ */
+$sheet-rise: max(#{$sheet-lift}, var(--screen-edge-band, 0px));
+/**
  * The bottom corners of the bottom stack. Opened, a sheet that runs to the
  * edges meets the screen's own corners -- square in most browsers, and in a
  * Safari tab the rounded corners the drawing is given against its address bar
@@ -190,5 +199,11 @@ $sheet-foot-radius: calc(
  * focus, the browser's own bars on it included.
  */
 $keyboard-top: var(--keyboard-inset, 0px);
-/** Where the sheet's foot stands: on the transport or the keyboard, lifted by the float. */
-$sheet-foot: calc(max(var(--controls-top, 0px), #{$keyboard-top}) + #{$sheet-lift});
+/**
+ * Where the sheet's foot stands: on the transport or the keyboard, lifted by
+ * the float, and never on the strip of band color along a Safari tab's edge.
+ */
+$sheet-foot: max(
+  calc(max(var(--controls-top, 0px), #{$keyboard-top}) + #{$sheet-lift}),
+  var(--screen-edge-band, 0px)
+);

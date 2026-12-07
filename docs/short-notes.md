@@ -3635,8 +3635,14 @@ which a canvas laid past the window needs.
 
 What it does instead is make the stop look meant. In a Safari tab (`hasSafariBars`, in
 `model/safari-bars.ts`, which reads the user agent because no API says whether a browser's bars
-float over the page) the root's background turns `--surface-chip`, so the two bands are one quiet
-grey. The drawing is drawn as a white panel set into them: `app-new-grid::after` and `::before`
+float over the page) the two bands are one quiet grey, `--surface-chip`. Getting that grey took
+two tries on the phone. Safari 26 ignores `theme-color`, and setting the root's and then the
+body's background (which bug reports say it reads) still gave white bands. What did it is a 6px
+strip of the grey along each edge (`:root::before` and `::after`, over every card), with the
+sheet and the transport standing on it (`$sheet-rise`, `$sheet-foot`). Our reading: Safari paints
+each band the color the page shows along that edge, and falls back to the background only when
+the edge is not one color, which is why Google Earth's map gets its dark page color. The drawing
+is drawn as a white panel set into the bands: `app-new-grid::after` and `::before`
 paint 22px corners in the band's grey and fade the grid out over 28px at each edge. The opened
 sheet's foot and the analysis transport take the same corners (`$sheet-foot-radius`, through
 `--screen-edge-radius`). Chrome, Firefox and the other iOS browsers name themselves in the agent
