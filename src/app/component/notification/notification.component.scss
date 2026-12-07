@@ -45,6 +45,12 @@ $accent: 5px;
     max-width: min(680px, 92vw);
     pointer-events: none;
 
+    // Shut while there is nothing to show: the `display` above outweighs the
+    // browser's own rule for a popover that is not open.
+    &:not(:popover-open) {
+      display: none;
+    }
+
     @media (min-width: #{nav.$phone-max-width + 1px}) {
       top: auto;
       bottom: nav.$playback-clearance;

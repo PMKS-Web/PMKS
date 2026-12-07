@@ -115,6 +115,46 @@ try {
     blocked
   );
 
+  // On the hardware, Safari painted solid bars over the runway at both edges
+  // for as long as the page held an open popover (the empty notification
+  // stack) or a shut drawer still laid out on the bottom edge: hidden, slid
+  // off and zero tall did not count as gone, only `display: none` did.
+  const atRest = () =>
+    page.evaluate(() => ({
+      openPopovers: [...document.querySelectorAll(':popover-open')].map((el) => el.className),
+      stack: getComputedStyle(document.querySelector('.notificationStack')).display,
+      drawer: getComputedStyle(document.getElementById('rightPanel')).display,
+    }));
+  const rest = await atRest();
+  record(
+    'at rest nothing is open in the top layer, and the shut drawer and the empty message stack are out of the layout',
+    rest.openPopovers.length === 0 && rest.stack === 'none' && rest.drawer === 'none',
+    rest
+  );
+  await page.evaluate(() => {
+    const stack = ng.getComponent(document.querySelector('app-notification-stack'));
+    stack.notifications.news('runway-probe', 'A message, to see the stack come and go.', {
+      durationMs: 600,
+    });
+  });
+  // A poke from outside is not a change Angular hears of: a real input is (e2e notes).
+  await page.mouse.move(200, 300);
+  await page.mouse.move(204, 304);
+  await page.waitForTimeout(300);
+  const showing = await atRest();
+  await page.waitForTimeout(1500);
+  await page.mouse.move(200, 300);
+  await page.waitForTimeout(300);
+  const gone = await atRest();
+  record(
+    'a message opens the stack, and the stack shuts again once the message has gone',
+    showing.stack !== 'none' &&
+      showing.openPopovers.length === 1 &&
+      gone.stack === 'none' &&
+      gone.openPopovers.length === 0,
+    { showing, gone }
+  );
+
   const chrome = await page.evaluate(() => {
     const strip = document.querySelector('.topStrip').getBoundingClientRect();
     const sheet = document.querySelector('.panel.sheet').getBoundingClientRect();
