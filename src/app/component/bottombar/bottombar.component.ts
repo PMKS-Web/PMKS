@@ -1,4 +1,5 @@
 import { SvgGridService } from '../../services/svg-grid.service';
+import { canvasHandle } from '../../services/canvas-handle';
 import { armedToolPrompt } from '../../model/armed-tool-prompt';
 import { READINESS } from '../../ui-text';
 import { ActiveObjService } from '../../services/active-obj.service';
@@ -71,7 +72,20 @@ export class BottombarComponent {
 
   private armedToolStatus(): string | undefined {
     if (this.tabs.getCurrentTab() !== TabID.EDIT) return undefined;
-    return armedToolPrompt(this.dragState.grid, false);
+    return armedToolPrompt(
+      this.dragState.grid,
+      this.viewport.isTouch(),
+      this.dragState.stroke.live
+    );
+  }
+
+  /** Whether an armed canvas tool or synthesis placement can be cancelled from the strip. */
+  get canCancelTool(): boolean {
+    return !!this.armedToolStatus();
+  }
+
+  cancelTool(): void {
+    canvasHandle()?.cancelCanvasTool();
   }
 
   /** Whether clicking the status line opens the Kinematic Analysis setup list. */
@@ -150,7 +164,9 @@ export class BottombarComponent {
     const placed = this.design.getAllPoses().length;
     const next = this.design.getFirstUndefinedPose();
     if (this.design.armed && next !== undefined) {
-      return `Click the grid to place position ${next} of 3 · scroll to rotate`;
+      return this.viewport.isTouch()
+        ? `Tap the grid to place position ${next} of 3 · drag to rotate`
+        : `Click the grid to place position ${next} of 3 · scroll to rotate`;
     }
     if (placed < 3) return `${placed} of 3 positions placed`;
     if (this.solution.generating) {

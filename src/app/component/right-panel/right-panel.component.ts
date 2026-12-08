@@ -277,6 +277,11 @@ export class RightPanelComponent implements DoCheck {
     }
   }
 
+  onDrawerDone(toState: string): void {
+    this.parked = toState === 'phoneClosed';
+    CHROME_MOVED.next(true);
+  }
+
   /** Shut the drawer, whichever one is open. */
   close(): void {
     RightPanelComponent.dismiss();

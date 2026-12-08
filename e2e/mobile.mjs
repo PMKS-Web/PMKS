@@ -241,7 +241,7 @@ record('with a grabber on its top edge', small.grabberInset >= 0 && small.grabbe
 record('floating at Small, the gap off each edge', small.left === 12 && small.right === 12, small);
 record(
   'a card with rounded corners and no rule along the top',
-  small.radius === '10px' && small.bottomRadius === '10px' && small.rule === '0px',
+  small.radius === '16px' && small.bottomRadius === '10px' && small.rule === '0px',
   small
 );
 record('standing the same gap off the bottom of the window in Edit', small.gap === 12, small);
@@ -269,11 +269,11 @@ record(
   { full, stripBottom, innerHeight }
 );
 record(
-  'and opened, it runs out to the edges and the bottom, square',
+  'and opened, it runs out to the edges and the bottom with rounded top corners',
   full.left === 0 &&
     full.right === 0 &&
     full.gap === 0 &&
-    full.radius === '0px' &&
+    full.radius === '16px' &&
     full.bottomRadius === '0px',
   full
 );
@@ -1355,6 +1355,11 @@ const screenOf = (id) =>
     });
   });
   await page.waitForTimeout(500);
+  const overflowBtn = page.locator('.notificationOverflow');
+  if (await overflowBtn.count()) {
+    await overflowBtn.click();
+    await page.waitForTimeout(300);
+  }
   const cards = await page.evaluate(() =>
     [...document.querySelectorAll('.notification')].map((card) => ({
       height: Math.round(card.getBoundingClientRect().height),

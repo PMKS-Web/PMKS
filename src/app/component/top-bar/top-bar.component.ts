@@ -540,7 +540,10 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    */
   select(tab: TabID): void {
     this.closeMenu();
-    if (this.locked(tab)) return;
+    if (this.locked(tab)) {
+      this.notify.refusal('mode-locked', this.tipFor(tab, 'Force Analysis'));
+      return;
+    }
     const setup = this.setupTabFor(tab);
     if (setup === null) {
       if (this.viewport.isPhone() && RightPanelComponent.isOpen) RightPanelComponent.dismiss();

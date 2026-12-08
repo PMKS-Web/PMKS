@@ -11,6 +11,7 @@
       [attr.aria-controls]="panelIds()[$index]"
       [attr.tabindex]="selected() === $index ? 0 : -1"
       [matTooltip]="tooltips()[$index] || ''"
+      [matTooltipDisabled]="viewport.isTouch() || !tooltips()[$index]"
       matTooltipShowDelay="400"
       (click)="select($index)"
       (keydown)="navigate($event, $index)"

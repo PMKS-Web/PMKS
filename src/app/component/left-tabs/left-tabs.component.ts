@@ -63,8 +63,8 @@ const SLIDE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 /** The tutorial's band folded to its step row, before it has been measured so. */
 const BAND_FOLDED_PX = 60;
 
-/** How much of the next section's heading shows under the primary row at Small. */
-const PEEK_PX = 30;
+/** Keep Small detents crisp at the primary row boundary without slicing the next heading. */
+const PEEK_PX = 0;
 
 /** Where the top strip's cards end: `$top-strip-bottom` in left-tabs.vars. */
 const STRIP_BOTTOM_PX = 60;
@@ -406,16 +406,62 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     const analysisGraphs =
       this.tabs.isAnalysisMode() &&
       (this.active.graphType === 'Joint' || this.active.graphType === 'Link');
+    const transport = Math.max(0, Math.round(window.innerHeight - frame.bottom));
+    let analysisOverrides: Partial<SheetMetrics> = {};
+    if (analysisGraphs) {
+      const minHalf = Math.round(window.innerHeight * 0.44 - transport);
+      const maxHalf = Math.round(window.innerHeight * 0.65 - transport);
+      const graphBottom = this.analysisHalfBottom(scroller, box, frame, maxHalf);
+      const halfPx =
+        graphBottom !== null
+          ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 8)))
+          : Math.round(window.innerHeight * 0.56 - transport);
+      analysisOverrides = { drawingShare: 0.02, halfPx, minGap: 48 };
+    }
     return {
       viewport: window.innerHeight,
       stripBottom: STRIP_BOTTOM_PX,
       band: band > 0 ? (bandManualFold ? band : (this.bandWhole ?? band)) : 0,
       bandFolded: band > 0 ? (this.bandFolded ?? BAND_FOLDED_PX) : 0,
-      transport: Math.max(0, Math.round(window.innerHeight - frame.bottom)),
+      transport,
       natural,
       small,
-      ...(analysisGraphs ? { drawingShare: 0.02, halfShare: 0.67 } : {}),
+      ...analysisOverrides,
     };
+  }
+
+  /**
+   * Bottom of the active analysis graph's stats table (when it fits cleanly
+   * under `maxHalf`) or its plot element in card coordinates, so Half shows
+   * the whole chart cleanly without slicing a stats row or covering the canvas.
+   */
+  private analysisHalfBottom(
+    scroller: HTMLElement,
+    box: DOMRect,
+    frame: DOMRect,
+    maxHalf: number
+  ): number | null {
+    const bottomOf = (el: HTMLElement | null): number | null => {
+      if (!el) return null;
+      const rect = el.getBoundingClientRect();
+      if (rect.height <= 0) return null;
+      return rect.bottom - box.top + scroller.scrollTop + (box.top - frame.top);
+    };
+    const statsBottom = bottomOf(
+      scroller.querySelector<HTMLElement>(
+        'app-analysis-graph-section:not(.phoneHidden) .statsTable'
+      )
+    );
+    if (statsBottom !== null && statsBottom + 8 <= maxHalf) return statsBottom;
+    const chartBottom = bottomOf(
+      scroller.querySelector<HTMLElement>(
+        'app-analysis-graph-section:not(.phoneHidden) app-analysis-apex-chart'
+      )
+    );
+    if (chartBottom !== null) return chartBottom;
+    return bottomOf(
+      scroller.querySelector<HTMLElement>('app-analysis-graph-section:not(.phoneHidden) .graphBody')
+    );
   }
 
   /** How tall the panel's content was when it last could be read, whatever the card's height. */
@@ -817,7 +863,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       // Not while the keyboard is up or a placement tool is armed: reframing
       // mid-input or mid-placement moves the canvas under the reader's finger.
       if (!this.viewport.isPhone() || this.typing || this.toolArmed) return;
-      CHROME_MOVED.next();
+      CHROME_MOVED.next(true);
     }, SETTLE_MS);
   }
 

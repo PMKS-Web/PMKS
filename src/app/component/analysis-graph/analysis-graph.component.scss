@@ -285,6 +285,7 @@ $plot-height: 128px;
   align-items: baseline;
   gap: 6px;
   min-width: 0;
+  white-space: nowrap;
 }
 
 .statsInlineLabel {
@@ -318,6 +319,7 @@ $plot-height: 128px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--text-tertiary);
+  white-space: nowrap;
 }
 
 .statsName,
@@ -354,6 +356,7 @@ $plot-height: 128px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-strong);
+  white-space: nowrap;
 
   .statsUnit {
     font-size: 11.5px;
@@ -366,6 +369,7 @@ $plot-height: 128px;
 .statsBefore {
   font-size: 12px;
   color: var(--text-secondary);
+  white-space: nowrap;
 
   .statsUnit {
     font-size: 11px;
@@ -375,5 +379,40 @@ $plot-height: 128px;
   svg {
     display: block;
     flex: 0 0 auto;
+  }
+}
+
+@media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 900px) {
+  .statsHead,
+  .statsRow,
+  .statsInlineRow {
+    grid-template-columns: 72px 1fr 1fr;
+    gap: 2px 8px;
+  }
+
+  .statsValue {
+    font-size: 12px;
+
+    .statsUnit {
+      font-size: 10.5px;
+    }
+  }
+
+  .statsBeforeName,
+  .statsBefore {
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: nav.$phone-max-width) {
+  .statsHead,
+  .statsRow,
+  .statsInlineRow {
+    grid-template-columns: 74px 1fr 1fr;
+    gap: 2px 8px;
+  }
+
+  .statsTable.singleSeries {
+    padding: 4px 0 2px;
   }
 }

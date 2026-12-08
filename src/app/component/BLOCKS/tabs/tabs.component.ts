@@ -1,6 +1,7 @@
-import { Component, ElementRef, input, output, viewChildren } from '@angular/core';
+import { Component, ElementRef, inject, input, output, viewChildren } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TOOLTIPS_ARE_LABELS } from '../tooltips-are-labels';
+import { ViewportService } from '../../../services/viewport.service';
 
 /** Panel navigation, separate from a segmented control that edits a setting. */
 @Component({
@@ -11,6 +12,7 @@ import { TOOLTIPS_ARE_LABELS } from '../tooltips-are-labels';
   providers: [TOOLTIPS_ARE_LABELS],
 })
 export class TabsComponent {
+  protected readonly viewport = inject(ViewportService);
   readonly options = input.required<readonly string[]>();
   readonly selected = input(0);
   readonly tooltips = input<readonly string[]>([]);

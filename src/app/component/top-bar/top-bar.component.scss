@@ -842,6 +842,36 @@
       background: mat.m2-get-color-from-palette($primary-palette, 700);
     }
   }
+
+  @media (max-width: nav.$phone-max-width) {
+    .analysisInvite {
+      width: min(336px, calc(100vw - 24px));
+    }
+
+    .inviteBody {
+      gap: 8px;
+      padding: 10px 12px;
+    }
+
+    .inviteTitle {
+      font-size: 13px;
+    }
+
+    .inviteWhy {
+      font-size: 12px;
+      line-height: 16px;
+    }
+
+    .inviteLater,
+    .inviteGo {
+      height: 32px;
+      font-size: 13px;
+    }
+
+    .inviteGo {
+      padding: 0 12px;
+    }
+  }
 }
 
 @keyframes invite-drop {

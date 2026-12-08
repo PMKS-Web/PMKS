@@ -66,31 +66,33 @@
           </button-block>
         </div>
       </div>
-      <div class="helpRule"></div>
-      <div class="helpHints">
-        @if (!gridIsEmpty()) {
+      @if (!isArmedTool('addLink') && !isArmedTool('addCylinder')) {
+        <div class="helpRule"></div>
+        <div class="helpHints">
+          @if (!gridIsEmpty()) {
+            <div class="helpHint">
+              <mat-icon>touch_app</mat-icon>
+              <span
+                >{{ viewport.isTouch() ? 'Tap' : 'Click' }} a joint, link, or force to select it, or
+                drag to move it.</span
+              >
+            </div>
+          }
           <div class="helpHint">
-            <mat-icon>touch_app</mat-icon>
-            <span
-              >{{ viewport.isTouch() ? 'Tap' : 'Click' }} a joint, link, or force to select it, or
-              drag to move it.</span
-            >
+            <mat-icon>add_circle_outline</mat-icon>
+            <span>
+              @if (viewport.isTouch()) {
+                Tap Link or Cylinder above, then drag across the grid from one end to the other.
+              } @else if (gridIsEmpty()) {
+                {{ press }} the grid to add a link or a cylinder.
+              } @else {
+                {{ press }} the grid to add a link or a cylinder. {{ press }} any joint, link, or
+                force for more actions.
+              }
+            </span>
           </div>
-        }
-        <div class="helpHint">
-          <mat-icon>add_circle_outline</mat-icon>
-          <span>
-            @if (viewport.isTouch()) {
-              Tap Link or Cylinder above, then drag across the grid from one end to the other.
-            } @else if (gridIsEmpty()) {
-              {{ press }} the grid to add a link or a cylinder.
-            } @else {
-              {{ press }} the grid to add a link or a cylinder. {{ press }} any joint, link, or
-              force for more actions.
-            }
-          </span>
         </div>
-      </div>
+      }
 
       @if (tutorial.offerVisible()) {
         <div class="helpRule"></div>
@@ -201,6 +203,31 @@
           [attr.data-sheet-primary]="playingNow() || structureRefused() ? '' : null"
           [attr.data-sheet-no-peek]="playingNow() || structureRefused() ? '' : null"
         />
+        @if (viewport.isPhone() && jointTypeChoice; as phoneChoice) {
+          @if (jointIsOrphaned()) {
+            <div class="panelBand" panelAttached data-sheet-primary data-sheet-no-peek>
+              <app-panel-notice tone="error" icon="error_outline" [lead]="orphanedJoint.lead">
+                {{ orphanedJoint.sentence }}
+              </app-panel-notice>
+            </div>
+          } @else if (phoneChoice.invalid) {
+            <div class="panelBand" panelAttached data-sheet-primary data-sheet-no-peek>
+              <app-panel-notice tone="error" icon="error_outline" [lead]="nowhereToSlide.lead">
+                {{ nowhereToSlide.sentence }}
+                <button-block
+                  noticeActions
+                  customIcon="joint_pin_in_slot"
+                  [filled]="isArmedTool('placeInSlot')"
+                  [disabled]="placeInSlotDisabled()"
+                  [tooltip]="placeInSlotTooltip()"
+                  (pressed)="togglePlaceInSlot()"
+                >
+                  {{ isArmedTool('placeInSlot') ? 'Cancel Slot Pick' : 'Place in Slot' }}
+                </button-block>
+              </app-panel-notice>
+            </div>
+          }
+        }
 
         <div class="panelBand">
           <div class="bandOverline">Geometry</div>
@@ -232,24 +259,26 @@
                 [invalid]="choice.invalid"
                 (selectedChange)="setJointType($event)"
               ></segmented-block>
-              @if (jointIsOrphaned()) {
-                <app-panel-notice tone="error" icon="error_outline" [lead]="orphanedJoint.lead">
-                  {{ orphanedJoint.sentence }}
-                </app-panel-notice>
-              } @else if (choice.invalid) {
-                <app-panel-notice tone="error" icon="error_outline" [lead]="nowhereToSlide.lead">
-                  {{ nowhereToSlide.sentence }}
-                  <button-block
-                    noticeActions
-                    customIcon="joint_pin_in_slot"
-                    [filled]="isArmedTool('placeInSlot')"
-                    [disabled]="placeInSlotDisabled()"
-                    [tooltip]="placeInSlotTooltip()"
-                    (pressed)="togglePlaceInSlot()"
-                  >
-                    {{ isArmedTool('placeInSlot') ? 'Cancel Slot Pick' : 'Place in Slot' }}
-                  </button-block>
-                </app-panel-notice>
+              @if (!viewport.isPhone()) {
+                @if (jointIsOrphaned()) {
+                  <app-panel-notice tone="error" icon="error_outline" [lead]="orphanedJoint.lead">
+                    {{ orphanedJoint.sentence }}
+                  </app-panel-notice>
+                } @else if (choice.invalid) {
+                  <app-panel-notice tone="error" icon="error_outline" [lead]="nowhereToSlide.lead">
+                    {{ nowhereToSlide.sentence }}
+                    <button-block
+                      noticeActions
+                      customIcon="joint_pin_in_slot"
+                      [filled]="isArmedTool('placeInSlot')"
+                      [disabled]="placeInSlotDisabled()"
+                      [tooltip]="placeInSlotTooltip()"
+                      (pressed)="togglePlaceInSlot()"
+                    >
+                      {{ isArmedTool('placeInSlot') ? 'Cancel Slot Pick' : 'Place in Slot' }}
+                    </button-block>
+                  </app-panel-notice>
+                }
               }
             }
             @if (isGroundedSlider || sealCylinder) {

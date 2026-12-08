@@ -172,6 +172,7 @@
         <span
           class="historyTipWrap"
           [matTooltip]="exportTooltip()"
+          [matTooltipDisabled]="viewport.isTouch()"
           [attr.tabindex]="!canExport() ? 0 : null"
           [attr.aria-disabled]="!canExport() ? 'true' : null"
           [attr.aria-label]="!canExport() ? 'Export Data. ' + exportTooltip() : null"
