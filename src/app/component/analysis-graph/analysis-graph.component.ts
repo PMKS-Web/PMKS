@@ -1114,6 +1114,17 @@ export class AnalysisGraphComponent
     return values;
   }
 
+  /** When outlier trimming clips a toggle spike, say where the true peak sits. */
+  protected clippedPeakNote = '';
+  /** Lets the reader expand a trimmed comparison axis to the true min/max. */
+  protected expandFullRange = false;
+
+  protected toggleFullRange(): void {
+    this.expandFullRange = !this.expandFullRange;
+    this.applyYAxisScale();
+    this.updateYAxis();
+  }
+
   private applyYAxisScale(): void {
     const values = this.valuesOf(this.displayedSeries);
     const yaxis = this.chartOptions.yaxis!;
@@ -1128,6 +1139,7 @@ export class AnalysisGraphComponent
     // range they were read against stays in force, and the live curve stays
     // trimmed, until the comparison is actually gone.
     const held = this.baseline;
+    if (!held && this.expandFullRange) this.expandFullRange = false;
     // The live values only. The baseline contributes the range it was drawn to,
     // untouched; what can contain a singularity is the curve the drag is making
     // right now, and that is the only half worth trimming. An ordinary graph
@@ -1136,16 +1148,17 @@ export class AnalysisGraphComponent
     const liveValues = this.valuesOf(
       this.displayedSeries.filter((one) => !BEFORE.test(one.name ?? ''))
     );
-    const range = held
-      ? liveValues.length
-        ? readableRange(liveValues)
-        : { low: 0, high: 0 }
-      : values.length
-        ? { low: Math.min(...values), high: Math.max(...values) }
-        : { low: 0, high: 0 };
+    const trueLow = values.length ? Math.min(...values) : 0;
+    const trueHigh = values.length ? Math.max(...values) : 0;
+    const range =
+      held && !this.expandFullRange
+        ? liveValues.length
+          ? readableRange(liveValues)
+          : { low: 0, high: 0 }
+        : { low: trueLow, high: trueHigh };
     const low = range.low;
     const high = range.high;
-    if (held && values.length) {
+    if (held && !this.expandFullRange && values.length) {
       // A *running* range, not this frame's. Recomputed from the live values
       // each frame it shrank as readily as it grew, so the axis swam: a drag
       // through a toggle sent it to 30,000 and the next frame brought it back
@@ -1154,13 +1167,26 @@ export class AnalysisGraphComponent
       held.low = Math.min(held.low, low);
       held.high = Math.max(held.high, high);
     }
-    const maxTicks = this.plotHeight <= 135 ? 3 : 4;
+    const maxTicks = this.plotHeight <= 140 ? 3 : 4;
     const scale = values.length
-      ? held
+      ? held && !this.expandFullRange
         ? snugAxisScale(Math.min(low, held.low), Math.max(high, held.high), maxTicks)
         : snugAxisScale(low, high, maxTicks)
       : undefined;
     const step = scale ? (scale.max - scale.min) / scale.tickAmount : 1;
+    const clippedHigh =
+      !!scale && held && !this.expandFullRange && trueHigh > scale.max + step * 0.05;
+    const clippedLow =
+      !!scale && held && !this.expandFullRange && trueLow < scale.min - step * 0.05;
+    if (clippedHigh && clippedLow) {
+      this.clippedPeakNote = `Peaks ${formatReading(trueLow)}..${formatReading(trueHigh)}`;
+    } else if (clippedHigh) {
+      this.clippedPeakNote = `↑ Peaks at ${formatReading(trueHigh)}`;
+    } else if (clippedLow) {
+      this.clippedPeakNote = `↓ Drops to ${formatReading(trueLow)}`;
+    } else {
+      this.clippedPeakNote = '';
+    }
     const tick = (value: number) => formatAxisTick(value, step).replace('-', '\u2212');
     // What the axis will say, so its gutter can be exactly that wide.
     const tickLabels = scale

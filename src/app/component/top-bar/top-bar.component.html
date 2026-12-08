@@ -44,6 +44,7 @@
       >
         <mat-icon svgIcon="synthesis"></mat-icon>
         <span class="tabLabel">Synthesis</span>
+        <span class="tabLabel phoneShort" aria-hidden="true">Synth</span>
       </button>
 
       <button
@@ -56,6 +57,7 @@
       >
         <mat-icon svgIcon="edit_outline"></mat-icon>
         <span class="tabLabel">Edit</span>
+        <span class="tabLabel phoneShort" aria-hidden="true">Edit</span>
       </button>
 
       <div class="modeDivider"></div>
@@ -80,6 +82,7 @@
         <mat-icon>query_stats</mat-icon>
         <span class="tabLabel long">Kinematic Analysis</span>
         <span class="tabLabel short">Kinematic</span>
+        <span class="tabLabel phoneShort" aria-hidden="true">Kin</span>
         <!-- Nothing drawn, nothing to be ready for. -->
         @if (hasStatus()) {
           <chip-block [kind]="statusOf(TabID.ANALYZE).kind">{{
@@ -108,6 +111,7 @@
         <mat-icon>balance</mat-icon>
         <span class="tabLabel long">Force Analysis</span>
         <span class="tabLabel short">Force</span>
+        <span class="tabLabel phoneShort" aria-hidden="true">Force</span>
         <!-- Nothing drawn, nothing to be ready for; and nothing to count
              while the mode is shut. -->
         @if (hasStatus() && !locked(TabID.FORCE)) {

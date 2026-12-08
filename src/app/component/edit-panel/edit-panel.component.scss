@@ -681,3 +681,44 @@ html.touch-device {
     margin-top: 10px;
   }
 }
+
+@media (min-width: #{nav.$phone-max-width + 1px}) and (max-height: 820px) {
+  #editWrapper {
+    .panelBand {
+      padding: 4px 15px 5px;
+      gap: 4px;
+    }
+
+    .bandBody,
+    .statePrimaryGroup {
+      gap: 4px;
+    }
+
+    .phoneDeleteBand {
+      padding-top: 6px;
+      padding-bottom: 8px;
+    }
+
+    .collapsibleSubsection .panel-header {
+      height: 36px;
+    }
+  }
+
+  html.touch-device #editWrapper {
+    .nativeSwitchRow {
+      min-height: 34px;
+    }
+
+    #button-block {
+      height: 36px;
+    }
+
+    #input-block:not(.cell) .customInputForm .mat-mdc-text-field-wrapper {
+      height: 34px;
+    }
+
+    #input-block:not(.cell) .customInputForm .mat-mdc-form-field-infix {
+      min-height: 32px;
+    }
+  }
+}

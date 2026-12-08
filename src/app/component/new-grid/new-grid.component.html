@@ -2536,7 +2536,8 @@
           ((this.activeObjService.selectedJoint == joint &&
             this.activeObjService.objType == 'Joint') ||
             (objectDisplay.labelInViewport(anchor.x, anchor.y) &&
-              (settings.isShowID.value || joint.showHighlight)))
+              (settings.isShowID.value || joint.showHighlight) &&
+              canvasLabels.isJointLabelClear(joint, activeObjService.selectedJoint?.id ?? '')))
         ) {
           <!-- A slider wears its own letter. It was the one joint with none,
                because the coincident pin beside it carried the name a reader
@@ -2899,7 +2900,7 @@
         label="Fixed"
         [upright]="{
           x: ends.anchor.x,
-          y: ends.anchor.y + (ends.anchorPillAbove ? 1 : -1) * ends.pillOffset * 1.15,
+          y: ends.anchor.y + (ends.anchorPillAbove ? 1 : -1) * ends.pillOffset * 1.65,
         }"
       ></g>
       <g
@@ -2907,7 +2908,7 @@
         class="endpointPill moving"
         label="Moves"
         tone="consequence"
-        [upright]="{ x: ends.moving.x, y: ends.moving.y - ends.pillOffset * 1.15 }"
+        [upright]="{ x: ends.moving.x, y: ends.moving.y - ends.pillOffset * 1.5 }"
       ></g>
     </g>
   }

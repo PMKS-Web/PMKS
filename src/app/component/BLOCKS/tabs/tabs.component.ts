@@ -20,6 +20,7 @@ export class TabsComponent {
   readonly idPrefix = input.required<string>();
   readonly panelIds = input.required<readonly string[]>();
   readonly label = input.required<string>();
+  readonly variant = input<'pill' | 'underline'>('pill');
   readonly selectedChange = output<number>();
   /** A press can act on the current tab without changing its selection. */
   readonly activated = output<number>();

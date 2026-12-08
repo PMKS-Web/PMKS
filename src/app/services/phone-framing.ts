@@ -80,9 +80,10 @@ export function selectedPartScreenBox(
     if (sy < minY) minY = sy;
     if (sy > maxY) maxY = sy;
   }
-  const sidePad = 30;
-  const topPad = 46;
-  const bottomPad = 48;
+  const isMulti = active.objType === 'MultiSelection';
+  const sidePad = isMulti ? 36 : 30;
+  const topPad = isMulti ? 84 : 46;
+  const bottomPad = isMulti ? 52 : 48;
   return {
     x: minX - sidePad,
     y: minY - topPad,

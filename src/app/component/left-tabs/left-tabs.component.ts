@@ -212,7 +212,11 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       this.notify.refusal('sheet-play', this.transport.refusal);
       return;
     }
+    const wasPlaying = this.transport.playing;
     this.transport.togglePlay();
+    if (!wasPlaying && this.transport.playing && this.viewport.isPhone()) {
+      this.svgGrid?.scaleToFitFullMotion(true);
+    }
   }
 
   /** The analysis transport is pinned under the card, so the card stands on it. */

@@ -232,7 +232,8 @@
   }
 
   // The short spelling only appears once the long one has gone.
-  .tabButton .tabLabel.short {
+  .tabButton .tabLabel.short,
+  .tabButton .tabLabel.phoneShort {
     display: none;
   }
 
@@ -255,8 +256,8 @@
     position: absolute;
     top: 4px;
     right: 4px;
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     border: 1.5px solid var(--card-surface);
     box-sizing: border-box;
@@ -679,21 +680,83 @@
   }
 
   @media (max-width: nav.$phone-max-width) {
-    // Keep the active name and readiness dots in the strip alongside the
-    // Display Options button. Give up redundant padding and the active icon.
+    // Show crisp stacked icon + short label (Synth / Edit / Kin / Force) on all
+    // four mode tabs so every destination is self-describing at both 390px and
+    // 360px without shifting width when switching modes.
     .topStrip.fit0 {
       gap: 4px;
 
       .tabCard {
-        padding-inline: 2px;
+        padding-inline: 3px;
       }
 
       .tabStrip {
+        width: 100%;
         gap: 0;
       }
 
-      .tabButton.active > mat-icon {
-        display: none;
+      .activeTabPill {
+        top: 4px;
+        height: 40px;
+      }
+
+      .tabButton {
+        flex: 1 1 0;
+        flex-direction: column;
+        justify-content: center;
+        gap: 1px;
+        height: 40px;
+        min-width: 0;
+        padding: 2px 3px;
+
+        > mat-icon {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 17px;
+          height: 17px;
+          font-size: 17px;
+          line-height: 17px;
+        }
+
+        .tabLabel:not(.phoneShort),
+        .tabLabel.short {
+          display: none;
+        }
+
+        .tabLabel.phoneShort {
+          display: block;
+          font-size: 9.5px;
+          line-height: 11px;
+          font-weight: 500;
+          letter-spacing: 0.01em;
+        }
+
+        &.active {
+          padding: 2px 3px;
+
+          > mat-icon {
+            display: flex;
+          }
+
+          .tabLabel:not(.phoneShort),
+          .tabLabel.short {
+            display: none;
+          }
+
+          .tabLabel.phoneShort {
+            font-weight: 600;
+          }
+
+          &:has(.tabStatusDot) {
+            padding-right: 3px;
+          }
+        }
+      }
+
+      .tabStatusDot {
+        top: 3px;
+        right: 5px;
       }
 
       // Suppress the vertical divider when it touches the active pill border so
@@ -705,8 +768,8 @@
     }
   }
 
-  // On 360px phones keep all four mode targets plus the active mode label
-  // inside the card with zero overlap or clipping.
+  // On 360px phones keep all four labeled mode targets inside the card with
+  // zero overlap or clipping.
   @media (max-width: nav.$narrow-phone) {
     .topStrip.fit0 {
       gap: 4px;
@@ -715,7 +778,7 @@
         padding: 0 2px;
 
         .iconButton {
-          width: 34px;
+          width: 32px;
         }
       }
 
@@ -723,29 +786,36 @@
         padding: 0 2px;
 
         .historyButton {
-          padding: 0 4px;
+          padding: 0 3px;
         }
       }
 
       .tabCard {
         flex: 1 1 auto;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scrollbar-width: none;
+        overflow: hidden;
         padding-inline: 2px;
       }
 
       .tabButton {
-        padding: 0 4px;
+        padding: 2px 2px;
+
+        .tabLabel.phoneShort {
+          font-size: 9px;
+          line-height: 10px;
+        }
 
         &.active {
-          padding: 0 6px;
-          font-size: 11.5px;
+          padding: 2px 2px;
 
           &:has(.tabStatusDot) {
-            padding-right: 12px;
+            padding-right: 2px;
           }
         }
+      }
+
+      .tabStatusDot {
+        top: 2px;
+        right: 3px;
       }
 
       .modeDivider {
@@ -855,16 +925,27 @@
     }
   }
 
+  // On phones dock the first-run invitation cleanly just above the bottom sheet
+  // instead of hanging under the top strip where it covers the moving linkage.
   @media (max-width: nav.$phone-max-width) {
     .analysisInvite {
-      width: min(352px, calc(100vw - 24px));
+      top: auto !important;
+      left: 12px !important;
+      right: 12px;
+      bottom: calc(var(--sheet-height, 0px) + #{nav.$sheet-foot} + 10px);
+      width: auto;
+    }
+
+    .inviteArrow {
+      display: none;
     }
 
     .inviteBody {
       flex-direction: column;
       align-items: stretch;
       gap: 6px;
-      padding: 8px 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-divider);
     }
 
     .inviteText {
@@ -887,13 +968,13 @@
 
     .inviteLater,
     .inviteGo {
-      height: 30px;
+      height: 32px;
       font-size: 12.5px;
       white-space: nowrap;
     }
 
     .inviteLater {
-      padding: 0 8px;
+      padding: 0 10px;
     }
 
     .inviteGo {

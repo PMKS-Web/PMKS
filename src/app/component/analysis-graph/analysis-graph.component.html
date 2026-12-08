@@ -25,10 +25,28 @@
       No series shown.
     </div>
   }
-  @if (!noDataSelected && (unit || stats.length > 1 || (stats.length === 1 && stats[0].before))) {
+  @if (
+    !noDataSelected &&
+    (unit ||
+      clippedPeakNote ||
+      expandFullRange ||
+      stats.length > 1 ||
+      (stats.length === 1 && stats[0].before))
+  ) {
     <div class="chartHeaderBar">
       @if (unit) {
         <div class="chartYUnit" aria-hidden="true">{{ unit }}</div>
+      }
+      @if (clippedPeakNote || expandFullRange) {
+        <button
+          type="button"
+          class="peakRangePill"
+          (click)="toggleFullRange()"
+          [attr.aria-pressed]="expandFullRange"
+          title="Axis zoomed to main curve. Click to toggle full peak range."
+        >
+          {{ expandFullRange ? 'Zoom to main curve' : clippedPeakNote + ' · Show all' }}
+        </button>
       }
       @if (stats.length === 1 && stats[0].before) {
         <div class="compareLegend" aria-hidden="true">

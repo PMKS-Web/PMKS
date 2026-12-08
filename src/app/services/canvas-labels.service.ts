@@ -581,8 +581,7 @@ export class CanvasLabelsService {
       const bestCollides =
         pins.count(best.x, half, (pin) => hits(bestBox, pin)) > 0 ||
         taken.count(best.x, half, (other) => overlaps(bestBox, other)) > 0;
-      const suppressed =
-        links.length >= 5 && bestCollides && (room === undefined || width > room * 0.85);
+      const suppressed = bestCollides && (room === undefined || width > room * 0.85);
       if (!suppressed) taken.add(bestBox);
       this.placements.set(link, {
         ...rotate({ x: best.x - bodyOrigin(link).x, y: best.y - bodyOrigin(link).y }, -frame(link)),
@@ -791,6 +790,53 @@ export class CanvasLabelsService {
         angle: 0,
       };
     });
+  }
+
+  private jointCullKey = '';
+  private clearJointIds = new Set<string>();
+
+  /**
+   * Suppress colliding non-priority joint letters on dense mechanisms (>= 8
+   * joints) so multi-bar linkages like Running Horse remain readable when zoomed
+   * out on phone and tablet viewports.
+   */
+  isJointLabelClear(joint: Joint, selectedId = ''): boolean {
+    const joints = this.mechanism.visibleJoints();
+    if (joints.length < 8) return true;
+    const font = this.fontSize();
+    const scale = this.settings.drawingScale;
+    const key = `${this.mechanism.drawingRevision}|${this.mechanism.mechanismTimeStep}|${font.toFixed(3)}|${selectedId}`;
+    if (key !== this.jointCullKey) {
+      this.jointCullKey = key;
+      const keep = new Set<string>();
+      const minDist = font * 1.15;
+      const accepted: Point[] = [];
+      const rank = (j: Joint): number => {
+        if (j.id === selectedId || j.showHighlight) return 0;
+        if (j instanceof RealJoint && (j.input || j.ground)) return 1;
+        return 2;
+      };
+      const ordered = [...joints].sort((a, b) => rank(a) - rank(b));
+      for (const j of ordered) {
+        const sealed = this.mechanism.cylinderAt(j);
+        const ref = this.mechanism.mechanismContaining(j)?.joints[0];
+        const delta =
+          sealed && sealed.seal.id === j.id
+            ? cylinderLabelOffset(
+                { x: sealed.mountB.x - sealed.mountA.x, y: sealed.mountB.y - sealed.mountA.y },
+                0.15 * scale
+              )
+            : jointLabelOffset(j, font, scale, ref);
+        const at = offset(j, delta.x, delta.y);
+        const collides = accepted.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < minDist);
+        if (rank(j) === 0 || !collides) {
+          keep.add(j.id);
+          accepted.push(at);
+        }
+      }
+      this.clearJointIds = keep;
+    }
+    return this.clearJointIds.has(joint.id);
   }
 
   private pathFor(link: Link): Path2D {
