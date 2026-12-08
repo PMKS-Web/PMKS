@@ -1044,6 +1044,7 @@ export class NewGridComponent implements OnDestroy {
     if (!start) return;
     const count = this.mechanismSrv.links.length;
     this.mechanismSrv.createCylinderFromGesture({ at: start, ...from }, { at: end, joint: endAt });
+    this.svgGrid.disengageFit?.();
     if (endAt && this.mechanismSrv.links.length > count) this.popJoint(endAt.id);
   }
 
@@ -2045,9 +2046,8 @@ export class NewGridComponent implements OnDestroy {
   /** End a link-creation gesture: back to waiting, with no start and no origin. */
   private endLinkCreation(): void {
     this.dragState.finishCreating();
-    this.linkCreateStart = undefined;
-    this.linkCreateFrom = undefined;
-    this.panelArmedTool = undefined;
+    this.linkCreateStart = this.linkCreateFrom = this.panelArmedTool = undefined;
+    this.svgGrid.disengageFit?.();
   }
 
   mouseMove($event: MouseEvent) {
@@ -3919,7 +3919,7 @@ export class NewGridComponent implements OnDestroy {
       angleUnit: this.settings.angleUnit.getValue(),
       lengthUnit: this.settings.lengthUnit.getValue(),
       drawingScale: this.settings.drawingScale,
-      zoomOffset: this.svgGrid.scaleWithZoom(18),
+      zoomOffset: this.svgGrid.scaleWithZoom(this.viewport.isTouch() ? 48 : 18),
       nup: this.nup,
     });
   }

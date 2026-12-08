@@ -109,6 +109,8 @@ export class AnalysisGraphSectionComponent {
   readonly reactionLinkId = input('');
   readonly expanded = input(false);
   readonly collapsible = input(true);
+  /** True on phones when an outer tab already names this graph, merging split + readout on one row. */
+  readonly tabTitled = input(false);
   readonly expandedChange = output<boolean>();
   readonly graph = viewChild<AnalysisGraphComponent>('graph');
 
@@ -378,7 +380,12 @@ export class AnalysisGraphSectionComponent {
   protected readonly sparkHeight = SPARK_HEIGHT;
 
   /** The two halves of the split, held so the pill is not handed a new array each pass. */
-  readonly splitOptions = ['Magnitude', 'X & Y Components'];
+  private readonly splitOptionsFull = ['Magnitude', 'X & Y Components'];
+  private readonly splitOptionsCompact = ['Magnitude', 'X & Y'];
+
+  get splitOptions(): string[] {
+    return this.tabTitled() ? this.splitOptionsCompact : this.splitOptionsFull;
+  }
 
   /** Whether this plot has a magnitude and its components to choose between. */
   get hasSplit(): boolean {

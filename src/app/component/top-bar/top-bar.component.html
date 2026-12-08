@@ -243,14 +243,18 @@
     <div class="menuDivider"></div>
     <button class="menuItem" (click)="openSettings()">
       <mat-icon>settings</mat-icon>Settings
-      <kbd class="menuKeys">{{ shortcuts.keysFor('app.settings') }}</kbd>
+      @if (!viewport.isTouch()) {
+        <kbd class="menuKeys">{{ shortcuts.keysFor('app.settings') }}</kbd>
+      }
     </button>
     <button class="menuItem" id="tutorialButton" (click)="openTutorial()">
       <mat-icon>school</mat-icon>Tutorial
     </button>
     <button class="menuItem" id="helpButton" (click)="openHelp()">
       <mat-icon>help</mat-icon>Help and Feedback
-      <kbd class="menuKeys">{{ shortcuts.keysFor('app.help') }}</kbd>
+      @if (!viewport.isTouch()) {
+        <kbd class="menuKeys">{{ shortcuts.keysFor('app.help') }}</kbd>
+      }
     </button>
     @if (isDevMode()) {
       <button class="menuItem" (click)="openDebug()"><mat-icon>bug_report</mat-icon>Debug</button>

@@ -169,6 +169,43 @@
     margin: 2px 0 6px;
   }
 
+  // On phones the outer tab already names the graph, so the series toggle and
+  // the live numeric reading share one compact row directly above the plot.
+  .graphSection.tabTitled.open {
+    border-top: 0;
+    background: transparent;
+  }
+
+  .graphTabBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 30px;
+    padding: 4px 0 6px;
+
+    .seriesSplit {
+      margin: 0;
+      flex: 0 0 auto;
+      min-width: 172px;
+    }
+
+    .graphReading {
+      flex: 0 0 auto;
+      font-size: 13.5px;
+      line-height: 18px;
+    }
+  }
+
+  .graphTabCaption {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   // The height animation needs this clipped; a marker riding the playhead at
   // the plot's edge needs a little of it back.
   .graphBody {

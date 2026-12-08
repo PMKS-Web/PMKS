@@ -65,20 +65,21 @@
      Full back to Small; a drag follows the finger and settles on the nearest
      height. -->
 @if (viewport.isPhone() && this.tabs.isTabVisible() && !drawerOpen) {
-  <button
-    class="sheetHandle"
-    type="button"
-    [class.still]="!canGrow && sheetHeight() === 'small'"
-    (click)="onHandleClick()"
-    (pointerdown)="handleDragStart($event)"
-    (pointermove)="handleDragMove($event)"
-    (pointerup)="handleDragEnd($event)"
-    (pointercancel)="handleDragEnd($event)"
-    [attr.aria-expanded]="sheetHeight() !== 'small'"
-    [attr.aria-label]="handleLabel"
-  >
-    <span class="sheetGrabBar" aria-hidden="true"></span>
-  </button>
+  @if (canGrow || sheetHeight() !== 'small') {
+    <button
+      class="sheetHandle"
+      type="button"
+      (click)="onHandleClick()"
+      (pointerdown)="handleDragStart($event)"
+      (pointermove)="handleDragMove($event)"
+      (pointerup)="handleDragEnd($event)"
+      (pointercancel)="handleDragEnd($event)"
+      [attr.aria-expanded]="sheetHeight() !== 'small'"
+      [attr.aria-label]="handleLabel"
+    >
+      <span class="sheetGrabBar" aria-hidden="true"></span>
+    </button>
+  }
 
   <!-- Once, for a reader who has never opened the card: it swipes up. -->
   @if (showSwipeTip) {

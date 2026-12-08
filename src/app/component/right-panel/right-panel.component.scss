@@ -305,7 +305,7 @@
       // the keyboard while the feedback form has focus, as the card is.
       bottom: nav.$keyboard-top;
       width: auto !important;
-      max-height: min(50dvh, calc(100dvh - #{nav.$top-strip-bottom} - #{nav.$keyboard-top}));
+      max-height: min(62dvh, calc(100dvh - #{nav.$top-strip-bottom} - #{nav.$keyboard-top}));
       padding-bottom: 0;
       background: var(--card-surface);
       // A sheet like the mode card: no rule, a soft shadow, square.
@@ -361,6 +361,12 @@
 
     #rightPanel:not(.soleTutorial) {
       padding-bottom: env(safe-area-inset-bottom, 0px);
+
+      .setup,
+      #normalPanel,
+      .exportCard {
+        padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+      }
     }
 
     // No "more below" fade, as in the mode card: the page runs off the bottom

@@ -1444,6 +1444,205 @@ const screenOf = (id) =>
   );
 }
 
+// --- realistic Safari viewport checks (390x664): sign key, zoom stability,
+//     playing small sheet, expandable analysis plots, force setup & tutorial --
+{
+  const safariCtx = await browser.newContext({
+    ...devices['iPhone 13'],
+    viewport: { width: 390, height: 664 },
+  });
+  await startQuiet(safariCtx);
+  const sPage = await safariCtx.newPage();
+  sPage.on('pageerror', (error) => errors.push(String(error)));
+
+  await sPage.goto(`${BASE}/?${payloads['4-Bar']}`, { waitUntil: 'domcontentloaded' });
+  await waitForReady(sPage).catch(() => undefined);
+  await sPage.waitForTimeout(900);
+
+  // 1. Angle sign key sits beside the padlock without overlapping it, Length
+  //    carries no sign key, and focusing Angle preserves the drawing's zoom.
+  await sPage.evaluate(() => {
+    const grid = window.ng.getComponent(document.querySelector('app-new-grid'));
+    const link = grid.mechanismSrv.links.find((l) => l.name === 'AB') ?? grid.mechanismSrv.links[0];
+    grid.activeObjService.replacePartSelection(link);
+  });
+  await sPage.waitForTimeout(500);
+  await sPage.locator('app-left-tabs .sheetHandle').click();
+  await sPage.waitForTimeout(600);
+  const zoomBefore = await sPage.evaluate(() =>
+    window.ng.getComponent(document.querySelector('app-new-grid')).svgGrid.getZoom()
+  );
+  const lengthInput = sPage.locator('app-edit-panel input[data-unsigned]').first();
+  await lengthInput.focus();
+  await sPage.waitForTimeout(250);
+  const lengthSignCount = await sPage.locator('.signKey').count();
+  await lengthInput.blur();
+  await sPage.waitForTimeout(200);
+
+  const angleInput = sPage
+    .locator('app-edit-panel input[inputmode="decimal"]:not([data-unsigned])')
+    .first();
+  await angleInput.focus();
+  await sPage.waitForTimeout(450);
+  const signVsLock = await sPage.evaluate(() => {
+    const sign = document.querySelector('.signKey')?.getBoundingClientRect();
+    const lock = document.querySelector('[data-hold-toggle="angle"]')?.getBoundingClientRect();
+    const zoom = window.ng.getComponent(document.querySelector('app-new-grid')).svgGrid.getZoom();
+    return {
+      sign: sign ? { l: Math.round(sign.left), r: Math.round(sign.right) } : null,
+      lock: lock ? { l: Math.round(lock.left), r: Math.round(lock.right) } : null,
+      separated: !!sign && !!lock && sign.right <= lock.left + 1,
+      zoom,
+    };
+  });
+  await sPage.locator('.signKey').click();
+  await sPage.waitForTimeout(200);
+  const lockPressedAfterSign = await sPage
+    .locator('[data-hold-toggle="angle"]')
+    .getAttribute('aria-pressed');
+  await angleInput.blur();
+  await sPage.waitForTimeout(300);
+
+  record(
+    'unsigned Length shows no sign key, and Angle sign key stays clear of the lock',
+    lengthSignCount === 0 && signVsLock.separated && lockPressedAfterSign !== 'true',
+    { lengthSignCount, signVsLock, lockPressedAfterSign }
+  );
+  record(
+    'focusing a field keeps the drawing zoom steady instead of shrinking it',
+    Math.abs(signVsLock.zoom - zoomBefore) < 0.001,
+    { zoomBefore, zoomAfter: signVsLock.zoom }
+  );
+
+  // 2. Playing with a link selected keeps the Small sheet compact (no disabled
+  //    Geometry peeking below the playback banner).
+  await sPage.locator('app-left-tabs .sheetHandle').click();
+  await sPage.waitForTimeout(500);
+  await sPage.locator('app-left-tabs .sheetPlay').click();
+  await sPage.waitForTimeout(600);
+  const playingSmall = await sPage.evaluate(() => {
+    const panel = document.querySelector('app-left-tabs .panel');
+    const rect = panel.getBoundingClientRect();
+    const noPeek = !!panel.querySelector('[data-sheet-no-peek]');
+    return { height: Math.round(rect.height), noPeek };
+  });
+  await sPage.locator('app-left-tabs .sheetPlay').click();
+  await sPage.waitForTimeout(400);
+  record(
+    'playing with a link selected keeps the collapsed sheet compact without Geometry peeking',
+    playingSmall.noPeek && playingSmall.height <= 190,
+    playingSmall
+  );
+
+  // 3. Kinematic Analysis keeps three stops (Small -> Half -> Full) on Joint B,
+  //    shows the full time axis at Half, and grows the plot via the expand button.
+  await sPage.locator('.tabButton').nth(2).click({ force: true });
+  await sPage.waitForTimeout(900);
+  await sPage.evaluate(() => {
+    const grid = window.ng.getComponent(document.querySelector('app-new-grid'));
+    const jointB = grid.mechanismSrv.joints.find((j) => j.id === 'B');
+    grid.activeObjService.replacePartSelection(jointB);
+  });
+  await sPage.waitForTimeout(600);
+  await sPage.locator('app-left-tabs .sheetHandle').click();
+  await sPage.waitForTimeout(700);
+  const halfMetrics = await sPage.evaluate(() => {
+    const panel = document.querySelector('app-left-tabs .panel');
+    const chart = panel.querySelector('app-analysis-apex-chart svg.apexcharts-svg');
+    const rail = document.querySelector('.playbackRow')?.getBoundingClientRect();
+    const tabs = [...panel.querySelectorAll('.graphTabBar .seriesSplit button')].map((b) => ({
+      text: b.textContent.trim(),
+      clipped: b.scrollWidth > b.clientWidth + 1,
+    }));
+    return {
+      stop: panel.dataset.sheetHeight,
+      plotHeight: chart ? Math.round(chart.getBoundingClientRect().height) : 0,
+      plotClearsRail:
+        !!chart &&
+        !!rail &&
+        Math.round(chart.getBoundingClientRect().bottom) <= Math.round(rail.top) + 2,
+      tabs,
+    };
+  });
+  await sPage.locator('button[data-analysis-expand]').click();
+  await sPage.waitForTimeout(700);
+  const fullMetrics = await sPage.evaluate(() => {
+    const panel = document.querySelector('app-left-tabs .panel');
+    const chart = panel.querySelector('app-analysis-apex-chart svg.apexcharts-svg');
+    return {
+      stop: panel.dataset.sheetHeight,
+      plotHeight: chart ? Math.round(chart.getBoundingClientRect().height) : 0,
+    };
+  });
+  record(
+    'Kinematic Analysis offers a readable Half chart and expands cleanly to Full',
+    halfMetrics.stop === 'half' &&
+      halfMetrics.plotHeight >= 115 &&
+      halfMetrics.plotClearsRail &&
+      halfMetrics.tabs.every((t) => !t.clipped) &&
+      fullMetrics.stop === 'full' &&
+      fullMetrics.plotHeight >= halfMetrics.plotHeight + 40,
+    { halfMetrics, fullMetrics }
+  );
+
+  // 4. Force Analysis Setup shows all suggested fixes above the viewport edge,
+  //    and switching to Edit closes the drawer automatically.
+  await sPage.locator('.tabButton').nth(3).click({ force: true });
+  await sPage.waitForTimeout(900);
+  const setupFixes = await sPage.evaluate(() => {
+    const drawer = document.querySelector('#rightPanel')?.getBoundingClientRect();
+    const fixes = [...document.querySelectorAll('#rightPanel .issueFix')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { text: el.textContent.trim(), bottom: Math.round(r.bottom) };
+    });
+    return {
+      drawerBottom: drawer ? Math.round(drawer.bottom) : 0,
+      windowHeight: window.innerHeight,
+      fixes,
+    };
+  });
+  record(
+    'Force Analysis Setup keeps all suggested fixes visible inside the viewport',
+    setupFixes.fixes.length >= 2 &&
+      setupFixes.fixes.every((f) => f.bottom <= setupFixes.windowHeight),
+    setupFixes
+  );
+
+  await sPage.locator('.tabButton').nth(1).click({ force: true });
+  await sPage.waitForTimeout(600);
+  const drawerClosedOnModeSwitch = await sPage.evaluate(() => {
+    const drawer = document.querySelector('#rightPanel');
+    if (!drawer) return true;
+    const rect = drawer.getBoundingClientRect();
+    return rect.left >= window.innerWidth - 2 || rect.width === 0;
+  });
+  record('switching modes closes an open Force Analysis Setup drawer', drawerClosedOnModeSwitch);
+
+  // 5. Tutorial step header folds the card into a one-line row on tap.
+  await sPage.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await sPage.waitForTimeout(900);
+  await sPage.locator('.iconButton').first().click();
+  await sPage.waitForTimeout(300);
+  await sPage.locator('#tutorialButton').click();
+  await sPage.waitForTimeout(700);
+  const tutExpanded = await sPage
+    .locator('app-tutorial-panel .tutorialCard')
+    .evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  await sPage.locator('app-tutorial-panel button.stepCount').click();
+  await sPage.waitForTimeout(400);
+  const tutCollapsed = await sPage
+    .locator('app-tutorial-panel .tutorialCard')
+    .evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  record(
+    'tapping the tutorial header folds it into a compact one-line bar',
+    tutExpanded > 110 && tutCollapsed <= 64,
+    { tutExpanded, tutCollapsed }
+  );
+
+  await sPage.close();
+  await safariCtx.close();
+}
+
 record('nothing threw', errors.length === 0, errors.slice(0, 3));
 
 // --- the first visit ---------------------------------------------------------

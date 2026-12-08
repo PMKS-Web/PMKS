@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '../../left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
   // Label above, field below, each across the row's full width. For a label
@@ -189,6 +190,18 @@
         &:focus-visible {
           outline: 1px solid mat.m2-get-color-from-palette($primary-palette, 500);
         }
+      }
+    }
+  }
+
+  @media (max-width: nav.$phone-max-width) {
+    #input-block:not(.cell):not(.stacked) {
+      .customInputForm .mat-mdc-text-field-wrapper {
+        width: 112px;
+      }
+
+      .customInputForm.has-unit-select .mat-mdc-text-field-wrapper {
+        width: 144px;
       }
     }
   }

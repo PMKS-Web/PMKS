@@ -99,9 +99,38 @@
   }
 
   .panel.sheet #analysisWrapper {
-    .panelTab,
+    .panelHead {
+      padding: 2px 15px 4px;
+    }
+
+    .panelHead.tabbedHead {
+      padding: 2px 0 0;
+
+      app-tabs-block {
+        margin-top: 2px;
+      }
+    }
+
+    .panelTitle {
+      min-height: 36px;
+    }
+
+    .phoneGraphTabs {
+      margin-top: 2px;
+    }
+
+    .panelTab {
+      min-height: 38px;
+    }
+
     .analysisAttachStrip button {
       min-height: 44px;
+    }
+
+    .analysisAttach {
+      border-bottom: 0;
+      border-top: 1px solid var(--border-rule);
+      padding: 8px 15px 12px;
     }
   }
 
@@ -184,6 +213,39 @@
 
   @media (min-width: 901px) {
     display: inline-flex;
+  }
+}
+
+#analysisWrapper .phoneExpandBtn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 36px;
+  margin-right: -8px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--brand);
+  cursor: pointer;
+  touch-action: manipulation;
+
+  mat-icon {
+    width: 19px;
+    height: 19px;
+    font-size: 19px;
+    line-height: 19px;
+  }
+
+  &:active {
+    background: var(--selection);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
 }
 

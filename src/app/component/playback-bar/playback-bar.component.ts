@@ -789,7 +789,8 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     if (this.mechanism.isMechanismPlaying(index)) return undefined;
     if (this.mechanism.secondsOf(index) === 0) return undefined;
     const label = this.offsetLabel(index);
-    return label ? `${label} from start` : undefined;
+    if (!label) return undefined;
+    return this.viewport.isPhone() ? label.replace(/ deg$/, '°') : `${label} from start`;
   }
 
   /**

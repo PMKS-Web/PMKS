@@ -1600,4 +1600,22 @@
       }
     }
   }
+
+  // The open-choice confirmation renders in its own CDK overlay, not inside
+  // `#templates`. Keep all three buttons (Cancel / New Tab / Replace) on one
+  // row on a 390px phone instead of stranding Replace on a second line.
+  @media (max-width: nav.$phone-max-width) {
+    .choiceModal .mat-mdc-dialog-actions {
+      flex-wrap: nowrap;
+      gap: 6px;
+      padding: 8px 14px 14px;
+
+      button[dialogButton] {
+        min-width: 0;
+        padding: 0 12px;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+    }
+  }
 }

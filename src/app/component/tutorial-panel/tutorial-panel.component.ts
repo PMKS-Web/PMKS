@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DoCheck, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DoCheck, inject, signal } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
@@ -15,6 +15,7 @@ import { TemplatesComponent } from '../MODALS/templates/templates.component';
 import { RightPanelComponent } from '../right-panel/right-panel.component';
 import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.component';
 import { ViewportService } from '../../services/viewport.service';
+import { SelectedTabService } from '../../selected-tab.service';
 
 /**
  * The tutorial, as a drawer page.
@@ -52,7 +53,26 @@ export class TutorialPanelComponent implements DoCheck {
   private exportFlow = inject(ExportFlowService);
   private dialog = inject(MatDialog);
   private entry = inject(TutorialEntryService);
+  private tabs = inject(SelectedTabService);
   readonly viewport = inject(ViewportService);
+
+  /** User-toggled compact step row on phones so instructions stay out of the way on demand. */
+  readonly phoneFolded = signal(false);
+  private lastViewedStep = this.tutorial.viewedStep;
+
+  get isPhoneFolded(): boolean {
+    return this.viewport.isPhone() && (this.phoneFolded() || this.tabs.sheetHeight() !== 'small');
+  }
+
+  togglePhoneFold(): void {
+    if (!this.viewport.isPhone()) return;
+    if (this.tabs.sheetHeight() !== 'small') {
+      this.tabs.sheetHeight.set('small');
+      this.phoneFolded.set(false);
+      return;
+    }
+    this.phoneFolded.update((v) => !v);
+  }
 
   /**
    * Ask the drawing whether the step has changed, once per cycle.
@@ -64,6 +84,10 @@ export class TutorialPanelComponent implements DoCheck {
    */
   ngDoCheck(): void {
     this.tutorial.noticeStep();
+    if (this.tutorial.viewedStep !== this.lastViewedStep) {
+      this.lastViewedStep = this.tutorial.viewedStep;
+      this.phoneFolded.set(false);
+    }
   }
 
   /**

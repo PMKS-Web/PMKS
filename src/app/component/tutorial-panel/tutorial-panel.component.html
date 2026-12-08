@@ -1,7 +1,11 @@
 <!-- Two faces of one page: the step being worked on, and the result. They are
      never both true, so the drawer holds one card either way. -->
 @if (!tutorial.done) {
-  <div class="tutorialCard" [class.settling]="tutorial.settling">
+  <div
+    class="tutorialCard"
+    [class.settling]="tutorial.settling"
+    [class.phoneFolded]="phoneFolded()"
+  >
     <close-button
       class="closeCard"
       label="Close tutorial"
@@ -32,10 +36,22 @@
           <mat-icon>chevron_left</mat-icon>
         </button>
       </span>
-      <!-- The measure in words, which stands in for the bars on a phone. -->
-      <span class="stepCount"
-        >{{ stepCount }}<span class="stepCountTitle"> · {{ tutorial.copy().title }}</span></span
+      <!-- The measure in words on a phone, also toggling the band between its
+           instructions and its compact one-line step row. -->
+      <button
+        type="button"
+        class="stepCount"
+        (click)="togglePhoneFold()"
+        [attr.aria-expanded]="!isPhoneFolded"
+        [attr.aria-label]="isPhoneFolded ? 'Show tutorial step' : 'Hide tutorial step'"
       >
+        <span class="stepCountLabel"
+          >{{ stepCount }}<span class="stepCountTitle"> · {{ tutorial.copy().title }}</span></span
+        >
+        <mat-icon class="stepFoldIcon" aria-hidden="true">{{
+          isPhoneFolded ? 'expand_less' : 'expand_more'
+        }}</mat-icon>
+      </button>
       @for (bar of bars; track $index) {
         <button
           class="stepBar"

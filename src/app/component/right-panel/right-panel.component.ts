@@ -68,6 +68,7 @@ import { ViewportService } from '../../services/viewport.service';
       state('phoneClosed', style({ transform: 'translateY(100%)', visibility: 'hidden' })),
       transition('open => openWide', [animate('0.1s ease-in-out')]),
       transition('openWide => open', [animate('0.1s ease-in-out')]),
+      transition('phoneOpen => phoneClosed', [animate('0.18s ease-in')]),
       transition('* => *', [animate('0.3s ease-in-out')]),
     ]),
     // The page inside the frame, kept for as long as the frame takes to leave.
@@ -144,11 +145,31 @@ export class RightPanelComponent implements DoCheck {
 
   constructor() {
     // A setup drawer answers a question about one mode, so it goes when that
-    // mode does. The tab service announces the change; the drawer reacts here
-    // rather than being called from the service, which would make a service
-    // import a component (mode-change-hooks.ts).
-    const stop = whenModeChanges((tab) => RightPanelComponent.closeSetupUnlessFor(tab));
-    inject(DestroyRef).onDestroy(stop);
+    // mode does. On a phone, any docked drawer occupies the mode sheet's place,
+    // so switching modes always closes it and returns the reader to that mode.
+    const stop = whenModeChanges((tab) => {
+      if (this.viewport.isPhone()) RightPanelComponent.dismiss();
+      else RightPanelComponent.closeSetupUnlessFor(tab);
+    });
+    // On a phone, tapping a part on the canvas while Analysis Setup is docked
+    // dismisses Setup so the selected part's sheet is immediately reachable.
+    const sub = this.activeObjService.onActiveObjChange.subscribe((type) => {
+      if (
+        !this.viewport.isPhone() ||
+        !RightPanelComponent.isOpen ||
+        (RightPanelComponent.openTab !== RightPanelComponent.KINEMATIC_SETUP_TAB &&
+          RightPanelComponent.openTab !== RightPanelComponent.FORCE_SETUP_TAB)
+      ) {
+        return;
+      }
+      if (type === 'Joint' || type === 'Link' || type === 'Force') {
+        RightPanelComponent.dismiss();
+      }
+    });
+    inject(DestroyRef).onDestroy(() => {
+      stop();
+      sub.unsubscribe();
+    });
   }
 
   static openTab = 0; //Default open tab to "Edit" /

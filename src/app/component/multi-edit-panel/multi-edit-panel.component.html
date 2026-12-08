@@ -99,6 +99,7 @@
             label2="∠"
             formControl1="length"
             formControl2="angle"
+            unsigned1
             [formGroup]="form"
             [placeholder1]="placeholder(linkValue('length'))"
             [placeholder2]="placeholder(linkValue('angle'))"
@@ -148,6 +149,7 @@
           [formGroup]="form"
           _formControl="mass"
           dataField="mass"
+          unsigned
           [placeholder]="placeholder(linkValue('mass'))"
           tooltip="Applies one mass to every selected link."
         >
@@ -184,6 +186,7 @@
           [formGroup]="form"
           _formControl="magnitude"
           dataField="magnitude"
+          unsigned
           [placeholder]="placeholder(forceValue('magnitude'))"
           tooltip="Applies one magnitude to every selected force."
         >

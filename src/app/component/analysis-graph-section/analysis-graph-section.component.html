@@ -2,82 +2,117 @@
      chevron. Pressed, it opens in place -- the split above the plot, the plot,
      and the table of what each curve reaches. A card per quantity, each with
      its own legend of switches, was what the rows replaced. -->
-<div class="graphSection" [class.open]="expanded()" [class.closed]="!expanded()">
-  <button
-    class="graphHeader"
-    type="button"
-    (click)="toggle()"
-    [disabled]="!collapsible()"
-    [attr.aria-expanded]="collapsible() ? expanded() : null"
-    [attr.aria-label]="rowLabel() ? label() + (readout ? ' ' + readout + ' ' + unit : '') : null"
-  >
-    <span class="graphTitle">
-      <span class="graphTitleText" [attr.title]="rowLabel() || label()">{{
-        rowLabel() || label()
-      }}</span>
-      <!-- A question about the quantity, on its own mark beside the name, as
-           every other block's help is. On the whole row it fired on the way
-           to the chevron and hung over whatever was above. -->
-      @if (help) {
-        <mat-icon
-          class="graphHelp"
-          [matTooltip]="help"
-          matTooltipShowDelay="400"
-          aria-hidden="true"
-          (click)="$event.stopPropagation()"
-          >help_outline</mat-icon
-        >
-      }
-    </span>
-    <!-- The curve the row opens onto, small. Its column is kept while the row
-         is open, so the number does not jump sideways as the plot appears. -->
-    <span class="graphSpark" aria-hidden="true">
-      @if (!expanded() && spark; as chart) {
-        <svg
-          [attr.width]="sparkWidth"
-          [attr.height]="sparkHeight"
-          [attr.viewBox]="'0 0 ' + sparkWidth + ' ' + sparkHeight"
-        >
-          @for (line of chart.lines; track $index) {
-            <path class="sparkLine" [attr.d]="line.d" [attr.stroke]="line.color"></path>
-          }
-          @for (dot of chart.dots; track $index) {
-            <circle
-              class="sparkDot"
-              [attr.cx]="dot.x"
-              [attr.cy]="dot.y"
-              r="2"
-              [attr.fill]="dot.color"
-            ></circle>
-          }
-        </svg>
-      }
-    </span>
-    <!-- The number, over the room its widest reading in the cycle needs, so
-         the chart beside it holds still while the mechanism plays. -->
-    <span class="graphReading">
-      <span class="graphValue">
-        @if (readout) {
-          {{ readout }} <span class="graphUnit">{{ unit }}</span>
-        } @else {
-          —
+<div
+  class="graphSection"
+  [class.open]="expanded()"
+  [class.closed]="!expanded()"
+  [class.tabTitled]="tabTitled()"
+>
+  @if (!tabTitled() || !expanded()) {
+    <button
+      class="graphHeader"
+      type="button"
+      (click)="toggle()"
+      [disabled]="!collapsible()"
+      [attr.aria-expanded]="collapsible() ? expanded() : null"
+      [attr.aria-label]="rowLabel() ? label() + (readout ? ' ' + readout + ' ' + unit : '') : null"
+    >
+      <span class="graphTitle">
+        <span class="graphTitleText" [attr.title]="rowLabel() || label()">{{
+          rowLabel() || label()
+        }}</span>
+        <!-- A question about the quantity, on its own mark beside the name, as
+             every other block's help is. On the whole row it fired on the way
+             to the chevron and hung over whatever was above. -->
+        @if (help) {
+          <mat-icon
+            class="graphHelp"
+            [matTooltip]="help"
+            matTooltipShowDelay="400"
+            aria-hidden="true"
+            (click)="$event.stopPropagation()"
+            >help_outline</mat-icon
+          >
         }
       </span>
-      @if (widestReadout) {
-        <span class="graphValueRoom" aria-hidden="true"
-          >{{ widestReadout }} <span class="graphUnit">{{ unit }}</span></span
-        >
-      }
-    </span>
-    <mat-icon class="graphChevron">{{ expanded() ? 'expand_less' : 'chevron_right' }}</mat-icon>
-  </button>
+      <!-- The curve the row opens onto, small. Its column is kept while the row
+           is open, so the number does not jump sideways as the plot appears. -->
+      <span class="graphSpark" aria-hidden="true">
+        @if (!expanded() && spark; as chart) {
+          <svg
+            [attr.width]="sparkWidth"
+            [attr.height]="sparkHeight"
+            [attr.viewBox]="'0 0 ' + sparkWidth + ' ' + sparkHeight"
+          >
+            @for (line of chart.lines; track $index) {
+              <path class="sparkLine" [attr.d]="line.d" [attr.stroke]="line.color"></path>
+            }
+            @for (dot of chart.dots; track $index) {
+              <circle
+                class="sparkDot"
+                [attr.cx]="dot.x"
+                [attr.cy]="dot.y"
+                r="2"
+                [attr.fill]="dot.color"
+              ></circle>
+            }
+          </svg>
+        }
+      </span>
+      <!-- The number, over the room its widest reading in the cycle needs, so
+           the chart beside it holds still while the mechanism plays. -->
+      <span class="graphReading">
+        <span class="graphValue">
+          @if (readout) {
+            {{ readout }} <span class="graphUnit">{{ unit }}</span>
+          } @else {
+            —
+          }
+        </span>
+        @if (widestReadout) {
+          <span class="graphValueRoom" aria-hidden="true"
+            >{{ widestReadout }} <span class="graphUnit">{{ unit }}</span></span
+          >
+        }
+      </span>
+      <mat-icon class="graphChevron">{{ expanded() ? 'expand_less' : 'chevron_right' }}</mat-icon>
+    </button>
+  }
 
   <div class="graphBody" [@openClose]="expanded() ? 'open' : 'closed'">
     @if (expanded()) {
-      <!-- Two lines or four, never six, and never a lone component: a plot
-           with a magnitude offers it or the pair, and a plot with only the
-           pair (a position) or only a magnitude (an angle) offers no choice. -->
-      @if (hasSplit) {
+      @if (tabTitled()) {
+        <div class="graphTabBar">
+          @if (hasSplit) {
+            <segmented-block
+              class="seriesSplit"
+              [options]="splitOptions"
+              [selected]="mode === 'mag' ? 0 : 1"
+              [compact]="true"
+              (selectedChange)="setMode($event === 0 ? 'mag' : 'xy')"
+            ></segmented-block>
+          } @else {
+            <span class="graphTabCaption">{{ rowLabel() || label() }}</span>
+          }
+          <span class="graphReading">
+            <span class="graphValue">
+              @if (readout) {
+                {{ readout }} <span class="graphUnit">{{ unit }}</span>
+              } @else {
+                —
+              }
+            </span>
+            @if (widestReadout) {
+              <span class="graphValueRoom" aria-hidden="true"
+                >{{ widestReadout }} <span class="graphUnit">{{ unit }}</span></span
+              >
+            }
+          </span>
+        </div>
+      } @else if (hasSplit) {
+        <!-- Two lines or four, never six, and never a lone component: a plot
+             with a magnitude offers it or the pair, and a plot with only the
+             pair (a position) or only a magnitude (an angle) offers no choice. -->
         <segmented-block
           class="seriesSplit"
           [options]="splitOptions"

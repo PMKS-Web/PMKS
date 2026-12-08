@@ -47,7 +47,11 @@
     }
   </ng-template>
   <ng-template #head>
-    <div class="panelHead" [class.tabbedHead]="usesTabs">
+    <div
+      class="panelHead"
+      [class.tabbedHead]="usesTabs"
+      [attr.data-sheet-primary]="viewport.isPhone() ? '' : null"
+    >
       <div class="panelTitle">
         <span class="panelTitleText">{{ panelTitle }}</span>
         @if (tuning) {
@@ -65,13 +69,24 @@
           >
             <mat-icon>{{ analysisWide() ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
           </button>
+        } @else if (canExpandOnPhone) {
+          <button
+            class="phoneExpandBtn"
+            type="button"
+            (click)="togglePhoneExpand()"
+            [attr.data-analysis-expand]="phoneExpanded ? 'full' : 'collapsed'"
+            [attr.aria-label]="phoneExpanded ? 'Restore split graph view' : 'Expand graphs'"
+            [attr.title]="phoneExpanded ? 'Split view' : 'Expand graphs'"
+          >
+            <mat-icon>{{ phoneExpanded ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
+          </button>
         }
       </div>
       <!-- Two rows in every head, tabbed or not: the title, then when the
            readings are from and the comparison toggle. The toggle used to ride
            the tabbed title's row, arriving and leaving as a drag made a
            comparison possible, and the tabs under it jumped each time. -->
-      @if ((showKinematic && shownType === 'Joint') || usesTabs) {
+      @if (showPanelSub) {
         <div class="panelSub">
           <span class="panelSubText">{{ subtitle }}</span>
           <ng-container [ngTemplateOutlet]="compareControl"></ng-container>
@@ -256,6 +271,7 @@
             mechPart="{{ shownJoint.id }}"
             [expanded]="viewport.isPhone() ? !phoneHides('JPos') : isExpanded('JPos')"
             [collapsible]="!viewport.isPhone()"
+            [tabTitled]="viewport.isPhone()"
             [class.phoneHidden]="phoneHides('JPos')"
             [attr.id]="viewport.isPhone() ? 'phone-graph-0' : null"
             [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -271,6 +287,7 @@
             mechPart="{{ shownJoint.id }}"
             [expanded]="viewport.isPhone() ? !phoneHides('JVel') : isExpanded('JVel', true)"
             [collapsible]="!viewport.isPhone()"
+            [tabTitled]="viewport.isPhone()"
             [class.phoneHidden]="phoneHides('JVel')"
             [attr.id]="viewport.isPhone() ? 'phone-graph-1' : null"
             [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -286,6 +303,7 @@
             mechPart="{{ shownJoint.id }}"
             [expanded]="viewport.isPhone() ? !phoneHides('JAcc') : isExpanded('JAcc')"
             [collapsible]="!viewport.isPhone()"
+            [tabTitled]="viewport.isPhone()"
             [class.phoneHidden]="phoneHides('JAcc')"
             [attr.id]="viewport.isPhone() ? 'phone-graph-2' : null"
             [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -304,37 +322,6 @@
   @if (selectionIsSimulatable && shownType === 'Link') {
     <panel-section id="analysis-panel" class="linkAnalysisPanel" [class.tabbedAnalysis]="usesTabs">
       <ng-container [ngTemplateOutlet]="head" ngProjectAs="title-block"></ng-container>
-      <!-- Touch readers reach annotations here. The permission model also
-           supplies the reason when the selected link cannot take one. -->
-      @if (viewport.isTouch() && shownLink && !selectedCylinder) {
-        @let refusal = attachRefusal();
-        <div class="analysisAttach" data-sheet-primary>
-          <div class="analysisAttachOverline">Attach</div>
-          @if (refusal) {
-            <p class="analysisAttachRefusal">{{ refusal }}</p>
-          }
-          <div class="analysisAttachStrip">
-            @if (inForceAnalysis) {
-              <button-block
-                customIcon="add_force"
-                ariaLabel="Add Force"
-                tooltip="Attach an external force at this link’s center of mass."
-                [disabled]="!!refusal"
-                (pressed)="addForceAtCOM()"
-                >Force</button-block
-              >
-            }
-            <button-block
-              customIcon="add_tracer"
-              ariaLabel="Add Tracer Point"
-              tooltip="Place a tracer point at this link’s center of mass."
-              [disabled]="!!refusal"
-              (pressed)="addTracerAtCOM()"
-              >Tracer Point</button-block
-            >
-          </div>
-        </div>
-      }
       @if (showKinematic) {
         <div
           id="analysis-tabpanel-0"
@@ -354,6 +341,7 @@
                 mechPart="{{ shownLink.id }}"
                 [expanded]="viewport.isPhone() ? !phoneHides('LAng') : isExpanded('LAng')"
                 [collapsible]="!viewport.isPhone()"
+                [tabTitled]="viewport.isPhone()"
                 [class.phoneHidden]="phoneHides('LAng')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-0' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -371,6 +359,7 @@
                   viewport.isPhone() ? !phoneHides('LAngVel') : isExpanded('LAngVel', true)
                 "
                 [collapsible]="!viewport.isPhone()"
+                [tabTitled]="viewport.isPhone()"
                 [class.phoneHidden]="phoneHides('LAngVel')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-1' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -386,6 +375,7 @@
                 mechPart="{{ shownLink.id }}"
                 [expanded]="viewport.isPhone() ? !phoneHides('LAngAcc') : isExpanded('LAngAcc')"
                 [collapsible]="!viewport.isPhone()"
+                [tabTitled]="viewport.isPhone()"
                 [class.phoneHidden]="phoneHides('LAngAcc')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-2' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -414,6 +404,7 @@
                 mechPart="{{ shownLink.id }}"
                 [expanded]="viewport.isPhone() ? !phoneHides('LPos') : isExpanded('LPos')"
                 [collapsible]="!viewport.isPhone()"
+                [tabTitled]="viewport.isPhone()"
                 [class.phoneHidden]="phoneHides('LPos')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-0' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -430,6 +421,7 @@
                 mechPart="{{ shownLink.id }}"
                 [expanded]="viewport.isPhone() ? !phoneHides('LVel') : isExpanded('LVel', true)"
                 [collapsible]="!viewport.isPhone()"
+                [tabTitled]="viewport.isPhone()"
                 [class.phoneHidden]="phoneHides('LVel')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-1' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -446,6 +438,7 @@
                 mechPart="{{ shownLink.id }}"
                 [expanded]="viewport.isPhone() ? !phoneHides('LAcc') : isExpanded('LAcc')"
                 [collapsible]="!viewport.isPhone()"
+                [tabTitled]="viewport.isPhone()"
                 [class.phoneHidden]="phoneHides('LAcc')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-2' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -459,6 +452,37 @@
         </div>
       } @else {
         <ng-container [ngTemplateOutlet]="forceContent"></ng-container>
+      }
+      <!-- Touch readers reach link annotations below the graphs so graphs stay
+           immediately visible at Half and Full without scrolling past Attach. -->
+      @if (viewport.isTouch() && shownLink && !selectedCylinder) {
+        @let refusal = attachRefusal();
+        <div class="analysisAttach">
+          <div class="analysisAttachOverline">Attach</div>
+          @if (refusal) {
+            <p class="analysisAttachRefusal">{{ refusal }}</p>
+          }
+          <div class="analysisAttachStrip">
+            @if (inForceAnalysis) {
+              <button-block
+                customIcon="add_force"
+                ariaLabel="Add Force"
+                tooltip="Attach an external force at this link’s center of mass."
+                [disabled]="!!refusal"
+                (pressed)="addForceAtCOM()"
+                >Force</button-block
+              >
+            }
+            <button-block
+              customIcon="add_tracer"
+              ariaLabel="Add Tracer Point"
+              tooltip="Place a tracer point at this link’s center of mass."
+              [disabled]="!!refusal"
+              (pressed)="addTracerAtCOM()"
+              >Tracer Point</button-block
+            >
+          </div>
+        </div>
       }
     </panel-section>
   }

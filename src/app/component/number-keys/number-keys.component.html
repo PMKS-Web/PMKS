@@ -2,6 +2,7 @@
   <button
     type="button"
     class="signKey"
+    [class.boundedRight]="at.boundedRight"
     aria-label="Change sign"
     [style.left.px]="at.left"
     [style.top.px]="at.top"
@@ -9,7 +10,7 @@
     [style.width.px]="keyPx"
     (pointerdown)="hold($event)"
     (mousedown)="hold($event)"
-    (click)="flip()"
+    (click)="flip($event)"
   >
     <span aria-hidden="true">+/&minus;</span>
   </button>

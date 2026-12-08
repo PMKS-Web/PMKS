@@ -190,7 +190,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       return `Press where position ${position} of 3 goes, then drag the way it faces.`;
     }
     if (!this.dragState.isPlacingTool) return undefined;
-    return armedToolPrompt(this.dragState.grid, true);
+    return armedToolPrompt(this.dragState.grid, true, this.dragState.stroke.live);
   }
 
   cancelTool(): void {
@@ -386,25 +386,35 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
           box.top -
           frame.top
         : primary.getBoundingClientRect().bottom - frame.top;
-    const small = Math.ceil(end + (primary ? PEEK_PX : 0) + (scroller === panel ? 0 : pinned));
+    const noPeek = primary?.hasAttribute('data-sheet-no-peek') ?? false;
+    const small = Math.ceil(
+      end + (primary && !noPeek ? PEEK_PX : 0) + (scroller === panel ? 0 : pinned)
+    );
     // The tutorial's band stands on the card, and what is under the drawing
     // is counted together: the card gives up the band's height (#396).
     const band = bandHeight();
+    const bandManualFold = !!document.querySelector(
+      '#rightPanel.soleTutorial .tutorialCard.phoneFolded'
+    );
     this.publishBand(panel, band);
     // The band is whole at Small and one row above it, and only one of the
     // two can be measured at a time: each is kept from when it was last seen.
     if (band > 0) {
-      if (this.sheetOpen) this.bandFolded = band;
+      if (this.sheetOpen || bandManualFold) this.bandFolded = band;
       else this.bandWhole = band;
     }
+    const analysisGraphs =
+      this.tabs.isAnalysisMode() &&
+      (this.active.graphType === 'Joint' || this.active.graphType === 'Link');
     return {
       viewport: window.innerHeight,
       stripBottom: STRIP_BOTTOM_PX,
-      band: band > 0 ? (this.bandWhole ?? band) : 0,
+      band: band > 0 ? (bandManualFold ? band : (this.bandWhole ?? band)) : 0,
       bandFolded: band > 0 ? (this.bandFolded ?? BAND_FOLDED_PX) : 0,
       transport: Math.max(0, Math.round(window.innerHeight - frame.bottom)),
       natural,
       small,
+      ...(analysisGraphs ? { drawingShare: 0.02, halfShare: 0.62 } : {}),
     };
   }
 
@@ -640,6 +650,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       this.canGrow &&
       !this.toolPrompt &&
       !this.drawerOpen &&
+      this.notify.live.length === 0 &&
       !this.tutorial.offerVisible() &&
       !this.tutorial.isRunning()
     );
@@ -802,9 +813,9 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     clearTimeout(this.settle);
     this.settle = setTimeout(() => {
       this.write(panel);
-      // Not for the card the keyboard raised: the drawing it covers would be
-      // framed into the sliver above it, and framed back when typing ends.
-      if (!this.viewport.isPhone() || this.typing) return;
+      // Not while the keyboard is up or a placement tool is armed: reframing
+      // mid-input or mid-placement moves the canvas under the reader's finger.
+      if (!this.viewport.isPhone() || this.typing || this.toolArmed) return;
       CHROME_MOVED.next();
     }, SETTLE_MS);
   }

@@ -50,6 +50,10 @@ export interface SheetMetrics {
   natural: number;
   /** How tall the card is down to the end of its primary row and the peek. */
   small: number;
+  /** Share of the viewport kept for the drawing at Full (defaults to DRAWING_SHARE). */
+  drawingShare?: number;
+  /** Share of the viewport targeted for Half (defaults to 0.5). */
+  halfShare?: number;
 }
 
 /**
@@ -61,11 +65,13 @@ export interface SheetMetrics {
  */
 export function sheetHeights(m: SheetMetrics): Record<SheetHeight, number> {
   const cap = (px: number): number => Math.max(0, Math.round(Math.min(px, m.natural)));
+  const drawingShare = m.drawingShare ?? DRAWING_SHARE;
+  const halfShare = m.halfShare ?? 0.5;
   // Above Small the band is folded; at Small it is whole, and everything
   // under the drawing still fits in half the window.
   const under = m.transport + (m.bandFolded ?? m.band ?? 0);
-  let full = cap(m.viewport - m.stripBottom - DRAWING_SHARE * m.viewport - under);
-  let half = Math.min(full, cap(m.viewport * 0.5 - under));
+  let full = cap(m.viewport - m.stripBottom - drawingShare * m.viewport - under);
+  let half = Math.min(full, cap(m.viewport * halfShare - under));
   let small = Math.min(half, cap(m.small), cap(m.viewport * 0.5 - m.transport - (m.band ?? 0)));
   if (full - half < MIN_GAP_PX || half - small < MIN_GAP_PX) half = full;
   if (full - small < MIN_GAP_PX) small = half = full;

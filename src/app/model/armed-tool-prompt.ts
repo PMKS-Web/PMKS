@@ -12,7 +12,11 @@ import { gridStates } from './utils';
  * Starting a link or a cylinder takes either gesture: a drag from the first
  * point to the second, or two separate presses (#396).
  */
-export function armedToolPrompt(grid: gridStates, touch: boolean): string | undefined {
+export function armedToolPrompt(
+  grid: gridStates,
+  touch: boolean,
+  dragging = false
+): string | undefined {
   const tap = touch ? 'Tap' : 'Click';
   const sentence = ((): string | undefined => {
     switch (grid) {
@@ -21,15 +25,29 @@ export function armedToolPrompt(grid: gridStates, touch: boolean): string | unde
           ? 'Drag across the grid to draw a link'
           : 'Drag across the grid to draw a link, or click its two ends';
       case gridStates.createJointFromGrid:
+        return dragging ? 'Release to finish the link' : `${tap} where the link ends`;
       case gridStates.createJointFromJoint:
+        return dragging
+          ? 'Release to finish the link'
+          : touch
+            ? 'Drag from the joint, or tap where the link ends'
+            : `${tap} where the link ends`;
       case gridStates.createJointFromLink:
-        return `${tap} where the link ends`;
+        return dragging
+          ? 'Release to finish the link'
+          : touch
+            ? 'Drag from the link, or tap where the link ends'
+            : `${tap} where the link ends`;
       case gridStates.pickCylinderStart:
         return touch
           ? 'Drag across the grid to place a cylinder'
           : 'Drag across the grid to place a cylinder, or click its two ends';
       case gridStates.createCylinder:
-        return `${tap} where the cylinder ends`;
+        return dragging
+          ? 'Release to place the cylinder'
+          : touch
+            ? 'Drag to set length, or tap where the cylinder ends'
+            : `${tap} where the cylinder ends`;
       case gridStates.placeInSlot:
         return `${tap} a link to place the joint in a slot`;
       case gridStates.createForce:

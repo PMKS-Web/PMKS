@@ -58,6 +58,7 @@
           [formControlName]="this.formControl1()"
           [placeholder]="placeholder1()"
           [attr.data-field]="dataField1()"
+          [attr.data-unsigned]="unsigned1() ? '' : null"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field1'"
         />
         @if (locked1()) {
@@ -96,6 +97,7 @@
           [formControlName]="this.formControl2()"
           [placeholder]="placeholder2()"
           [attr.data-field]="dataField2()"
+          [attr.data-unsigned]="unsigned2() ? '' : null"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field2'"
         />
         @if (locked2()) {
@@ -139,6 +141,7 @@
           [formControlName]="this.formControl1()"
           [placeholder]="placeholder1()"
           [attr.data-field]="dataField1()"
+          [attr.data-unsigned]="unsigned1() ? '' : null"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field1'"
         />
         @if (locked1()) {
@@ -176,6 +179,7 @@
           [formControlName]="this.formControl2()"
           [placeholder]="placeholder2()"
           [attr.data-field]="dataField2()"
+          [attr.data-unsigned]="unsigned2() ? '' : null"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field2'"
         />
         @if (locked2()) {

@@ -155,12 +155,13 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   viewport = inject(ViewportService);
 
   /**
-   * How this reader opens the menu, in the words their device gives them.
+   * How a pointer reader opens the context menu.
    *
-   * Sentence-initial, because that is the only place the panel uses it.
+   * Sentence-initial, because that is the only place the panel uses it; touch
+   * readers have their own copy in the template.
    */
   get press(): string {
-    return this.viewport.isTouch() ? 'Press and hold on' : 'Right-click';
+    return 'Right-click';
   }
 
   protected settingsService = inject(SettingsService);

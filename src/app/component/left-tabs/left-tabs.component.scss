@@ -550,10 +550,6 @@
     touch-action: none;
     -webkit-tap-highlight-color: transparent;
 
-    &.still {
-      cursor: default;
-    }
-
     &:focus-visible .sheetGrabBar {
       outline: 2px solid var(--focus-ring);
       outline-offset: 3px;
@@ -566,10 +562,6 @@
     height: 4px;
     border-radius: 2px;
     background: var(--text-faint);
-
-    .sheetHandle.still & {
-      opacity: 0.4;
-    }
 
     // Held: the bar answers the finger, so the card reads as picked up.
     .sheetHandle:active &,
@@ -655,7 +647,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 52px;
+    min-height: 46px;
     padding: 0 8px 0 16px;
     box-sizing: border-box;
     background: var(--card-surface);

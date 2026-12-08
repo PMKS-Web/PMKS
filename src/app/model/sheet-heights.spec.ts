@@ -86,6 +86,17 @@ describe('sheetHeights', () => {
     const withTransport = sheetHeights(phone({ viewport: 900, transport: 80 }));
     expect(withTransport.full).toBe(bare.full - 80);
   });
+
+  // Dedicated Analysis graph mode on a 390x664 phone: Small (tabs), Half (split),
+  // and Full (near-full-height expanded graph).
+  it('supports three distinct stops when Analysis overrides drawingShare and halfShare', () => {
+    const px = sheetHeights(
+      phone({ transport: 92, small: 120, drawingShare: 0.02, halfShare: 0.56 })
+    );
+    expect(stopsOf(px)).toEqual(['small', 'half', 'full']);
+    expect(px.half - px.small).toBeGreaterThanOrEqual(MIN_GAP_PX);
+    expect(px.full - px.half).toBeGreaterThanOrEqual(MIN_GAP_PX);
+  });
 });
 
 describe('settleHeight', () => {

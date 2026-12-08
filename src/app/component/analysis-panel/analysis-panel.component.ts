@@ -109,6 +109,36 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
     else this.forceAnalysisFormGroup.patchValue({ mode: String(index) });
   }
 
+  /** Whether the phone Analysis sheet is currently expanded to its dedicated Full graph view. */
+  get phoneExpanded(): boolean {
+    return this.tabs.sheetHeight() === 'full';
+  }
+
+  /** Show the phone expand toggle whenever graphs are available for the selected part. */
+  get canExpandOnPhone(): boolean {
+    return (
+      this.viewport.isPhone() &&
+      this.selectionIsSimulatable &&
+      (!!this.phoneGraphs || this.usesTabs)
+    );
+  }
+
+  /** Toggle between dedicated Full graph view and split Half view on phones. */
+  togglePhoneExpand(): void {
+    this.tabs.sheetHeight.set(this.phoneExpanded ? 'half' : 'full');
+  }
+
+  /**
+   * On phones, hide the redundant "Readings at 0.00 s" subtitle when the
+   * transport bar pinned directly below already shows the current timestamp,
+   * unless comparison, tuning, or a force explanation needs that row.
+   */
+  get showPanelSub(): boolean {
+    if (!((this.showKinematic && this.shownType === 'Joint') || this.usesTabs)) return false;
+    if (!this.viewport.isPhone()) return true;
+    return this.hasComparison || this.tuning;
+  }
+
   /** A graph choice should reveal its reading when the card only shows its tabs. */
   revealPhoneGraph(): void {
     if (!this.viewport.isPhone()) return;

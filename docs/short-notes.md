@@ -3660,3 +3660,24 @@ machine list and the empty Edit panel are scrolled whole by the page, so their t
 (`.mechEditTitle`, `.mechHead`, `.helpTitle`) is made sticky in the phone's Edit sheet. Without
 that, a scrolled card left Play floating over the facts below it (#396). A new Edit panel shown
 on a phone needs a pinned title row too. `e2e/mobile.mjs` checks it.
+
+### Phone sign key (`data-unsigned`), minimal-pan framing, `data-sheet-no-peek`, and 3-stop Analysis graphs
+
+Four phone-only invariants settled during real-device iOS Safari testing at `390×664` (#396):
+
+- **`app-number-keys` (`signKey`)**: non-negative decimal inputs (link lengths, masses, speeds,
+  scale factors) carry `data-unsigned` so the `+/−` key stays hidden there. On inputs with a
+  trailing lock/suffix (like Link `Angle`), `app-number-keys` places `.signKey` immediately to the
+  left of the field's `.mat-mdc-form-field-icon-suffix` box instead of pinning to the field's right
+  edge, so `+/−` never overlaps the padlock.
+- **Minimal-pan reframing (`keepSelectedInView`)**: selecting a part, placing a link/joint, or
+  focusing a numeric field on a phone pans *only* when the target is obscured by the top bar or
+  bottom sheet, keeping the current zoom intact instead of re-fitting and shrinking the whole
+  mechanism.
+- **Compact playback/posed `Small` sheet (`data-sheet-no-peek`)**: while playing or paused off-home
+  in Edit, the playback/return banner carries `data-sheet-no-peek`, which suppresses the one-section
+  preview below it so disabled Geometry fields never peek into the collapsed card.
+- **Expandable Analysis plots**: on a phone (`390×664`), Kinematic and Force Analysis keep three
+  distinct sheet stops (`Small` sparkline, `Half` at `halfShare: 0.62` showing the full plot plus
+  time axis with the mechanism visible above, and `Full` at `drawingShare: 0.02` toggled by
+  `button[data-analysis-expand]` for a full-height chart above the transport bar).

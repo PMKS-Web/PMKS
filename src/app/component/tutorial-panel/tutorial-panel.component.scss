@@ -81,7 +81,7 @@
       }
 
       .stepCount {
-        display: block;
+        display: inline-flex;
       }
 
       .cardRule {
@@ -137,11 +137,12 @@
     }
   }
 
-  // Folded to its step row while the sheet is open past Small (#396), the
-  // way a map app's sheet keeps only its header when the content takes the
-  // room: the row names the step, and Small brings the whole band back.
+  // Folded to its step row while the sheet is open past Small (#396), or when
+  // the reader folds it directly on the step row: the row names the step, and
+  // tapping it (or returning to Small) brings the whole band back.
   @media (max-width: nav.$phone-max-width) {
-    :root[data-sheet-open] .tutorialCard:not(.doneCard) {
+    :root[data-sheet-open] .tutorialCard:not(.doneCard),
+    .tutorialCard.phoneFolded:not(.doneCard) {
       padding-bottom: 0;
 
       > :not(.stepBars):not(.closeCard) {
@@ -162,17 +163,40 @@
     display: none;
   }
 
-  // Shown only on a phone, where it replaces the bars.
+  // Shown only on a phone, where it replaces the bars and folds/unfolds the band.
   .stepCount {
     display: none;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    height: 44px;
+    padding: 0 4px;
+    border: none;
+    background: transparent;
+    font-family: inherit;
     font-size: 13px;
     font-weight: 500;
     line-height: 44px;
     color: var(--text-secondary);
-    white-space: nowrap;
+    text-align: left;
+    cursor: pointer;
+
+    .stepCountLabel {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stepFoldIcon {
+      flex: 0 0 auto;
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      line-height: 18px;
+      color: var(--text-tertiary);
+    }
   }
 
   // Material sizes every icon box at 24px and hides what overflows it, from a
