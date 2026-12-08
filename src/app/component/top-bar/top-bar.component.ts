@@ -686,6 +686,14 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
       : { text: 'Ready', ready: true, kind: 'ok' };
   }
 
+  /** Compact count for phone mode-tab micro-badges (empty for Ready). */
+  phoneStatusCount(tab: TabID): string {
+    const status = this.statusOf(tab);
+    if (status.kind === 'ok') return '';
+    const match = /^\d+/.exec(status.text);
+    return match ? match[0] : '';
+  }
+
   /**
    * The mode's name with its chip read into it.
    *

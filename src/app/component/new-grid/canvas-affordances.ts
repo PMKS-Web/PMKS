@@ -31,6 +31,7 @@ export interface LinkEditEndpoints {
   radius: number;
   pillOffset: number;
   anchorPillAbove?: boolean;
+  movingPillAbove?: boolean;
 }
 
 export interface HeldChip {
@@ -200,12 +201,14 @@ export function computeLinkEditEndpoints(opts: {
   const anchor = joints[anchorIdx]!;
   const moving = joints[movingIdx]!;
   const anchorPillAbove = which === 'angle' && moving.y < anchor.y;
+  const movingPillAbove = moving.y >= anchor.y;
   return {
     anchor,
     moving,
     radius: 0.24 * opts.drawingScale,
     pillOffset: opts.pillOffset,
     ...(anchorPillAbove ? { anchorPillAbove: true } : {}),
+    ...(movingPillAbove ? { movingPillAbove: true } : {}),
   };
 }
 

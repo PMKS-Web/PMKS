@@ -26,7 +26,7 @@ export function isPhoneKeyboardActive(isPhone: boolean, allowFocusedField = fals
 export function applyPhoneTopInset(rect: Rect | null, isPhone: boolean): Rect | null {
   if (!rect || !isPhone) return rect;
   if (rect.height >= 140) {
-    return { x: rect.x, y: rect.y + 16, width: rect.width, height: rect.height - 30 };
+    return { x: rect.x, y: rect.y + 18, width: rect.width, height: rect.height - 44 };
   }
   if (rect.height >= 70) {
     return { x: rect.x, y: rect.y + 10, width: rect.width, height: rect.height - 20 };
@@ -36,7 +36,7 @@ export function applyPhoneTopInset(rect: Rect | null, isPhone: boolean): Rect | 
 
 /** Slightly looser fill on constrained phone bands so joint labels and hatches stay clear. */
 export function phoneFitFill(rect: Rect, isPhone: boolean, defaultFill: number): number {
-  return isPhone && rect.height < 320 ? 0.78 : defaultFill;
+  return isPhone && rect.height < 320 ? 0.74 : defaultFill;
 }
 
 /** Unclamped zoom needed to fit `drawn` inside `free`, using phone-aware fill margin. */

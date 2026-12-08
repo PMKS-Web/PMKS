@@ -585,7 +585,7 @@
     // analysis graphs and synthesis poses without clipping canvas geometry.
     @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 900px) {
       &.analysis {
-        width: min(352px, 46vw) !important;
+        width: min(368px, 48vw) !important;
 
         &.analysisWide {
           width: min(540px, 72vw) !important;

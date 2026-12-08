@@ -82,13 +82,13 @@
 
       .swatch {
         position: relative;
-        width: 26px;
-        height: 26px;
+        width: 28px;
+        height: 28px;
 
         &::before {
           content: '';
           position: absolute;
-          inset: -7px;
+          inset: -6px;
         }
       }
     }
@@ -100,13 +100,13 @@
 
       .swatch {
         position: relative;
-        width: 26px;
-        height: 26px;
+        width: 28px;
+        height: 28px;
 
         &::before {
           content: '';
           position: absolute;
-          inset: -7px;
+          inset: -6px;
         }
       }
     }

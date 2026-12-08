@@ -57,5 +57,25 @@
         color: var(--brand);
       }
     }
+
+    html.touch-device & {
+      height: 22px;
+      font-size: 12px;
+
+      &.small {
+        height: 20px;
+        font-size: 11.5px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      height: 22px;
+      font-size: 12px;
+
+      &.small {
+        height: 20px;
+        font-size: 11.5px;
+      }
+    }
   }
 }

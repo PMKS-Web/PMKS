@@ -282,6 +282,24 @@
     &--neutral {
       background: var(--text-secondary);
     }
+
+    &.hasCount {
+      width: auto;
+      min-width: 14px;
+      height: 14px;
+      padding: 0 3px;
+      border-radius: 7px;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 11px;
+      text-align: center;
+      color: var(--surface);
+      font-variant-numeric: tabular-nums;
+    }
+
+    &.hasCount.tabStatusDot--warning {
+      background: var(--warning-text);
+    }
   }
 
   .topStrip.fit2 {
@@ -726,10 +744,10 @@
 
         .tabLabel.phoneShort {
           display: block;
-          font-size: 9.5px;
+          font-size: 10.5px;
           line-height: 11px;
           font-weight: 500;
-          letter-spacing: 0.01em;
+          letter-spacing: 0.005em;
         }
 
         &.active {
@@ -755,8 +773,13 @@
       }
 
       .tabStatusDot {
-        top: 3px;
-        right: 5px;
+        top: 2px;
+        right: 4px;
+
+        &.hasCount {
+          top: 1px;
+          right: 2px;
+        }
       }
 
       // Suppress the vertical divider when it touches the active pill border so
@@ -800,8 +823,8 @@
         padding: 2px 2px;
 
         .tabLabel.phoneShort {
-          font-size: 9px;
-          line-height: 10px;
+          font-size: 10px;
+          line-height: 11px;
         }
 
         &.active {
@@ -816,6 +839,11 @@
       .tabStatusDot {
         top: 2px;
         right: 3px;
+
+        &.hasCount {
+          top: 1px;
+          right: 1px;
+        }
       }
 
       .modeDivider {
@@ -893,6 +921,10 @@
     gap: 8px;
   }
 
+  .inviteBtnPhone {
+    display: none;
+  }
+
   .inviteLater,
   .inviteGo {
     height: 36px;
@@ -925,56 +957,66 @@
     }
   }
 
-  // On phones dock the first-run invitation cleanly just above the bottom sheet
-  // instead of hanging under the top strip where it covers the moving linkage.
+  // On phones collapse the first-run invitation into a sleek single-row banner
+  // docked just above the bottom sheet so the moving mechanism stays visible.
   @media (max-width: nav.$phone-max-width) {
     .analysisInvite {
       top: auto !important;
       left: 12px !important;
       right: 12px;
-      bottom: calc(var(--sheet-height, 0px) + #{nav.$sheet-foot} + 10px);
+      bottom: calc(var(--sheet-height, 0px) + #{nav.$sheet-foot} + 8px);
       width: auto;
     }
 
-    .inviteArrow {
+    .inviteArrow,
+    .inviteWhy,
+    .inviteBtnFull {
       display: none;
     }
 
+    .inviteBtnPhone {
+      display: inline;
+    }
+
     .inviteBody {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 6px;
-      padding: 10px 12px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px 6px 12px;
       border: 1px solid var(--border-divider);
+      border-radius: 10px;
     }
 
     .inviteText {
-      gap: 2px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
 
     .inviteTitle {
       font-size: 13px;
+      font-weight: 600;
       line-height: 17px;
-    }
-
-    .inviteWhy {
-      font-size: 12px;
-      line-height: 16px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .inviteButtons {
-      gap: 6px;
+      flex: 0 0 auto;
+      gap: 4px;
     }
 
     .inviteLater,
     .inviteGo {
       height: 32px;
+      border-radius: 6px;
       font-size: 12.5px;
       white-space: nowrap;
     }
 
     .inviteLater {
-      padding: 0 10px;
+      padding: 0 8px;
     }
 
     .inviteGo {

@@ -5541,7 +5541,7 @@ export class NewGridComponent implements OnDestroy {
       settings.drawingStyle.value,
       settings.isShowCOM.value,
       settings.isShowID.value,
-      this.dragState.isPointerDown,
+      `${this.dragState.isPointerDown}:${this.canvasLabels.focusKey()}`,
       bodies,
     ].join('/');
   }

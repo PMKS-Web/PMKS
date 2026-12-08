@@ -88,10 +88,13 @@
           <chip-block [kind]="statusOf(TabID.ANALYZE).kind">{{
             statusOf(TabID.ANALYZE).text
           }}</chip-block>
+          @let kinCount = phoneStatusCount(TabID.ANALYZE);
           <span
             class="tabStatusDot tabStatusDot--{{ statusOf(TabID.ANALYZE).kind }}"
+            [class.hasCount]="!!kinCount"
             aria-hidden="true"
-          ></span>
+            >{{ kinCount }}</span
+          >
         }
       </button>
 
@@ -118,10 +121,13 @@
           <chip-block [kind]="statusOf(TabID.FORCE).kind">{{
             statusOf(TabID.FORCE).text
           }}</chip-block>
+          @let forceCount = phoneStatusCount(TabID.FORCE);
           <span
             class="tabStatusDot tabStatusDot--{{ statusOf(TabID.FORCE).kind }}"
+            [class.hasCount]="!!forceCount"
             aria-hidden="true"
-          ></span>
+            >{{ forceCount }}</span
+          >
         }
       </button>
     </div>
@@ -290,9 +296,13 @@
         </p>
       </div>
       <div class="inviteButtons">
-        <button type="button" class="inviteLater" (click)="dismissInvite()">Not Now</button>
+        <button type="button" class="inviteLater" (click)="dismissInvite()">
+          <span class="inviteBtnFull">Not Now</span>
+          <span class="inviteBtnPhone">Later</span>
+        </button>
         <button type="button" class="inviteGo" (click)="acceptInvite()">
-          Open Kinematic Analysis
+          <span class="inviteBtnFull">Open Kinematic Analysis</span>
+          <span class="inviteBtnPhone">Analyze</span>
         </button>
       </div>
     </div>

@@ -75,11 +75,11 @@ $plot-height: 128px;
 
   @media (max-width: nav.$phone-max-width) {
     app-analysis-apex-chart {
-      min-height: 130px;
+      min-height: 88px;
     }
 
     .graphPlaceholder {
-      min-height: 124px;
+      min-height: 84px;
     }
   }
 
@@ -444,6 +444,7 @@ $plot-height: 128px;
 
 @media (max-width: nav.$phone-max-width) {
   .statsTable {
+    margin-top: 2px;
     gap: 1px;
     padding: 3px 0 4px;
   }

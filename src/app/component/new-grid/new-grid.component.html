@@ -2908,7 +2908,10 @@
         class="endpointPill moving"
         label="Moves"
         tone="consequence"
-        [upright]="{ x: ends.moving.x, y: ends.moving.y - ends.pillOffset * 1.5 }"
+        [upright]="{
+          x: ends.moving.x,
+          y: ends.moving.y + (ends.movingPillAbove ? 1 : -1) * ends.pillOffset * 1.5,
+        }"
       ></g>
     </g>
   }
