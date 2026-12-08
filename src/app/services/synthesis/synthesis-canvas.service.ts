@@ -252,7 +252,7 @@ export class SynthesisCanvasService {
     const cand = this.solution.driven();
     return this.design.getAllPoses().map((pose) => {
       const reached = cand ? cand.onBranch[pose.id - 1] : undefined;
-      const far = pose.posBack.x > pose.posFront.x ? pose.posBack : pose.posFront;
+      const midX = (pose.posBack.x + pose.posFront.x) / 2;
       // Before a linkage is chosen the pill is the position's name; after, it is
       // the verdict, led by the number it is about. Saying both at once read
       // "1 position 1". No color for the verdict: the words carry it, and a
@@ -261,7 +261,7 @@ export class SynthesisCanvasService {
         reached === undefined ? `Position ${pose.id}` : reached ? 'Reached' : 'Needs reassembly';
       return {
         id: pose.id,
-        x: far.x + 0.5 * this.settings.drawingScale,
+        x: midX,
         y: Math.max(pose.posBack.y, pose.posFront.y) + 0.75 * this.settings.drawingScale,
         text,
         badge: reached === undefined ? undefined : pose.id,

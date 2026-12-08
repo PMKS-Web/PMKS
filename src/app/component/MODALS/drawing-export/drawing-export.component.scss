@@ -639,5 +639,11 @@ $rule: var(--border-rule);
     .presetCard {
       flex-basis: 100%;
     }
+
+    .sectionSummary {
+      white-space: normal;
+      line-height: 15px;
+      text-align: right;
+    }
   }
 }

@@ -371,7 +371,7 @@
 
     @media (pointer: coarse) {
       .compactHead__titleLine {
-        min-height: 34px;
+        min-height: 38px;
         gap: 6px;
       }
 
@@ -380,36 +380,36 @@
       }
 
       .compactRenameRow {
-        min-height: 34px;
-        height: 34px;
+        min-height: 38px;
+        height: 38px;
 
         .customInputForm,
         .customInputForm .mat-mdc-text-field-wrapper,
         .customInputForm .mat-mdc-form-field-flex,
         .customInputForm .mat-mdc-form-field-infix {
-          height: 34px;
-          min-height: 34px;
+          height: 38px;
+          min-height: 38px;
         }
       }
 
       .compactIconBtn {
         position: relative;
-        width: 34px;
-        height: 34px;
+        width: 38px;
+        height: 38px;
 
         &::before {
           content: '';
           position: absolute;
-          inset: -5px;
+          inset: -3px;
         }
       }
 
       .compactIconBtn--rename {
-        width: 30px;
-        height: 30px;
+        width: 34px;
+        height: 34px;
 
         &::before {
-          inset: -7px;
+          inset: -5px;
         }
       }
     }

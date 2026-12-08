@@ -17,6 +17,7 @@ import { MatInput } from '@angular/material/input';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { FieldOverlay } from '../field-overlay';
 import { selectAll } from '../select-all';
+import { ViewportService } from '../../../services/viewport.service';
 
 /** Numbers each block's label, so its switch can point at it. */
 let nextLabel = 0;
@@ -37,6 +38,7 @@ let nextLabel = 0;
   ],
 })
 export class ToggleComponent {
+  protected viewport = inject(ViewportService);
   /**
    * A click selects the whole value — including a second click on a field
    * that already has focus, which `select()` alone loses to the caret the

@@ -355,5 +355,10 @@
       padding: 4px 15px 6px;
       row-gap: 3px;
     }
+
+    .mechDeleteBand {
+      padding: 10px 15px 4px;
+      border-top: 1px solid var(--border-rule);
+    }
   }
 }

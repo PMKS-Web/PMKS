@@ -3,7 +3,11 @@
     @if (showsList) {
       <!-- Every machine, one row each: a name of any length wraps inside its
            row, and a row is the way into that machine. -->
-      <div class="mechHead">
+      <div
+        class="mechHead"
+        [attr.data-sheet-primary]="!editable() && viewport.isPhone() ? '' : null"
+        [attr.data-sheet-no-peek]="!editable() && viewport.isPhone() ? '' : null"
+      >
         <div class="mechTitle">All Mechanisms</div>
         <p class="mechLead">{{ phoneGraphHint ?? listLead }}</p>
       </div>
@@ -192,6 +196,19 @@
           } @else {
             <p>{{ footerHint }}</p>
           }
+        </div>
+      }
+      @if (editable() && viewport.isPhone()) {
+        <div class="mechDeleteBand" [attr.inert]="frozen() || null">
+          <button-block
+            warn
+            customIcon="remove"
+            [disabled]="structureFrozen()"
+            [tooltip]="structureFreezeReason"
+            [click]="deleteMechanism"
+          >
+            Delete Mechanism
+          </button-block>
         </div>
       }
     }

@@ -237,6 +237,20 @@
     transition: none;
   }
 
+  @media (pointer: coarse) {
+    segmented-block .segmented {
+      --height: 36px;
+
+      &.compact {
+        --height: 34px;
+      }
+
+      &.wrap {
+        --height: 38px;
+      }
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     segmented-block .segmented .thumb {
       transition: none;
