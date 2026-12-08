@@ -29,6 +29,7 @@ import { ActiveObjService } from './active-obj.service';
 import {
   applyPhoneTopInset,
   chromeTargetView,
+  fitZoomFor,
   isPhoneKeyboardActive,
   phoneRevealDelta,
 } from './phone-framing';
@@ -942,9 +943,7 @@ export class SvgGridService {
       return;
     }
     this.settledFree = free;
-    const target = this.clampZoom(
-      Math.min((free.width * FIT_FILL) / drawn.width, (free.height * FIT_FILL) / drawn.height)
-    );
+    const target = this.clampZoom(fitZoomFor(drawn, free, this.isPhone(), FIT_FILL));
     this.moveViewTo(drawn, centerOf(free), target, animate);
     this.viewIsFitted = true;
     this.viewIsFittedToMotion = false;
@@ -995,9 +994,7 @@ export class SvgGridService {
       return;
     }
     this.settledFree = free;
-    const target = this.clampZoom(
-      Math.min((free.width * FIT_FILL) / drawn.width, (free.height * FIT_FILL) / drawn.height)
-    );
+    const target = this.clampZoom(fitZoomFor(drawn, free, this.isPhone(), FIT_FILL));
     this.moveViewTo(drawn, centerOf(free), target, animate);
     this.viewIsFitted = true;
     this.viewIsFittedToMotion = true;
@@ -1184,9 +1181,8 @@ export class SvgGridService {
         (!this.isPhone() || now.height >= 64)
       ) {
         const heldView = stayFramed ? null : this.chosenView;
-        const t = chromeTargetView(drawn, now, heldView, wasFramed, OVERHANG_SLACK, FIT_FILL, (z) =>
-          this.clampZoom(z)
-        );
+        const fit = this.clampZoom(fitZoomFor(drawn, now, this.isPhone(), FIT_FILL));
+        const t = chromeTargetView(drawn, now, heldView, wasFramed, OVERHANG_SLACK, fit);
         this.moveViewTo(drawn, t.center, t.zoom, false);
       }
       previous = now;

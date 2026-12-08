@@ -660,19 +660,35 @@ $rule: var(--border-rule);
       padding-right: 12px;
     }
 
-    .sections {
-      margin-left: -12px;
-      margin-right: -12px;
+    .subtitle {
+      padding-bottom: 8px;
     }
 
-    .sectionHead,
+    .scopeNote {
+      margin-bottom: 10px;
+      padding: 7px 10px;
+    }
+
+    .presetCard {
+      padding: 7px 10px;
+      gap: 2px;
+    }
+
+    .sections {
+      margin: 10px -12px 0;
+    }
+
+    .sectionHead {
+      padding: 8px 12px;
+    }
+
     .sectionBody {
       padding-left: 12px;
       padding-right: 12px;
     }
 
     .footerStrip {
-      padding: 8px 12px;
+      padding: 6px 12px;
     }
   }
 }

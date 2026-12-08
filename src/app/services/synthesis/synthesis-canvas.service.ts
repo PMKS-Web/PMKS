@@ -250,24 +250,43 @@ export class SynthesisCanvasService {
 
   poseChips(): PoseChip[] {
     const cand = this.solution.driven();
-    return this.design.getAllPoses().map((pose) => {
+    const scale = this.settings.drawingScale;
+    const chips: PoseChip[] = this.design.getAllPoses().map((pose) => {
       const reached = cand ? cand.onBranch[pose.id - 1] : undefined;
       const midX = (pose.posBack.x + pose.posFront.x) / 2;
+      const selected = this.design.selectedPose === pose.id;
       // Before a linkage is chosen the pill is the position's name; after, it is
       // the verdict, led by the number it is about. Saying both at once read
       // "1 position 1". No color for the verdict: the words carry it, and a
       // green or amber dot was one more color on a drawing that has enough.
       const text =
         reached === undefined ? `Position ${pose.id}` : reached ? 'Reached' : 'Needs reassembly';
+      const yPad = (selected ? 1.35 : 0.85) * scale;
       return {
         id: pose.id,
         x: midX,
-        y: Math.max(pose.posBack.y, pose.posFront.y) + 0.75 * this.settings.drawingScale,
+        y: Math.max(pose.posBack.y, pose.posFront.y) + yPad,
         text,
         badge: reached === undefined ? undefined : pose.id,
-        selected: this.design.selectedPose === pose.id,
+        selected,
       };
     });
+    // Separate pose pills that would collide on compact phone/tablet zooms.
+    const minDx = Math.max(this.svgGrid.scaleWithZoom(84), 1.8 * scale);
+    const minDy = Math.max(this.svgGrid.scaleWithZoom(26), 0.7 * scale);
+    const placed: PoseChip[] = [];
+    for (const chip of chips) {
+      let guard = 0;
+      while (
+        guard < 4 &&
+        placed.some((p) => Math.abs(p.x - chip.x) < minDx && Math.abs(p.y - chip.y) < minDy)
+      ) {
+        chip.y += minDy;
+        guard++;
+      }
+      placed.push(chip);
+    }
+    return chips;
   }
 
   /**

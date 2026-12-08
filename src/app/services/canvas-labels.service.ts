@@ -582,7 +582,7 @@ export class CanvasLabelsService {
         pins.count(best.x, half, (pin) => hits(bestBox, pin)) > 0 ||
         taken.count(best.x, half, (other) => overlaps(bestBox, other)) > 0;
       const suppressed =
-        links.length >= 6 && bestCollides && room !== undefined && width > room * 1.05;
+        links.length >= 5 && bestCollides && (room === undefined || width > room * 0.85);
       if (!suppressed) taken.add(bestBox);
       this.placements.set(link, {
         ...rotate({ x: best.x - bodyOrigin(link).x, y: best.y - bodyOrigin(link).y }, -frame(link)),

@@ -18,12 +18,31 @@ export function isPhoneKeyboardActive(isPhone: boolean, allowFocusedField = fals
   return !!focused && focused.matches('input, textarea, select');
 }
 
-/** Add top breathing room below the floating phone toolbar when enough vertical band remains. */
+/**
+ * Add top and bottom breathing room between the floating phone toolbar and the
+ * bottom sheet/drawer so joint labels, ground hatches, and selection handles
+ * never collide with chrome edges.
+ */
 export function applyPhoneTopInset(rect: Rect | null, isPhone: boolean): Rect | null {
-  if (rect && isPhone && rect.height > 88) {
-    return { x: rect.x, y: rect.y + 6, width: rect.width, height: rect.height - 6 };
+  if (!rect || !isPhone) return rect;
+  if (rect.height >= 140) {
+    return { x: rect.x, y: rect.y + 16, width: rect.width, height: rect.height - 30 };
+  }
+  if (rect.height >= 70) {
+    return { x: rect.x, y: rect.y + 10, width: rect.width, height: rect.height - 20 };
   }
   return rect;
+}
+
+/** Slightly looser fill on constrained phone bands so joint labels and hatches stay clear. */
+export function phoneFitFill(rect: Rect, isPhone: boolean, defaultFill: number): number {
+  return isPhone && rect.height < 320 ? 0.78 : defaultFill;
+}
+
+/** Unclamped zoom needed to fit `drawn` inside `free`, using phone-aware fill margin. */
+export function fitZoomFor(drawn: Rect, free: Rect, isPhone: boolean, defaultFill: number): number {
+  const fill = phoneFitFill(free, isPhone, defaultFill);
+  return Math.min((free.width * fill) / drawn.width, (free.height * fill) / drawn.height);
 }
 
 /** Screen-space bounding box of the selected joint, link, force, or multi-selection, with touch padding. */
@@ -122,8 +141,7 @@ export function chromeTargetView(
   heldView: { zoom: number; offset: { x: number; y: number } } | null,
   wasFramed: boolean,
   slack: number,
-  fitFill: number,
-  clampZoom: (zoom: number) => number
+  fitZoom: number
 ): { center: { x: number; y: number }; zoom: number } {
   if (heldView) {
     const center = {
@@ -140,8 +158,5 @@ export function chromeTargetView(
       return { center, zoom: heldView.zoom };
     }
   }
-  const zoom = clampZoom(
-    Math.min((now.width * fitFill) / drawn.width, (now.height * fitFill) / drawn.height)
-  );
-  return { center: centerOf(now), zoom };
+  return { center: centerOf(now), zoom: fitZoom };
 }

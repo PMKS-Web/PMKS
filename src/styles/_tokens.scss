@@ -188,6 +188,8 @@
      the same shadow at zero so a transition has somewhere to start. */
   --scroll-shadow: 0 3px 6px -3px rgba(0, 0, 0, 0.35);
   --scroll-shadow-hidden: 0 3px 6px -3px rgba(0, 0, 0, 0);
+  /* Subtle inner bottom shadow signaling scrollable content without veiling visible text or buttons. */
+  --scroll-more-shadow: inset 0 -10px 8px -8px rgba(15, 23, 42, 0.24);
   /* A range slider's thumb. */
   --thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
   /* The chosen option of a pick-one: the segmented pill, and the chosen cell

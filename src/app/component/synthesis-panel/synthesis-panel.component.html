@@ -624,6 +624,9 @@
             <mat-icon>delete_outline</mat-icon>Delete All Positions
           </button>
         </div>
+        @if (primaryDisabled && !solution.generating && primaryDisabledReason) {
+          <div class="foot__hint">{{ primaryDisabledReason }}</div>
+        }
         @if (solution.inserted) {
           <app-panel-notice class="note" tone="success" icon="check_circle">
             {{ insertedNote() }}

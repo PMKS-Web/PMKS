@@ -77,14 +77,14 @@ $accent: 5px;
         }
       }
 
-      // On compact-height tablet landscape screens, bottom-docked toasts rise
-      // over grounded pivots A and D; park them cleanly top-right below the strip,
-      // shifting left when a right-hand setup/utility drawer occupies that edge.
+      // On compact-height tablet landscape screens, park notifications bottom-right
+      // above the view controls (matching portrait tablet's clear corner), shifting
+      // left when a right-hand utility drawer occupies that edge.
       @media (max-height: 840px) {
-        top: #{nav.$top-strip-bottom + 8px};
+        top: auto;
         right: 16px;
         left: auto;
-        bottom: auto;
+        bottom: calc(var(--playback-clearance, #{nav.$playback-clearance}) + 8px);
         transform: none;
         max-width: min(440px, calc(100vw - var(--left-panel-width, 0px) - 32px));
 
@@ -97,8 +97,16 @@ $accent: 5px;
         }
 
         &.withoutTransport {
-          bottom: auto;
+          bottom: 40px;
           max-width: min(440px, calc(100vw - var(--left-panel-width, 0px) - 32px));
+
+          @media (pointer: coarse) {
+            bottom: nav.$card-inset;
+          }
+
+          html.touch-device & {
+            bottom: nav.$card-inset;
+          }
         }
       }
     }
