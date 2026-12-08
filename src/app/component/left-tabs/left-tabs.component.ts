@@ -30,6 +30,7 @@ import { coastScroll } from './scroll-coast';
 import { TransportService } from '../../services/transport.service';
 import { NotificationService } from '../../services/notification.service';
 import { SynthesisBuilderService } from '../../services/synthesis/synthesis-builder.service';
+import { SvgGridService } from '../../services/svg-grid.service';
 import {
   SheetHeight,
   SheetMetrics,
@@ -141,6 +142,7 @@ const SWIPE_TIP_DELAY_MS = 1500;
 export class LeftTabsComponent implements AfterViewInit, OnDestroy {
   tabs = inject(SelectedTabService);
   viewport = inject(ViewportService);
+  private svgGrid = inject(SvgGridService, { optional: true });
   private active = inject(ActiveObjService);
   private panelState = inject(AnalysisPanelStateService);
   private tutorial = inject(TutorialService);
@@ -409,14 +411,22 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     const transport = Math.max(0, Math.round(window.innerHeight - frame.bottom));
     let analysisOverrides: Partial<SheetMetrics> = {};
     if (analysisGraphs) {
+      const drawingShare = 0.22;
+      const minGap = 48;
+      const fullCap = Math.round(
+        window.innerHeight - STRIP_BOTTOM_PX - drawingShare * window.innerHeight - transport
+      );
       const minHalf = Math.round(window.innerHeight * 0.44 - transport);
-      const maxHalf = Math.round(window.innerHeight * 0.65 - transport);
+      const maxHalf = Math.max(
+        minHalf,
+        Math.min(Math.round(window.innerHeight * 0.58 - transport), fullCap - minGap - 4)
+      );
       const graphBottom = this.analysisHalfBottom(scroller, box, frame, maxHalf);
       const halfPx =
         graphBottom !== null
           ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 8)))
-          : Math.round(window.innerHeight * 0.56 - transport);
-      analysisOverrides = { drawingShare: 0.02, halfPx, minGap: 48 };
+          : Math.min(maxHalf, Math.round(window.innerHeight * 0.54 - transport));
+      analysisOverrides = { drawingShare, halfPx, minGap };
     }
     return {
       viewport: window.innerHeight,
@@ -778,11 +788,16 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     window.addEventListener('resize', this.onResize);
     window.visualViewport?.addEventListener('resize', this.onKeyboard);
     window.visualViewport?.addEventListener('scroll', this.onKeyboard);
-    // A field the reader is typing in stays in sight above the keyboard.
+    // A field the reader is typing in stays in sight above the keyboard, and
+    // the edited part stays visible in the clear canvas band above the sheet.
     panel.addEventListener('focusin', (event) => {
       const field = event.target as HTMLElement | null;
       if (!this.viewport.isPhone() || !field?.matches('input, textarea, select')) return;
-      setTimeout(() => field.scrollIntoView({ block: 'nearest' }), KEYBOARD_SETTLE_MS);
+      requestAnimationFrame(() => this.svgGrid?.keepSelectedInView(true));
+      setTimeout(() => {
+        field.scrollIntoView({ block: 'nearest' });
+        this.svgGrid?.keepSelectedInView(true);
+      }, KEYBOARD_SETTLE_MS);
     });
     this.tipTimer = setTimeout(() => {
       this.tipReady = true;
@@ -844,12 +859,14 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     document.documentElement.style.removeProperty('--sheet-height');
     document.documentElement.style.removeProperty('--sheet-band');
     document.documentElement.style.removeProperty('--sheet-float');
+    document.documentElement.style.removeProperty('--left-panel-width');
     document.documentElement.removeAttribute('data-sheet-open');
   }
 
   private heightWatch?: ResizeObserver;
 
   private lastPublished = -1;
+  private lastLeftWidth = -1;
   private settle?: ReturnType<typeof setTimeout>;
 
   private publishHeight(panel: HTMLElement): void {
@@ -934,14 +951,21 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     else root.removeProperty('--sheet-band');
   }
 
-  /** Publish the card's height, and how much it floats, if either has changed. */
+  /** Publish the card's height, left-panel width, and float fraction if changed. */
   private write(panel: HTMLElement): void {
     const phone = this.viewport.isPhone();
-    const height = phone ? Math.round(panel.getBoundingClientRect().height) : 0;
+    const box = panel.getBoundingClientRect();
+    const height = phone ? Math.round(box.height) : 0;
+    const leftWidth =
+      !phone && box.width > 0 && box.height > 0 ? Math.max(0, Math.round(box.right)) : 0;
     const root = document.documentElement.style;
     if (height !== this.lastPublished) {
       this.lastPublished = height;
       root.setProperty('--sheet-height', `${height}px`);
+    }
+    if (leftWidth !== this.lastLeftWidth) {
+      this.lastLeftWidth = leftWidth;
+      root.setProperty('--left-panel-width', `${leftWidth}px`);
     }
     // Every frame of a drag or a slide, so the card opens out as it climbs.
     // On the keyboard the card runs edge to edge, as the keyboard does.

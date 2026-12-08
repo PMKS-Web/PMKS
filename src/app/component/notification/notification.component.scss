@@ -52,8 +52,9 @@ $accent: 5px;
     }
     @media (min-width: #{nav.$phone-max-width + 1px}) {
       top: auto;
+      left: calc(50% + var(--left-panel-width, 0px) / 2);
       bottom: calc(var(--playback-clearance, #{nav.$playback-clearance}) + 8px);
-      max-width: min(720px, calc(100vw - 32px));
+      max-width: min(720px, calc(100vw - var(--left-panel-width, 0px) - 32px));
 
       // Synthesis draws no transport, so the clearance above it left the stack
       // floating over an empty strip. It takes the transport's own line, the
@@ -64,8 +65,12 @@ $accent: 5px;
         bottom: 40px;
         max-width: min(
           780px,
-          calc(100vw - 2 * (var(--view-controls-width, 400px) + #{2 * nav.$card-inset}))
+          calc(100vw - var(--left-panel-width, 0px) - var(--view-controls-width, 400px) - 36px)
         );
+
+        @media (pointer: coarse) {
+          bottom: nav.$card-inset;
+        }
       }
     }
   }
@@ -133,20 +138,16 @@ $accent: 5px;
     border-left: $accent solid transparent;
     border-radius: $accent;
 
-    // On a phone the row runs out of width before the sentence does. Two
-    // actions and a close are nowrap by construction, so the sentence took
-    // whatever was left -- sixty-odd pixels for "Objects may be difficult to
-    // see at this zoom", which wrapped almost word by word into a card six
-    // lines tall that covered the top of whatever was open behind it.
-    //
-    // The sentence keeps the first line; the verbs drop to a line of their
-    // own, which is what every snackbar this narrow does.
+    // On a phone, 0–1 action toasts stay on a single clean flex row so the
+    // dismiss icon never orphans onto a second line; two-action toasts wrap
+    // both verbs onto their own action row underneath the text.
     @media (max-width: nav.$phone-max-width) {
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       row-gap: 4px;
 
       .notificationText {
-        flex: 1 1 auto;
+        flex: 1 1 0;
+        min-width: 0;
       }
 
       .notificationIcon,
@@ -154,22 +155,26 @@ $accent: 5px;
         flex: 0 0 auto;
       }
 
-      // Two verbs take a second line of their own, indented to the sentence's
-      // left edge; the close goes to the far right of whatever line it lands
-      // on, which is where it sits on a desktop. One verb is left alone -- it
-      // fits beside the sentence at this width, and sending it down a line put
-      // the close mark on an empty row by itself.
-      // `:first-of-type` alone will not do it -- the close is a button too, so
-      // a lone action is never the last *button*. The card is asked whether it
-      // holds two actions instead.
-      &:has(.notificationAction + .notificationAction) .notificationAction:first-of-type {
-        flex-basis: 100%;
-        max-width: max-content;
-        margin-left: 30px;
+      &:has(.notificationAction + .notificationAction) {
+        flex-wrap: wrap;
+
+        .notificationText {
+          flex: 1 1 auto;
+        }
+
+        .notificationAction:first-of-type {
+          flex-basis: 100%;
+          max-width: max-content;
+          margin-left: 30px;
+        }
+
+        .notificationClose {
+          margin-left: auto;
+        }
       }
 
-      .notificationClose {
-        margin-left: auto;
+      .notificationAction + .notificationClose {
+        margin-left: 0;
       }
     }
   }

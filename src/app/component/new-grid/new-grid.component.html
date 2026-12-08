@@ -2897,7 +2897,10 @@
         canvasPill
         class="endpointPill anchor"
         label="Fixed"
-        [upright]="{ x: ends.anchor.x, y: ends.anchor.y - ends.pillOffset * 1.15 }"
+        [upright]="{
+          x: ends.anchor.x,
+          y: ends.anchor.y + (ends.anchorPillAbove ? 1 : -1) * ends.pillOffset * 1.15,
+        }"
       ></g>
       <g
         canvasPill

@@ -222,12 +222,14 @@ export function ghostOf(color: string): string {
  */
 export function snugAxisScale(
   low: number,
-  high: number
+  high: number,
+  maxTicks = 4
 ): { min: number; max: number; tickAmount: number } | undefined {
-  const fits = [3, 4, 5]
+  const candidates = maxTicks <= 3 ? [2, 3, 4] : [3, 4, 5];
+  const fits = candidates
     .map((intervals) => niceAxisScale(low, high, intervals))
-    .filter((scale): scale is NonNullable<typeof scale> => !!scale && scale.tickAmount <= 4);
-  if (!fits.length) return niceAxisScale(low, high, 3);
+    .filter((scale): scale is NonNullable<typeof scale> => !!scale && scale.tickAmount <= maxTicks);
+  if (!fits.length) return niceAxisScale(low, high, Math.min(3, maxTicks));
   return fits.reduce((best, one) => {
     const span = one.max - one.min;
     const bestSpan = best.max - best.min;
@@ -307,6 +309,7 @@ export class AnalysisGraphComponent
       ...this.chartOptions,
       chart: { ...this.chartOptions.chart!, height },
     };
+    if (this.displayedSeries.length) this.applyYAxisScale();
   }
 
   public chartOptions: Partial<ChartOptions> = {
@@ -1151,10 +1154,11 @@ export class AnalysisGraphComponent
       held.low = Math.min(held.low, low);
       held.high = Math.max(held.high, high);
     }
+    const maxTicks = this.plotHeight <= 135 ? 3 : 4;
     const scale = values.length
       ? held
-        ? snugAxisScale(Math.min(low, held.low), Math.max(high, held.high))
-        : snugAxisScale(low, high)
+        ? snugAxisScale(Math.min(low, held.low), Math.max(high, held.high), maxTicks)
+        : snugAxisScale(low, high, maxTicks)
       : undefined;
     const step = scale ? (scale.max - scale.min) / scale.tickAmount : 1;
     const tick = (value: number) => formatAxisTick(value, step).replace('-', '\u2212');

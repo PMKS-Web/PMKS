@@ -11,6 +11,7 @@
     @if (!addInput()) {
       <mat-icon
         matTooltip="{{ this.tooltip() }}"
+        [matTooltipDisabled]="!tooltip() || viewport.isTouch()"
         matTooltipPosition="right"
         matTooltipShowDelay="400"
         class="label-help"

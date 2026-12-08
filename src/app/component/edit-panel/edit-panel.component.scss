@@ -604,3 +604,17 @@
 .massNoticeWrap {
   margin-top: 8px;
 }
+
+.phoneDeleteBand {
+  padding-top: 4px;
+}
+
+@media (pointer: coarse) {
+  .nativeSwitchRow {
+    min-height: 38px;
+  }
+
+  .massArea .comFrameSelect {
+    height: 38px;
+  }
+}

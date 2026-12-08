@@ -1,6 +1,7 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
 @use '../BLOCKS/blocks.common.scss' as blocks;
+@use '../left-tabs/left-tabs.vars' as nav;
 
 /* The panel is the app's indigo throughout; these are the same values
    mytheme.scss resolves to, written out so a rule can be read on its own. */
@@ -498,6 +499,20 @@ $red: var(--danger);
 
       .foot__buttons button {
         white-space: nowrap;
+      }
+    }
+
+    @media (max-width: nav.$phone-max-width) {
+      .field--wide,
+      .seg {
+        width: auto;
+        flex: 1 1 140px;
+        max-width: 214px;
+        min-width: 0;
+      }
+
+      .row__label {
+        flex: 0 1 auto;
       }
     }
 

@@ -38,6 +38,7 @@ import { EditBannerComponent } from '../BLOCKS/banner/edit-banner.component';
 import { SegmentedComponent } from '../BLOCKS/segmented/segmented.component';
 import { DrawingSwitchesComponent } from '../drawing-switches/drawing-switches.component';
 import { JOINT_TYPES, JointTypeChoice } from '../../model/joint-type';
+import { ViewportService } from '../../services/viewport.service';
 
 /** The Edit drawer used when more than one typed mechanism part is selected. */
 @Component({
@@ -62,6 +63,7 @@ import { JOINT_TYPES, JointTypeChoice } from '../../model/joint-type';
 })
 export class MultiEditPanelComponent implements OnInit, DoCheck {
   readonly active = inject(ActiveObjService);
+  protected viewport = inject(ViewportService);
   private mechanism = inject(MechanismService);
   private multi = inject(MultiEditService);
   private batch = inject(SelectionBatchService);

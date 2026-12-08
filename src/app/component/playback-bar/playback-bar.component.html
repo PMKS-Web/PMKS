@@ -285,7 +285,7 @@
               </button>
             }
 
-            @if (row.isMechanism) {
+            @if (row.isMechanism && !(viewport.isPhone() && !canSync && first && !row.inert)) {
               <!-- The glyph says what the note beside it says, from the same
                    function (`driveDirectionIcon`): a turn for a pin, a straight
                    arrow for anything that translates. It drew a rotate glyph
@@ -317,6 +317,18 @@
                 <span class="phoneRule" aria-hidden="true"></span>
               }
               <ng-container *ngTemplateOutlet="machineRail; context: { $implicit: row }" />
+              @if (row.isMechanism && !canSync && first && !row.inert) {
+                <button
+                  class="dirButton"
+                  (click)="flipDirection(row); $event.stopPropagation()"
+                  [title]="row.heading ? 'Input direction: ' + row.heading : 'Input direction'"
+                  [attr.aria-label]="
+                    row.heading ? 'Reverse ' + row.id + ', now ' + row.heading : 'Reverse ' + row.id
+                  "
+                >
+                  <mat-icon>{{ row.directionIcon }}</mat-icon>
+                </button>
+              }
             </div>
           } @else {
             <ng-container *ngTemplateOutlet="machineRail; context: { $implicit: row }" />

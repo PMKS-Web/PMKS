@@ -163,4 +163,14 @@
     outline-offset: 2px;
     border-radius: 4px;
   }
+
+  @media (pointer: coarse) {
+    #button-block {
+      height: 40px;
+
+      &.inline {
+        height: 34px;
+      }
+    }
+  }
 }

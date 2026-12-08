@@ -2,7 +2,7 @@
      mode tabs down by its own height to say what the tabs and the sheet already
      say (issue #298). The mode is the selected tab, and the hints in the status
      line are about a pointer a phone does not have. -->
-@if (!viewport.isPhone()) {
+@if (!viewport.isPhone() && !viewport.isTouch()) {
   <div data-canvas-inset="bottom" id="bottomBar">
     <span class="mode">{{ modeName }}</span>
     @if (statusOpensSetup) {

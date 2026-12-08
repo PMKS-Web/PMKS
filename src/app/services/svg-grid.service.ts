@@ -26,7 +26,7 @@ import { SelectedTabService } from '../selected-tab.service';
 import { CHROME_MOVED } from '../model/chrome-motion';
 import { ViewportService } from './viewport.service';
 import { ActiveObjService } from './active-obj.service';
-import { isPhoneKeyboardActive, minimalPanToReveal, selectedPartScreenBox } from './phone-framing';
+import { applyPhoneTopInset, isPhoneKeyboardActive, phoneRevealDelta } from './phone-framing';
 
 /**
  * Minor lines to a major cell, decided by the major cell.
@@ -155,6 +155,7 @@ export class SvgGridService {
    */
   readonly firstFramed = new Promise<void>((resolve) => (this.resolveFirstFramed = resolve));
   private resolveFirstFramed!: () => void;
+  private firstFramedDone = false;
 
   /**
    * Settles once the next fit has landed and been drawn: what the loading
@@ -173,6 +174,7 @@ export class SvgGridService {
    * on the canvas and the frame about to paint is the framed one.
    */
   private framed(): void {
+    this.firstFramedDone = true;
     const waiting = this.awaitingFrame.splice(0);
     requestAnimationFrame(() => {
       this.resolveFirstFramed();
@@ -884,8 +886,11 @@ export class SvgGridService {
     this.settingsService.tempGridDisable = false;
     if (this.settle.pending) {
       // Framed against a panel that is still sliding, this would land in the
-      // wrong place and be corrected a moment later.
+      // wrong place and be corrected a moment later. On the very first boot
+      // frame, still resolve the initial frame immediately so the splash lifts
+      // promptly while keeping the queued fit for final settled alignment.
       this.queuedFit = { animate, target: 'drawing' };
+      if (!this.firstFramedDone && !animate) this.frameDrawing(false);
       return;
     }
     canvas.afterGlide(() => this.frameDrawing(animate));
@@ -1058,7 +1063,7 @@ export class SvgGridService {
 
   private freeRect(): Rect | null {
     const canvas = document.getElementById('canvas');
-    return canvas ? freeCanvasRect(canvas) : null;
+    return applyPhoneTopInset(canvas ? freeCanvasRect(canvas) : null, this.isPhone());
   }
 
   private clampZoom(zoom: number): number {
@@ -1298,13 +1303,11 @@ export class SvgGridService {
    * sheet or top toolbar, pan minimally (preserving zoom) to bring it into the
    * clear band between them. Does nothing when the part is already visible.
    */
-  private keepSelectedInView(): void {
-    const skip = !this.panZoomObject || !this.isPhone() || this.isPhoneTyping();
-    if (skip || this.dragState.isPlacingTool) return;
-    const free = this.freeRect();
+  keepSelectedInView(allowWhileFocused = false): void {
+    const blocked = !this.panZoomObject || !this.isPhone() || this.dragState.isPlacingTool;
+    if (blocked || isPhoneKeyboardActive(true, allowWhileFocused)) return;
     const active = this.injector.get(ActiveObjService, null);
-    const box = selectedPartScreenBox(active, canvasBounds(), drawnMatrix());
-    const delta = free && box ? minimalPanToReveal(box, free) : null;
+    const delta = phoneRevealDelta(active, canvasBounds(), drawnMatrix(), this.freeRect());
     if (!delta) return;
     canvasHandle()?.enableGridAnimationForThisAction();
     this.ourOwnMove(() => {

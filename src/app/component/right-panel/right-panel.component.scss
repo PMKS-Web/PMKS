@@ -305,7 +305,7 @@
       // the keyboard while the feedback form has focus, as the card is.
       bottom: nav.$keyboard-top;
       width: auto !important;
-      max-height: min(62dvh, calc(100dvh - #{nav.$top-strip-bottom} - #{nav.$keyboard-top}));
+      max-height: min(82dvh, calc(100dvh - #{nav.$top-strip-bottom} - #{nav.$keyboard-top}));
       padding-bottom: 0;
       background: var(--card-surface);
       // Match the mode bottom sheet with soft top corners and elevation.
@@ -314,6 +314,25 @@
       overflow: hidden;
       box-shadow: var(--sheet-shadow);
       z-index: var(--layer-sheet-handle);
+
+      // Match the mode sheet's top grabber pill on utility drawers.
+      &:not(.soleTutorial) {
+        padding-top: 12px;
+
+        &::before {
+          content: '';
+          position: absolute;
+          top: 6px;
+          left: 50%;
+          width: 36px;
+          height: 4px;
+          margin-left: -18px;
+          border-radius: 2px;
+          background: var(--text-faint);
+          pointer-events: none;
+          z-index: 4;
+        }
+      }
 
       // The top of the one sheet the band and the card make together: it
       // casts the sheet's shadow, leaves room at its top for the grabber, and
@@ -370,15 +389,8 @@
       }
     }
 
-    // No "more below" fade, as in the mode card: the page runs off the bottom
-    // of the screen, which says so already.
-    #rightPanel .scrollFadeBottom,
-    #rightPanel .setupScrollMore {
-      display: none;
-    }
-
     .closeDrawer {
-      top: 0;
+      top: 10px;
       right: 6px;
 
       .closeButton {

@@ -7,11 +7,20 @@ import { Rect, centerOf } from './view-framing';
  * active, so viewport resizes or sheet shifts do not reframe the drawing out
  * from under the number being edited.
  */
-export function isPhoneKeyboardActive(isPhone: boolean): boolean {
+export function isPhoneKeyboardActive(isPhone: boolean, allowFocusedField = false): boolean {
   if (!isPhone) return false;
   if (document.documentElement.style.getPropertyValue('--keyboard-inset')) return true;
+  if (allowFocusedField) return false;
   const focused = document.activeElement;
   return !!focused && focused.matches('input, textarea, select');
+}
+
+/** Add top breathing room below the floating phone toolbar when enough vertical band remains. */
+export function applyPhoneTopInset(rect: Rect | null, isPhone: boolean): Rect | null {
+  if (rect && isPhone && rect.height > 88) {
+    return { x: rect.x, y: rect.y + 6, width: rect.width, height: rect.height - 6 };
+  }
+  return rect;
 }
 
 /** Screen-space bounding box of the selected joint, link, or force, with touch padding. */
@@ -43,12 +52,14 @@ export function selectedPartScreenBox(
     if (sy < minY) minY = sy;
     if (sy > maxY) maxY = sy;
   }
-  const r = 18;
+  const sidePad = 28;
+  const topPad = 40;
+  const bottomPad = 28;
   return {
-    x: minX - r,
-    y: minY - r,
-    width: Math.max(0, maxX - minX) + r * 2,
-    height: Math.max(0, maxY - minY) + r * 2,
+    x: minX - sidePad,
+    y: minY - topPad,
+    width: Math.max(0, maxX - minX) + sidePad * 2,
+    height: Math.max(0, maxY - minY) + topPad + bottomPad,
   };
 }
 
@@ -81,4 +92,16 @@ export function minimalPanToReveal(
   else if (bottom > maxY) dy = maxY - bottom;
 
   return Math.abs(dx) < 2 && Math.abs(dy) < 2 ? null : { x: dx, y: dy };
+}
+
+/** Screen-space pan needed to bring the selected part into `free`, or `null` if hidden/unneeded. */
+export function phoneRevealDelta(
+  active: ActiveObjService | null,
+  canvas: Rect | null,
+  matrix: { a: number; d: number; e: number; f: number } | null,
+  free: Rect | null
+): { x: number; y: number } | null {
+  if (!free || free.height < 80) return null;
+  const box = selectedPartScreenBox(active, canvas, matrix);
+  return box ? minimalPanToReveal(box, free) : null;
 }

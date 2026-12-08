@@ -3,7 +3,7 @@ import { ViewportService } from './viewport.service';
 import { SelectedTabService } from '../selected-tab.service';
 
 /** A phone's split-view plot: fits cleanly with both axes in Half. */
-export const PHONE_PLOT_HEIGHT = 116;
+export const PHONE_PLOT_HEIGHT = 130;
 /** A phone's expanded plot when the Analysis sheet is raised to Full. */
 export const PHONE_PLOT_FULL_HEIGHT = 216;
 /** A plot on a desk or a tablet: room enough to read a peak's shape. */

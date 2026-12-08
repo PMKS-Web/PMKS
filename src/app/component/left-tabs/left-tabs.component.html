@@ -95,3 +95,12 @@
     </div>
   }
 }
+
+<!-- Armed canvas tool prompt on touch tablets, where the desktop bottom status
+     strip is hidden and there is no Escape key. -->
+@if (!viewport.isPhone() && viewport.isTouch() && toolPrompt; as prompt) {
+  <div class="tabletToolPrompt" role="status" aria-live="polite">
+    <span class="tabletToolPrompt__text">{{ prompt }}</span>
+    <button type="button" class="tabletToolPrompt__cancel" (click)="cancelTool()">Cancel</button>
+  </div>
+}

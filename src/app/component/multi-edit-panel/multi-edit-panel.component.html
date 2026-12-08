@@ -254,6 +254,17 @@
       >
         Duplicate Selected
       </button-block>
+      @if (viewport.isPhone()) {
+        <button-block
+          warn
+          customIcon="remove"
+          [click]="delete.bind(this)"
+          [disabled]="structureIsFrozen()"
+          [tooltip]="structureFreezeReason"
+        >
+          Delete Selected
+        </button-block>
+      }
     </div>
   </div>
 </panel-section>

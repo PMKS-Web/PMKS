@@ -20,7 +20,9 @@
       } @else {
         <div class="helpPanel" [attr.inert]="panelIsFrozen() || null">
           <div class="helpTitle">Edit</div>
-          <div class="helpRule"></div>
+          @if (!isArmedTool('addLink') && !isArmedTool('addCylinder')) {
+            <div class="helpRule"></div>
+          }
           <ng-container *ngTemplateOutlet="buildHints" />
         </div>
       }
@@ -180,6 +182,11 @@
               <button-block icon="check" [click]="saveBackgroundImage.bind(this)"
                 >Save</button-block
               >
+              @if (viewport.isPhone()) {
+                <button-block warn customIcon="remove" [click]="deleteBackgroundImage.bind(this)">
+                  Delete Image
+                </button-block>
+              }
             </div>
           </div>
         </panel-section>
@@ -318,10 +325,19 @@
              a phone's card keeps in view. -->
         <div
           class="panelBand"
-          [attr.data-sheet-lift]="!playingNow() && !structureRefused() ? '' : null"
+          [attr.data-sheet-lift]="
+            !playingNow() &&
+            !structureRefused() &&
+            !isArmedTool('attachLink') &&
+            !isArmedTool('attachCylinder')
+              ? ''
+              : null
+          "
           [attr.data-sheet-primary]="
             !playingNow() &&
             !structureRefused() &&
+            !isArmedTool('attachLink') &&
+            !isArmedTool('attachCylinder') &&
             (sealCylinder || gridUtils.isVisuallyInput(activeSrv.selectedJoint))
               ? ''
               : null
@@ -564,6 +580,21 @@
               }
             }
           </collapsible-subsection>
+        }
+        @if (viewport.isPhone()) {
+          <div class="panelBand phoneDeleteBand">
+            <div class="bandBody">
+              <button-block
+                warn
+                customIcon="remove"
+                [disabled]="jointDeleteRefused()"
+                [tooltip]="jointDeleteReason()"
+                [click]="deleteJoint.bind(this)"
+              >
+                Delete Joint
+              </button-block>
+            </div>
+          </div>
         }
       </panel-section>
     }
@@ -875,6 +906,21 @@
             }
           </div>
         </collapsible-subsection>
+        @if (viewport.isPhone()) {
+          <div class="panelBand phoneDeleteBand">
+            <div class="bandBody">
+              <button-block
+                warn
+                customIcon="remove"
+                [disabled]="structureRefused()"
+                [tooltip]="structureReason()"
+                [click]="deleteLink.bind(this)"
+              >
+                {{ selectedCylinder ? 'Delete Cylinder' : 'Delete ' + bodyNoun }}
+              </button-block>
+            </div>
+          </div>
+        }
       </panel-section>
     }
 
@@ -896,10 +942,7 @@
           [attr.data-sheet-no-peek]="playingNow() || structureRefused() ? '' : null"
         />
 
-        <div
-          class="panelBand"
-          [attr.data-sheet-primary]="!playingNow() && !structureRefused() ? '' : null"
-        >
+        <div class="panelBand">
           <div class="bandOverline">Load &amp; Direction</div>
           <div class="bandBody">
             <dual-input-block
@@ -913,6 +956,7 @@
               tooltip="The magnitude and angle in this force’s reference frame. Counter-clockwise is positive."
               [emitterOutputID]="0"
               (field2Entry)="setForceAngleGuide($event !== -2)"
+              [attr.data-sheet-primary]="!playingNow() && !structureRefused() ? '' : null"
             >
               Magnitude and Angle
             </dual-input-block>
@@ -964,6 +1008,17 @@
               [tooltip]="flipForceTooltip()"
               >Flip Force</button-block
             >
+            @if (viewport.isPhone()) {
+              <button-block
+                warn
+                customIcon="remove"
+                [disabled]="forceDeleteRefused()"
+                [tooltip]="forceDeleteReason()"
+                [click]="deleteForce.bind(this)"
+              >
+                Delete Force
+              </button-block>
+            }
           </div>
         </div>
       </panel-section>

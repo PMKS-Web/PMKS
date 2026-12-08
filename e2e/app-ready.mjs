@@ -80,6 +80,7 @@ export async function waitForReady(page, { timeout = READY_TIMEOUT_MS } = {}) {
         return {
           built: mech.joints.length > 0,
           drawn: document.querySelectorAll('[id^="joint_"]').length > 0,
+          splashGone: !document.getElementById('bootSplash'),
           solvedFrames: mech.mechanisms?.[0]?.joints?.length ?? 0,
           // The whole picture in one string: what pan/zoom is applying, and
           // where the joints actually landed under it. This only has to answer
@@ -126,7 +127,8 @@ export async function waitForReady(page, { timeout = READY_TIMEOUT_MS } = {}) {
         // A mechanism can legitimately sit off-screen — an invalid one is never
         // fitted to the view — so this is given up on rather than waited for.
         const placed = !state.built || state.onScreen || Date.now() - builtSince >= 2500;
-        if (settled && solvedOrGivenUp && placed) return;
+        const splashReady = state.splashGone || Date.now() - stillSince >= 1500;
+        if (settled && solvedOrGivenUp && placed && splashReady) return;
       } else {
         stillSince = null;
       }

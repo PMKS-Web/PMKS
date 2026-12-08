@@ -178,7 +178,14 @@
   }
   @media (pointer: coarse) {
     .viewButton.labelled {
-      height: 38px;
+      height: 40px;
+    }
+  }
+
+  @media (pointer: coarse) and (min-width: #{nav.$phone-max-width + 1px}) {
+    .viewButton:not(.labelled) {
+      width: 42px;
+      height: 42px;
     }
   }
 

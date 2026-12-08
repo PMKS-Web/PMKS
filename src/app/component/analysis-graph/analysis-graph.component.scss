@@ -304,7 +304,7 @@ $plot-height: 128px;
 .statsRow,
 .statsInlineRow {
   display: grid;
-  grid-template-columns: 94px 1fr 1fr;
+  grid-template-columns: minmax(94px, max-content) 1fr 1fr;
   gap: 2px 10px;
   align-items: baseline;
 }
@@ -386,7 +386,7 @@ $plot-height: 128px;
   .statsHead,
   .statsRow,
   .statsInlineRow {
-    grid-template-columns: 72px 1fr 1fr;
+    grid-template-columns: minmax(72px, max-content) 1fr 1fr;
     gap: 2px 8px;
   }
 
@@ -408,7 +408,7 @@ $plot-height: 128px;
   .statsHead,
   .statsRow,
   .statsInlineRow {
-    grid-template-columns: 74px 1fr 1fr;
+    grid-template-columns: minmax(74px, max-content) 1fr 1fr;
     gap: 2px 8px;
   }
 

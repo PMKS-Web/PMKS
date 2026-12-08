@@ -21,6 +21,7 @@ import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ShortcutTipDirective } from '../shortcut-tip/shortcut-tip.directive';
+import { ViewportService } from '../../../services/viewport.service';
 
 @Component({
   selector: 'editable-title-block',
@@ -45,6 +46,7 @@ export class EditableTitleComponent {
   private fb = inject(FormBuilder);
   private cdr = inject(ChangeDetectorRef);
   protected activeObjService = inject(ActiveObjService);
+  protected viewport = inject(ViewportService);
   private mechanismService = inject(MechanismService);
   private notify = inject(NotificationService);
   private lockNudge = inject(LockNudgeService);

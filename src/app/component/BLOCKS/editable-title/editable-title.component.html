@@ -181,27 +181,31 @@
               <mat-icon svgIcon="{{ isLocked() ? 'lock' : 'unlock' }}"></mat-icon>
             </button>
           }
-          <span
-            class="deleteTipWrap iconOnlyWrap"
-            [attr.tabindex]="deleteDisabled() ? 0 : null"
-            [matTooltip]="
-              deleteDisabled()
-                ? (deleteReason() ?? deleteHint() ?? 'Cannot delete right now.')
-                : (deleteHint() ?? deleteLabel() ?? 'Delete')
-            "
-            [matTooltipShowDelay]="deleteDisabled() ? 400 : 600"
-          >
-            <button
-              type="button"
-              class="compactIconBtn compactIconBtn--danger"
-              [disabled]="deleteDisabled()"
-              [attr.aria-label]="deleteHint() ?? deleteLabel() ?? 'Delete'"
-              [attr.aria-description]="deleteDisabled() ? (deleteReason() ?? undefined) : undefined"
-              (click)="deleteAction()()"
+          @if (!viewport.isPhone()) {
+            <span
+              class="deleteTipWrap iconOnlyWrap"
+              [attr.tabindex]="deleteDisabled() ? 0 : null"
+              [matTooltip]="
+                deleteDisabled()
+                  ? (deleteReason() ?? deleteHint() ?? 'Cannot delete right now.')
+                  : (deleteHint() ?? deleteLabel() ?? 'Delete')
+              "
+              [matTooltipShowDelay]="deleteDisabled() ? 400 : 600"
             >
-              <mat-icon svgIcon="remove"></mat-icon>
-            </button>
-          </span>
+              <button
+                type="button"
+                class="compactIconBtn compactIconBtn--danger"
+                [disabled]="deleteDisabled()"
+                [attr.aria-label]="deleteHint() ?? deleteLabel() ?? 'Delete'"
+                [attr.aria-description]="
+                  deleteDisabled() ? (deleteReason() ?? undefined) : undefined
+                "
+                (click)="deleteAction()()"
+              >
+                <mat-icon svgIcon="remove"></mat-icon>
+              </button>
+            </span>
+          }
         </div>
       }
     </div>

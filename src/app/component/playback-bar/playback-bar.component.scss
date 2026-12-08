@@ -66,6 +66,12 @@
     }
   }
 
+  @media (pointer: coarse) and (min-width: #{nav.$phone-max-width + 1px}) {
+    .playbackRow {
+      --playback-bottom: #{nav.$card-inset};
+    }
+  }
+
   @media (max-width: nav.$phone-max-width) {
     .playbackRow {
       // Fixed to the bottom, just above the status strip. The sheet opens over
