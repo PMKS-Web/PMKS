@@ -12,6 +12,7 @@
   [attr.data-sheet-height]="viewport.isPhone() ? sheetHeight() : null"
   [class.analysis]="this.tabs.isAnalysisMode()"
   [class.analysisWide]="isAnalysisExpanded"
+  [class.synthesis]="this.tabs.getCurrentTab() === TabID.SYNTHESIZE"
   [class.edit]="this.tabs.getCurrentTab() === TabID.EDIT"
   [class.behindDrawer]="drawerOpen"
 >

@@ -94,8 +94,11 @@
 
   // A phone's graph tabs (#396): the chosen graph alone, opened, with its own
   // row reduced to the reading -- the tab is how it closes and opens now.
+  // Beat `.rowList > app-analysis-graph-section { display: grid }` in
+  // `analysis-graph-section.component.scss`.
+  .rowList > app-analysis-graph-section.phoneHidden,
   app-analysis-graph-section.phoneHidden {
-    display: none;
+    display: none !important;
   }
 
   .panel.sheet #analysisWrapper {

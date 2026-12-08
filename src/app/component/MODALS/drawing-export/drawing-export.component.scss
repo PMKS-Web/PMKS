@@ -15,10 +15,20 @@ $primary-wash: var(--brand-wash);
 $primary-pale: var(--brand-pale);
 $rule: var(--border-rule);
 
+:host {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+}
+
 .drawingExport {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   max-height: inherit;
+  overflow: hidden;
   color: var(--text-strong);
 
   .titleRow {
@@ -480,6 +490,7 @@ $rule: var(--border-rule);
   // Against the button, because it answers a question asked at the moment of
   // pressing it -- and a right-hand rail would lose it on the phone.
   .footerStrip {
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
     gap: 14px;
@@ -555,11 +566,15 @@ $rule: var(--border-rule);
   }
 
   [mat-dialog-content] {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
     padding: 0 24px;
     overflow-y: auto;
   }
 
   [mat-dialog-actions] {
+    flex: 0 0 auto;
     min-height: 52px;
     padding: 8px 16px;
     border-top: 1px solid $rule;
@@ -602,18 +617,23 @@ $rule: var(--border-rule);
     }
 
     .footerStrip {
-      padding: 10px 16px;
+      padding: 8px 16px;
       gap: 10px;
     }
 
     .preview {
-      width: 84px;
-      height: 63px;
+      width: 72px;
+      height: 54px;
 
       svg {
-        width: 84px;
-        height: 63px;
+        width: 72px;
+        height: 54px;
       }
+    }
+
+    [mat-dialog-actions] {
+      min-height: 48px;
+      padding: 6px 12px;
     }
 
     .presetCard {

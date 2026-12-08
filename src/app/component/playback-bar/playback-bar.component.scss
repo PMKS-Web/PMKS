@@ -1026,6 +1026,8 @@
 
     .phoneCard .mechRow {
       flex: 0 0 auto;
+      padding-top: 3px;
+      padding-bottom: 4px;
     }
 
     .phoneCard .mechChip {
@@ -1034,6 +1036,10 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .rowHead {
+      height: 20px;
     }
 
     .rowHead:has(.dirButton, .rowAction) {

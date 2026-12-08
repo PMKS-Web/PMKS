@@ -221,6 +221,23 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   }
 
   /**
+   * Which mode button wears the active highlight: while a mode's setup drawer
+   * is open, highlight that analysis tab so the reader knows which mode they
+   * are configuring, without altering the underlying active tab state.
+   */
+  isTabSelected(tab: TabID): boolean {
+    if (RightPanelComponent.isOpen) {
+      if (RightPanelComponent.openTab === RightPanelComponent.KINEMATIC_SETUP_TAB) {
+        return tab === TabID.ANALYZE;
+      }
+      if (RightPanelComponent.openTab === RightPanelComponent.FORCE_SETUP_TAB) {
+        return tab === TabID.FORCE;
+      }
+    }
+    return this.isActive(tab);
+  }
+
+  /**
    * Where the sliding highlight sits, measured off the active button.
    *
    * Measured rather than computed from an index because the tabs are different
@@ -270,7 +287,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    */
   inviteOpen = false;
   /** Where the card stands: under the Kinematic Analysis tab, in window pixels. */
-  inviteAt = { top: 0, left: 0 };
+  inviteAt = { top: 0, left: 0, arrowLeft: 34 };
 
   /**
    * Defer the coachmark when paused mid-cycle in Edit so it never competes
@@ -317,14 +334,19 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     }
   }
 
-  /** Under the tab it points at, its arrow on the tab's icon. */
+  /** Under the tab it points at, its arrow centered on the Kinematic tab. */
   private placeInvite(): void {
     const tab = this.kinematicTab()?.nativeElement.getBoundingClientRect();
     if (!tab) return;
     const width = Math.min(INVITE_WIDTH, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(tab.left - 6, window.innerWidth - width - 12));
+    const arrowLeft = Math.round(
+      Math.max(18, Math.min(width - 28, tab.left + tab.width / 2 - left - 6))
+    );
     this.inviteAt = {
       top: tab.bottom + 14,
-      left: Math.max(12, Math.min(tab.left - 6, window.innerWidth - width - 12)),
+      left,
+      arrowLeft,
     };
   }
 
@@ -375,6 +397,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
       this.statusOf(TabID.ANALYZE).text,
       this.statusOf(TabID.FORCE).text,
       this.tabs.getCurrentTab(),
+      RightPanelComponent.isOpen ? RightPanelComponent.openTab : -1,
     ].join('|');
     if (question === this.lastFit) return;
     this.lastFit = question;
@@ -400,7 +423,13 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     }
 
     const width = this.stripWidth;
-    const level = wants.reduce((best, want, at) => (want <= width ? Math.max(best, at) : best), 0);
+    // Below desktop widths, cap at short labels + chips (`fit2`) so adding the
+    // first link does not jarringly jump "Kinematic Analysis" -> "Kinematic".
+    const maxLevel = width < 1180 ? 2 : 3;
+    const level = wants.reduce(
+      (best, want, at) => (at <= maxLevel && want <= width ? Math.max(best, at) : best),
+      0
+    );
     if (level !== this.labelLevel) {
       this.labelLevel = level;
       this.changes.detectChanges();

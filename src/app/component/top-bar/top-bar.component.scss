@@ -683,17 +683,62 @@
       .tabButton.active > mat-icon {
         display: none;
       }
+
+      // Suppress the vertical divider when it touches the active pill border so
+      // it never reads as a stray bar glued to the selected mode.
+      .tabButton.active + .modeDivider,
+      .modeDivider:has(+ .tabButton.active) {
+        opacity: 0;
+      }
     }
   }
 
-  // The last resort, and only that: if even the smallest state does not fit,
-  // the tab card scrolls rather than putting a mode off the edge of the window.
+  // On 360px phones keep all four mode targets plus the active mode label
+  // inside the card with zero overlap or clipping.
   @media (max-width: nav.$narrow-phone) {
-    .topStrip .tabCard {
-      flex: 1 1 auto;
-      overflow-x: auto;
-      overflow-y: hidden;
-      scrollbar-width: none;
+    .topStrip.fit0 {
+      gap: 4px;
+
+      .brandCard {
+        padding: 0 2px;
+
+        .iconButton {
+          width: 34px;
+        }
+      }
+
+      .historyCard {
+        padding: 0 2px;
+
+        .historyButton {
+          padding: 0 4px;
+        }
+      }
+
+      .tabCard {
+        flex: 1 1 auto;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        padding-inline: 2px;
+      }
+
+      .tabButton {
+        padding: 0 4px;
+
+        &.active {
+          padding: 0 6px;
+          font-size: 11.5px;
+
+          &:has(.tabStatusDot) {
+            padding-right: 12px;
+          }
+        }
+      }
+
+      .modeDivider {
+        margin: 0 1px;
+      }
     }
 
     .topStrip .tabCard::-webkit-scrollbar {

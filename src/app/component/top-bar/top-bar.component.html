@@ -36,7 +36,7 @@
            resting on the word got nothing. -->
       <button
         class="tabButton"
-        [class.active]="isActive(TabID.SYNTHESIZE)"
+        [class.active]="isTabSelected(TabID.SYNTHESIZE)"
         (click)="select(TabID.SYNTHESIZE)"
         aria-label="Synthesis"
         appShortcutTip="Synthesis"
@@ -48,7 +48,7 @@
 
       <button
         class="tabButton"
-        [class.active]="isActive(TabID.EDIT)"
+        [class.active]="isTabSelected(TabID.EDIT)"
         (click)="select(TabID.EDIT)"
         aria-label="Edit"
         appShortcutTip="Edit"
@@ -69,7 +69,7 @@
            rather than switching mode. -->
       <button
         class="tabButton"
-        [class.active]="isActive(TabID.ANALYZE)"
+        [class.active]="isTabSelected(TabID.ANALYZE)"
         [class.notReady]="!canAnalyze(TabID.ANALYZE)"
         #kinematicTab
         (click)="select(TabID.ANALYZE)"
@@ -96,7 +96,7 @@
            disabled, so the tooltip that says why still answers the pointer. -->
       <button
         class="tabButton"
-        [class.active]="isActive(TabID.FORCE)"
+        [class.active]="isTabSelected(TabID.FORCE)"
         [class.notReady]="!canAnalyze(TabID.FORCE)"
         [class.locked]="locked(TabID.FORCE)"
         [attr.aria-disabled]="locked(TabID.FORCE) || null"
@@ -275,7 +275,7 @@
     [style.left.px]="inviteAt.left"
     (keydown.escape)="dismissInvite()"
   >
-    <div class="inviteArrow"></div>
+    <div class="inviteArrow" [style.left.px]="inviteAt.arrowLeft"></div>
     <div class="inviteBody">
       <div class="inviteText">
         <div class="inviteTitle" id="analysisInviteTitle">Your mechanism runs</div>

@@ -924,10 +924,10 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
    * page open used to leave both cards showing on a narrow window.
    */
   get drawerOpen(): boolean {
-    // On a phone the tutorial is a band on top of this card rather than a page
-    // in place of it: every step needs the panel underneath (#396).
-    if (this.viewport.isPhone()) return RightPanelComponent.isOpen;
-    return RightPanelComponent.isOpen || (this.tutorial.started && !this.tutorial.exited);
+    // Only a full right-hand utility/setup drawer hides the left panel on
+    // narrow viewports; the tutorial card guides actions inside the left panel
+    // on both phones and portrait tablets (#396).
+    return RightPanelComponent.isOpen;
   }
 }
 

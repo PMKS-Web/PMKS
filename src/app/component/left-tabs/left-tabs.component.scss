@@ -13,8 +13,15 @@
   $background: map.get($theme, background);
   $foreground: map.get($theme, foreground);
 
-  @media (max-width: 900px) {
+  @media (max-width: 1080px) {
     .panel.behindDrawer {
+      display: none;
+    }
+  }
+
+  @media (min-width: 1081px) and (max-width: 1200px) {
+    .panel.analysis.behindDrawer,
+    .panel.synthesis.behindDrawer {
       display: none;
     }
   }
@@ -26,6 +33,11 @@
   // Defined once here, where both panels this drawer hosts can reach it, rather
   // than twice in the two components that draw it.
   .helpPanel {
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
     padding: 12px 15px 16px;
     background: var(--card-surface);
     border-top: 5px solid mat.m2-get-color-from-palette($primary-palette, 500);
@@ -35,6 +47,8 @@
     // and keeps the wider corner.
     border-radius: var(--border-radius);
     box-shadow: var(--card-shadow);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-control-hover) transparent;
 
     .helpRule {
       margin: 12px -15px;
@@ -240,8 +254,7 @@
     padding: nav.$shadow-room;
     padding-left: nav.$card-inset;
     box-sizing: border-box;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: hidden;
     --panel-clearance: #{nav.$panel-bottom-clearance};
     max-height: calc(100% - #{nav.$top-strip-height} - var(--panel-clearance));
     max-width: calc(100vw - 24px);
@@ -337,10 +350,12 @@
       // Room for the grabber above the title row.
       padding: nav.$sheet-grab-room 0 0;
       background: var(--card-surface);
-      // A sheet over the drawing, the way a map app's is: no rule, a soft
-      // shadow; a rounded card at Small, square to the screen's edges opened.
+      // A sheet over the drawing, the way a map app's is: soft shadow and
+      // rounded top corners in every detent (Small floats with all four corners
+      // rounded; Half/Full keep 16px top corners).
       border-top: 0;
-      border-radius: nav.$sheet-float-radius;
+      border-radius: max(16px, #{nav.$sheet-float-radius}) max(16px, #{nav.$sheet-float-radius})
+        #{nav.$sheet-float-radius} #{nav.$sheet-float-radius};
       // Up onto the drawing when it runs edge to edge, and all round as the
       // top strip's cards have when it floats. Clipped at a seam (below), so
       // one part of the sheet never shades another.
@@ -406,6 +421,13 @@
         border-top: 0;
         border-radius: 0;
         box-shadow: none;
+      }
+
+      // On phones `.page2` owns scrolling for `.mechanismPanel` and `.helpPanel`.
+      .mechanismPanel,
+      .helpPanel {
+        max-height: none;
+        overflow: visible;
       }
 
       // A panel's primary row is lifted under its title, so Small shows the
@@ -503,12 +525,22 @@
     }
 
     // Give portrait tablets extra horizontal room for the mechanism beside
-    // analysis graphs without crushing tick labels or sparklines.
+    // analysis graphs and synthesis poses without clipping canvas geometry.
     @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 900px) {
       &.analysis {
         width: min(352px, 46vw) !important;
 
         .page3 {
+          width: 100%;
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+      }
+
+      &.synthesis {
+        width: min(352px, 46vw) !important;
+
+        .page1 {
           width: 100%;
           flex: 1 1 auto;
           min-width: 0;
