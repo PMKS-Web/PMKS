@@ -26,10 +26,10 @@ export function isPhoneKeyboardActive(isPhone: boolean, allowFocusedField = fals
 export function applyPhoneTopInset(rect: Rect | null, isPhone: boolean): Rect | null {
   if (!rect || !isPhone) return rect;
   if (rect.height >= 140) {
-    return { x: rect.x, y: rect.y + 18, width: rect.width, height: rect.height - 44 };
+    return { x: rect.x, y: rect.y + 26, width: rect.width, height: rect.height - 52 };
   }
   if (rect.height >= 70) {
-    return { x: rect.x, y: rect.y + 10, width: rect.width, height: rect.height - 20 };
+    return { x: rect.x, y: rect.y + 12, width: rect.width, height: rect.height - 24 };
   }
   return rect;
 }

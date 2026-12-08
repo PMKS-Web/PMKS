@@ -128,8 +128,11 @@ $row-columns: minmax(88px, 1fr) 56px auto 20px;
   }
 
   .graphTitle {
-    display: block;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     min-width: 0;
+    max-width: 100%;
     font-weight: 400;
     color: var(--text-primary);
 
@@ -167,10 +170,9 @@ $row-columns: minmax(88px, 1fr) 56px auto 20px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    vertical-align: -3px;
+    flex: 0 0 auto;
     width: 16px;
     height: 16px;
-    margin-left: 3px;
     font-size: 15px;
     line-height: 1;
     pointer-events: auto;
@@ -256,7 +258,7 @@ $row-columns: minmax(88px, 1fr) 56px auto 20px;
 
   // The split above the plot: the app's pill, on the row's own gutter.
   .seriesSplit {
-    margin: 2px 0 6px;
+    margin: 1px 0 4px;
   }
 
   // On phones the outer tab already names the graph, so the series toggle and
