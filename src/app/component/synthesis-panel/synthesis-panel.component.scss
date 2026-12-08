@@ -475,6 +475,15 @@ $red: var(--danger);
       flex: 0 0 214px;
     }
 
+    @media (min-width: 601px) and (max-width: 900px) {
+      .field--wide,
+      .seg {
+        width: auto;
+        flex: 0 1 176px;
+        min-width: 132px;
+      }
+    }
+
     /* --- positions ----------------------------------------------------------- */
 
     .poseRow {

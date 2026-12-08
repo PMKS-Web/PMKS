@@ -102,7 +102,7 @@ export class DrawingExportComponent {
   static openIn(dialog: MatDialog): MatDialogRef<DrawingExportComponent> {
     return dialog.open(DrawingExportComponent, {
       width: 'min(520px, calc(100vw - 24px))',
-      maxHeight: 'calc(100vh - 24px)',
+      maxHeight: 'calc(100dvh - 16px)',
       autoFocus: 'dialog',
     });
   }
