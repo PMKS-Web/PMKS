@@ -198,7 +198,7 @@
           }
         </div>
       }
-      @if (editable() && viewport.isPhone()) {
+      @if (editable() && viewport.isTouch()) {
         <div class="mechDeleteBand" [attr.inert]="frozen() || null">
           <button-block
             warn

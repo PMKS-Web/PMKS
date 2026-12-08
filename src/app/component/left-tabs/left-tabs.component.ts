@@ -47,7 +47,7 @@ import {
  * Longer than the longest slide below, so one open is one reframe rather than
  * a reframe a frame.
  */
-const SETTLE_MS = 400;
+const SETTLE_MS = 120;
 
 /**
  * How long the card takes to move between two heights: this much, plus a
@@ -389,9 +389,8 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
           frame.top
         : primary.getBoundingClientRect().bottom - frame.top;
     const noPeek = primary?.hasAttribute('data-sheet-no-peek') ?? false;
-    const smallPad = primary && !noPeek && scroller === panel ? 0 : primary && !noPeek ? 10 : 0;
     const small = Math.ceil(
-      end + (primary && !noPeek ? PEEK_PX + smallPad : 0) + (scroller === panel ? 0 : pinned)
+      end + (primary && !noPeek ? PEEK_PX : 0) + (scroller === panel ? 0 : pinned)
     );
     // The tutorial's band stands on the card, and what is under the drawing
     // is counted together: the card gives up the band's height (#396).
@@ -412,20 +411,20 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     const transport = Math.max(0, Math.round(window.innerHeight - frame.bottom));
     let analysisOverrides: Partial<SheetMetrics> = {};
     if (analysisGraphs) {
-      const drawingShare = 0.18;
-      const minGap = 48;
+      const drawingShare = 0.16;
+      const minGap = 40;
       const fullCap = Math.round(
         window.innerHeight - STRIP_BOTTOM_PX - drawingShare * window.innerHeight - transport
       );
       const minHalf = Math.round(window.innerHeight * 0.44 - transport);
       const maxHalf = Math.max(
         minHalf,
-        Math.min(Math.round(window.innerHeight * 0.63 - transport), fullCap - minGap - 4)
+        Math.min(Math.round(window.innerHeight * 0.67 - transport), fullCap - minGap - 4)
       );
       const graphBottom = this.analysisHalfBottom(scroller, box, frame, maxHalf);
       const halfPx =
         graphBottom !== null
-          ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 14)))
+          ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 16)))
           : Math.min(maxHalf, Math.round(window.innerHeight * 0.56 - transport));
       analysisOverrides = { drawingShare, halfPx, minGap };
     }

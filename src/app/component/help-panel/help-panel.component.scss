@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '../left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -39,7 +40,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      padding-bottom: 16px;
+      padding-bottom: 28px;
     }
 
     // A checkbox is drawn as an 18px box inside a 40px touch target, so three
@@ -79,6 +80,10 @@
         border-color 0.12s ease,
         box-shadow 0.12s ease;
 
+      html.touch-device & {
+        min-height: 40px;
+      }
+
       &::placeholder {
         color: var(--text-muted);
       }
@@ -111,6 +116,10 @@
     .feedbackMessage {
       resize: vertical;
       min-height: 58px;
+
+      @media (max-width: nav.$phone-max-width) {
+        height: 58px;
+      }
     }
 
     // The list of keys: a name on the left, the key on the right, and the

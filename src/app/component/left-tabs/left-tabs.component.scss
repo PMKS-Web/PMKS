@@ -283,6 +283,20 @@
       }
     }
 
+    @media (min-width: #{nav.$phone-max-width + 1px}) {
+      html.touch-device & {
+        --panel-clearance: #{nav.$frame-inset};
+
+        &.edit,
+        &.analysis {
+          --panel-clearance: calc(
+            var(--edit-panel-clearance, #{nav.$frame-inset + nav.$shadow-room}) -
+              #{nav.$shadow-room}
+          );
+        }
+      }
+    }
+
     // Hand the height down to the card, which is what scrolls. Each step needs
     // `min-height: 0` or a flex item refuses to shrink below its content and
     // the cap never reaches the bottom of the chain.
@@ -402,10 +416,16 @@
         padding-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - #{nav.$sheet-lift}));
       }
 
-      // Hide the bottom fade only at Small (which intentionally shows a peek);
-      // Half and Full keep the fade so scrollable content below is obvious.
-      &[data-sheet-height='small'] .scrollFadeBottom {
-        display: none;
+      // Hide the bottom fade at Small and give the primary band clean bottom
+      // breathing room so Small ends on white card padding with zero sliced text.
+      &[data-sheet-height='small'] {
+        .scrollFadeBottom {
+          display: none;
+        }
+
+        [data-sheet-primary]:not([data-sheet-no-peek]) {
+          padding-bottom: 10px;
+        }
       }
 
       // The page scrolls a card that does not scroll itself (the empty Edit
@@ -551,11 +571,25 @@
       }
     }
 
+    @media (min-width: #{nav.$phone-max-width + 1px}) {
+      html.touch-device &:not(.sheet):not(.analysis):not(.synthesis) {
+        width: 316px !important;
+
+        .page2 {
+          width: 288px;
+        }
+      }
+    }
+
     // Give portrait tablets extra horizontal room for the mechanism beside
     // analysis graphs and synthesis poses without clipping canvas geometry.
     @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 900px) {
       &.analysis {
         width: min(352px, 46vw) !important;
+
+        &.analysisWide {
+          width: min(540px, 72vw) !important;
+        }
 
         .page3 {
           width: 100%;
@@ -761,6 +795,9 @@
       font-weight: 500;
       line-height: 18px;
       min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     &__cancel {

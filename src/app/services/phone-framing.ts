@@ -1,4 +1,7 @@
 import { Coord } from '../model/coord';
+import { Force } from '../model/force';
+import { RealJoint } from '../model/joint';
+import { RealLink } from '../model/link';
 import { ActiveObjService } from './active-obj.service';
 import { Rect, centerOf, fitsInside } from './view-framing';
 
@@ -23,7 +26,7 @@ export function applyPhoneTopInset(rect: Rect | null, isPhone: boolean): Rect | 
   return rect;
 }
 
-/** Screen-space bounding box of the selected joint, link, or force, with touch padding. */
+/** Screen-space bounding box of the selected joint, link, force, or multi-selection, with touch padding. */
 export function selectedPartScreenBox(
   active: ActiveObjService | null,
   canvas: Rect | null,
@@ -37,6 +40,12 @@ export function selectedPartScreenBox(
     for (const j of active.selectedLink.joints) points.push(j);
   } else if (active.objType === 'Force' && active.selectedForce) {
     points.push(active.selectedForce.startCoord, active.selectedForce.endCoord);
+  } else if (active.objType === 'MultiSelection' && active.selectedParts?.length) {
+    for (const part of active.selectedParts) {
+      if (part instanceof RealJoint) points.push(part);
+      else if (part instanceof RealLink) points.push(...part.joints);
+      else if (part instanceof Force) points.push(part.startCoord, part.endCoord);
+    }
   }
   if (!points.length) return null;
 
@@ -52,9 +61,9 @@ export function selectedPartScreenBox(
     if (sy < minY) minY = sy;
     if (sy > maxY) maxY = sy;
   }
-  const sidePad = 28;
-  const topPad = 40;
-  const bottomPad = 28;
+  const sidePad = 30;
+  const topPad = 46;
+  const bottomPad = 48;
   return {
     x: minX - sidePad,
     y: minY - topPad,

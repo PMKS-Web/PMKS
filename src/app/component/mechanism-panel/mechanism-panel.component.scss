@@ -174,7 +174,7 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 12px;
+    gap: 8px;
     padding: 5px 0;
   }
 
@@ -186,9 +186,11 @@
   }
 
   .mechanismPanel .factLabel {
+    flex: 0 0 auto;
     font-size: 13px;
     line-height: 20px;
     color: var(--text-secondary);
+    white-space: nowrap;
   }
 
   .mechanismPanel .factValue {
@@ -198,6 +200,10 @@
     color: var(--text-strong);
     font-variant-numeric: tabular-nums;
     text-align: right;
+
+    html.touch-device & {
+      font-size: 13px;
+    }
 
     // The one number on the panel that can be wrong, in the ink the chip uses
     // for a blocker.

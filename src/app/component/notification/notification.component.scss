@@ -71,6 +71,35 @@ $accent: 5px;
         @media (pointer: coarse) {
           bottom: nav.$card-inset;
         }
+
+        html.touch-device & {
+          bottom: nav.$card-inset;
+        }
+      }
+
+      // On compact-height tablet landscape screens, bottom-docked toasts rise
+      // over grounded pivots A and D; park them cleanly top-right below the strip,
+      // shifting left when a right-hand setup/utility drawer occupies that edge.
+      @media (max-height: 840px) {
+        top: #{nav.$top-strip-bottom + 8px};
+        right: 16px;
+        left: auto;
+        bottom: auto;
+        transform: none;
+        max-width: min(440px, calc(100vw - var(--left-panel-width, 0px) - 32px));
+
+        body:has(#rightPanel.drawerOpen) & {
+          right: calc(var(--view-controls-width, 320px) + 28px);
+          max-width: min(
+            420px,
+            calc(100vw - var(--left-panel-width, 0px) - var(--view-controls-width, 320px) - 44px)
+          );
+        }
+
+        &.withoutTransport {
+          bottom: auto;
+          max-width: min(440px, calc(100vw - var(--left-panel-width, 0px) - 32px));
+        }
       }
     }
   }

@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '../left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -376,15 +377,17 @@
 }
 
 .massArea .comPairRow {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 5px;
   /* One extra bottom pixel: the row above contributes 8px of air, the row
      below only 7, and the eye catches the difference. Measured, both 8. */
   padding: 4px 0 5px;
+  width: 100%;
 
   state-input {
-    flex: 1 1 0;
+    width: 100%;
     min-width: 0;
   }
 
@@ -393,15 +396,6 @@
     font-size: 12px;
     color: var(--text-tertiary);
     flex: none;
-  }
-
-  @media (pointer: coarse) {
-    flex-wrap: wrap;
-    row-gap: 6px;
-
-    state-input {
-      flex: 1 1 108px;
-    }
   }
 }
 
@@ -425,6 +419,25 @@
 .massArea #input-block .customInputForm .mat-mdc-text-field-wrapper {
   width: 140px;
   max-width: 100%;
+}
+
+@media (max-width: nav.$phone-max-width) {
+  .massArea input-block #input-block:not(.state-input-host) .customInputForm {
+    flex: 0 0 152px;
+    min-width: 152px;
+  }
+
+  .massArea
+    input-block
+    #input-block:not(.state-input-host):not(.cell):not(.stacked)
+    .customInputForm
+    .mat-mdc-text-field-wrapper {
+    width: 152px;
+  }
+
+  .massArea state-input #input-block.state-input-host .customInputForm .mat-mdc-text-field-wrapper {
+    width: 100%;
+  }
 }
 
 /* The dot and its ✕ sit on the field's visible center, not the baseline.
@@ -536,6 +549,12 @@
   gap: 6px;
 }
 
+.statePrimaryGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .stateItem {
   border-radius: 4px;
 
@@ -594,6 +613,10 @@
   margin: 0 0 2px 2px;
   padding: 6px 0 4px 10px;
   border-left: 2px solid var(--brand-pale);
+
+  button-block .label {
+    white-space: nowrap;
+  }
 }
 
 /* Compact 2-column Attach strip using unified <button-block> */
@@ -619,15 +642,42 @@
 }
 
 .phoneDeleteBand {
-  padding-top: 4px;
+  padding-top: 8px;
+  padding-bottom: 10px;
+  border-top: 1px solid var(--border-rule);
 }
 
 @media (pointer: coarse) {
   .nativeSwitchRow {
-    min-height: 38px;
+    min-height: 40px;
   }
 
   .massArea .comFrameSelect {
     height: 38px;
+  }
+
+  .massArea .stateSuffix .clearDot {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+html.touch-device {
+  .nativeSwitchRow {
+    min-height: 40px;
+  }
+
+  .massArea .comFrameSelect {
+    height: 38px;
+  }
+
+  .massArea .stateSuffix .clearDot {
+    width: 24px;
+    height: 24px;
+  }
+
+  .massArea #input-block .mat-mdc-form-field-icon-suffix,
+  .massArea #input-block .mat-mdc-form-field-text-suffix {
+    margin-top: 10px;
   }
 }

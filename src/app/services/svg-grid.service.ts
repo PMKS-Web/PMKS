@@ -1369,7 +1369,9 @@ export class SvgGridService {
     // and pan minimally only if the sheet covered the selected part.
     const selection = this.injector.get(ActiveObjService).onActiveObjChange.subscribe((kind) => {
       if (!this.isPhone()) return;
-      if (kind !== 'Joint' && kind !== 'Link' && kind !== 'Force') return;
+      if (kind !== 'Joint' && kind !== 'Link' && kind !== 'Force' && kind !== 'MultiSelection') {
+        return;
+      }
       clearTimeout(this.revealTimer);
       this.revealTimer = setTimeout(() => {
         if (!this.settle.pending) this.keepSelectedInView();

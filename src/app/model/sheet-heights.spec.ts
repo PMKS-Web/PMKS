@@ -53,6 +53,15 @@ describe('sheetHeights', () => {
     expect(stopsOf(px)).toEqual(['small']);
   });
 
+  // Under a tall multi-mechanism transport, Full is tightly capped while content
+  // still overflows: Small must stay at its primary boundary instead of slicing a row.
+  it('preserves Small when Full is close to Small but content still overflows Full', () => {
+    const px = sheetHeights(phone({ transport: 280, natural: 240, small: 72 }));
+    expect(px.small).toBe(72);
+    expect(px.full).toBeGreaterThan(px.small);
+    expect(stopsOf(px)).toEqual(['small', 'full']);
+  });
+
   it('is never taller than what the card holds', () => {
     const px = sheetHeights(phone({ natural: 320, small: 120 }));
     expect(px.full).toBe(320);

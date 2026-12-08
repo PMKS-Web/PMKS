@@ -1067,6 +1067,30 @@ $red: var(--danger);
           line-height: 18px;
           color: var(--text-secondary);
         }
+
+        html.touch-device & {
+          min-height: 40px;
+        }
+
+        @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 900px) {
+          flex-wrap: wrap;
+          row-gap: 3px;
+
+          .dims__title {
+            order: 1;
+          }
+
+          mat-icon {
+            order: 2;
+          }
+
+          .dims__summary {
+            order: 3;
+            flex: 1 0 100%;
+            text-align: left;
+            white-space: normal;
+          }
+        }
       }
 
       &__title {

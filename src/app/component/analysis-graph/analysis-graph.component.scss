@@ -416,14 +416,40 @@ $plot-height: 128px;
 }
 
 @media (max-width: nav.$phone-max-width) {
+  .statsTable {
+    gap: 1px;
+    padding: 3px 0 4px;
+  }
+
   .statsHead,
   .statsRow,
   .statsInlineRow {
-    grid-template-columns: minmax(74px, max-content) 1fr 1fr;
-    gap: 2px 8px;
+    grid-template-columns: minmax(72px, max-content) 1fr 1fr;
+    gap: 1px 8px;
+  }
+
+  .statsHead span {
+    font-size: 10.5px;
+  }
+
+  .statsName {
+    font-size: 12px;
+  }
+
+  .statsValue {
+    font-size: 12px;
+
+    .statsUnit {
+      font-size: 10.5px;
+    }
   }
 
   .statsTable.singleSeries {
     padding: 4px 0 2px;
   }
+}
+
+html.touch-device .apexcharts-xaxis-texts-g text,
+html.touch-device .apexcharts-yaxis-texts-g text {
+  font-size: 11px;
 }

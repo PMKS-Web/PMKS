@@ -169,12 +169,20 @@
     border-radius: 4px;
   }
 
+  html.touch-device #button-block {
+    height: 40px;
+
+    &.inline {
+      height: 36px;
+    }
+  }
+
   @media (pointer: coarse) {
     #button-block {
       height: 40px;
 
       &.inline {
-        height: 34px;
+        height: 36px;
       }
     }
   }

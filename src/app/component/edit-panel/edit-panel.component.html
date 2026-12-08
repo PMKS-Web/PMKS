@@ -182,13 +182,18 @@
               <button-block icon="check" [click]="saveBackgroundImage.bind(this)"
                 >Save</button-block
               >
-              @if (viewport.isPhone()) {
+            </div>
+          </div>
+
+          @if (viewport.isTouch()) {
+            <div class="panelBand phoneDeleteBand" panelFooter>
+              <div class="bandBody">
                 <button-block warn customIcon="remove" [click]="deleteBackgroundImage.bind(this)">
                   Delete Image
                 </button-block>
-              }
+              </div>
             </div>
-          </div>
+          }
         </panel-section>
       }
     }
@@ -342,60 +347,64 @@
               ? ''
               : null
           "
-          [attr.data-sheet-primary]="
-            !playingNow() &&
-            !structureRefused() &&
-            !isArmedTool('attachLink') &&
-            !isArmedTool('attachCylinder') &&
-            !isArmedTool('placeInSlot') &&
-            (sealCylinder || gridUtils.isVisuallyInput(activeSrv.selectedJoint))
-              ? ''
-              : null
-          "
         >
           <div class="bandOverline">State</div>
           <div class="bandBody">
-            @if (!groundRefused) {
-              <div
-                class="stateItem"
-                [attr.tabindex]="structureRefused() ? 0 : null"
-                [matTooltip]="structureReason() ?? ''"
-                [matTooltipDisabled]="!structureRefused()"
-                [matTooltipShowDelay]="400"
-              >
-                <toggle-block
-                  [formGroup]="jointForm"
-                  _formControl="ground"
-                  tooltip="Fixes this joint to the frame, so nothing can move it."
-                >
-                  Grounded
-                </toggle-block>
-              </div>
-            }
-
             <div
-              class="stateItem nativeSwitchRow"
-              [class.nativeSwitchRow--disabled]="drivenInputDisabled()"
-              [attr.tabindex]="drivenInputDisabled() && inputRefusal() ? 0 : null"
-              [matTooltip]="drivenInputDisabled() ? (inputRefusal() ?? '') : ''"
-              [matTooltipDisabled]="!drivenInputDisabled() || !inputRefusal()"
-              [matTooltipShowDelay]="400"
+              class="statePrimaryGroup"
+              [attr.data-sheet-primary]="
+                !playingNow() &&
+                !structureRefused() &&
+                !isArmedTool('attachLink') &&
+                !isArmedTool('attachCylinder') &&
+                !isArmedTool('placeInSlot') &&
+                (sealCylinder || gridUtils.isVisuallyInput(activeSrv.selectedJoint))
+                  ? ''
+                  : null
+              "
             >
-              <span class="nativeSwitchRow__label">Driven Input</span>
-              <mat-icon
-                class="label-help"
-                matTooltip="Drives the mechanism from this joint."
+              @if (!groundRefused) {
+                <div
+                  class="stateItem"
+                  [attr.tabindex]="structureRefused() ? 0 : null"
+                  [matTooltip]="structureReason() ?? ''"
+                  [matTooltipDisabled]="!structureRefused()"
+                  [matTooltipShowDelay]="400"
+                >
+                  <toggle-block
+                    [formGroup]="jointForm"
+                    _formControl="ground"
+                    tooltip="Fixes this joint to the frame, so nothing can move it."
+                  >
+                    Grounded
+                  </toggle-block>
+                </div>
+              }
+
+              <div
+                class="stateItem nativeSwitchRow"
+                [class.nativeSwitchRow--disabled]="drivenInputDisabled()"
+                [attr.tabindex]="drivenInputDisabled() && inputRefusal() ? 0 : null"
+                [matTooltip]="drivenInputDisabled() ? (inputRefusal() ?? '') : ''"
+                [matTooltipDisabled]="!drivenInputDisabled() || !inputRefusal()"
                 [matTooltipShowDelay]="400"
-                >help_outline</mat-icon
               >
-              <div class="nativeSwitchRow__right">
-                <mat-slide-toggle
-                  color="primary"
-                  aria-label="Driven Input"
-                  [checked]="gridUtils.isVisuallyInput(activeSrv.selectedJoint)"
-                  [disabled]="drivenInputDisabled()"
-                  (change)="toggleDrivenInput()"
-                ></mat-slide-toggle>
+                <span class="nativeSwitchRow__label">Driven Input</span>
+                <mat-icon
+                  class="label-help"
+                  matTooltip="Drives the mechanism from this joint."
+                  [matTooltipShowDelay]="400"
+                  >help_outline</mat-icon
+                >
+                <div class="nativeSwitchRow__right">
+                  <mat-slide-toggle
+                    color="primary"
+                    aria-label="Driven Input"
+                    [checked]="gridUtils.isVisuallyInput(activeSrv.selectedJoint)"
+                    [disabled]="drivenInputDisabled()"
+                    (change)="toggleDrivenInput()"
+                  ></mat-slide-toggle>
+                </div>
               </div>
             </div>
 
@@ -594,8 +603,8 @@
             }
           </collapsible-subsection>
         }
-        @if (viewport.isPhone()) {
-          <div class="panelBand phoneDeleteBand">
+        @if (viewport.isTouch()) {
+          <div class="panelBand phoneDeleteBand" panelFooter>
             <div class="bandBody">
               <button-block
                 warn
@@ -919,8 +928,8 @@
             }
           </div>
         </collapsible-subsection>
-        @if (viewport.isPhone()) {
-          <div class="panelBand phoneDeleteBand">
+        @if (viewport.isTouch()) {
+          <div class="panelBand phoneDeleteBand" panelFooter>
             <div class="bandBody">
               <button-block
                 warn
@@ -1021,7 +1030,12 @@
               [tooltip]="flipForceTooltip()"
               >Flip Force</button-block
             >
-            @if (viewport.isPhone()) {
+          </div>
+        </div>
+
+        @if (viewport.isTouch()) {
+          <div class="panelBand phoneDeleteBand" panelFooter>
+            <div class="bandBody">
               <button-block
                 warn
                 customIcon="remove"
@@ -1031,9 +1045,9 @@
               >
                 Delete Force
               </button-block>
-            }
+            </div>
           </div>
-        </div>
+        }
       </panel-section>
     }
 

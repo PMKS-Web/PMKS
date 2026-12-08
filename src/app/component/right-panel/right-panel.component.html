@@ -18,6 +18,7 @@
     id="rightPanel"
     (@openClose.start)="parked = false"
     (@openClose.done)="onDrawerDone($event.toState)"
+    [class.drawerOpen]="frameOpen()"
     [class.parked]="parked"
     [attr.data-canvas-inset]="viewport.isPhone() ? 'bottom' : 'right'"
     [class.soleTutorial]="tutorialShowing() && !getIsOpen()"

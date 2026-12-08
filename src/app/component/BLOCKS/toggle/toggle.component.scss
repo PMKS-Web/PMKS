@@ -161,13 +161,23 @@
     }
   }
 
+  html.touch-device #toggle-block {
+    &:not(.compact):not(.bare) .row {
+      min-height: 38px;
+    }
+
+    .customInputForm .mat-mdc-text-field-wrapper {
+      height: 38px;
+    }
+  }
+
   @media (pointer: coarse) {
     #toggle-block:not(.compact):not(.bare) .row {
       min-height: 38px;
     }
 
     #toggle-block .customInputForm .mat-mdc-text-field-wrapper {
-      height: 36px;
+      height: 38px;
     }
   }
 }

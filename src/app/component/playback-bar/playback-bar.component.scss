@@ -72,6 +72,23 @@
     }
   }
 
+  @media (min-width: #{nav.$phone-max-width + 1px}) {
+    html.touch-device .playbackRow {
+      --playback-bottom: #{nav.$card-inset};
+    }
+
+    html.touch-device .scrubCard .syncToggle {
+      position: static;
+      align-self: flex-start;
+      height: 32px;
+      margin: 2px 4px 2px;
+      padding: 0 12px;
+      border: 1px solid var(--border-rule);
+      border-radius: 6px;
+      box-shadow: none;
+    }
+  }
+
   @media (max-width: nav.$phone-max-width) {
     .playbackRow {
       // Fixed to the bottom, just above the status strip. The sheet opens over
@@ -645,6 +662,37 @@
     }
   }
 
+  @media (min-width: #{nav.$phone-max-width + 1px}) {
+    html.touch-device {
+      .rowHead {
+        height: 34px;
+      }
+
+      .rowLabel {
+        height: 34px;
+      }
+
+      .mechChip {
+        height: 32px;
+        line-height: 32px;
+        font-size: 13.5px;
+      }
+
+      .rowPlay,
+      .dirButton {
+        width: 34px;
+        height: 34px;
+
+        mat-icon {
+          width: 22px;
+          height: 22px;
+          font-size: 22px;
+          line-height: 22px;
+        }
+      }
+    }
+  }
+
   .dirButton {
     color: var(--text-secondary);
 
@@ -936,7 +984,7 @@
     }
 
     .phoneCard {
-      max-height: 40dvh;
+      max-height: 47dvh;
       overflow-y: auto;
       overscroll-behavior: contain;
       justify-content: flex-start;
@@ -946,7 +994,7 @@
       min-height: 0;
       gap: 0;
       padding: 0 calc(4px + env(safe-area-inset-right))
-        max(0px, calc(env(safe-area-inset-bottom, 0px) - #{nav.$sheet-lift}))
+        max(6px, calc(env(safe-area-inset-bottom, 0px) - #{nav.$sheet-lift}))
         calc(4px + env(safe-area-inset-left));
       // The foot of the floating card wears its bottom corners, and its
       // shadow falls on the drawing only, not up onto the card.
@@ -962,7 +1010,7 @@
       display: flex;
       align-items: center;
       gap: 2px;
-      min-height: 48px;
+      min-height: 44px;
       flex: 0 0 auto;
       padding: 0 2px;
 
@@ -976,7 +1024,7 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      min-height: 44px;
+      min-height: 40px;
       margin: 2px 4px 0;
       padding: 0 10px;
       border: 0;
@@ -1061,8 +1109,9 @@
 
     .phoneCard .mechRow {
       flex: 0 0 auto;
-      padding-top: 3px;
-      padding-bottom: 4px;
+      gap: 1px;
+      padding-top: 2px;
+      padding-bottom: 3px;
     }
 
     .phoneCard .mechChip {
@@ -1079,7 +1128,13 @@
 
     .rowHead:has(.dirButton, .rowAction) {
       height: auto;
-      min-height: 44px;
+      min-height: 38px;
+
+      .dirButton,
+      .rowPlay {
+        width: 38px;
+        height: 38px;
+      }
     }
 
     .refused .rowLabel {

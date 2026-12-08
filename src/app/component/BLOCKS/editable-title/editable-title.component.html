@@ -181,7 +181,7 @@
               <mat-icon svgIcon="{{ isLocked() ? 'lock' : 'unlock' }}"></mat-icon>
             </button>
           }
-          @if (!viewport.isPhone()) {
+          @if (!viewport.isTouch()) {
             <span
               class="deleteTipWrap iconOnlyWrap"
               [attr.tabindex]="deleteDisabled() ? 0 : null"

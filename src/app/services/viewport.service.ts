@@ -51,7 +51,17 @@ export class ViewportService {
     narrow.addEventListener('change', (event) => this.isPhone.set(event.matches));
 
     const coarse = window.matchMedia('(pointer: coarse)');
-    this.isTouch.set(coarse.matches);
-    coarse.addEventListener('change', (event) => this.isTouch.set(event.matches));
+    const anyCoarse = window.matchMedia('(any-pointer: coarse)');
+    const syncTouch = () => {
+      const hasTouchPoints = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+      const touch = coarse.matches || anyCoarse.matches || hasTouchPoints;
+      this.isTouch.set(touch);
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.toggle('touch-device', touch);
+      }
+    };
+    syncTouch();
+    coarse.addEventListener('change', syncTouch);
+    anyCoarse.addEventListener('change', syncTouch);
   }
 }

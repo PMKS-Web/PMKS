@@ -254,7 +254,12 @@
       >
         Duplicate Selected
       </button-block>
-      @if (viewport.isPhone()) {
+    </div>
+  </div>
+
+  @if (viewport.isTouch()) {
+    <div class="panelBand phoneDeleteBand" panelFooter>
+      <div class="bandBody">
         <button-block
           warn
           customIcon="remove"
@@ -264,7 +269,7 @@
         >
           Delete Selected
         </button-block>
-      }
+      </div>
     </div>
-  </div>
+  }
 </panel-section>

@@ -77,10 +77,17 @@ export function sheetHeights(m: SheetMetrics): Record<SheetHeight, number> {
   const under = m.transport + (m.bandFolded ?? m.band ?? 0);
   let full = cap(m.viewport - m.stripBottom - drawingShare * m.viewport - under);
   const halfTarget = m.halfPx !== undefined ? m.halfPx : m.viewport * halfShare - under;
-  let half = Math.min(full, cap(halfTarget));
-  let small = Math.min(half, cap(m.small), cap(m.viewport * 0.5 - m.transport - (m.band ?? 0)));
+  const smallRoom = Math.max(
+    Math.min(cap(m.small), 92),
+    cap(m.viewport * 0.5 - m.transport - (m.band ?? 0))
+  );
+  let small = Math.min(full, cap(m.small), smallRoom);
+  let half = Math.min(full, Math.max(small, cap(halfTarget)));
   if (full - half < minGap || half - small < minGap) half = full;
-  if (full - small < minGap) small = half = full;
+  if (full - small < minGap) {
+    if (m.natural <= full) small = half = full;
+    else half = full;
+  }
   // Opening folds the tutorial's band, so a stop above Small can leave the
   // whole sheet shorter than Small with the band whole, and a finger pushing
   // the sheet up would watch its top come down. Such a stop opens nothing.

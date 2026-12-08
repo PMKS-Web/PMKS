@@ -50,6 +50,7 @@ type Placement = Point & {
   font: number;
   width: number;
   height: number;
+  suppressed?: boolean;
 };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const offset = (p: Point, x: number, y: number): Point => ({ x: p.x + x, y: p.y + y });
@@ -410,6 +411,7 @@ export class CanvasLabelsService {
       ...offset(origin, point.x, point.y),
       angle: uprightAngle(angle),
       ink: 'black',
+      opacity: held.suppressed ? 0 : tag.opacity,
       outside: held.outside,
       fontSize: held.font,
       width: held.width,
@@ -574,7 +576,14 @@ export class CanvasLabelsService {
         );
       };
       const best = bestPlace(tag, candidates, cheapScore, penalty);
-      taken.add(box(best));
+      const bestBox = box(best);
+      const room = labelRoom(link, this.settings.forceScale);
+      const bestCollides =
+        pins.count(best.x, half, (pin) => hits(bestBox, pin)) > 0 ||
+        taken.count(best.x, half, (other) => overlaps(bestBox, other)) > 0;
+      const suppressed =
+        links.length >= 6 && bestCollides && room !== undefined && width > room * 1.05;
+      if (!suppressed) taken.add(bestBox);
       this.placements.set(link, {
         ...rotate({ x: best.x - bodyOrigin(link).x, y: best.y - bodyOrigin(link).y }, -frame(link)),
         offset: rotate({ x: best.x - tag.x, y: best.y - tag.y }, -frame(link)),
@@ -585,6 +594,7 @@ export class CanvasLabelsService {
         font,
         width,
         height: font * 1.05,
+        suppressed,
       });
     }
   }
