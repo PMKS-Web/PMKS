@@ -32,6 +32,8 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { SegmentedComponent } from '../BLOCKS/segmented/segmented.component';
 import { DragStateService } from '../../services/drag-state.service';
+import { ViewportService } from '../../services/viewport.service';
+import { SelectedTabService } from '../../selected-tab.service';
 import {
   pathSparkline,
   SPARK_HEIGHT,
@@ -97,6 +99,13 @@ export class AnalysisGraphSectionComponent {
   private samples = inject(AnalysisSampleService);
   private analytics = inject(AnalyticsService);
   private drag = inject(DragStateService);
+  private viewport = inject(ViewportService, { optional: true });
+  private tabs = inject(SelectedTabService, { optional: true });
+
+  /** True while the phone sheet is collapsed to Small, so the peek row shows the live sparkline. */
+  get collapsedOnPhone(): boolean {
+    return !!this.viewport?.isPhone() && this.tabs?.sheetHeight() === 'small';
+  }
 
   readonly label = input('');
   /** Short text in a row whose surrounding heading already names the subject. */
@@ -384,7 +393,9 @@ export class AnalysisGraphSectionComponent {
   private readonly splitOptionsCompact = ['Magnitude', 'X & Y'];
 
   get splitOptions(): string[] {
-    return this.tabTitled() ? this.splitOptionsCompact : this.splitOptionsFull;
+    return this.tabTitled() || this.viewport?.isPhone()
+      ? this.splitOptionsCompact
+      : this.splitOptionsFull;
   }
 
   /** Whether this plot has a magnitude and its components to choose between. */

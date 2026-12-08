@@ -414,7 +414,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       transport: Math.max(0, Math.round(window.innerHeight - frame.bottom)),
       natural,
       small,
-      ...(analysisGraphs ? { drawingShare: 0.02, halfShare: 0.62 } : {}),
+      ...(analysisGraphs ? { drawingShare: 0.02, halfShare: 0.67 } : {}),
     };
   }
 
@@ -696,7 +696,8 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
         panel.getAnimations().forEach((a) => a.cancel());
         this.host.nativeElement.classList.add('sheetDragging');
         const { min, max } = this.sheetBounds();
-        this.markOpen(max > min && total > min + SheetDrag.SLOP_PX);
+        const openAt = Math.min(SheetDrag.SLOP_PX, Math.max(1, (max - min) / 2));
+        this.markOpen(max > min && total > min + openAt);
         panel.style.height = `${Math.max(0, total - this.bandNow())}px`;
       },
       overflow: (excess) => {

@@ -514,6 +514,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     if (this.locked(tab)) return;
     const setup = this.setupTabFor(tab);
     if (setup === null) {
+      if (this.viewport.isPhone() && RightPanelComponent.isOpen) RightPanelComponent.dismiss();
       this.tabs.setTab(tab);
       return;
     }

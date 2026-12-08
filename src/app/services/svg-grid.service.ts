@@ -1183,7 +1183,14 @@ export class SvgGridService {
       // and then glides itself reads as two separate movements with a pause in
       // between. Moved straight, with no transition of its own, the drawing
       // travels with the panel.
-      if (!held && !holdSteadyOnPhone && now && drawn && matrix) {
+      if (
+        !held &&
+        !holdSteadyOnPhone &&
+        now &&
+        drawn &&
+        matrix &&
+        (!this.isPhone() || now.height >= 80)
+      ) {
         // A drawing that is being shown whole goes on being shown whole, which
         // is what makes the drawer symmetrical: it draws smaller as the drawer
         // takes the canvas from the right and grows back as the drawer leaves.
@@ -1269,12 +1276,8 @@ export class SvgGridService {
       return;
     }
     const { free, drawn } = settle;
-    if (!free || !drawn) return;
-
-    if (settle.holdSteadyOnPhone) {
-      this.keepSelectedInView();
-      return;
-    }
+    if (!free || !drawn || (this.isPhone() && free.height < 80)) return;
+    if (settle.holdSteadyOnPhone) return this.keepSelectedInView();
 
     // The tracking above has already put the view where it belongs -- at the
     // remembered one if there is room for it, framed if there is not. All that
@@ -1283,8 +1286,7 @@ export class SvgGridService {
     // mechanism.
     const shown = screenBoxOf(drawn);
     if (settle.wasFramed && shown && !fitsInside(shown, free, OVERHANG_SLACK)) {
-      this.rescueFrame();
-      return;
+      return this.rescueFrame();
     }
     if (this.isPhone()) this.keepSelectedInView();
   }
@@ -1295,14 +1297,11 @@ export class SvgGridService {
    * clear band between them. Does nothing when the part is already visible.
    */
   private keepSelectedInView(): void {
-    if (!this.isPhone() || this.isPhoneTyping() || this.dragState.isPlacingTool) return;
-    if (!this.panZoomObject) return;
+    const skip = !this.panZoomObject || !this.isPhone() || this.isPhoneTyping();
+    if (skip || this.dragState.isPlacingTool) return;
     const free = this.freeRect();
-    const box = selectedPartScreenBox(
-      this.injector.get(ActiveObjService, null),
-      canvasBounds(),
-      drawnMatrix()
-    );
+    const active = this.injector.get(ActiveObjService, null);
+    const box = selectedPartScreenBox(active, canvasBounds(), drawnMatrix());
     const delta = free && box ? minimalPanToReveal(box, free) : null;
     if (!delta) return;
     canvasHandle()?.enableGridAnimationForThisAction();

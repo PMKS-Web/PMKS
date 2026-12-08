@@ -142,8 +142,7 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
   /** A graph choice should reveal its reading when the card only shows its tabs. */
   revealPhoneGraph(): void {
     if (!this.viewport.isPhone()) return;
-    const height = this.tabs.sheetHeight();
-    if (height === 'small') this.tabs.sheetHeight.set(this.showKinematic ? 'half' : 'full');
+    if (this.tabs.sheetHeight() === 'small') this.tabs.sheetHeight.set('half');
   }
 
   /**

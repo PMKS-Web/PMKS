@@ -8,7 +8,7 @@
   [class.closed]="!expanded()"
   [class.tabTitled]="tabTitled()"
 >
-  @if (!tabTitled() || !expanded()) {
+  @if (!tabTitled() || !expanded() || collapsedOnPhone) {
     <button
       class="graphHeader"
       type="button"
@@ -38,7 +38,7 @@
       <!-- The curve the row opens onto, small. Its column is kept while the row
            is open, so the number does not jump sideways as the plot appears. -->
       <span class="graphSpark" aria-hidden="true">
-        @if (!expanded() && spark; as chart) {
+        @if ((!expanded() || collapsedOnPhone) && spark; as chart) {
           <svg
             [attr.width]="sparkWidth"
             [attr.height]="sparkHeight"
@@ -81,7 +81,7 @@
 
   <div class="graphBody" [@openClose]="expanded() ? 'open' : 'closed'">
     @if (expanded()) {
-      @if (tabTitled()) {
+      @if (tabTitled() && !collapsedOnPhone) {
         <div class="graphTabBar">
           @if (hasSplit) {
             <segmented-block
