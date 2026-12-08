@@ -646,4 +646,28 @@ $rule: var(--border-rule);
       text-align: right;
     }
   }
+
+  @media (max-width: nav.$narrow-phone) {
+    .titleRow,
+    .subtitle,
+    [mat-dialog-content] {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    .sections {
+      margin-left: -12px;
+      margin-right: -12px;
+    }
+
+    .sectionHead,
+    .sectionBody {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    .footerStrip {
+      padding: 8px 12px;
+    }
+  }
 }

@@ -59,16 +59,27 @@ $plot-height: 128px;
 
   // Keep clean air below Time (s) so it never crowds the MAX/MIN row.
   .apexcharts-canvas {
-    margin-bottom: -2px;
+    margin-bottom: 0;
+  }
+
+  // Enforce high-contrast axis ticks and Time (s) label across WebKit and Chromium.
+  .apexcharts-xaxis-label,
+  .apexcharts-yaxis-label {
+    fill: var(--text-primary) !important;
+  }
+
+  .apexcharts-xaxis-title-text {
+    fill: var(--text-secondary) !important;
+    font-weight: 600;
   }
 
   @media (max-width: nav.$phone-max-width) {
     app-analysis-apex-chart {
-      min-height: 118px;
+      min-height: 114px;
     }
 
     .graphPlaceholder {
-      min-height: 112px;
+      min-height: 108px;
     }
   }
 
