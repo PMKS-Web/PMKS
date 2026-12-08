@@ -74,8 +74,8 @@
     gap: 5px;
     // The same 40px row on a 15px gutter every section header in the app uses,
     // rather than 10px of air above it and 14px below.
-    height: 40px;
-    padding: 0 15px;
+    min-height: 40px;
+    padding: 4px 15px 12px;
     border-top: 1px solid var(--border-rule);
     font-size: 13px;
   }

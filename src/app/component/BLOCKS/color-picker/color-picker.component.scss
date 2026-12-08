@@ -77,36 +77,36 @@
 
     html.touch-device & {
       .color-picker__swatches {
-        gap: 8px;
+        gap: 6px;
       }
 
       .swatch {
         position: relative;
-        width: 24px;
-        height: 24px;
+        width: 26px;
+        height: 26px;
 
         &::before {
           content: '';
           position: absolute;
-          inset: -6px;
+          inset: -7px;
         }
       }
     }
 
     @media (pointer: coarse) {
       .color-picker__swatches {
-        gap: 8px;
+        gap: 6px;
       }
 
       .swatch {
         position: relative;
-        width: 24px;
-        height: 24px;
+        width: 26px;
+        height: 26px;
 
         &::before {
           content: '';
           position: absolute;
-          inset: -6px;
+          inset: -7px;
         }
       }
     }
@@ -118,13 +118,13 @@
 
       .swatch {
         position: relative;
-        width: 24px;
-        height: 24px;
+        width: 26px;
+        height: 26px;
 
         &::before {
           content: '';
           position: absolute;
-          inset: -6px;
+          inset: -7px;
         }
       }
     }

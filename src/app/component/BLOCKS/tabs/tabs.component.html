@@ -1,4 +1,9 @@
-<div class="panelTabs" role="tablist" [attr.aria-label]="label()">
+<div
+  class="panelTabs"
+  [class.underline]="variant() === 'underline'"
+  role="tablist"
+  [attr.aria-label]="label()"
+>
   @for (option of options(); track $index) {
     <button
       #tab

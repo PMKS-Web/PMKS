@@ -75,11 +75,11 @@ $plot-height: 128px;
 
   @media (max-width: nav.$phone-max-width) {
     app-analysis-apex-chart {
-      min-height: 114px;
+      min-height: 130px;
     }
 
     .graphPlaceholder {
-      min-height: 108px;
+      min-height: 124px;
     }
   }
 
@@ -234,13 +234,14 @@ $plot-height: 128px;
 
 .chartHeaderBar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
   // Flush with the card's text edge, where the widest tick label also starts,
   // so the unit reads as the axis's own heading.
-  margin: 0 0 -8px;
-  min-height: 16px;
+  margin: 0 0 -6px;
+  min-height: 18px;
 }
 
 .chartYUnit {
@@ -248,6 +249,32 @@ $plot-height: 128px;
   font-weight: 500;
   line-height: 15px;
   color: var(--text-secondary);
+}
+
+.peakRangePill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--warning-text) 28%, transparent);
+  border-radius: 999px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    filter: brightness(0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
 }
 
 .compareLegend {

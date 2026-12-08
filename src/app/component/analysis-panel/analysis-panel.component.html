@@ -95,6 +95,7 @@
       }
       @if (usesTabs) {
         <app-tabs-block
+          variant="underline"
           [options]="showKinematic ? ['Rotation', 'Center of Mass'] : ['Static', 'In-motion']"
           [selected]="panelTabIndex"
           [tooltips]="showKinematic ? [] : ['Holds the mechanism still.', 'Includes inertia.']"

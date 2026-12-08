@@ -4,9 +4,9 @@ import { SelectedTabService } from '../selected-tab.service';
 import { AnalysisPanelStateService } from './analysis-panel-state.service';
 
 /** A phone's split-view plot: fits cleanly with both axes and stats in Half. */
-export const PHONE_PLOT_HEIGHT = 116;
+export const PHONE_PLOT_HEIGHT = 132;
 /** A phone's expanded plot when the Analysis sheet is raised to Full. */
-export const PHONE_PLOT_FULL_HEIGHT = 158;
+export const PHONE_PLOT_FULL_HEIGHT = 172;
 /** A plot on a desk: room enough to read a peak's shape. */
 export const DESK_PLOT_HEIGHT = 150;
 /** Taller plots on touch tablets where more vertical panel room is available. */
