@@ -1,6 +1,11 @@
 <section class="lessonCard" aria-labelledby="lesson-panel-title">
   <h2 #heading id="lesson-panel-title" tabindex="-1">Guided Builds</h2>
-  <close-button class="closeCard" label="Close tutorials" tooltip="Close" (pressed)="close()" />
+  <close-button
+    class="closeCard"
+    label="Close Tutorials"
+    tooltip="Your drawing stays on the grid."
+    (pressed)="close()"
+  />
 
   <div class="buildChoices">
     @for (build of builds; track build.id) {

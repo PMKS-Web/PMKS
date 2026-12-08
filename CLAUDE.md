@@ -285,8 +285,9 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   drawing goes through `during` -- undo and redo deliberately do not, because a cover flashing on
   every undo is worse than the wait.
 - Onboarding is the **tutorial**. **Start Tutorial** in the empty Edit panel goes straight to the
-  four-step four-bar. All guided builds finish after creating a working input and entering its
-  speed in Edit. Play is optional. **Tutorials** in the Project menu and **Back to Tutorials** on a tutorial card
+  five-step four-bar. Its last step opens joint B's Position graph in Kinematic Analysis. The other
+  five builds finish after creating a working input and entering its speed in Edit. **Tutorials**
+  in the Project menu and **Back to Tutorials** on a tutorial card
   open the catalog. Selecting a new build over an existing drawing asks for **Clear and Start**.
   Undo brings the old drawing back. Closing a build leaves its work on the grid and it can be resumed.
   Guided steps accept the same supported attachment from the Edit panel or context menu and

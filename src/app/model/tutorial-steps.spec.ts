@@ -58,7 +58,7 @@ describe('which step the drawing is on', () => {
     const progress = progressFor([a, b], [bar(a, b)]);
     expect(progress.step).toBe(2);
     expect(progress.achieved).toBe('First bar drawn');
-    expect(copyFor(progress).body).toContain('at joint A or B');
+    expect(copyFor(progress).hints?.[0].text).toContain('joint A or B');
   });
 
   it('names the remaining open ends after another link is attached', () => {
@@ -67,7 +67,7 @@ describe('which step the drawing is on', () => {
     const c = new RevJoint('C', 1, 2);
     const progress = progressFor([a, b, c], [bar(a, b), bar(b, c)]);
     expect(progress.attachEnds?.map((joint) => joint.id)).toEqual(['A', 'C']);
-    expect(copyFor(progress).body).toContain('at joint A or C');
+    expect(copyFor(progress).hints?.[0].text).toContain('joint A or C');
   });
 
   /**
@@ -121,7 +121,7 @@ describe('which step the drawing is on', () => {
     expect(progress.step).toBe(4);
     expect(progress.achieved).toBe('Joints A and D grounded');
     expect(progress.target).toBe(a);
-    expect(copyFor(progress).body).toContain('Add Input for joint A');
+    expect(copyFor(progress).body).toContain('Add input to joint A');
   });
 
   it('records completed construction once a joint drives it', () => {
@@ -179,55 +179,42 @@ describe('what the card says', () => {
    * The two gestures are genuinely different controls, and the mock had step
    * one telling the student to use the wrong one three times.
    */
-  it('sends the student to Add first and Attach after', () => {
-    // The menu names the verb once, on the group, and the row below it is the
-    // bare noun -- so what the student is told to look for is the group.
-    expect(copyFor({ step: 1 }).body).toContain('under Add');
-    expect(copyFor({ step: 1 }).body).not.toContain('under Attach');
-    expect(copyFor({ step: 2 }).body).toContain('under Attach');
-  });
-
-  it('names the switches the menu actually shows', () => {
-    // Not "Add Ground" and "Add Input": those were labels that flipped as they
-    // were used, and the menu writes states as states now.
-    expect(copyFor({ step: 3, target: { id: 'A' } as never }).body).toContain('Grounded');
-    expect(copyFor({ step: 4, target: { id: 'A' } as never }).body).toContain('Add Input');
-  });
-
-  it('never tells the student to add three links from the grid', () => {
-    expect(copyFor({ step: 1 }).body).not.toMatch(/three times/i);
-    expect(copyFor({ step: 2 }).body).not.toMatch(/Right-click anywhere/i);
-  });
-
-  // A reader with no right button cannot follow an instruction to right-click,
-  // and the tutorial is the first thing a phone is shown.
-  it('names the gesture the reader actually has', () => {
-    const mouse = copyFor({ step: 1 });
-    const touch = copyFor({ step: 1 }, { touch: true });
-    expect(mouse.body).toContain('Right-click');
-    expect(mouse.body).toContain('left-click');
-    expect(touch.body).not.toMatch(/right-click/i);
-    expect(touch.body).not.toMatch(/left-click/i);
-    expect(touch.body).toContain('Press and hold');
-    expect(touch.body).toContain('tap');
-  });
-
-  // A tablet is the case that separates the two questions: touch, and still
-  // wide enough to keep the side panel. Pointing it at the bottom of the window
-  // for a panel down its left-hand side is what asking only one of them did.
-  it('points at the panel by where the layout put it, not by the pointer', () => {
-    expect(copyFor({ step: 1 }).hints?.[0]).toContain('on the left');
-    expect(copyFor({ step: 1 }, { touch: true }).hints?.[0]).toContain('on the left');
-    expect(copyFor({ step: 1 }, { touch: true, sheetPanel: true }).hints?.[0]).toContain(
-      'at the bottom'
+  it('puts both placement routes below the step goal', () => {
+    const first = copyFor({ step: 1 });
+    expect(first.body).toBe('Add a link on the grid.');
+    expect(first.hints?.map(({ text }) => text)).toEqual([
+      'Right-click the grid and choose Link under Add, then left-click to place the other end.',
+      'In the Edit panel, choose Link under Add, then click two points on the grid.',
+    ]);
+    expect(first.hints?.[1].svgIcon).toBe('new_link');
+    expect(copyFor({ step: 2 }).hints?.every(({ text }) => text.includes('under Attach'))).toBe(
+      true
     );
-    expect(copyFor({ step: 1 }, { sheetPanel: true }).hints?.[0]).toContain('at the bottom');
+  });
+
+  it('names the same switches in the context menu and Edit panel routes', () => {
+    for (const [step, label] of [
+      [3, 'Grounded'],
+      [4, 'Driven Input'],
+    ] as const) {
+      expect(copyFor({ step }).hints?.filter(({ text }) => text.includes(label))).toHaveLength(2);
+    }
+  });
+
+  it('uses touch gestures and names the bottom sheet when appropriate', () => {
+    const copy = copyFor({ step: 1 }, { touch: true, sheetPanel: true });
+    expect(copy.hints?.[0].text).toContain('Press and hold the grid');
+    expect(copy.hints?.[0].text).toContain('tap to place');
+    expect(copy.hints?.[1].text).toContain('the Edit panel at the bottom');
+    expect(copyFor({ step: 1 }, { touch: true }).hints?.[1].text).not.toContain('at the bottom');
   });
 
   it('leaves no step telling a phone to click', () => {
     for (const step of [1, 2, 3, 4] as TutorialStepId[]) {
       const copy = copyFor({ step, target: { id: 'A' } as never }, { touch: true });
-      expect(`${copy.title} ${copy.body} ${copy.hints?.join(' ') ?? ''}`).not.toMatch(/click/i);
+      expect(
+        `${copy.title} ${copy.body} ${copy.hints?.map(({ text }) => text).join(' ') ?? ''}`
+      ).not.toMatch(/click/i);
     }
   });
 });

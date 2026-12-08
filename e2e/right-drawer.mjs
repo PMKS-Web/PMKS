@@ -67,7 +67,9 @@ const openTutorial = async () => {
 
   // Build a runnable mechanism so the export card has content. Each completed
   // step stays open until the learner advances it, including the input step.
-  for (let step = 0; step < 4; step++) {
+  await assist.waitFor();
+  const count = await tutorial.locator('.stepBar:not(.summaryBar)').count();
+  for (let step = 0; step < count; step++) {
     await assist.click();
     await next.click();
   }

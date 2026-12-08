@@ -122,16 +122,13 @@ export class ContextMenuBuilderService {
     if (!guide || !live) return;
     const refusal: MenuRefusal =
       guide.action === 'review'
-        ? { short: 'Step complete', long: 'Choose Next Step to continue the tutorial.' }
+        ? { short: 'step complete', long: 'Choose Next Step to continue the tutorial.' }
         : {
-            short: 'Follow the tutorial',
+            short: 'follow the tutorial',
             long: 'Use the highlighted control or follow the instruction on the tutorial card.',
           };
     const part = target instanceof Joint || target instanceof Link ? target : undefined;
-    const selected =
-      target instanceof Joint && this.activeObj.selectedParts.length > 1
-        ? this.activeObj.selectedParts
-        : [target];
+    const selected = this.isGroupTarget(target) ? this.activeObj.selectedParts : [target];
     const allMatch = (current: TutorialEditorGuide) =>
       selected.every((one) => one instanceof Joint && current.joints?.includes(one));
     const allowedRow = (row: MenuRow, current?: TutorialEditorGuide): boolean => {
@@ -203,6 +200,14 @@ export class ContextMenuBuilderService {
     }
   }
 
+  private isGroupTarget(target: MenuTarget): boolean {
+    return (
+      (target instanceof RealJoint || target instanceof RealLink || target instanceof Force) &&
+      this.activeObj.selectedParts.length > 1 &&
+      this.activeObj.containsPart(target)
+    );
+  }
+
   private buildFor(target: MenuTarget, handlers: MenuHandlers): ContextMenuModel {
     if (target instanceof SynthesisPose) return this.forPose(target, handlers);
     // Synthesis mode is a question about a mechanism that does not exist yet:
@@ -214,13 +219,7 @@ export class ContextMenuBuilderService {
         ? { groups: [] }
         : { header: { title: 'Grid', subtitle: this.gridSubtitle() }, groups: [{ rows }] };
     }
-    if (
-      (target instanceof RealJoint || target instanceof RealLink || target instanceof Force) &&
-      this.activeObj.selectedParts.length > 1 &&
-      this.activeObj.containsPart(target)
-    ) {
-      return this.forSelection(handlers);
-    }
+    if (this.isGroupTarget(target)) return this.forSelection(handlers);
     if (target instanceof Force) return this.forForce(target);
     if (target instanceof Link) return this.forLink(target, handlers);
     if (target instanceof Joint) return this.forJoint(target, handlers);

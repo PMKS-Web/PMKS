@@ -123,12 +123,12 @@ function buildCorrection(
       [mountA, mountB].some((mount) => bar?.joints.includes(mount))
     );
     const problem = reversedCylinder
-      ? 'The thick end is attached to the moving bar.'
+      ? 'The barrel is attached to the moving link.'
       : touchingBar
         ? 'The cylinder is attached to the wrong joint.'
-        : 'The cylinder is separate from the moving bar.';
+        : 'The cylinder is separate from the moving link.';
     return {
-      message: `${problem} Undo its placement or right-click the cylinder and choose Delete Cylinder. Then use Attach → Cylinder halfway along the bar itself.`,
+      message: `${problem} Undo its placement or open the menu on the cylinder and choose Delete Cylinder. Then choose Cylinder under Attach at the middle of the moving link.`,
       cylinder: touchingBar ?? cylinders[0],
     };
   }
@@ -140,14 +140,14 @@ function buildCorrection(
       ? 'A cylinder is attached to the wrong joint.'
       : 'The cylinder is separate from the link.';
     return {
-      message: `${problem} Undo its placement or right-click the cylinder and choose Delete Cylinder. Then use Attach → Cylinder on joint ${target.name}.`,
+      message: `${problem} Undo its placement or open the menu on the cylinder and choose Delete Cylinder. Then choose Cylinder under Attach on joint ${target.name}.`,
       cylinder: attachedElsewhere ?? cylinders[0],
     };
   }
 
   if (build.id === 'crosshead') {
     const grounded = [joints['A'], joints['B'], joints['C']].find((joint) => joint?.ground);
-    if (grounded) return removeExtraGround(grounded, 'The moving bar needs to stay free.');
+    if (grounded) return removeExtraGround(grounded, 'The moving link needs to stay free.');
   }
 
   if (build.id === 'slider' && joints['C']) {
@@ -174,7 +174,7 @@ function buildCorrection(
       if (shared) {
         return {
           message:
-            'The two links share an end joint. Undo until they are separate. If Undo removed the second link, draw it again on empty grid. Then drag the end joint of the first link onto the middle of the second link.',
+            'The two links share an end joint. Undo until they are separate. If Undo removed the second link, add it again on the grid. Then drag the end joint of the first link onto the middle of the second link.',
         };
       }
     }

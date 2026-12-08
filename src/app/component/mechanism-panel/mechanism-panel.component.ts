@@ -65,6 +65,7 @@ export class MechanismPanelComponent {
    * selection, which playback never refuses.
    */
   readonly frozen = input(false);
+  readonly extraFrozen = input<boolean>();
   /** Delete is structure: it waits for the start where Rename does not. */
   readonly structureFrozen = input(false);
 

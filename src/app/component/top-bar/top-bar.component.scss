@@ -787,3 +787,8 @@
     transform: none;
   }
 }
+
+.tabButton.tutorial-mode-next {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}

@@ -88,7 +88,9 @@ export class TutorialPanelComponent implements DoCheck {
         done:
           number > count
             ? this.tutorial.done
-            : number < reached || (here && this.tutorial.viewingCompleted()),
+            : number < reached ||
+              (here && this.tutorial.viewingCompleted()) ||
+              (number === count && this.tutorial.done && !this.tutorial.replaying),
         here,
         reachable: this.tutorial.canVisitStep(number),
         summary: number > count,
@@ -112,7 +114,7 @@ export class TutorialPanelComponent implements DoCheck {
     this.tutorial.exit();
     this.notify.success(
       'tutorial.closed',
-      'Tutorial closed. Reopen it from Tutorials in the Project menu.'
+      'Your drawing stays on the grid. Choose Tutorials from the Project menu to resume.'
     );
   }
 
@@ -136,7 +138,7 @@ export class TutorialPanelComponent implements DoCheck {
 
   shareProject(): void {
     this.urlGeneration.copyFullUrl();
-    this.notify.success('share.copied', 'Link copied. It opens this exact mechanism.');
+    this.notify.success('share.copied', 'Project link copied. It opens this drawing.');
   }
 
   openTemplates(): void {

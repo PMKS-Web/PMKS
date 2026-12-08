@@ -86,9 +86,13 @@ try {
     await speed.fill('12');
     await speed.press('Enter');
     await next();
+    await guided.locator('.doItButton').click();
+    await next();
     assert.match(await guided.locator('.doneLine').innerText(), /Press Play/);
     assert.ok(await page.getByRole('button', { name: 'Play', exact: true }).isEnabled());
-    assert.ok(await page.locator('.tabButton.active[aria-label="Edit"]').isVisible());
+    assert.ok(
+      await page.locator('.tabButton.active[aria-label^="Kinematic Analysis"]').isVisible()
+    );
   }
 
   await openTutorial();
@@ -98,7 +102,7 @@ try {
   await drive();
   await finish();
   console.log(
-    'PASS  bending the fully stretched chain before adding input lets the build finish in Edit'
+    'PASS  bending the fully stretched chain before adding input lets the build reach Kinematic Analysis'
   );
 
   await context.close();

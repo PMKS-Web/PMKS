@@ -14,6 +14,8 @@ import { Injectable, inject } from '@angular/core';
 import { Joint, PrisJoint, RealJoint } from '../model/joint';
 import { Link } from '../model/link';
 import {
+  FOUR_BAR_INPUT_SPEED,
+  FOUR_BAR_INPUT_STEP,
   TUTORIAL_STEP_COUNT,
   TutorialCopy,
   TutorialProgress,
@@ -26,10 +28,20 @@ import {
   stepOf,
   tutorialAttachEnds,
 } from '../model/tutorial-steps';
+import {
+  ALTERNATE_GUIDED_INPUT_SPEED,
+  GUIDED_INPUT_SPEED,
+  buildActionHints,
+  jointControlHints,
+} from '../model/tutorial-hints';
 import { MechanismService } from './mechanism.service';
+import { ActiveObjService } from './active-obj.service';
+import { PanelFoldStateService } from './panel-fold-state.service';
+import { NumberUnitParserService } from './number-unit-parser.service';
+import { AngularVelocityUnit, local_storage_available } from '../model/utils';
+import { speedTurning, turnsClockwise } from '../model/drive-direction';
 import { SettingsService, writeStoredFlag } from './settings.service';
 import { SelectedTabService, TabID } from '../selected-tab.service';
-import { local_storage_available } from '../model/utils';
 import { ViewportService } from './viewport.service';
 import { SaveHistoryService } from './save-history.service';
 import { UrlProcessorService } from './url-processor.service';
@@ -67,6 +79,7 @@ export class TutorialService {
   build?: TutorialBuild;
   private readonly lessons = inject(TutorialLessonsService);
   private construction = inject(TutorialConstructionService);
+  private readonly units = inject(NumberUnitParserService);
   get mechanismName(): string {
     return this.build?.title.replace(/^Build /, '').toLowerCase() ?? 'a four-bar';
   }
@@ -77,6 +90,10 @@ export class TutorialService {
   private settings = inject(SettingsService);
   private analytics = inject(AnalyticsService);
   private tabs = inject(SelectedTabService);
+  private readonly active = inject(ActiveObjService);
+  private readonly panelFolds = inject(PanelFoldStateService);
+  private graphViewed = false;
+  private replayGraphViewed = false;
   private history = inject(SaveHistoryService);
   private urlProcessor = inject(UrlProcessorService);
   private readonly replay = inject(TutorialReplayService);
@@ -134,7 +151,7 @@ export class TutorialService {
         const arrived = this.history.currentEntry();
         this.replacedAt = arrived === undefined || arrived === this.baseline ? null : arrived;
       }
-      this.stepAside('Tutorial closed, because a different drawing was opened.');
+      this.stepAside('The tutorial closed when you opened a different drawing.');
     });
     this.history.restored.subscribe(() => {
       if (this.replaying) {
@@ -150,8 +167,8 @@ export class TutorialService {
       // somebody else's drawing as a step card is.
       this.stepAside(
         this.done
-          ? 'Tutorial closed, because Undo brought back a drawing from before it started.'
-          : 'Tutorial closed, because Undo brought back a drawing the tutorial did not build. Redo returns to the tutorial’s drawing.'
+          ? 'The tutorial closed because Undo brought back the previous drawing.'
+          : 'Undo brought back a different drawing. Choose Redo to return to the tutorial drawing.'
       );
     });
     this.pickUpAfterReload();
@@ -165,6 +182,7 @@ export class TutorialService {
           exited?: boolean;
           build?: BuildId;
           done?: boolean;
+          graphViewed?: boolean;
           inputSpeedEntered?: boolean;
           before?: TutorialPoses;
           card?: number;
@@ -185,11 +203,12 @@ export class TutorialService {
     this.started = true;
     this.exited = kept.exited === true;
     this.baseline = this.history.currentEntry();
+    const input = this.chainInput();
+    if ((kept.inputSpeedEntered ?? kept.done) && input) this.recordInputSpeed(input);
+    this.graphViewed = kept.graphViewed === true;
     this.knownStep = this.step();
     this.before = kept.before ?? {};
     this.before[this.knownStep] ??= this.replay.capture();
-    const input = this.chainInput();
-    if ((kept.inputSpeedEntered ?? kept.done) && input) this.recordInputSpeed(input);
     this.done = this.guidedBuildReady() && (kept.done === true || !this.build);
     if (this.done) {
       this.lessons.markCompleted(this.build?.id ?? 'four-bar');
@@ -210,6 +229,7 @@ export class TutorialService {
             exited: this.exited,
             build: this.build?.id,
             done: this.done,
+            graphViewed: this.graphViewed,
             inputSpeedEntered:
               this.replay.project?.inputSpeedEntered ?? this.hasEnteredInputSpeed(),
             before: this.before,
@@ -245,7 +265,22 @@ export class TutorialService {
 
   /** Record successful steps without changing the page. Undo can move the page back. */
   noticeStep(): void {
-    if (!this.isRunning() || !this.ownsDrawing() || this.replaying || this.stepSyncPending) return;
+    if (!this.isRunning() || !this.ownsDrawing() || this.stepSyncPending) return;
+    if (this.lookingAtTutorialGraph()) {
+      this.stepSyncPending = true;
+      queueMicrotask(() => {
+        this.stepSyncPending = false;
+        if (!this.lookingAtTutorialGraph()) return;
+        this.panelFolds.analysisGraphs['JPos'] = true;
+        if (this.replaying) this.replayGraphViewed = true;
+        else {
+          this.graphViewed = true;
+          this.syncStep(this.drawingStep());
+        }
+      });
+      return;
+    }
+    if (this.replaying) return;
     const completionChanged = this.done !== this.guidedBuildReady();
     if (
       this.step() === this.knownStep &&
@@ -267,6 +302,10 @@ export class TutorialService {
       this.viewedStep = Math.min(this.viewedStep, now);
     }
     if (now < this.knownStep) {
+      if (!this.build && now <= FOUR_BAR_INPUT_STEP) {
+        this.graphViewed = false;
+        this.tabs.setTab(TabID.EDIT);
+      }
       for (let later = now + 1; later <= this.stepCount(); later++) delete this.before[later];
       this.viewedStep = Math.min(this.viewedStep, now);
     } else if (now > this.knownStep) {
@@ -287,7 +326,10 @@ export class TutorialService {
   }
 
   drawingStep(): number {
-    return Math.min(this.rawStep(), this.stepCount());
+    const step = this.rawStep();
+    if (this.build) return Math.min(step, this.stepCount());
+    if (step <= FOUR_BAR_INPUT_STEP) return step;
+    return this.mechanismReady() ? TUTORIAL_STEP_COUNT : FOUR_BAR_INPUT_STEP;
   }
 
   private rawStep(): number {
@@ -305,6 +347,7 @@ export class TutorialService {
     if (!this.isRunning() || this.onSummary() || this.lessons.visible() || !this.ownsDrawing())
       return undefined;
     if (this.viewingCompleted()) return { action: 'review' };
+    if (this.kinematicStep()) return { action: 'observe' };
 
     if (this.build) {
       const progress = this.construction.progress(this.build);
@@ -376,9 +419,9 @@ export class TutorialService {
   }
 
   inputSpeedTarget(): RealJoint | undefined {
-    if (!this.isRunning() || this.viewedStep !== this.stepCount() || this.requiresCorrection())
+    if (!this.isRunning() || this.viewedStep !== this.inputStep() || this.requiresCorrection())
       return undefined;
-    if (!this.ownsDrawing() || this.lessons.visible() || this.rawStep() <= this.stepCount())
+    if (!this.ownsDrawing() || this.lessons.visible() || this.rawStep() <= this.inputStep())
       return undefined;
     return this.chainInput();
   }
@@ -418,6 +461,7 @@ export class TutorialService {
         target: correction ? correction.joint : this.construction.buildTarget(step, progress),
       };
     }
+    if (this.kinematicStep()) return { target: this.analysisJoint() };
     return progressAt(
       this.mechanism.joints,
       this.mechanism.links,
@@ -425,33 +469,55 @@ export class TutorialService {
     );
   }
 
-  copy(): TutorialCopy {
-    const copy = this.stepCopy();
-    const input = this.inputSpeedTarget();
-    return input && !this.hasEnteredInputSpeed(input)
-      ? {
-          ...copy,
-          body: `Enter a nonzero Input Speed for joint ${input.name} in Edit, then press Enter.`,
-          controlLabel: 'Input Speed',
-          hintSvgIcon: undefined,
-          hintGlyph: 'speed',
-        }
-      : copy;
+  private requestedInputSpeed(input: RealJoint): number {
+    if (!this.build) return FOUR_BAR_INPUT_SPEED;
+    const stored = Math.abs(this.mechanism.driveSpeedOf(input));
+    const shown =
+      input instanceof PrisJoint
+        ? stored
+        : this.units.convertAngularVelocity(
+            stored,
+            AngularVelocityUnit.RPM,
+            this.settings.inputSpeedUnit.value
+          );
+    return Number(shown.toFixed(2)) === GUIDED_INPUT_SPEED
+      ? ALTERNATE_GUIDED_INPUT_SPEED
+      : GUIDED_INPUT_SPEED;
   }
 
-  private stepCopy(): TutorialCopy {
+  private setTutorialInputSpeed(input: RealJoint): void {
+    const target = this.requestedInputSpeed(input);
+    const magnitude =
+      input instanceof PrisJoint
+        ? target
+        : this.units.convertAngularVelocity(
+            target,
+            this.settings.inputSpeedUnit.value,
+            AngularVelocityUnit.RPM
+          );
+    const clockwise = turnsClockwise(this.mechanism.driveSpeedOf(input));
+    this.mechanism.setDriveSpeed(input, speedTurning(clockwise, magnitude));
+    this.mechanism.updateMechanism(true);
+  }
+
+  copy(): TutorialCopy {
+    const chrome = {
+      touch: this.viewport.isTouch(),
+      sheetPanel: this.viewport.isPhone(),
+      multiSelect: this.shortcuts.modifiers.find(({ id }) => id === 'select.add')?.keys,
+    };
     const step = this.build?.steps[this.viewedStep - 1];
     if (step && this.build) {
       const progress = this.construction.progress(this.build);
       const label = (role: string) => this.construction.label(progress, role);
-      const touch = this.viewport.isTouch();
+      const { touch } = chrome;
       const pin = progress.joints[step.at];
       const control = BUILD_CONTROLS[step.action];
       const isCylinder = step.action === 'cylinder';
       const controlLabel = isCylinder
         ? `Attach Cylinder to ${step.fromBar ? 'Link' : 'Joint'}`
         : control.label;
-      const title = buildCopy(step.title, label, touch);
+      const title = buildCopy(step.title, label);
       const illustration = {
         src: `assets/tutorial/steps/${this.build.id}-${this.viewedStep}.png`,
         alt: `Example result for ${title}`,
@@ -463,8 +529,15 @@ export class TutorialService {
         this.construction.hasBuildSlot(pin, progress)
       ) {
         return {
-          title: 'Let the Joint Turn',
+          title: 'Set Joint Type to Pin-in-slot',
           body: `Set Joint Type to Pin-in-slot for joint ${label(step.at)}.`,
+          hints: jointControlHints(
+            touch,
+            'the joint',
+            'set Joint Type to Pin-in-slot',
+            control.icon,
+            'Pin-in-slot'
+          ),
           controlLabel,
           hintSvgIcon: control.icon,
           illustration,
@@ -478,10 +551,11 @@ export class TutorialService {
           : undefined;
       return {
         title,
-        body: buildCopy(step.instruction, label, touch),
+        body: buildCopy(step.instruction, label),
         hints: [
-          ...(groupHint ? [groupHint] : []),
-          ...(step.hints ?? []).map((hint) => buildCopy(hint, label, touch)),
+          ...buildActionHints(step.action, chrome, control.label, control.icon, step.fromBar),
+          ...(groupHint ? [{ text: groupHint, svgIcon: control.icon, iconLabel: 'Grounded' }] : []),
+          ...(step.hints ?? []).map((hint) => ({ text: buildCopy(hint, label) })),
         ],
         controlLabel,
         hintSvgIcon: control.icon,
@@ -489,10 +563,8 @@ export class TutorialService {
       };
     }
     const progress = this.viewedProgress();
-    const copy = copyFor(
-      { ...progress, step: this.viewedStep as TutorialStepId },
-      { touch: this.viewport.isTouch(), sheetPanel: this.viewport.isPhone() }
-    );
+    const copy = copyFor({ ...progress, step: this.viewedStep as TutorialStepId }, chrome);
+    if (this.kinematicStep()) return copy;
     return {
       ...copy,
       illustration: {
@@ -549,8 +621,13 @@ export class TutorialService {
     } else {
       const before = this.before[step];
       if (!before) return;
+      this.replayGraphViewed = false;
       this.replay.open(before, this.viewedStep, this.step(), this.hasEnteredInputSpeed());
       this.viewedStep = step;
+      if (this.kinematicStep()) {
+        const input = this.chainInput();
+        if (input) this.recordInputSpeed(input);
+      }
     }
   }
 
@@ -570,7 +647,7 @@ export class TutorialService {
    * drawer cannot disagree about what is wrong.
    */
   stuckReason(): string | undefined {
-    if (this.viewingCompleted() || this.viewedStep !== this.stepCount()) return undefined;
+    if (this.viewingCompleted() || this.viewedStep !== this.inputStep()) return undefined;
     if (this.requiresCorrection()) return undefined;
     const input = this.chainInput();
     if (!input) return undefined;
@@ -578,11 +655,19 @@ export class TutorialService {
     if (machine?.isMechanismValid()) return undefined;
     const readiness = this.mechanism.readinessOfPart(input);
     const blocker = readiness?.checks.find((check) => check.severity === 'blocker');
-    return blocker ? blocker.title : 'The mechanism cannot run yet';
+    return blocker ? blocker.title : 'Check the input and connections';
   }
 
   private guidedBuildReady(): boolean {
-    if (this.rawStep() <= this.stepCount() || this.requiresCorrection()) return false;
+    return this.mechanismReady() && (!!this.build || this.hasViewedGraph());
+  }
+
+  private inputStep(): number {
+    return this.build ? this.build.stepCount : FOUR_BAR_INPUT_STEP;
+  }
+
+  private mechanismReady(): boolean {
+    if (this.rawStep() <= this.inputStep() || this.requiresCorrection()) return false;
     if (!this.build && this.progress().groundedMiddle?.length) return false;
     const input = this.chainInput();
     return (
@@ -594,7 +679,39 @@ export class TutorialService {
 
   requiresCorrection(): boolean {
     if (this.build) return !!this.construction.progress(this.build).correction;
-    return this.drawingStep() === this.stepCount() && !!this.progress().straightChain;
+    return this.rawStep() >= FOUR_BAR_INPUT_STEP && !!this.progress().straightChain;
+  }
+
+  kinematicStep(): boolean {
+    return (
+      this.isRunning() &&
+      !this.lessons.visible() &&
+      !this.build &&
+      this.viewedStep === TUTORIAL_STEP_COUNT
+    );
+  }
+
+  private analysisJoint(): RealJoint | undefined {
+    const named = (this.chain() ?? [])
+      .flatMap((link) => link.joints)
+      .find((joint): joint is RealJoint => joint instanceof RealJoint && joint.name === 'B');
+    return named ?? this.chainMovers()[0];
+  }
+
+  private hasViewedGraph(): boolean {
+    return this.replaying ? this.replayGraphViewed : this.graphViewed;
+  }
+
+  private lookingAtTutorialGraph(): boolean {
+    return (
+      this.kinematicStep() &&
+      !this.hasViewedGraph() &&
+      this.ownsDrawing() &&
+      this.tabs.getCurrentTab() === TabID.ANALYZE &&
+      this.active.graphType === 'Joint' &&
+      this.active.graphJoint === this.analysisJoint() &&
+      this.mechanismReady()
+    );
   }
 
   /** The chain of links the tutorial is reading, if there is one yet. */
@@ -637,7 +754,7 @@ export class TutorialService {
    * the grid and found no Link anywhere.
    */
   wrongMode(): boolean {
-    if (!this.isRunning() || this.onSummary()) return false;
+    if (!this.isRunning() || this.onSummary() || this.kinematicStep()) return false;
     return !this.viewingCompleted() && this.tabs.getCurrentTab() !== TabID.EDIT;
   }
 
@@ -648,6 +765,12 @@ export class TutorialService {
 
   isRingJoint(joint: Joint): boolean {
     const guide = this.editorGuide();
+    if (this.kinematicStep())
+      return (
+        !this.viewingCompleted() &&
+        this.tabs.getCurrentTab() === TabID.ANALYZE &&
+        this.analysisJoint() === joint
+      );
     if (guide?.action === 'ground') {
       const pending = guide.joints?.filter((one) => one instanceof RealJoint && !one.ground);
       return pending?.length ? pending.includes(joint) : guide.angleJoint === joint;
@@ -760,6 +883,8 @@ export class TutorialService {
     this.exited = false;
     this.done = false;
     this.inputSpeedEntries.clear();
+    this.graphViewed = false;
+    this.replayGraphViewed = false;
     this.replacedAt = undefined;
     // The entry the clear made, or the bare grid's own when there was nothing
     // to clear. Undo before it is somebody else's drawing.
@@ -812,10 +937,21 @@ export class TutorialService {
     // to re-read something finished.
     if (this.requiresCorrection()) return true;
     canvasHandle()?.abandonGesture();
+    if (this.kinematicStep()) {
+      const joint = this.analysisJoint();
+      if (joint && this.mechanismReady()) {
+        this.tabs.setTab(TabID.ANALYZE);
+        this.active.updateSelectedObj(joint);
+        if (this.viewport.isPhone()) this.tabs.sheetExpanded.set(true);
+        this.noticeStep();
+      }
+      return true;
+    }
     const build = this.build;
     const before = this.rawStep();
     const action = build?.steps[before - 1];
-    if (before <= this.stepCount()) {
+    const inputStep = this.inputStep();
+    if (before <= inputStep) {
       // Made where the student would make it, and on a still drawing: the
       // edits below are the Edit menus' own, and a structural edit mid-play is
       // one the app refuses everywhere else.
@@ -827,21 +963,25 @@ export class TutorialService {
       // and the caller opens the setup that lists the fix.
       return false;
     }
-    if (action && build) this.construction.assist(build, action);
-    else if (!build && before <= this.stepCount()) this.construction.assistFourBar(before);
+    if (before === inputStep) {
+      this.mechanism.batched(() => {
+        if (action && build) this.construction.assist(build, action);
+        else if (!build) this.construction.assistFourBar(before);
+        const input = this.inputSpeedTarget();
+        if (input) this.setTutorialInputSpeed(input);
+      });
+    } else if (action && build) this.construction.assist(build, action);
+    else if (!build && before < inputStep) this.construction.assistFourBar(before);
     const input = this.inputSpeedTarget();
     if (input && !this.hasEnteredInputSpeed(input)) {
-      if (before > this.stepCount()) {
-        this.mechanism.setDriveSpeed(input, this.mechanism.driveSpeedOf(input));
-        this.mechanism.updateMechanism(true);
-      }
+      if (before > inputStep) this.setTutorialInputSpeed(input);
       this.recordInputSpeed(input);
     }
-    const didNotAdvance = before <= this.stepCount() && this.rawStep() === before;
+    const didNotAdvance = before <= inputStep && this.rawStep() === before;
     if (didNotAdvance) {
       this.notify.news(
         'tutorial.cannot-do',
-        'This step can’t be done for you on this drawing. Follow the card by hand, or use Undo to return to an earlier drawing.'
+        'Follow the instructions on the tutorial card, or choose Undo to return to an earlier step.'
       );
     }
     return true;

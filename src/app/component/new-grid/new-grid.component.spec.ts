@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
-import { RevJoint } from '../../model/joint';
+import { PrisJoint, RevJoint } from '../../model/joint';
 import { RealLink } from '../../model/link';
 import { Force } from '../../model/force';
 import { ActiveObjService } from '../../services/active-obj.service';
@@ -1375,6 +1375,35 @@ describe('NewGridComponent keyboard shortcuts', () => {
  * here is about the two halves agreeing -- the pale arrows along the cycle and
  * the heavy one at the pose share a scale, or the live one reads as a spike.
  */
+describe('NewGridComponent drag cancellation', () => {
+  beforeEach(configureGridTestBed);
+
+  it('restores the slot removed by the drag even when the joint has not moved', () => {
+    const mechanism = TestBed.inject(MechanismService);
+    const drag = TestBed.inject(DragStateService);
+    const { ab, a, b } = twoBars(mechanism);
+    const slider = new PrisJoint('S', (a.x + b.x) / 2, (a.y + b.y) / 2);
+    const alreadyDetached = new PrisJoint('T', slider.x, slider.y);
+    mechanism.joints.push(slider, alreadyDetached);
+    slider.slideOn(ab, a, b);
+    alreadyDetached.slideOn(ab, a, b);
+    mechanism.detachSlider(alreadyDetached);
+    const component = TestBed.createComponent(NewGridComponent).componentInstance;
+    drag.press();
+    drag.beginDraggingJoint();
+    component['rememberBeforeDrag']();
+    mechanism.detachSlider(slider);
+    expect(slider.isDangling).toBe(true);
+
+    component.abandonGesture();
+
+    expect(slider.carrier).toBe(ab);
+    expect(slider.slotJointA).toBe(a);
+    expect(slider.slotJointB).toBe(b);
+    expect(alreadyDetached.isDangling).toBe(true);
+  });
+});
+
 describe('NewGridComponent vector traces', () => {
   beforeEach(configureGridTestBed);
 

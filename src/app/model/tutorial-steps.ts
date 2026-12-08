@@ -1,3 +1,9 @@
+import {
+  jointControlHints,
+  linkPlacementHints,
+  type TutorialChrome,
+  type TutorialHint,
+} from './tutorial-hints';
 import { Joint, PrisJoint, RealJoint } from './joint';
 import { Link } from './link';
 import { canDrive } from './actuator';
@@ -15,7 +21,10 @@ import { cylindersIn, cylindersOfLinkIn } from './cylinder';
  */
 export type TutorialStepId = 1 | 2 | 3 | 4 | 5;
 
-export const TUTORIAL_STEP_COUNT = 4;
+export const FOUR_BAR_INPUT_SPEED = 20;
+
+export const FOUR_BAR_INPUT_STEP = 4;
+export const TUTORIAL_STEP_COUNT = 5;
 
 /** What the drawing has to look like for a step to be behind you. */
 export interface TutorialProgress {
@@ -347,49 +356,22 @@ function middleGrounded(middle: RealJoint[]): string | undefined {
 export interface TutorialCopy {
   title: string;
   body: string;
-  hints?: readonly string[];
+  hints?: readonly TutorialHint[];
   controlLabel?: string;
   illustration?: { src: string; alt: string };
-  hintGlyph?: string;
-  /** A registered SVG icon drawn in place of `hintGlyph`, for a shape the font has no glyph for. */
   hintSvgIcon?: string;
 }
 
-/**
- * What the card says, given where the student is.
- *
- * Step 1 and step 2 name *different gestures*, which is the point of their
- * being two steps. Add on the bare grid always makes a free-standing bar —
- * doing it three times leaves three bars that never touch — so the chain is
- * built by attaching to the far end of what is already there.
- */
-/**
- * What the card needs to know about the reader's device.
- *
- * Two questions, not one, and an iPad is what proves it: it is a touch device
- * with no right button *and* it is wide enough to keep the side panel. Asking
- * only "is this touch" told an iPad to look at the bottom of the window for a
- * panel that was down its left-hand side.
- */
-export interface TutorialChrome {
-  /** No right button: the menu is opened by holding. */
-  touch?: boolean;
-  /** Narrow enough that the mode panel is the sheet along the bottom. */
-  sheetPanel?: boolean;
-}
-
+/** The goal comes first. The hints explain where to find the controls. */
 export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {}): TutorialCopy {
   const target = progress.target ? nameOf(progress.target) : '';
   const touch = chrome.touch ?? false;
-  const open = touch ? 'Press and hold on' : 'Right-click';
-  const place = touch ? 'tap' : 'left-click';
-  const panel = chrome.sheetPanel ? 'The panel at the bottom' : 'The panel on the left';
   switch (progress.step) {
     case 1:
       return {
-        title: 'Draw Your First Link',
-        body: `${open} the grid, choose Link under Add, then ${place} to place the other end.`,
-        hints: [`${panel} edits the selected part.`],
+        title: 'Add Your First Link',
+        body: 'Add a link on the grid.',
+        hints: linkPlacementHints(chrome),
         controlLabel: 'Add → Link',
         hintSvgIcon: 'new_link',
       };
@@ -397,32 +379,60 @@ export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {})
       const ends = progress.attachEnds?.map(nameOf).join(' or ');
       const at = ends ? `joint ${ends}` : 'the end of the chain';
       return {
-        title: 'Make a Chain of Three Links',
-        body: `Choose Link under Attach at ${at}. Repeat until you have three links.`,
-        hints: ['Bend the chain at each joint so it can move.'],
+        title: 'Build a Chain of Three Links',
+        body: 'Attach links together until you have three.',
+        hints: linkPlacementHints(chrome, at),
         controlLabel: 'Attach → Link',
         hintSvgIcon: 'new_link',
       };
     }
     case 3: {
       const also = progress.alsoTarget ? nameOf(progress.alsoTarget) : '';
+      const joints = also
+        ? `joints ${target} and ${also}`
+        : target
+          ? `joint ${target}`
+          : 'the end joints';
       return {
         title: 'Ground Joints',
-        body: `Turn on Grounded for ${also ? `joints ${target} and ${also}` : target ? `joint ${target}` : 'the joints at the ends'}.`,
-        hints: ['Grounded joints stay fixed while the links move.'],
+        body: `Ground ${joints}.`,
+        hints: [
+          ...jointControlHints(touch, 'each joint', 'turn on Grounded', 'add_ground', 'Grounded'),
+          ...(!touch && chrome.multiSelect && also
+            ? [
+                {
+                  text: `Use ${chrome.multiSelect} to select both joints, then turn on Grounded in the Edit panel.`,
+                  svgIcon: 'add_ground',
+                  iconLabel: 'Grounded',
+                },
+              ]
+            : []),
+        ],
         controlLabel: 'Grounded',
         hintSvgIcon: 'add_ground',
       };
     }
     case 4:
-    default:
       return {
         title: 'Add Input',
-        body: target
-          ? `Press Add Input for joint ${target}, then enter its Input Speed.`
-          : 'Press Add Input for a grounded joint, then enter its Input Speed.',
-        controlLabel: 'Add Input',
+        body: `Add input to ${target ? `joint ${target}` : 'a grounded joint'} and set Input Speed to ${FOUR_BAR_INPUT_SPEED}.`,
+        hints: [
+          ...jointControlHints(
+            touch,
+            'the joint',
+            'turn on Driven Input',
+            'add_input',
+            'Driven Input'
+          ),
+          { text: 'Enter the speed in the Edit panel, then press Enter.', glyph: 'speed' },
+        ],
+        controlLabel: 'Driven Input',
         hintSvgIcon: 'add_input',
+      };
+    case 5:
+      return {
+        title: 'View Joint Motion',
+        body: `Open Kinematic Analysis and select joint ${target || 'B'} to see its position graph.`,
       };
   }
 }

@@ -63,6 +63,10 @@
         padding-block: 7px;
       }
 
+      .repeatedControl {
+        display: none;
+      }
+
       .stepHint {
         margin-top: 4px;
 
@@ -289,6 +293,12 @@
     }
   }
 
+  @media (max-height: 550px) {
+    .tutorialCard:not(.doneCard) .illustratedInstruction .stepIllustration {
+      max-height: 52px;
+    }
+  }
+
   .stepHint {
     margin: 10px 0 0;
     color: var(--text-secondary);
@@ -303,6 +313,20 @@
     ul {
       margin: 4px 0 0;
       padding-inline-start: 16px;
+    }
+
+    li + li {
+      margin-block-start: 3px;
+    }
+
+    .inlineHintIcon {
+      display: inline-block;
+      vertical-align: -3px;
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+      line-height: 16px;
+      margin-inline: 2px;
     }
   }
 

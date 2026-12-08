@@ -1,7 +1,7 @@
 /**
  * The tutorial, driven by a student who does not follow it.
  *
- * `tutorial.mjs` walks the four steps the way they are written. This suite
+ * `tutorial.mjs` walks the five steps the way they are written. This suite
  * does everything else: starts it over somebody else's mechanism, undoes past
  * its start, opens a template in the middle, draws the wrong shape, grounds
  * the wrong joint, wanders into another mode. Each section is one way the
@@ -46,7 +46,7 @@ const stepOn = async (page) => {
     .locator('.cardLead')
     .innerText()
     .catch(() => '');
-  const found = lead.match(/Step (\d) of 4/);
+  const found = lead.match(/Step (\d) of 5/);
   return found ? Number(found[1]) : null;
 };
 const cardShowing = (page) => page.locator('.tutorialCard').isVisible();
@@ -342,12 +342,12 @@ const EXTEND = `
   const page = await freshPage();
   await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
   await page.waitForTimeout(600);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     await page.locator('.doItButton').click();
     await nextStep(page).click();
   }
   check('the tutorial finishes', await page.locator('.doneCard').isVisible());
-  await page.getByRole('button', { name: 'Close tutorial', exact: true }).click();
+  await page.getByRole('button', { name: 'Close Tutorial', exact: true }).click();
   await page.waitForTimeout(600);
   await menuTutorial(page);
   check(
@@ -479,7 +479,7 @@ const startFresh = async (page) => {
   await menuTutorial(page);
   await page.getByRole('button', { name: 'Clear and Start' }).click();
   await page.waitForTimeout(900);
-  await doIt(page, 4);
+  await doIt(page, 5);
   check('it finishes on a cleared grid', await page.locator('.doneCard').isVisible());
   for (let i = 0; i < 20 && (await jointCount(page)) !== before; i++) {
     await page.getByRole('button', { name: 'Undo' }).click();

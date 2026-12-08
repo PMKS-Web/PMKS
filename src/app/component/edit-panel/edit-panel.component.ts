@@ -247,7 +247,10 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   }
 
   protected tutorialSpeedActive(): boolean {
-    return this.tutorial.inputSpeedTarget() === this.drivenJoint && !!this.drivenJoint;
+    const joint = this.drivenJoint;
+    return (
+      !!joint && this.tutorial.inputSpeedTarget() === joint && !this.tutorial.viewingCompleted()
+    );
   }
 
   private tutorialEntry = inject(TutorialEntryService);
@@ -394,6 +397,10 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     tool: 'addLink' | 'addCylinder' | 'attachLink' | 'attachCylinder' | 'placeInSlot'
   ): boolean {
     return canvasHandle()?.armedCanvasTool() === tool;
+  }
+
+  protected tutorialAllowsAddLink(): boolean {
+    return guidedCreation(this.tutorial.editorGuide(), 'bar', undefined);
   }
 
   toggleAddLink = (): void => {
@@ -726,7 +733,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
    * `linearInputSpeed` is length per second and is shown exactly as stored,
    * where the rotational speed is kept in RPM and converted for display.
    */
-  private patchInputSpeedField(): void {
+  private displayedInputSpeed(): number {
     const own = Math.abs(this.mechanismService.driveSpeedOf(this.drivenJoint));
     const shown = this.isSliderInput
       ? own
@@ -735,8 +742,12 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
           AngularVelocityUnit.RPM,
           this.settingsService.inputSpeedUnit.value
         );
+    return Number(shown.toFixed(2));
+  }
+
+  private patchInputSpeedField(): void {
     this.jointForm.patchValue(
-      { inputSpeed: Number(shown.toFixed(2)).toString() },
+      { inputSpeed: this.displayedInputSpeed().toString() },
       { emitEvent: false }
     );
   }
@@ -1841,6 +1852,18 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
         // A rejected value changes nothing, so it must not mint an undo entry.
         if (Number.isFinite(typed) && typed !== 0) {
           const joint = this.drivenJoint;
+          if (
+            this.tutorial.build &&
+            this.tutorialSpeedActive() &&
+            Math.abs(typed) === this.displayedInputSpeed()
+          ) {
+            this.notify.refusal(
+              'tutorial.speed-unchanged',
+              'Enter a different Input Speed to complete this step.'
+            );
+            this.patchInputSpeedField();
+            return;
+          }
           const magnitude = this.isSliderInput
             ? Math.abs(typed)
             : this.nup.convertAngularVelocity(

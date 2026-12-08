@@ -1,5 +1,5 @@
 <div id="editWrapper">
-  <div class="editBody" [class.frozen]="panelIsFrozen()">
+  <div class="editBody" [class.frozen]="panelIsFrozen() || tutorialEditing()">
     @if (this.activeSrv.objType == 'MultiSelection') {
       <app-multi-edit-panel [tutorialGuide]="tutorial.editorGuide()" />
     }
@@ -14,6 +14,7 @@
           [editable]="true"
           [frozen]="panelIsFrozen() || tutorialEditing()"
           [structureFrozen]="structureRefused() || tutorialEditing()"
+          [extraFrozen]="panelIsFrozen()"
         >
           <ng-container *ngTemplateOutlet="buildHints" />
         </app-mechanism-panel>
@@ -27,13 +28,13 @@
     }
 
     <ng-template #buildHints>
-      <div class="createActions" [attr.inert]="tutorialEditing() || null">
+      <div class="createActions">
         <div class="bandOverline">Add</div>
         <div class="compactAttachStrip">
           <button-block
             customIcon="new_link"
             [filled]="isArmedTool('addLink')"
-            [disabled]="!permission.may('create')"
+            [disabled]="!permission.may('create') || !tutorialAllowsAddLink()"
             [tooltip]="
               createRefusal() ??
               (isArmedTool('addLink')
@@ -48,7 +49,7 @@
           <button-block
             customIcon="add_cylinder"
             [filled]="isArmedTool('addCylinder')"
-            [disabled]="!permission.may('create')"
+            [disabled]="!permission.may('create') || tutorialEditing()"
             [tooltip]="
               createRefusal() ??
               (isArmedTool('addCylinder')
@@ -92,7 +93,7 @@
           <mat-icon>school</mat-icon>
           <div class="offerText">
             <div class="offerTitle">First time here?</div>
-            <p class="offerWhy">Build a four-bar mechanism on this grid in four steps.</p>
+            <p class="offerWhy">Build a four-bar mechanism and see how it moves.</p>
             <div class="offerButtons">
               <button class="offerButton" (click)="startTutorial()">Start Tutorial</button>
               <button class="offerDismiss" (click)="dismissTutorial()">No thanks</button>
@@ -105,9 +106,9 @@
     <!-- ================================================================
          BACKGROUND IMAGE PANEL
          ================================================================ -->
-    @if (!tutorialEditing() && this.activeSrv.objType == 'BackgroundImage') {
+    @if (this.activeSrv.objType == 'BackgroundImage') {
       @if (bgImage.image(); as bg) {
-        <panel-section [frozen]="panelIsFrozen()">
+        <panel-section [frozen]="panelIsFrozen() || tutorialEditing()">
           <!-- The compact header every part's panel wears, with nothing to
                rename and nothing to lock: the trash sits where it does on a
                joint, a link or a force. -->
@@ -308,11 +309,7 @@
               [matTooltipDisabled]="!drivenInputDisabled() || !inputRefusal()"
               [matTooltipShowDelay]="400"
             >
-              <span class="nativeSwitchRow__label">{{
-                tutorialEditing() && !gridUtils.isVisuallyInput(activeSrv.selectedJoint)
-                  ? 'Add Input'
-                  : 'Driven Input'
-              }}</span>
+              <span class="nativeSwitchRow__label">Driven Input</span>
               <mat-icon
                 class="label-help"
                 matTooltip="Drives the mechanism from this joint."
@@ -322,11 +319,7 @@
               <div class="nativeSwitchRow__right">
                 <mat-slide-toggle
                   color="primary"
-                  [aria-label]="
-                    tutorialEditing() && !gridUtils.isVisuallyInput(activeSrv.selectedJoint)
-                      ? 'Add Input'
-                      : 'Driven Input'
-                  "
+                  aria-label="Driven Input"
                   [checked]="gridUtils.isVisuallyInput(activeSrv.selectedJoint)"
                   [disabled]="drivenInputDisabled()"
                   (change)="toggleDrivenInput()"
@@ -336,9 +329,12 @@
 
             @if (
               gridUtils.isVisuallyInput(activeSrv.selectedJoint) &&
-              (!tutorialEditing() || tutorialSpeedActive())
+              (!tutorialEditing() || tutorial.inputSpeedTarget() === activeSrv.selectedJoint)
             ) {
-              <div class="driveInlineDrawer inputSettings">
+              <div
+                class="driveInlineDrawer inputSettings"
+                [attr.inert]="tutorialEditing() && !tutorialSpeedActive() ? '' : null"
+              >
                 @if (isSliderInput) {
                   <input-block
                     [formGroup]="jointForm"
@@ -523,8 +519,8 @@
     <!-- ================================================================
          LINK PANEL
          ================================================================ -->
-    @if (!tutorialEditing() && this.activeSrv.objType == 'Link') {
-      <panel-section [frozen]="panelIsFrozen()">
+    @if (this.activeSrv.objType == 'Link') {
+      <panel-section [frozen]="panelIsFrozen() || tutorialEditing()">
         <editable-title-block
           headerMode="compact"
           [deleteAction]="deleteLink.bind(this)"
@@ -636,7 +632,7 @@
 
         <collapsible-subsection
           panelLive
-          [attr.inert]="playingNow() || null"
+          [attr.inert]="playingNow() || tutorialEditing() || null"
           titleLabel="Mass Settings"
           [summary]="linkMassSummary"
           [expanded]="sectionExpanded['LMass']"
@@ -792,8 +788,8 @@
     <!-- ================================================================
          FORCE PANEL
          ================================================================ -->
-    @if (!tutorialEditing() && this.activeSrv.objType == 'Force') {
-      <panel-section [frozen]="panelIsFrozen()">
+    @if (this.activeSrv.objType == 'Force') {
+      <panel-section [frozen]="panelIsFrozen() || tutorialEditing()">
         <editable-title-block
           headerMode="compact"
           [deleteAction]="deleteForce.bind(this)"

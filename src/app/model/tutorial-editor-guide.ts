@@ -7,7 +7,7 @@ import type { JointType } from './joint-type';
 import type { BuildAction } from './tutorial-lessons/builds';
 
 export const TUTORIAL_START_MOVE_REFUSAL = {
-  short: 'Tutorial',
+  short: 'close the tutorial',
   long: 'Finish the tutorial or close it to change the start pose.',
 };
 
@@ -104,8 +104,8 @@ export function tutorialPlacement(
   return undefined;
 }
 
-export function guidedDrag(guide?: TutorialEditorGuide, joint?: Joint): boolean {
-  return !guide || !!joint;
+export function guidedDrag(guide?: TutorialEditorGuide, part?: Joint | Link): boolean {
+  return !guide || part instanceof Joint || (part instanceof Link && guide.action === 'attach');
 }
 
 export function tutorialDropRefusal(
@@ -121,7 +121,7 @@ export function tutorialDropRefusal(
       ? undefined
       : 'Drop the joint along the indicated link, away from its end joints.';
   }
-  return 'Keep the joints separate while adjusting the linkage.';
+  return 'Drop the joint on the grid to move it without connecting it to another part.';
 }
 
 export function guidedShortcut(guide: TutorialEditorGuide | undefined, id: ShortcutId): boolean {

@@ -1273,6 +1273,22 @@ describe('the right-click menu, on a cylinder', () => {
 });
 
 describe('tutorial menu locks', () => {
+  it('blocks group locking when one selected link is a locked guide target', () => {
+    const { builder, mechanism, active } = createBuilderHarness();
+    const { crank, coupler } = fourBar(mechanism);
+    mechanism.setLocks([coupler], true);
+    active.replacePartSelection(coupler);
+    active.togglePartSelection(crank);
+    const lock = builder.build(coupler, {
+      ...noHandlers,
+      tutorialGuide: () => ({ action: 'slot', slotLink: coupler }),
+    }).header!.lock!;
+    expect(lock.refusal?.short).toBe('follow the tutorial');
+    lock.action();
+    expect(mechanism.isLockedTarget(coupler)).toBe(true);
+    expect(mechanism.isLockedTarget(crank)).toBe(false);
+  });
+
   it('blocks locks in guided steps and review, and lets a learner unlock the target', () => {
     const { builder, mechanism } = createBuilderHarness();
     const { a } = fourBar(mechanism);
@@ -1280,7 +1296,7 @@ describe('tutorial menu locks', () => {
     const headerLock = () =>
       builder.build(a, { ...noHandlers, tutorialGuide: () => guide }).header!.lock!;
     const lock = headerLock();
-    expect(lock.refusal?.short).toBe('Follow the tutorial');
+    expect(lock.refusal?.short).toBe('follow the tutorial');
     lock.action();
     expect(mechanism.isLockedTarget(a)).toBe(false);
 
@@ -1290,7 +1306,7 @@ describe('tutorial menu locks', () => {
     guide = { action: 'review' };
     unlock.action();
     expect(mechanism.isLockedTarget(a)).toBe(true);
-    expect(headerLock().refusal?.short).toBe('Step complete');
+    expect(headerLock().refusal?.short).toBe('step complete');
 
     guide = { action: 'ground', joints: [a] };
     headerLock().action();

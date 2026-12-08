@@ -75,6 +75,7 @@
       <button
         class="tabButton"
         [class.active]="isActive(TabID.ANALYZE)"
+        [class.tutorial-mode-next]="tutorial.kinematicStep() && !isActive(TabID.ANALYZE)"
         [class.notReady]="!canAnalyze(TabID.ANALYZE)"
         #kinematicTab
         (click)="select(TabID.ANALYZE)"

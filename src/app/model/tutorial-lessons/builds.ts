@@ -1,3 +1,4 @@
+import { GUIDED_INPUT_SPEED } from '../tutorial-hints';
 import { TUTORIAL_STEP_COUNT } from '../tutorial-steps';
 
 export type BuildId = 'four-bar' | 'crosshead' | 'slider' | 'cylinder' | 'slot' | 'saw';
@@ -9,7 +10,7 @@ export const BUILD_CONTROLS: Record<BuildAction, { label: string; icon: string }
   attach: { label: 'Attach → Link', icon: 'new_link' },
   weld: { label: 'Welded', icon: 'joint_welded' },
   ground: { label: 'Grounded', icon: 'add_ground' },
-  input: { label: 'Add Input', icon: 'add_input' },
+  input: { label: 'Driven Input', icon: 'add_input' },
   slider: { label: 'Pin-in-slot', icon: 'joint_pin_in_slot' },
   prismatic: { label: 'Prismatic', icon: 'joint_prismatic' },
   cylinder: { label: 'Attach → Cylinder', icon: 'add_cylinder' },
@@ -41,23 +42,21 @@ export interface TutorialBuild extends TutorialCatalogCard {
   steps: readonly BuildStep[];
 }
 
-export function buildCopy(copy: string, label: (role: string) => string, touch: boolean): string {
-  return copy.replace(/\{(\w+)\}/g, (_, role: string) =>
-    role === 'menu' ? (touch ? 'Press and hold' : 'Right-click') : label(role)
-  );
+export function buildCopy(copy: string, label: (role: string) => string): string {
+  return copy.replace(/\{(\w+)\}/g, (_, role: string) => label(role));
 }
 
 const first: BuildStep = {
   action: 'bar',
   at: 'A',
   to: 'B',
-  title: 'Draw Your First Link',
-  instruction: '{menu} on the grid and draw a link pointing up.',
+  title: 'Add Your First Link',
+  instruction: 'Add a link pointing up.',
 };
 
 const cylinderHints = [
-  'Creating a cylinder on the grid will place the barrel on the grid.',
-  'Creating a cylinder on a joint or link will place the rod on that joint or link.',
+  'Adding a cylinder on the grid places the barrel where you start.',
+  'Attaching a cylinder to a joint or link connects the rod there.',
 ];
 
 function attach(at: string, to: string, direction: string): BuildStep {
@@ -65,7 +64,7 @@ function attach(at: string, to: string, direction: string): BuildStep {
     action: 'attach',
     at,
     to,
-    title: 'Add Another Link',
+    title: 'Attach a Link',
     instruction: `Attach a link at joint {${at}}, extending ${direction}.`,
   };
 }
@@ -90,8 +89,8 @@ function input(at: string): BuildStep {
   return {
     action: 'input',
     at,
-    title: at === 'drive' ? 'Make the Cylinder Move' : `Make Joint {${at}} Turn`,
-    instruction: `Press Add Input for joint {${at}}, then enter its Input Speed.`,
+    title: 'Add Input',
+    instruction: `Add input to joint {${at}} and set Input Speed to ${GUIDED_INPUT_SPEED}.`,
   };
 }
 
@@ -117,10 +116,10 @@ export const BUILDS = {
   crosshead: build(
     'crosshead',
     'Build a Small Press',
-    'Use a cylinder to move a straight bar back and forth.',
+    'Use a cylinder to move a straight link back and forth.',
     { A: [1.8, -0.2], B: [1.8, 2.2], C: [1.8, 1], D: [-2.2, 1], F: [-2.2, -0.33] },
     [
-      { ...first, title: 'Draw the Moving Bar' },
+      { ...first, title: 'Add the Moving Link' },
       {
         action: 'cylinder',
         at: 'C',
@@ -133,7 +132,7 @@ export const BUILDS = {
       {
         action: 'weld',
         at: 'C',
-        title: 'Join the Bar and Cylinder',
+        title: 'Join the Link and Cylinder',
         instruction: 'Set Joint Type to Welded for joint {C}.',
         hints: ['A welded joint holds the parts at the same angle so they move together.'],
       },
@@ -197,15 +196,15 @@ export const BUILDS = {
         action: 'bar',
         at: 'C',
         to: 'D',
-        title: 'Draw a Separate Link',
-        instruction: 'Draw a separate link that passes close to joint {B}.',
+        title: 'Add a Separate Link',
+        instruction: 'Add a separate link that passes near joint {B}.',
       },
       {
         action: 'slot',
         at: 'B',
-        title: 'Make a Slot for Joint {B}',
-        instruction: 'Drag joint {B} onto the middle of link {CD}.',
-        hints: ['Drop between the two end joints to give the pin room to slide.'],
+        title: 'Place Joint {B} in a Slot',
+        instruction: 'Place joint {B} in a slot on link {CD}.',
+        hints: ['Drop between the two end joints to give the joint room to slide.'],
       },
       ground('A', 'C'),
       input('A'),
@@ -219,34 +218,34 @@ export const BUILDS = {
     [
       {
         ...first,
-        title: 'Draw the Turning Link',
-        instruction: '{menu} on the grid and draw a short link pointing right.',
+        title: 'Add the Turning Link',
+        instruction: 'Add a short link pointing right.',
       },
       {
         action: 'bar',
         at: 'C',
         to: 'D',
-        title: 'Draw the Upright Link',
-        instruction: 'Draw a separate upright link just to the right of joint {B}.',
+        title: 'Add the Upright Link',
+        instruction: 'Add a separate upright link just to the right of joint {B}.',
         hints: [
-          'Leave at least the length of the short link above and below joint {B} so the pin has room to travel.',
+          'Leave at least the length of the short link above and below joint {B} so the joint has room to slide.',
         ],
       },
       {
         action: 'slot',
         at: 'B',
-        title: 'Make a Slot for Joint {B}',
-        instruction: 'Drag joint {B} onto the middle of link {CD}.',
+        title: 'Place Joint {B} in a Slot',
+        instruction: 'Place joint {B} in a slot on link {CD}.',
       },
       {
         ...attach('C', 'E', 'to the right, level with joint {C}'),
         title: 'Attach the Saw Blade',
-        instruction: 'Attach a horizontal blade to joint {C}, extending to the right.',
+        instruction: 'Attach a horizontal link to the right of joint {C}.',
       },
       {
         action: 'prismatic',
         at: 'C',
-        title: 'Make the Saw Blade Slide',
+        title: 'Set the Saw Blade Joint to Prismatic',
         instruction: 'Set Joint Type to Prismatic for joint {C}.',
         hints: ['A prismatic joint lets the two links slide together without turning.'],
       },

@@ -92,29 +92,79 @@ const stepNow = async () => {
 };
 
 let at = await stepNow();
-check('starts at step 1 of 4', at?.step === 1 && at?.of === 4, JSON.stringify(at));
+check('starts at step 1 of 5', at?.step === 1 && at?.of === 5, JSON.stringify(at));
 
 // The two gestures are different controls, and the first draft of this tutorial
 // told the student to use the wrong one three times: Add on the bare grid
 // always makes a free-standing bar, so three of them never touch. The menu
 // carries the verb on the group heading, so that is what the step names.
 const body = async () => page.locator('.stepBody').innerText();
-check('step 1 sends the student to the Add group', (await body()).includes('under Add'));
-check('step 1 does not send them to Attach', !(await body()).includes('under Attach'));
+const hints = page.locator('.stepHint li > span');
 check(
-  'the first four-bar card pairs a short placement instruction with a separate hint',
-  (await body()).includes('left-click to place the other end') &&
-    (await page.locator('.stepHint li').innerText()).includes('edits the selected part')
+  'step 1 states only the goal beside the image',
+  (await page.locator('.stepText').innerText()) === 'Add a link on the grid.'
+);
+check(
+  'step 1 explains the grid and Edit panel routes with icons',
+  (await hints.first().innerText()).includes('left-click to place the other end') &&
+    (await hints.last().innerText()).includes('the Edit panel') &&
+    (await page.locator('.stepHint [data-mat-icon-name="new_link"]').last().isVisible())
+);
+check(
+  'the Link icon is inline and both hints remain list items',
+  await page
+    .locator('.stepHint li')
+    .evaluateAll(
+      (items) =>
+        items.length === 2 &&
+        items.every(
+          (item) =>
+            getComputedStyle(item).display === 'list-item' &&
+            item.querySelector('span > mat-icon[data-mat-icon-name="new_link"]')
+        )
+    )
 );
 await page.screenshot({ path: `${OUT}/02-step1.png` });
 
 // ---- doing each step for them walks the drawing forward one step ----
 
+const addLink = page.getByRole('button', { name: 'Add Link', exact: true });
+check(
+  'the Edit panel enables Add Link during step 1 and disables Add Cylinder',
+  (await addLink.isEnabled()) &&
+    (await page.getByRole('button', { name: 'Add Cylinder', exact: true }).isDisabled())
+);
+await addLink.click();
+check(
+  'Add Link arms the grid from the Edit panel',
+  await page.evaluate(
+    () => ng.getComponent(document.querySelector('app-new-grid')).armedCanvasTool() === 'addLink'
+  )
+);
+await addLink.click();
+
+const firstLinkCenter = async () => {
+  const a = await page.locator('#joint_A').boundingBox();
+  const b = await page.locator('#joint_B').boundingBox();
+  return {
+    x: (a.x + b.x + a.width / 2 + b.width / 2) / 2,
+    y: (a.y + b.y + a.height / 2 + b.height / 2) / 2,
+  };
+};
 const doIt = page.locator('.doItButton');
 const nextStep = (inPage = page) => inPage.getByRole('button', { name: 'Next Step', exact: true });
 for (const expected of [2, 3, 4]) {
   await doIt.click();
   if (expected === 2) {
+    const { x, y } = await firstLinkCenter();
+    await page.mouse.click(x, y);
+    check(
+      'selecting a link during step 1 keeps its Edit panel visible with controls frozen',
+      (await page
+        .locator('app-edit-panel .sectionBody[inert] .bandOverline')
+        .first()
+        .isVisible()) && (await page.locator('app-edit-panel hold-field-block').isVisible())
+    );
     await page.waitForTimeout(2900);
     check(
       'a finished step waits for the student to click Next Step',
@@ -126,10 +176,36 @@ for (const expected of [2, 3, 4]) {
   check(`Next Step opens step ${expected}`, at?.step === expected, JSON.stringify(at));
 
   if (expected === 2) {
-    check('step 2 sends them to the Attach group', (await body()).includes('under Attach'));
+    check(
+      'step 2 explains both Attach routes',
+      (await hints.allTextContents()).every((hint) => hint.includes('under Attach'))
+    );
+    check('step 2 omits the bend-the-chain hint', !(await body()).includes('Bend the chain'));
+    const { x, y } = await firstLinkCenter();
+    await filmstrip(page, OUT + '/guided-link-drag').during(55, 10, 'move-link', async () => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 40, y + 30, { steps: 12 });
+      await page.mouse.up();
+    });
+    const moved = await firstLinkCenter();
+    check(
+      'dragging the link moves it while keeping step 2 open',
+      Math.hypot(moved.x - x, moved.y - y) > 20 && (await stepNow())?.step === 2
+    );
+    check(
+      'the link Edit panel stays visible after the drag',
+      await page.locator('app-edit-panel hold-field-block').isVisible()
+    );
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
   }
   if (expected === 3) {
     check('the previous step is reported done', (await page.locator('.achieved').count()) === 1);
+    check(
+      'grounding hints include the menu, Edit panel, and multi-select routes',
+      (await hints.allTextContents()).length === 3 &&
+        /click.*both joints/i.test(await hints.last().textContent())
+    );
     check('both grounding joints are ringed', (await page.locator('.tutorialRing').count()) === 2);
     // Present in the DOM is not the same as visible: the first version of this
     // ring was drawn a fortieth of a pixel wide.
@@ -161,7 +237,10 @@ for (const expected of [2, 3, 4]) {
     await page.screenshot({ path: `${OUT}/03-step3-ring.png` });
   }
   if (expected === 4)
-    check('step 4 asks the learner to add input', (await body()).includes('Add Input'));
+    check(
+      'step 4 asks the learner to turn on Driven Input and set Input Speed to 20',
+      (await body()).includes('Driven Input') && (await body()).includes('Input Speed to 20')
+    );
 }
 
 // ---- paging back through what is done ----
@@ -190,19 +269,51 @@ check(
   (await page.getByText('drawn far larger than the grid').count()) === 0
 );
 
-// ---- the last step ends when the input is added ----
+// ---- the input unlocks a separate exercise about the graph ----
 
 await doIt.click();
-check('Add Input stays visible until Next Step', (await stepNow())?.step === 4);
 check(
-  'there is no fifth exercise',
-  (await page.getByRole('button', { name: 'Step 5', exact: true }).count()) === 0
+  'Do This Step For Me sets the four-bar speed to 20',
+  await page.evaluate(() => {
+    const m = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+    return Math.abs(m.driveSpeedOf(m.joints.find((joint) => joint.input))) === 20;
+  })
+);
+check('Add Input stays visible until Next Step', (await stepNow())?.step === 4);
+await nextStep().click();
+check(
+  'step 5 asks for Kinematic Analysis and joint B',
+  (await body()).includes('Kinematic Analysis') &&
+    (await body()).includes('joint B') &&
+    (await nextStep().isDisabled())
+);
+const mode = page.getByRole('button', { name: /^Kinematic Analysis/ }).first();
+const graphFilm = filmstrip(page, OUT + '/kinematic-step');
+await graphFilm.during(55, 8, 'open-kinematics', () => mode.click());
+check(
+  'opening Kinematics without selecting the joint leaves the step unfinished',
+  await nextStep().isDisabled()
+);
+const bRing = page.locator('.tutorialRing .ringInner');
+await bRing.waitFor();
+const b = await page.locator('#joint_B').boundingBox();
+await graphFilm.during(55, 9, 'select-joint', () =>
+  page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+);
+const graph = page
+  .locator('app-analysis-panel app-analysis-graph-section')
+  .filter({ hasText: 'Position' })
+  .first();
+check(
+  'selecting B opens its Position graph',
+  (await graph.locator('.graphHeader[aria-expanded="true"]').isVisible()) &&
+    (await graph.evaluate((el) => ng.getComponent(el).mechPart())) === 'B'
 );
 await nextStep().click();
 check(
-  'the completion card appears in Edit',
+  'the completion card appears in Kinematic Analysis',
   (await page.locator('.doneCard').isVisible()) &&
-    (await page.locator('.tabButton.active[aria-label="Edit"]').isVisible())
+    (await mode.evaluate((el) => el.classList.contains('active')))
 );
 const line = await page.locator('.doneLine').innerText();
 check(
@@ -225,6 +336,30 @@ check(
   (await page.getByRole('button', { name: 'Back to Summary', exact: true }).count()) === 0 &&
     (await page.getByRole('button', { name: 'Summary', exact: true }).isEnabled())
 );
+const inputCard = page.locator('.stepTitle > span, .stepText, .hint > span, .stepHint');
+const beforeInput = await inputCard.allTextContents();
+check(
+  'the four-bar gives the speed and the Enter instruction before adding the input',
+  (await page.locator('.stepText').innerText()).includes('to 20.') &&
+    (await hints.last().innerText()).includes('press Enter')
+);
+const inputRing = await page.locator('.tutorialRing .ringInner').boundingBox();
+await page.mouse.click(inputRing.x + inputRing.width / 2, inputRing.y + inputRing.height / 2);
+await page.getByRole('switch', { name: 'Driven Input', exact: true }).click();
+const speed = page.getByRole('textbox', { name: 'Input Speed', exact: true });
+check(
+  'turning on Driven Input keeps the card copy and still waits for speed entry',
+  JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput) &&
+    (await nextStep().isDisabled())
+);
+await speed.fill('20');
+await speed.press('Enter');
+check(
+  'entering 20 completes the replayed input step without changing the goal or hints',
+  (await nextStep().isEnabled()) &&
+    JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput)
+);
+await nextStep().click();
 await doIt.click();
 await nextStep().click();
 check(
@@ -271,7 +406,7 @@ await confirmation.getByRole('button', { name: 'Cancel' }).click();
 await confirmation.waitFor({ state: 'hidden' });
 const catalogClose = filmstrip(page, `${OUT}/close-catalog`);
 await catalogClose.during(55, 7, 'close', () =>
-  catalog.getByRole('button', { name: 'Close tutorials' }).click()
+  catalog.getByRole('button', { name: 'Close Tutorials' }).click()
 );
 await page.locator('app-tutorial-panel, app-tutorial-lessons').waitFor({ state: 'hidden' });
 check(
@@ -281,6 +416,14 @@ check(
 await page.getByRole('button', { name: 'Project menu', exact: true }).click();
 await page.locator('#tutorialButton').click();
 await catalog.getByRole('button', { name: /^Review Four-Bar.*Completed/i }).click();
+await summaryCard.waitFor();
+await page.getByRole('button', { name: 'Step 5', exact: true }).click();
+check(
+  'step 5 reopens as an exercise from Summary',
+  (await doIt.isVisible()) && (await nextStep().isDisabled())
+);
+await doIt.click();
+await nextStep().click();
 await summaryCard.waitFor();
 
 // Export is one of the two secondary doors, and the tutorial is pinned rather
@@ -302,7 +445,7 @@ check(
 );
 check(
   'the tutorial keeps its top close control when Export Data opens',
-  await summaryCard.getByRole('button', { name: 'Close tutorial', exact: true }).isVisible()
+  await summaryCard.getByRole('button', { name: 'Close Tutorial', exact: true }).isVisible()
 );
 // Stacked, the page below must keep its own height rather than being squeezed
 // out by the card above it. As a shrinking flex item it collapsed on a short
@@ -358,7 +501,7 @@ check(
   (await page.getByRole('button', { name: 'Start Over', exact: true }).count()) === 0
 );
 await page.screenshot({ path: OUT + '/06-reopened.png' });
-await page.getByRole('button', { name: 'Close tutorial', exact: true }).click();
+await page.getByRole('button', { name: 'Close Tutorial', exact: true }).click();
 await page.reload({ waitUntil: 'networkidle' });
 await waitForReady(page);
 await page.locator('.brandCard .iconButton').click();
@@ -434,6 +577,10 @@ await page.screenshot({ path: `${OUT}/07-resume.png` });
         .elementFromPoint(x, y)
         ?.closest('app-left-tabs, #rightPanel, .topStrip, app-playback-bar, #bottomBar'),
     { x: spot.x + spot.width / 2, y: spot.y + spot.height / 2 }
+  );
+  check(
+    'the Edit panel stays visible beside the tutorial on a narrow desktop',
+    await small.locator('app-left-tabs .panel.edit').isVisible()
   );
   check('and the ringed joint is still the thing under the pointer', !blocked);
   await small.screenshot({ path: `${OUT}/09-narrow-ring.png` });

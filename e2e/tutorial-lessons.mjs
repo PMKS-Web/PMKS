@@ -129,6 +129,14 @@ function nearDrawing(actual, expected) {
   );
 }
 
+function cylinderInputSpeed(page) {
+  return page.evaluate(() => {
+    const { mechanismSrv } = ng.getComponent(document.querySelector('app-new-grid'));
+    const [cylinder] = mechanismSrv.sealedStructures();
+    return cylinder ? mechanismSrv.driveSpeedOf(cylinder.seal) : undefined;
+  });
+}
+
 async function replayBuild(page, guided, drawing, previousDrawing, title, line, film) {
   const completed = await drawing();
   const first = guided.getByRole('button', { name: 'Step 1', exact: true });
@@ -337,9 +345,9 @@ try {
   await clear.click();
   await guided.waitFor();
   check(
-    'four-bar starts on the empty grid with four steps',
+    'four-bar starts on the empty grid with five steps',
     (await drawing()).length === 0 &&
-      (await guided.locator('.stepBar:not(.summaryBar)').count()) === 4
+      (await guided.locator('.stepBar:not(.summaryBar)').count()) === 5
   );
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await guided.waitFor({ state: 'hidden' });
@@ -355,7 +363,7 @@ try {
   await guided.waitFor();
 
   for (const [id, title, stepIcons] of [
-    ['four-bar', 'Build a Four-Bar', ['new_link', 'new_link', 'add_ground', 'add_input']],
+    ['four-bar', 'Build a Four-Bar', ['new_link', 'new_link', 'add_ground', 'add_input', null]],
     [
       'crosshead',
       'Build a Small Press',
@@ -416,7 +424,7 @@ try {
       if (n === 2) firstStepDrawing = await drawing();
       if (id === 'crosshead' && n === 3 && !captureSteps) {
         const currentDrawing = await drawing();
-        await guided.getByRole('button', { name: 'Previous step', exact: true }).click();
+        await guided.getByRole('button', { name: 'Previous Step', exact: true }).click();
         check(
           'replaying the cylinder attachment before completion starts with the bar alone',
           nearDrawing(await drawing(), firstStepDrawing) &&
@@ -431,8 +439,9 @@ try {
       }
       const tip = guided.locator('.hint:not(.warnHint):not(.chipHint)');
       const illustration = guided.locator('.stepIllustration');
-      assert.equal(await illustration.count(), 1);
-      if (!captureSteps) {
+      const hasIllustration = id !== 'four-bar' || n !== 5;
+      assert.equal(await illustration.count(), hasIllustration ? 1 : 0);
+      if (!captureSteps && hasIllustration) {
         await illustration.evaluate((img) => img.decode());
         assert.ok(
           await illustration.evaluate(illustrationIsBesideText),
@@ -445,6 +454,28 @@ try {
         const icon = tip.locator('mat-icon');
         await icon.locator('svg').waitFor();
         assert.equal(await icon.getAttribute('data-mat-icon-name'), expectedIcon);
+        const dragToSlot = (id === 'slot' || id === 'saw') && n === 3;
+        if (!dragToSlot) {
+          const inline = guided.locator(
+            `.stepHint li > span > mat-icon[data-mat-icon-name="${expectedIcon}"]`
+          );
+          const routes = id === 'crosshead' && n === 2 ? 1 : 2;
+          assert.ok(
+            (await inline.count()) >= routes,
+            `${title} step ${n} shows an inline icon for each route`
+          );
+          await inline.first().locator('svg').waitFor();
+          assert.ok(
+            await inline
+              .first()
+              .evaluate(
+                (el) =>
+                  el.nextElementSibling?.matches('.cdk-visually-hidden') &&
+                  el.nextElementSibling.textContent?.trim()
+              ),
+            `${title} step ${n} includes a screen reader label for the icon`
+          );
+        }
         if (id === 'crosshead' && n === 3) {
           await guided.screenshot({ path: out + '/weld-hint.png' });
         }
@@ -461,7 +492,7 @@ try {
       }
       if (id === 'slider' && n === 2) {
         check(
-          'the attach-link step shows the menu label without a matching prose hint',
+          'the attach-link step shows the menu and Edit routes',
           (await tip.locator('span').innerText()) === 'Attach → Link'
         );
         await guided.screenshot({ path: out + '/attach-link-control.png' });
@@ -476,8 +507,10 @@ try {
         check(
           'the cylinder hint has a bold label and separate barrel and rod bullets',
           (await placementHint.locator('strong').innerText()) === 'Hint' &&
-            (await placementHint.locator('ul > li').allTextContents()).join('|') ===
-              'Creating a cylinder on the grid will place the barrel on the grid.|Creating a cylinder on a joint or link will place the rod on that joint or link.'
+            (
+              await placementHint.locator('ul > li:not(:has(mat-icon)) > span').allTextContents()
+            ).join('|') ===
+              'Adding a cylinder on the grid places the barrel where you start.|Attaching a cylinder to a joint or link connects the rod there.'
         );
         await guided.screenshot({ path: out + '/cylinder-placement-hint.png' });
       }
@@ -619,33 +652,79 @@ try {
         await nextStep(guided).click();
         continue;
       }
+      const finalInput = id !== 'four-bar' && n === count;
+      const inputCard = guided.locator('.stepTitle > span, .stepText, .hint > span, .stepHint');
+      const beforeInput = finalInput ? await inputCard.allTextContents() : undefined;
+      if (finalInput) {
+        check(
+          title + ' gives the speed up front and explains the fallback and Enter',
+          (await guided.locator('.stepText').innerText()).includes('Input Speed to 20') &&
+            (await guided.locator('.stepHint').innerText()).includes('25 if it already shows 20') &&
+            (await guided.locator('.stepHint').innerText()).includes('press Enter')
+        );
+      }
       if (id === 'saw' && n === count) {
         const input = await jointCenter(page, 'A');
         await page.mouse.click(input.x, input.y);
-        await page.getByRole('switch', { name: 'Add Input', exact: true }).click();
+        await page.getByRole('switch', { name: 'Driven Input', exact: true }).click();
         const speed = page.getByRole('textbox', { name: 'Input Speed', exact: true });
         check(
-          'adding the input prompts for its speed and leaves Next Step disabled',
-          (await guided.locator('.stepText').innerText()).includes('Enter a nonzero Input Speed') &&
+          'turning on the saw input keeps the card copy and leaves Next Step disabled',
+          JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput) &&
             (await speed.isVisible()) &&
+            (await page.getByRole('switch', { name: 'Driven Input', exact: true }).isChecked()) &&
             (await nextStep(guided).isDisabled())
         );
         await speed.fill('0');
         await speed.press('Enter');
         check('zero does not complete the input step', await nextStep(guided).isDisabled());
-        await speed.fill('12');
+        // Exercise a resumed input already set to the normal example value.
+        await page.evaluate(() => {
+          const { mechanismSrv } = ng.getComponent(document.querySelector('app-new-grid'));
+          mechanismSrv.setDriveSpeed(
+            mechanismSrv.joints.find((joint) => joint.input),
+            20
+          );
+          mechanismSrv.updateMechanism(true);
+        });
+        check(
+          'the existing 20 leaves the original instructions in place',
+          JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput)
+        );
+        await speed.fill('20.0');
         await speed.press('Enter');
         check(
-          'entering a valid speed completes the input step',
+          'keeping the original speed leaves Next Step disabled',
+          await nextStep(guided).isDisabled()
+        );
+        await speed.fill('25');
+        await speed.press('Enter');
+        check(
+          'entering a different speed completes the input step',
           await nextStep(guided).isEnabled()
         );
         await page.getByRole('button', { name: 'Undo', exact: true }).click();
         check('Undo restores the speed prompt', await nextStep(guided).isDisabled());
         await page.getByRole('button', { name: 'Redo', exact: true }).click();
-        check('Redo restores the entered input speed', await nextStep(guided).isEnabled());
+        check(
+          'Redo restores the entered input speed with the same instructions',
+          (await nextStep(guided).isEnabled()) &&
+            JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput)
+        );
         continue;
       }
       if (id === 'slot' && n === 2) {
+        const addLink = page.getByRole('button', { name: 'Add Link', exact: true });
+        await addLink.click();
+        check(
+          'the Edit panel can start a separate link on an occupied grid',
+          await page.evaluate(
+            () =>
+              ng.getComponent(document.querySelector('app-new-grid')).armedCanvasTool() ===
+              'addLink'
+          )
+        );
+        await addLink.click();
         check(
           'drawing a separate link does not ring a joint',
           (await page.locator('.tutorialRing').count()) === 0
@@ -685,26 +764,49 @@ try {
         check(
           title + ' names the cylinder joint that receives the input',
           (await guided.locator('.stepText').innerText()) ===
-            `Press Add Input for joint ${driveName}, then enter its Input Speed.`
+            `Add input to joint ${driveName} and set Input Speed to 20.`
         );
 
         if (id === 'cylinder' && !captureSteps) {
           const seal = await jointCenter(page, driveName);
           await page.mouse.click(seal.x, seal.y);
-          await page.getByRole('switch', { name: 'Add Input', exact: true }).click();
+          await page.getByRole('switch', { name: 'Driven Input', exact: true }).click();
           const speed = page.getByRole('textbox', { name: 'Input Speed', exact: true });
           check(
-            'the cylinder asks for a linear speed before completing the build',
+            'the cylinder waits for a linear speed with the original card copy',
             (await page.locator('.inputSettings .input-unit').innerText()).includes('/s') &&
-              (await nextStep(guided).isDisabled())
+              (await nextStep(guided).isDisabled()) &&
+              JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput)
           );
-          await speed.fill('0.5');
+          const requested = Number(await speed.inputValue()) === 20 ? '25' : '20';
+          await speed.fill(requested);
           await speed.press('Enter');
-          check('a cylinder speed completes the final step', await nextStep(guided).isEnabled());
+          check(
+            'the requested linear speed finishes the cylinder step with the same instructions',
+            (await nextStep(guided).isEnabled()) &&
+              JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput)
+          );
+          check(
+            'the completed input stays visible with speed editing paused',
+            (await page.locator('.inputSettings[inert] input').isVisible()) &&
+              (await page.locator('.inputSettings .tutorial-next').count()) === 0
+          );
           continue;
         }
       }
       await guided.locator('.doItButton').click();
+      if (finalInput) {
+        assert.deepEqual(await inputCard.allTextContents(), beforeInput);
+        check(
+          title + ' applies an example Input Speed with Do This Step For Me',
+          await page.evaluate(() => {
+            const { mechanismSrv } = ng.getComponent(document.querySelector('app-new-grid'));
+            return [20, 25].includes(
+              Math.abs(mechanismSrv.driveSpeedOf(mechanismSrv.joints.find((joint) => joint.input)))
+            );
+          })
+        );
+      }
       if (id === 'four-bar' && n === 1) {
         await nextStep(guided).waitFor();
         // This outlasts the previous 2.6-second auto-advance.
@@ -734,8 +836,24 @@ try {
     await nextStep(guided).click();
     await guided.locator('.doneCard').waitFor();
     check(
-      title + ' finishes in Edit with a runnable linkage',
-      (await page.locator('.tabButton.active[aria-label="Edit"]').isVisible()) &&
+      title + ' keeps the final numbered step marked complete on Summary',
+      (
+        await guided
+          .getByRole('button', { name: 'Step ' + count, exact: true })
+          .getAttribute('class')
+      )
+        .split(/\s+/)
+        .includes('done')
+    );
+    check(
+      title + ' finishes in the expected mode with a runnable linkage',
+      (await page
+        .locator(
+          id === 'four-bar'
+            ? '.tabButton.active[aria-label^="Kinematic Analysis"]'
+            : '.tabButton.active[aria-label="Edit"]'
+        )
+        .isVisible()) &&
         (await page.getByRole('button', { name: 'Play', exact: true }).isEnabled()) &&
         /Press Play when/.test(await guided.locator('.doneLine').innerText())
     );
@@ -746,6 +864,8 @@ try {
     if (['1', id].includes(process.env.PMKS_CAPTURE_TUTORIAL_STILLS)) {
       await captureBuild(desktop, guided, id);
     }
+    const cylinderSpeed =
+      id === 'cylinder' && !captureSteps ? await cylinderInputSpeed(page) : undefined;
     if (!captureSteps) {
       await replayBuild(
         page,
@@ -758,14 +878,20 @@ try {
       );
     }
     if (id === 'cylinder' && !captureSteps) {
+      check(
+        'returning from replay preserves the entered cylinder speed',
+        cylinderSpeed !== undefined && (await cylinderInputSpeed(page)) === cylinderSpeed
+      );
       const completeDrawing = await drawing();
       await guided.getByRole('button', { name: 'Step 1', exact: true }).click();
       await page.reload({ waitUntil: 'domcontentloaded' });
       await waitForReady(page);
       await guided.locator('.doneCard').waitFor();
       check(
-        'reloading while replaying restores the completed build',
-        nearDrawing(await drawing(), completeDrawing)
+        'reloading while replaying restores the completed build and cylinder speed',
+        nearDrawing(await drawing(), completeDrawing) &&
+          cylinderSpeed !== undefined &&
+          (await cylinderInputSpeed(page)) === cylinderSpeed
       );
       await guided.getByRole('button', { name: 'Step 2', exact: true }).click();
       check(
@@ -800,7 +926,7 @@ try {
       await page.mouse.move(20, 450);
       await guided
         .locator('.warnHint')
-        .filter({ hasText: 'The moving bar needs to stay free' })
+        .filter({ hasText: 'The moving link needs to stay free' })
         .waitFor();
       check(
         'the final Small Press card explains which extra ground must be removed',
@@ -852,7 +978,7 @@ try {
   await page.screenshot({ path: out + '/catalog-completed.png' });
   if (stepExamples.size) await captureStepExamples(desktop, stepExamples);
 
-  await panel.getByRole('button', { name: 'Close tutorials' }).click();
+  await panel.getByRole('button', { name: 'Close Tutorials' }).click();
   await openCatalog(page);
   await choose('Build a Sliding Link');
   await clear.click();
@@ -931,6 +1057,7 @@ try {
 
   const firstVisit = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const fresh = await firstVisit.newPage();
+  watch(fresh);
   await fresh.goto(base, { waitUntil: 'domcontentloaded' });
   await waitForReady(fresh);
   await openCatalog(fresh);
@@ -938,11 +1065,11 @@ try {
     'the first-visit offer is hidden while the catalog is open',
     !(await fresh.getByRole('button', { name: 'Start Tutorial' }).isVisible())
   );
-  await fresh.getByRole('button', { name: 'Close tutorials' }).click();
+  await fresh.getByRole('button', { name: 'Close Tutorials' }).click();
   await fresh.getByRole('button', { name: 'Start Tutorial' }).click();
   check(
-    'Start Tutorial goes directly to the four-step four-bar',
-    (await fresh.locator('app-tutorial-panel .stepBar:not(.summaryBar)').count()) === 4
+    'Start Tutorial goes directly to the five-step four-bar',
+    (await fresh.locator('app-tutorial-panel .stepBar:not(.summaryBar)').count()) === 5
   );
 
   const firstGuide = fresh.locator('app-tutorial-panel');
@@ -959,7 +1086,7 @@ try {
     'the catalog hides the previous step highlight',
     (await fresh.locator('.tutorialRing').count()) === 0
   );
-  await fresh.getByRole('button', { name: 'Close tutorials' }).click();
+  await fresh.getByRole('button', { name: 'Close Tutorials' }).click();
   await firstGuide.waitFor({ state: 'hidden' });
   check(
     'closing Guided Builds closes the active tutorial and leaves it available to resume',
@@ -978,6 +1105,8 @@ try {
   );
   await firstAssist.click();
   await firstNext.click();
+  await firstAssist.click();
+  await firstNext.click();
   await firstGuide.locator('.doneCard').waitFor();
   const undoFilm = filmstrip(fresh, `${out}/completion-undo`, {
     x: 1060,
@@ -991,12 +1120,14 @@ try {
   check(
     'Undo after completion returns to the input step',
     !(await firstGuide.locator('.doneCard').isVisible()) &&
-      /Step 4 of 4/.test(await firstGuide.locator('.cardLead').innerText())
+      /Step 4 of 5/.test(await firstGuide.locator('.cardLead').innerText())
   );
   await fresh.getByRole('button', { name: 'Redo', exact: true }).click();
   await firstNext.click();
+  await firstAssist.click();
+  await firstNext.click();
   check(
-    'Redo restores the input and lets the learner open Summary',
+    'Redo restores the input and the learner can redo the graph exercise',
     await firstGuide.locator('.doneCard').isVisible()
   );
 
@@ -1007,6 +1138,7 @@ try {
   });
   await startQuiet(phone);
   const mobile = await phone.newPage();
+  watch(mobile);
   await mobile.goto(base, { waitUntil: 'domcontentloaded' });
   await waitForReady(mobile);
   await openCatalog(mobile);
@@ -1026,11 +1158,29 @@ try {
       );
     })
   );
+  const mobileEdit = mobile.getByRole('button', { name: 'Expand Edit panel', exact: true });
+  const sheetFilm = filmstrip(mobile, out + '/phone-edit-sheet');
+  await sheetFilm.during(55, 8, 'open', () => mobileEdit.click());
+  const phoneAddLink = mobile.getByRole('button', { name: 'Add Link', exact: true });
+  await phoneAddLink.click();
+  const armedLink = await mobile.evaluate(() =>
+    ng.getComponent(document.querySelector('app-new-grid')).armedCanvasTool()
+  );
+  await phoneAddLink.click();
+  check(
+    'the Edit sheet opens and its Link action works while the tutorial stays visible',
+    (await phoneIntro.isVisible()) &&
+      (await mobile.locator('app-left-tabs .panel.edit:not(.collapsed)').isVisible()) &&
+      armedLink === 'addLink'
+  );
+  await sheetFilm.during(55, 8, 'close', () =>
+    mobile.getByRole('button', { name: 'Collapse the panel' }).click()
+  );
   await openCatalog(mobile);
   await mobile.getByRole('button', { name: /^Build a Sliding Link/ }).click();
   check(
-    'touch build instructions say Press and hold',
-    /Press and hold/.test(await mobile.locator('.stepText').innerText())
+    'touch placement hints say Press and hold',
+    /Press and hold/.test(await mobile.locator('.stepHint').innerText())
   );
   const touchGuide = mobile.locator('app-tutorial-panel');
   check(

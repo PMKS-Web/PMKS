@@ -42,6 +42,13 @@ import {
   svgPerpendicularEndCap,
   svgPrimaryAxisSegment,
 } from './canvas-affordances';
+import {
+  captureJointDrag,
+  restoreJointDrag,
+  restoreForceDrag,
+  type ForceDragSnapshot,
+  type JointDragSnapshot,
+} from './drag-snapshot';
 import { overlayBarEnds } from '../../model/hover-dimension';
 import { CanvasPillComponent } from './canvas-pill/canvas-pill.component';
 import {
@@ -2252,7 +2259,10 @@ export class NewGridComponent implements OnDestroy {
       case linkStates.creating:
         break;
       case linkStates.dragging: {
-        if (!this.canEditNow() || !this.pastDragThreshold($event)) {
+        if (
+          !this.canEditNow(this.activeObjService.selectedLink) ||
+          !this.pastDragThreshold($event)
+        ) {
           return;
         }
         // One carried joint is locked: the drag is a swing about it. The body
@@ -2674,13 +2684,13 @@ export class NewGridComponent implements OnDestroy {
    * animation is running is the thing they are watching. A message for it was
    * a fifth place saying the same word.
    */
-  private canEditNow(joint?: Joint): boolean {
+  private canEditNow(part?: Joint | Link): boolean {
     // One question, asked of the one thing that answers it. This used to be
     // three tests here and near-identical tests in four other files, and they
     // did not agree: three read the *shared* clock, so with the machines
     // unsynced and one row scrubbed mid-cycle the canvas allowed a drag
     // against a displaced pose while undo refused. See `EditPermissionService`.
-    return guidedDrag(this.tutorial.editorGuide(), joint) && this.permission.may('drag');
+    return guidedDrag(this.tutorial.editorGuide(), part) && this.permission.may('drag');
   }
 
   /**
@@ -3312,29 +3322,26 @@ export class NewGridComponent implements OnDestroy {
    * the way to finding that out.
    */
   private beforeDrag?: {
-    joints: { id: string; x: number; y: number }[];
+    joints: JointDragSnapshot[];
     /**
      * And the forces. A load's endpoints are stored coordinates, not something
      * re-derived from the link it rides on -- so putting the joints back left
      * every force where the drag had dragged it, and a phone's view gesture
      * moved sample zero by a hundred and sixty units with nothing to undo it.
      */
-    forces: { id: string; sx: number; sy: number; ex: number; ey: number }[];
+    forces: ForceDragSnapshot[];
   };
 
   private rememberBeforeDrag(): void {
     this.beforeDrag = {
-      joints: this.mechanismSrv.joints.map((joint) => ({
-        id: joint.id,
-        x: joint.x,
-        y: joint.y,
-      })),
+      joints: this.mechanismSrv.joints.map(captureJointDrag),
       forces: this.mechanismSrv.forces.map((force) => ({
         id: force.id,
         sx: force.startCoord.x,
         sy: force.startCoord.y,
         ex: force.endCoord.x,
         ey: force.endCoord.y,
+        angle: force.angleRad,
       })),
     };
   }
@@ -3346,24 +3353,12 @@ export class NewGridComponent implements OnDestroy {
     const joints = new Map(was.joints.map((joint) => [joint.id, joint]));
     const forces = new Map(was.forces.map((force) => [force.id, force]));
     let moved = false;
-    this.mechanismSrv.joints.forEach((joint) => {
-      const back = joints.get(joint.id);
-      if (!back) return;
-      if (joint.x !== back.x || joint.y !== back.y) moved = true;
-      joint.x = back.x;
-      joint.y = back.y;
-    });
-    this.mechanismSrv.forces.forEach((force) => {
-      const back = forces.get(force.id);
-      if (!back) return;
-      if (force.startCoord.x !== back.sx || force.startCoord.y !== back.sy) moved = true;
-      force.startCoord.x = back.sx;
-      force.startCoord.y = back.sy;
-      force.endCoord.x = back.ex;
-      force.endCoord.y = back.ey;
-      force.forceLine = force.createForceLine(force.startCoord, force.endCoord);
-      force.forceArrow = force.createForceArrow(force.startCoord, force.endCoord);
-    });
+    for (const joint of this.mechanismSrv.joints) {
+      if (restoreJointDrag(joint, joints.get(joint.id), this.mechanismSrv)) moved = true;
+    }
+    for (const force of this.mechanismSrv.forces) {
+      if (restoreForceDrag(force, forces.get(force.id))) moved = true;
+    }
     // Only where something actually moved: a press that never travelled -- a
     // pinch that began on a joint and simply zoomed -- must not be "restored"
     // and re-solved, because a re-solve of an unchanged drawing still rewrites
@@ -3376,6 +3371,7 @@ export class NewGridComponent implements OnDestroy {
     // Cancelled first, the settle would be searching frames solved from the
     // geometry the drag had already changed.
     this.mechanismSrv.updateMechanism();
+    this.activeObjService.fakeUpdateSelectedObj();
   }
 
   /**
@@ -3941,7 +3937,11 @@ export class NewGridComponent implements OnDestroy {
   }
 
   beginAddLink(): void {
-    if (this.tutorial.editorGuide() || !this.permission.may('create')) return;
+    if (
+      !guidedCreation(this.tutorial.editorGuide(), 'bar', undefined) ||
+      !this.permission.may('create')
+    )
+      return;
     this.letGoOfEverything(true);
     this.fitObjectScaleToFirstPart();
     this.panelArmedTool = 'addLink';

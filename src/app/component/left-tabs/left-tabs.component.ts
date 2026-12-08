@@ -288,18 +288,20 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     return TabID;
   }
 
-  /**
-   * Is a right-hand drawer open?
-   *
-   * On a wide window both can be read at once. On a narrow one they overlap,
-   * and two cards interleaving their borders reads as a broken layout rather
-   * than as one thing in front of another — so the drawer wins and this hides.
-   *
-   * The tutorial card is pinned in that drawer without being one of its pages,
-   * so it holds the frame open on its own — and a tutorial started with no
-   * page open used to leave both cards showing on a narrow window.
-   */
+  get guidedPanel(): boolean {
+    const tab = this.tabs.getCurrentTab();
+    return (
+      this.tutorial.isRunning() &&
+      (tab === TabID.EDIT || (tab === TabID.ANALYZE && this.tutorial.kinematicStep()))
+    );
+  }
+
+  /** Keep the Edit panel available while a guided step is teaching its controls. */
   get drawerOpen(): boolean {
-    return RightPanelComponent.isOpen || this.tutorial.isRunning() || this.lessons.visible();
+    return (
+      RightPanelComponent.isOpen ||
+      this.lessons.visible() ||
+      (this.tutorial.isRunning() && !this.guidedPanel)
+    );
   }
 }

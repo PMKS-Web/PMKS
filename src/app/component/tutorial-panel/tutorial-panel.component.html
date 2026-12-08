@@ -3,8 +3,8 @@
   <back-link label="Back to Tutorials" (pressed)="entry.browse()"></back-link>
   <close-button
     class="closeCard"
-    label="Close tutorial"
-    tooltip="Close"
+    label="Close Tutorial"
+    tooltip="Your drawing stays on the grid."
     (pressed)="close()"
   ></close-button>
   @if (summary) {
@@ -21,14 +21,15 @@
     <span
       class="stepArrowWrap"
       [attr.tabindex]="!tutorial.canGoBack() ? 0 : null"
-      [matTooltip]="tutorial.canGoBack() ? 'Previous step' : 'Already on the first step.'"
+      matTooltip="You are on the first step."
+      [matTooltipDisabled]="tutorial.canGoBack()"
       matTooltipPosition="above"
     >
       <button
         class="stepArrow"
         (click)="tutorial.goBack()"
         [disabled]="!tutorial.canGoBack()"
-        aria-label="Previous step"
+        aria-label="Previous Step"
       >
         <mat-icon>chevron_left</mat-icon>
       </button>
@@ -54,18 +55,19 @@
       [attr.tabindex]="!tutorial.canGoForward() ? 0 : null"
       [matTooltip]="
         tutorial.canGoForward()
-          ? 'Next step'
+          ? ''
           : summary
-            ? 'Already on Summary.'
+            ? 'You are on the last page.'
             : 'Complete the current step to continue.'
       "
+      [matTooltipDisabled]="tutorial.canGoForward()"
       matTooltipPosition="above"
     >
       <button
         class="stepArrow"
         (click)="tutorial.goForward()"
         [disabled]="!tutorial.canGoForward()"
-        aria-label="Next step"
+        aria-label="Go to Next Step"
       >
         <mat-icon>chevron_right</mat-icon>
       </button>
@@ -112,11 +114,9 @@
       }
 
       @if (!needsCorrection && copy.controlLabel; as callout) {
-        <div class="hint">
+        <div class="hint" [class.repeatedControl]="copy.hints?.length">
           @if (copy.hintSvgIcon; as svgIcon) {
             <mat-icon [svgIcon]="svgIcon"></mat-icon>
-          } @else {
-            <mat-icon>{{ copy.hintGlyph }}</mat-icon>
           }
           <span>{{ callout }}</span>
         </div>
@@ -125,8 +125,29 @@
         <div class="stepHint">
           <strong>Hint</strong>
           <ul>
-            @for (hint of copy.hints; track hint) {
-              <li>{{ hint }}</li>
+            @for (hint of copy.hints; track hint.text) {
+              <li>
+                @if (hint.iconLabel && hint.svgIcon) {
+                  @let offset = hint.text.indexOf(hint.iconLabel);
+                  <span
+                    >{{ hint.text.slice(0, offset)
+                    }}<mat-icon
+                      class="inlineHintIcon"
+                      [svgIcon]="hint.svgIcon"
+                      [matTooltip]="hint.iconLabel"
+                    ></mat-icon
+                    ><span class="cdk-visually-hidden">{{ hint.iconLabel }}</span
+                    >{{ hint.text.slice(offset + hint.iconLabel.length) }}</span
+                  >
+                } @else {
+                  @if (hint.svgIcon; as icon) {
+                    <mat-icon class="inlineHintIcon" [svgIcon]="icon"></mat-icon>
+                  } @else if (hint.glyph; as glyph) {
+                    <mat-icon class="inlineHintIcon">{{ glyph }}</mat-icon>
+                  }
+                  <span>{{ hint.text }}</span>
+                }
+              </li>
             }
           </ul>
         </div>
@@ -136,7 +157,7 @@
            what will stop it later, said now rather than at Play. -->
       @if (tutorial.wrongMode()) {
         <app-panel-notice class="warnHint" tone="warning" icon="swap_horiz">
-          This step is made in Edit, the second mode in the strip along the top.
+          Switch to Edit to complete this step.
         </app-panel-notice>
       }
       @if (!tutorial.viewingCompleted() && tutorial.viewedProgress().offScript; as offScript) {
@@ -144,9 +165,9 @@
           {{ offScript }}
         </app-panel-notice>
       }
-      @if (tutorial.viewedStep === tutorial.stepCount() && tutorial.stuckReason(); as stuck) {
+      @if (tutorial.stuckReason(); as stuck) {
         <app-panel-notice class="warnHint" tone="warning" icon="warning">
-          It can't run yet: {{ stuck }}. Show What's Missing lists the fix.
+          This mechanism can't run yet. {{ stuck }}. Choose Show What’s Missing to see what to fix.
         </app-panel-notice>
       }
     </div>
@@ -157,11 +178,7 @@
         <span class="doneNote" role="status">Done</span>
       } @else if (!needsCorrection) {
         <button class="doItButton" (click)="doStepForMe()">
-          {{
-            tutorial.viewedStep === tutorial.stepCount() && tutorial.stuckReason()
-              ? 'Show What’s Missing'
-              : 'Do This Step For Me'
-          }}
+          {{ tutorial.stuckReason() ? 'Show What’s Missing' : 'Do This Step For Me' }}
         </button>
       }
       @if (tutorial.replaying && !tutorial.done) {
@@ -189,7 +206,7 @@
     <div class="doors">
       <action-card
         label="Open the Mechanism Library"
-        description="Explore worked mechanisms, including a Watt six-bar, Scotch yoke, Jansen leg, and pumpjack."
+        description="Browse example mechanisms."
         icon="apps"
         [featured]="true"
         (pressed)="openTemplates()"
@@ -203,7 +220,7 @@
         />
         <action-card
           label="Share Project"
-          description="Copy a shareable link to this project."
+          description="Copy a project link."
           icon="link"
           (pressed)="shareProject()"
         />

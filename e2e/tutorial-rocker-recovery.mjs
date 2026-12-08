@@ -182,7 +182,7 @@ try {
         .evaluate((host) => ng.getComponent(host).mechanismSrv.sealedStructures()[0].seal.name);
       assert.equal(
         await guide(page).locator('.stepText').innerText(),
-        'Press Add Input for joint ' + drive + ', then enter its Input Speed.'
+        'Add input to joint ' + drive + ' and set Input Speed to 20.'
       );
     }
   );
@@ -276,7 +276,7 @@ try {
       await step(page, 3).click();
       await currentStep(page, 3).waitFor();
       assert.equal((await state(page)).links, 2);
-      assert.match(await guide(page).locator('.stepTitle').innerText(), /Make a Slot for Joint B/);
+      assert.match(await guide(page).locator('.stepTitle').innerText(), /Place Joint B in a Slot/);
     }
   );
 
