@@ -84,7 +84,7 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
   /** The newest message the stack was raised for. */
   private raisedFor?: number;
   protected get maxVisible(): number {
-    return this.viewport.isPhone() ? 1 : 2;
+    return this.viewport.isPhone() || this.viewport.isShort() ? 1 : 2;
   }
   expanded = false;
 

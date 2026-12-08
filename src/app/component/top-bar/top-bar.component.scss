@@ -576,6 +576,10 @@
     position: fixed;
     inset: 0;
     z-index: var(--layer-menu-scrim);
+
+    html.touch-device & {
+      background: var(--scrim-menu);
+    }
   }
 
   // Anchored cleanly 6px beneath the brand card that opened it, covering the

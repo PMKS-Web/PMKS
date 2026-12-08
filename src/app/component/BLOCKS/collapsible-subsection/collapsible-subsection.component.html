@@ -9,7 +9,9 @@
         @if (!expanded && summary()) {
           <span class="panel-header__summary">{{ summary() }}</span>
         }
-        <mat-icon class="{{ expanded ? 'rotate180' : '' }}"> expand_more </mat-icon>
+        <mat-icon [class.rotate180]="expanded">{{
+          expanded ? 'expand_less' : 'expand_more'
+        }}</mat-icon>
       </button>
       <span class="panel-header__actions"><ng-content select="[headerActions]"></ng-content></span>
     </div>

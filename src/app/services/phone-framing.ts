@@ -26,17 +26,17 @@ export function isPhoneKeyboardActive(isPhone: boolean, allowFocusedField = fals
 export function applyPhoneTopInset(rect: Rect | null, isPhone: boolean): Rect | null {
   if (!rect || !isPhone) return rect;
   if (rect.height >= 140) {
-    return { x: rect.x, y: rect.y + 26, width: rect.width, height: rect.height - 52 };
+    return { x: rect.x, y: rect.y + 14, width: rect.width, height: rect.height - 28 };
   }
   if (rect.height >= 70) {
-    return { x: rect.x, y: rect.y + 12, width: rect.width, height: rect.height - 24 };
+    return { x: rect.x, y: rect.y + 8, width: rect.width, height: rect.height - 16 };
   }
   return rect;
 }
 
 /** Slightly looser fill on constrained phone bands so joint labels and hatches stay clear. */
 export function phoneFitFill(rect: Rect, isPhone: boolean, defaultFill: number): number {
-  return isPhone && rect.height < 320 ? 0.74 : defaultFill;
+  return isPhone && rect.height < 320 ? 0.8 : defaultFill;
 }
 
 /** Unclamped zoom needed to fit `drawn` inside `free`, using phone-aware fill margin. */
@@ -130,7 +130,7 @@ export function phoneRevealDelta(
   matrix: { a: number; d: number; e: number; f: number } | null,
   free: Rect | null
 ): { x: number; y: number } | null {
-  if (!free || free.height < 80) return null;
+  if (!free || free.height < 56) return null;
   const box = selectedPartScreenBox(active, canvas, matrix);
   return box ? minimalPanToReveal(box, free) : null;
 }

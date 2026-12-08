@@ -44,11 +44,18 @@ export class ViewportService {
    */
   readonly isTouch = signal(false);
 
+  /** True when vertical viewport room is tight (e.g. Safari iPad landscape with tab bar). */
+  readonly isShort = signal(false);
+
   constructor() {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const narrow = window.matchMedia(`(max-width: ${PHONE_MAX_WIDTH}px)`);
     this.isPhone.set(narrow.matches);
     narrow.addEventListener('change', (event) => this.isPhone.set(event.matches));
+
+    const short = window.matchMedia('(max-height: 700px)');
+    this.isShort.set(short.matches);
+    short.addEventListener('change', (event) => this.isShort.set(event.matches));
 
     const coarse = window.matchMedia('(pointer: coarse)');
     const anyCoarse = window.matchMedia('(any-pointer: coarse)');

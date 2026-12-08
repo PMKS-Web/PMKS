@@ -171,11 +171,14 @@
      backdrop, so a sheet over the library dims it the way the library dims
      the app. */
   --scrim: rgba(0, 0, 0, 0.32);
+  /* Light scrim under touch project menus so the left inspector steps back. */
+  --scrim-menu: rgba(15, 23, 42, 0.14);
   /* The edge of a keycap drawn in a tooltip or a menu row. */
   --border-keycap: rgba(0, 0, 0, 0.18);
   /* The hairline inside a color swatch, so the pale end of a palette still
      reads as a swatch on a white card. */
   --swatch-edge: rgba(15, 23, 42, 0.24);
+  --switch-thumb-shadow: 0 0 0 1px var(--swatch-edge), 0 1px 2px rgba(15, 23, 42, 0.22);
 
   /* ---- Shadows and radii ------------------------------------------------- */
 
