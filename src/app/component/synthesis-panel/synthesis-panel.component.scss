@@ -152,8 +152,9 @@ $red: var(--danger);
 
       &__row {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
+        gap: 4px 8px;
       }
 
       &__name {
@@ -687,8 +688,18 @@ $red: var(--danger);
         }
       }
 
-      .foot__buttons button {
-        white-space: nowrap;
+      .foot__buttons {
+        flex-direction: column;
+        gap: 6px;
+
+        button {
+          width: 100%;
+          white-space: nowrap;
+        }
+
+        .cta {
+          padding: 0 12px;
+        }
       }
     }
 

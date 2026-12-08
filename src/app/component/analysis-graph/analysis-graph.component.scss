@@ -313,7 +313,7 @@ $plot-height: 128px;
   flex-direction: column;
   gap: 3px;
   margin: 0;
-  padding: 5px 0 4px;
+  padding: 5px 0 10px;
   border-top: 1px solid var(--border-rule);
   font-variant-numeric: tabular-nums;
 }
@@ -348,7 +348,7 @@ $plot-height: 128px;
 }
 
 .statsTable.singleSeries {
-  padding: 6px 0 4px;
+  padding: 6px 0 10px;
 }
 
 .statsHead span {
@@ -446,7 +446,7 @@ $plot-height: 128px;
   .statsTable {
     margin-top: 2px;
     gap: 1px;
-    padding: 3px 0 4px;
+    padding: 3px 0 10px;
   }
 
   .statsHead,

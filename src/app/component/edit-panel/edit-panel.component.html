@@ -339,8 +339,6 @@
         <div
           class="panelBand"
           [attr.data-sheet-lift]="
-            !playingNow() &&
-            !structureRefused() &&
             !isArmedTool('attachLink') &&
             !isArmedTool('attachCylinder') &&
             !isArmedTool('placeInSlot')
@@ -445,9 +443,7 @@
         @if (!sealCylinder) {
           <div
             class="panelBand"
-            [attr.data-sheet-lift]="
-              !playingNow() && !structureRefused() && !isArmedTool('placeInSlot') ? '' : null
-            "
+            [attr.data-sheet-lift]="!isArmedTool('placeInSlot') ? '' : null"
             [attr.data-sheet-primary]="
               !playingNow() &&
               !structureRefused() &&

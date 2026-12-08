@@ -1,4 +1,7 @@
 <div>
+  @if (viewport.isPhone() && getIsOpen()) {
+    <div class="drawerScrim" (click)="close()"></div>
+  }
   <div
     [@openClose]="
       viewport.isPhone()

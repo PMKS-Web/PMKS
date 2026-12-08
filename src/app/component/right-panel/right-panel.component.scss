@@ -296,6 +296,13 @@
   // the transport steps aside for it. The tutorial alone is a band on top of the mode
   // panel, because every step needs the panel underneath it.
   @media (max-width: nav.$phone-max-width) {
+    .drawerScrim {
+      position: fixed;
+      inset: 0;
+      background: var(--scrim);
+      z-index: calc(var(--layer-sheet-handle) - 1);
+    }
+
     #rightPanel {
       position: fixed;
       top: auto;

@@ -649,7 +649,11 @@
 
 @media (pointer: coarse) {
   .nativeSwitchRow {
-    min-height: 40px;
+    min-height: 42px;
+
+    mat-slide-toggle {
+      transform: scale(1);
+    }
   }
 
   .massArea .comFrameSelect {
@@ -664,7 +668,11 @@
 
 html.touch-device {
   .nativeSwitchRow {
-    min-height: 40px;
+    min-height: 42px;
+
+    mat-slide-toggle {
+      transform: scale(1);
+    }
   }
 
   .massArea .comFrameSelect {

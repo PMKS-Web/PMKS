@@ -227,8 +227,10 @@ export function buildHeldChips(opts: {
   lengthChipPlace: (link: Link, w: number) => { x: number; y: number } | undefined;
 }): HeldChip[] {
   const chips: HeldChip[] = [];
+  const endpoints = new Map<string, { a: Coord; b: Coord }>();
   for (const { id, link, hold, a, b } of holdChips(opts.links, opts.cylinders)) {
     if (opts.isLocked(link) || !opts.isChipShown(link)) continue;
+    endpoints.set(id, { a, b });
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const text =
@@ -250,14 +252,25 @@ export function buildHeldChips(opts: {
     const { x, y } = (hold === 'length' && opts.lengthChipPlace(link, w)) || at;
     chips.push({ id, hold, x, y, text, w });
   }
-  // When both length and angle are fixed on the same bar, push the angle chip
-  // cleanly away if its pill bounding box touches the length chip.
+  // When both length and angle are fixed on the same bar, keep them clear of
+  // each other and off endpoint joints / bar labels.
   for (const ang of chips) {
     if (ang.hold !== 'angle') continue;
     const len = chips.find((c) => c.id === ang.id && c.hold === 'length');
     if (!len) continue;
     const px = ang.w / pillWidthPx(ang.text, true);
-    const minY = 28 * px;
+    const ends = endpoints.get(ang.id);
+    if (ends && Math.abs(ends.b.y - ends.a.y) > Math.abs(ends.b.x - ends.a.x)) {
+      const mx = (ends.a.x + ends.b.x) / 2;
+      const my = (ends.a.y + ends.b.y) / 2;
+      const gap = 16 * px;
+      len.x = mx - len.w / 2 - gap;
+      len.y = my;
+      ang.x = mx + ang.w / 2 + gap;
+      ang.y = my;
+      continue;
+    }
+    const minY = 30 * px;
     const minX = (len.w + ang.w) / 2 + 6 * px;
     if (Math.abs(ang.x - len.x) < minX && Math.abs(ang.y - len.y) < minY) {
       ang.y = ang.y <= len.y ? len.y - minY : len.y + minY;

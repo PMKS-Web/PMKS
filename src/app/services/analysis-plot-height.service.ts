@@ -6,10 +6,10 @@ import { AnalysisPanelStateService } from './analysis-panel-state.service';
 /** A phone's split-view Kinematic plot: fits cleanly with both axes and stats in Half. */
 export const PHONE_PLOT_HEIGHT = 122;
 /** A phone's expanded Kinematic plot when the Analysis sheet is raised to Full. */
-export const PHONE_PLOT_FULL_HEIGHT = 172;
+export const PHONE_PLOT_FULL_HEIGHT = 188;
 /** Force Analysis carries Static/In-motion tabs plus an accordion header above the plot. */
-export const PHONE_FORCE_PLOT_HEIGHT = 92;
-export const PHONE_FORCE_PLOT_FULL_HEIGHT = 138;
+export const PHONE_FORCE_PLOT_HEIGHT = 108;
+export const PHONE_FORCE_PLOT_FULL_HEIGHT = 152;
 /** A plot on a desk: room enough to read a peak's shape. */
 export const DESK_PLOT_HEIGHT = 150;
 /** Taller plots on touch tablets where more vertical panel room is available. */

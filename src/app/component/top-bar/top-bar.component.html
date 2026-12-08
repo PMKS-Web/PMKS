@@ -229,6 +229,12 @@
     (keydown)="onMenuKey($event)"
     @menuOpen
   >
+    @if (viewport.isPhone()) {
+      <div class="menuBrand">
+        <img class="menuLogo" alt="PMKS" [src]="logo" />
+      </div>
+      <div class="menuDivider"></div>
+    }
     <button class="menuItem" (click)="newProject()">
       <mat-icon>note_add</mat-icon>New Project
     </button>

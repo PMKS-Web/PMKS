@@ -154,7 +154,7 @@
 // with an inset shadow cut the last row off at a gray line, and ending at the
 // card's white drew a pale band across an open graph, whose section is tinted.
 // `ScrollShadowDirective` says which color that is (`--scroll-fade-to`).
-$scroll-more-fade: 24px;
+$scroll-more-fade: 10px;
 
 @mixin scroll-more-cue {
   height: $scroll-more-fade;

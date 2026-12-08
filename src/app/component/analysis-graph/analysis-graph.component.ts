@@ -1167,7 +1167,7 @@ export class AnalysisGraphComponent
       held.low = Math.min(held.low, low);
       held.high = Math.max(held.high, high);
     }
-    const maxTicks = this.plotHeight <= 140 ? 3 : 4;
+    const maxTicks = this.plotHeight <= 125 ? 2 : this.plotHeight <= 155 ? 3 : 4;
     const scale = values.length
       ? held && !this.expandFullRange
         ? snugAxisScale(Math.min(low, held.low), Math.max(high, held.high), maxTicks)

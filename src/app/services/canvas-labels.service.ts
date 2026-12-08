@@ -828,11 +828,12 @@ export class CanvasLabelsService {
     if (joints.length < 8) return true;
     const font = this.fontSize();
     const scale = this.settings.drawingScale;
-    const key = `${this.mechanism.drawingRevision}|${this.mechanism.mechanismTimeStep}|${font.toFixed(3)}|${selectedId}`;
+    const phone = this.viewport.isPhone();
+    const key = `${this.mechanism.drawingRevision}|${this.mechanism.mechanismTimeStep}|${font.toFixed(3)}|${selectedId}|${phone}`;
     if (key !== this.jointCullKey) {
       this.jointCullKey = key;
       const keep = new Set<string>();
-      const minDist = font * 1.15;
+      const minDist = phone ? font * 1.45 : font * 1.15;
       const accepted: Point[] = [];
       const rank = (j: Joint): number => {
         if (j.id === selectedId || j.showHighlight) return 0;

@@ -601,6 +601,18 @@
     }
   }
 
+  .menuBrand {
+    display: flex;
+    align-items: center;
+    padding: 6px 14px 4px;
+  }
+
+  .menuLogo {
+    display: block;
+    height: 22px;
+    width: auto;
+  }
+
   .menuItemTipWrap {
     display: block;
     width: 100%;
