@@ -197,7 +197,7 @@ await page.mouse.up();
 await page.waitForTimeout(700);
 record(
   'a click chooses what is graphed',
-  /for Joint C/.test(await page.locator('app-analysis-panel').innerText())
+  /(?:of|on) Joint C/.test(await page.locator('app-analysis-panel').innerText())
 );
 
 const readings = await dragJoint('B');
@@ -205,7 +205,7 @@ const after = await look();
 record('the drag moved the mechanism', before.drawn !== after.drawn);
 record(
   'and the graphs stayed on the joint being studied, not the one being held',
-  /for Joint C/.test(await page.locator('app-analysis-panel').innerText()),
+  /(?:of|on) Joint C/.test(await page.locator('app-analysis-panel').innerText()),
   (await page.locator('app-analysis-panel').innerText()).slice(0, 60)
 );
 record(
@@ -383,7 +383,7 @@ record('with the playhead hushed for the duration', overlay.annotations === 0, o
 record(
   'and the head names what is under the hand, not what is graphed',
   /Tuning Joint D/.test(await page.locator('.tuningChip').innerText()) &&
-    /for Joint C/.test(await page.locator('.panelTitle').innerText())
+    /(?:of|on) Joint C/.test(await page.locator('.panelTitle').innerText())
 );
 record(
   'while the subtitle says the numbers are following it',

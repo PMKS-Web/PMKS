@@ -100,6 +100,10 @@
   --brand-tint: #e8eaf6;
   /* The faintest brand tint: a highlighted row's ground. */
   --brand-wash: #f5f6fb;
+  /* The keyboard focus ring, on every control. Fifteen rules named this token
+     before it was defined, and a declaration naming an undefined variable is
+     dropped whole, so none of those rings ever drew. */
+  --focus-ring: var(--brand);
 
   /* ---- Selection: a switch or chip that is on ---------------------------- */
 

@@ -247,13 +247,16 @@ export class AnalysisGraphSectionComponent {
   }
 
   /**
-   * Room for the widest number this row reads over the cycle, kept under the
-   * one it reads now. The number is right-aligned and the small chart sits just
-   * left of it, so without this the chart moved every time the number changed
-   * width while the mechanism played.
+   * Room for the widest number this row can read over the cycle, kept under
+   * the one it reads now: one entry per way the row can read it, magnitude and
+   * the pair. The number is right-aligned and the small chart sits just left
+   * of it, so without this the chart moved every time the number changed width
+   * while the mechanism played -- and, with only the shown mode's room, every
+   * time the reader switched between Magnitude and X & Y Components, taking
+   * every row's chart in the list along with it.
    */
-  get widestReadout(): string {
-    return this.cycle()?.widest ?? '';
+  get widestReadouts(): string[] {
+    return this.cycle()?.widest ?? [];
   }
 
   /**
@@ -280,7 +283,7 @@ export class AnalysisGraphSectionComponent {
    * on every move.
    */
   private cycle():
-    { shape: Sparkline | undefined; widest: string; twoDecimals?: boolean[] } | undefined {
+    { shape: Sparkline | undefined; widest: string[]; twoDecimals?: boolean[] } | undefined {
     const mechanism = this.mechanismService.mechanismForId(this.mechPart());
     if (!mechanism) return undefined;
     this.preview;
@@ -316,50 +319,62 @@ export class AnalysisGraphSectionComponent {
     key: string;
     mechanism: Mechanism;
     shape: Sparkline | undefined;
-    widest: string;
+    widest: string[];
     twoDecimals?: boolean[];
   };
 
   /** The series the row's number reads, in the order the chart is given them. */
-  private shownValues(values: number[]): number[] {
-    if (values.length === 3) return this.mode === 'mag' ? [values[2]] : [values[0], values[1]];
+  private shownValues(values: number[], mode = this.mode): number[] {
+    if (values.length === 3) return mode === 'mag' ? [values[2]] : [values[0], values[1]];
     return values;
   }
 
   private cycleOf(mechanism: Mechanism): {
     shape: Sparkline | undefined;
-    widest: string;
+    widest: string[];
     twoDecimals?: boolean[];
   } {
     const count = mechanism.joints.length;
-    if (count < 2) return { shape: undefined, widest: '' };
+    if (count < 2) return { shape: undefined, widest: [] };
     // Every sample, because the number can stop at any of them; the chart
     // draws one in every few. Each sample's solve is kept by
     // `AnalysisSampleService`, so an open plot reads the same answers again.
-    const read = Array.from({ length: count }, (_, sample) =>
-      this.shownValues(
-        this.samples.sampleAt(
-          mechanism,
-          sample,
-          this.analysis(),
-          this.analysisType(),
-          this.mechProp(),
-          this.mechPart(),
-          this.reactionLinkId()
-        )
+    const raw = Array.from({ length: count }, (_, sample) =>
+      this.samples.sampleAt(
+        mechanism,
+        sample,
+        this.analysis(),
+        this.analysisType(),
+        this.mechProp(),
+        this.mechPart(),
+        this.reactionLinkId()
       )
     );
-    const width = read.find((values) => values.length > 0)?.length ?? 0;
-    if (width === 0) return { shape: undefined, widest: '' };
     const scale = angularScale(this.mechProp(), this.settings.angleUnit.value);
-    const series = Array.from({ length: width }, (_, index) =>
-      read.map((values) => values[index] ?? Number.NaN)
-    );
-    const scaled = series.map((values) => values.map((value) => value * scale));
+    /** The cycle's samples as series, read through one choice of what to show. */
+    const seriesOf = (pick: (values: number[]) => number[]) => {
+      const read = raw.map(pick);
+      const width = read.find((values) => values.length > 0)?.length ?? 0;
+      return Array.from({ length: width }, (_, index) =>
+        read.map((values) => values[index] ?? Number.NaN)
+      );
+    };
+    const scaledOf = (series: number[][]) =>
+      series.map((values) => values.map((value) => value * scale));
+    const series = seriesOf((values) => this.shownValues(values));
+    if (series.length === 0) return { shape: undefined, widest: [] };
+    const scaled = scaledOf(series);
     const anyTwoDecimals = scaled.some(readsAtTwoDecimals);
+    // A row that offers the split keeps room for both ways of reading, so the
+    // chart beside the number holds still when the reader switches.
+    const modes: SeriesMode[] = raw.some((values) => values.length === 3)
+      ? ['mag', 'xy']
+      : [this.mode];
     return {
       shape: this.shapeOf(series, count),
-      widest: widestReading(scaled),
+      widest: modes.map((mode) =>
+        widestReading(scaledOf(seriesOf((values) => this.shownValues(values, mode))))
+      ),
       twoDecimals: scaled.map((values) => anyTwoDecimals || readsAtTwoDecimals(values)),
     };
   }

@@ -80,6 +80,7 @@ export const SUITES = [
   { name: 'edit-undo', seconds: 40, lanes: BOTH },
   { name: 'export-flow', seconds: 47, lanes: NIGHTLY },
   { name: 'field-overlay-reassert', seconds: 5, lanes: BOTH },
+  { name: 'focus-rings', seconds: 35, lanes: NIGHTLY },
   {
     name: 'force-analysis-panels',
     seconds: 23,

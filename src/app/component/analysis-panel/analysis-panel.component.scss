@@ -259,7 +259,6 @@
     outline-offset: 2px;
   }
 }
-
 // Names what is under the hand, in the accent the status strip uses for it.
 #analysisWrapper .tuningChip {
   display: inline-flex;
@@ -308,6 +307,7 @@
   &::after {
     content: '';
     display: block;
+    grid-column: 1 / -1;
     margin: 0 -6px;
     border-top: 1px solid var(--border-rule);
   }

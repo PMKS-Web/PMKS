@@ -50,7 +50,6 @@ $accent: 5px;
     &:not(:popover-open) {
       display: none;
     }
-
     @media (min-width: #{nav.$phone-max-width + 1px}) {
       top: auto;
       bottom: nav.$playback-clearance;

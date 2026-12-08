@@ -245,11 +245,14 @@ try {
   // --- Link panel: link BC has external joints B and C. ---
   await selectAndAnalyze('#linkHolder path', 1);
   const linkHeading = await page.evaluate(
-    () => document.body.innerText.match(/(Kinematic Analysis|Kinematics|Forces) for Link \w+/)?.[0]
+    () =>
+      document.body.innerText.match(
+        /(Kinematic Analysis|Kinematics|Forces) (?:for|of|on) Link \w+/
+      )?.[0]
   );
   await shot('04-link-panel.png');
 
-  check('link panel title names the analysis as a noun', linkHeading === 'Forces for Link BC', {
+  check('link panel title names the analysis as a noun', linkHeading === 'Forces on Link BC', {
     linkHeading,
   });
 
