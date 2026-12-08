@@ -841,9 +841,12 @@ await page.evaluate(() => {
   const joint = grid.mechanismSrv.joints.find((candidate) => candidate.id === 'C');
   grid.activeObjService.replacePartSelection(joint);
 });
-if ((await page.getByRole('button', { name: 'Expand the panel' }).count()) > 0) {
-  await page.getByRole('button', { name: 'Expand the panel' }).click();
-  await page.waitForTimeout(450);
+const collapsedSheet = page.locator('.sheetHandle[aria-expanded="false"]');
+if (await collapsedSheet.isVisible()) {
+  await collapsedSheet.click();
+  await page.waitForFunction(
+    () => document.querySelector('.panel').getBoundingClientRect().height > 100
+  );
 }
 check(
   'the existing single-part editor remains usable in the narrow bottom sheet',
@@ -974,12 +977,13 @@ await macPage.dispatchEvent('#joint_A', 'contextmenu', {
   clientX: macA.x,
   clientY: macA.y,
 });
+// Check the synthetic context event while its left button is still pressed.
+const macGroupMenu = await macPage.locator('#contextMenu').innerText();
 await macPage.mouse.up();
 await macPage.keyboard.up('Control');
 check(
   'macOS Control-click opens the group menu without collapsing selection on release',
-  (await macSelection()).length === 2 &&
-    (await macPage.locator('#contextMenu').innerText()).includes('2 selected objects')
+  macGroupMenu.includes('2 selected objects') && (await macSelection()).length === 2
 );
 
 check('no browser errors were raised', errors.length === 0, errors.join(' | '));
