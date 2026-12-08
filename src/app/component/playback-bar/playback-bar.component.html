@@ -65,7 +65,14 @@
       @if (canSync && viewport.isPhone()) {
         <div class="phoneTop">
           <ng-container *ngTemplateOutlet="transportButtons" />
-          <button class="phoneSync" [class.on]="!synced" (click)="toggleSync()">
+          <button
+            class="phoneSync"
+            [class.on]="!synced"
+            [attr.aria-label]="
+              synced ? 'Control mechanisms independently' : 'Synchronize mechanisms'
+            "
+            (click)="toggleSync()"
+          >
             <mat-icon>{{ synced ? 'unfold_more' : 'unfold_less' }}</mat-icon>
             {{ synced ? 'Control independently' : 'Synchronize mechanisms' }}
           </button>

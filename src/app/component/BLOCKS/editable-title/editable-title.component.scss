@@ -368,6 +368,51 @@
         color: var(--danger);
       }
     }
+
+    @media (pointer: coarse) {
+      .compactHead__titleLine {
+        min-height: 34px;
+        gap: 6px;
+      }
+
+      .compactHead__actions {
+        gap: 8px;
+      }
+
+      .compactRenameRow {
+        min-height: 34px;
+        height: 34px;
+
+        .customInputForm,
+        .customInputForm .mat-mdc-text-field-wrapper,
+        .customInputForm .mat-mdc-form-field-flex,
+        .customInputForm .mat-mdc-form-field-infix {
+          height: 34px;
+          min-height: 34px;
+        }
+      }
+
+      .compactIconBtn {
+        position: relative;
+        width: 34px;
+        height: 34px;
+
+        &::before {
+          content: '';
+          position: absolute;
+          inset: -5px;
+        }
+      }
+
+      .compactIconBtn--rename {
+        width: 30px;
+        height: 30px;
+
+        &::before {
+          inset: -7px;
+        }
+      }
+    }
   }
 }
 

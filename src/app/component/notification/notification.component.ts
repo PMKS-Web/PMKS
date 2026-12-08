@@ -18,6 +18,7 @@ import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.direct
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
+import { ViewportService } from '../../services/viewport.service';
 
 /**
  * The glyph that says which of the four this is before the sentence is read.
@@ -68,6 +69,7 @@ const ICONS: Record<NotificationKind, string> = {
 export class NotificationComponent implements AfterViewInit, DoCheck {
   notifications = inject(NotificationService);
   private readonly tabs = inject(SelectedTabService);
+  private readonly viewport = inject(ViewportService);
 
   /**
    * Synthesis has no transport, so there is nothing for the stack to stand on
@@ -81,7 +83,9 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
   private readonly stack = viewChild.required<ElementRef<HTMLElement>>('stack');
   /** The newest message the stack was raised for. */
   private raisedFor?: number;
-  private readonly maxVisible = 2;
+  protected get maxVisible(): number {
+    return this.viewport.isPhone() ? 1 : 2;
+  }
   expanded = false;
 
   constructor() {

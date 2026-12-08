@@ -1189,7 +1189,7 @@ export class SvgGridService {
         now &&
         drawn &&
         matrix &&
-        (!this.isPhone() || now.height >= 80)
+        (!this.isPhone() || now.height >= 64)
       ) {
         // A drawing that is being shown whole goes on being shown whole, which
         // is what makes the drawer symmetrical: it draws smaller as the drawer
@@ -1221,14 +1221,16 @@ export class SvgGridService {
         }
       }
       previous = now;
-      // Once the chrome has been seen to move, it stopping is the whole answer.
-      // The floor is only there for the wait before it starts: a mode says it
-      // has changed before Angular has begun animating the panel, and a rect
-      // that looks settled in those first frames is one that has not begun.
+      // Wait for at least SETTLE_MIN_MS when tracking an animated transition
+      // (`!alreadyMoved`): when a left panel hides instantaneously (`display: none`)
+      // on frame 1 while a right drawer is still crossing its off-screen margin,
+      // `everMoved` becomes true on frame 1 and `stable` would otherwise hit 3
+      // before the right drawer even enters the viewport.
       const waited = performance.now() - this.settle.startedAt;
-      const done = this.settle.everMoved
+      const done = alreadyMoved
         ? this.settle.stable >= SETTLE_STABLE_FRAMES
-        : waited > SETTLE_MIN_MS;
+        : waited >= SETTLE_MIN_MS &&
+          (!this.settle.everMoved || this.settle.stable >= SETTLE_STABLE_FRAMES);
       if (done || waited > SETTLE_MAX_MS) {
         this.settle.pending = false;
         this.settledFree = now;
@@ -1276,7 +1278,7 @@ export class SvgGridService {
       return;
     }
     const { free, drawn } = settle;
-    if (!free || !drawn || (this.isPhone() && free.height < 80)) return;
+    if (!free || !drawn || (this.isPhone() && free.height < 64)) return;
     if (settle.holdSteadyOnPhone) return this.keepSelectedInView();
 
     // The tracking above has already put the view where it belongs -- at the
@@ -1423,8 +1425,10 @@ export class SvgGridService {
     // settle ran outside: the view moved and the grid lines, their weights and
     // every symbol's size stayed drawn for the view it left. A whole-app check
     // the top bar used to run every frame covered for it until that went.
-    const chrome = CHROME_MOVED.subscribe(() =>
-      this.zone ? this.zone.run(() => this.notifyChromeChanged()) : this.notifyChromeChanged()
+    const chrome = CHROME_MOVED.subscribe((alreadyMoved) =>
+      this.zone
+        ? this.zone.run(() => this.notifyChromeChanged(Boolean(alreadyMoved)))
+        : this.notifyChromeChanged(Boolean(alreadyMoved))
     );
     // A root service outlives everything in an ordinary session, but not a test
     // harness or a hot reload -- and a listener that outlives its service goes

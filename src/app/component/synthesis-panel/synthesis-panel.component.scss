@@ -479,8 +479,25 @@ $red: var(--danger);
       .field--wide,
       .seg {
         width: auto;
-        flex: 0 1 176px;
-        min-width: 132px;
+        flex: 0 1 200px;
+        min-width: 168px;
+      }
+
+      .poseRow {
+        gap: 3px;
+        padding: 4px 3px;
+
+        .field {
+          padding: 0 5px;
+
+          input {
+            font-size: 12.5px;
+          }
+        }
+      }
+
+      .foot__buttons button {
+        white-space: nowrap;
       }
     }
 

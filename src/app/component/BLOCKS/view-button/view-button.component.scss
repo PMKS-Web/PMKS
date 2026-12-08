@@ -176,6 +176,12 @@
       }
     }
   }
+  @media (pointer: coarse) {
+    .viewButton.labelled {
+      height: 38px;
+    }
+  }
+
   // On a phone this row shares one line with the transport, and the two at
   // their desk sizes want about seventy pixels more than the window has. 34
   // still clears the size a finger needs; 40 does not fit.

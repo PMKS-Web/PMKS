@@ -50,7 +50,7 @@
       class="cell"
       [attr.tabindex]="isDisabledAt($index) && reasonAt($index) ? 0 : null"
       [matTooltip]="reasonAt($index) ?? ''"
-      [matTooltipDisabled]="!reasonAt($index)"
+      [matTooltipDisabled]="viewport.isTouch() || !reasonAt($index)"
       matTooltipShowDelay="400"
       [matTooltipPosition]="sideFor($index)"
     >

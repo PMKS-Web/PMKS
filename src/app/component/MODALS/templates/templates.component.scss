@@ -717,11 +717,21 @@
 
     @media (max-height: 780px) {
       .suggestForm {
-        padding: 12px 28px 14px 20px;
+        padding: 10px 24px 16px 20px;
       }
 
       .suggestFields {
-        gap: 10px;
+        gap: 8px;
+      }
+
+      .intro {
+        font-size: 13px;
+        line-height: 18px;
+      }
+
+      .suggestForm textarea {
+        min-height: 52px;
+        max-height: 58px;
       }
     }
 

@@ -15,8 +15,8 @@
 
     <!-- Where the keys are written down. Every hint in the app is drawn from
          the same table this list is, so a key that moves moves in both. Not on
-         a touch phone, which has no keys to press. -->
-    @if (!(viewport.isPhone() && viewport.isTouch())) {
+         touch-primary phones or tablets, which have no hardware keyboard by default. -->
+    @if (!viewport.isTouch()) {
       <collapsible-subsection titleLabel="Keyboard Shortcuts" [expanded]="false">
         @for (group of shortcuts.bySection(); track group.section) {
           <div class="keyGroup">

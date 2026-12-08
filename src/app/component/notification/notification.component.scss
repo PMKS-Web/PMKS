@@ -52,8 +52,8 @@ $accent: 5px;
     }
     @media (min-width: #{nav.$phone-max-width + 1px}) {
       top: auto;
-      bottom: nav.$playback-clearance;
-      max-width: min(780px, 94vw);
+      bottom: calc(var(--playback-clearance, #{nav.$playback-clearance}) + 8px);
+      max-width: min(720px, calc(100vw - 32px));
 
       // Synthesis draws no transport, so the clearance above it left the stack
       // floating over an empty strip. It takes the transport's own line, the
