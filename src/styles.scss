@@ -328,35 +328,56 @@ input {
     color: var(--text-secondary);
   }
 
-  // The app's switch, at the size the rows want.
+  // Match PMKS's Material slide toggle (pill track, inset thumb, indigo checkmark when on).
   .viewRowSwitch {
     position: relative;
-    width: 36px;
-    height: 14px;
+    width: 38px;
+    height: 22px;
     flex: 0 0 auto;
-    border-radius: 7px;
-    background: rgba(0, 0, 0, 0.38);
+    border-radius: 11px;
+    background: var(--switch-track-off);
     transition: background 120ms ease-out;
 
     &::after {
       content: '';
       position: absolute;
-      top: -3px;
-      left: 0;
-      width: 20px;
-      height: 20px;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
-      background: var(--surface-subtle);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      background: var(--surface);
+      box-shadow: var(--switch-thumb-shadow);
       transition: transform 120ms ease-out;
     }
 
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: 6px;
+      left: 24px;
+      width: 4px;
+      height: 7px;
+      border-right: 1.8px solid var(--brand);
+      border-bottom: 1.8px solid var(--brand);
+      transform: rotate(45deg) scale(0);
+      opacity: 0;
+      transition:
+        opacity 120ms ease-out,
+        transform 120ms ease-out;
+    }
+
     &.on {
-      background: rgba(63, 81, 181, 0.54);
+      background: var(--brand);
 
       &::after {
-        background: var(--brand);
         transform: translateX(16px);
+      }
+
+      &::before {
+        opacity: 1;
+        transform: rotate(45deg) scale(1);
       }
     }
   }
@@ -369,6 +390,11 @@ input {
     line-height: 20px;
     color: var(--text-muted);
   }
+}
+
+button,
+[role='button'] {
+  touch-action: manipulation;
 }
 
 // Slide switches: remove Material's off-state dash/X icon so OFF reads cleanly

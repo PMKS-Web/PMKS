@@ -1178,7 +1178,7 @@ export class SvgGridService {
         now &&
         drawn &&
         matrix &&
-        (!this.isPhone() || now.height >= 64)
+        (!this.isPhone() || now.height >= 120)
       ) {
         const heldView = stayFramed ? null : this.chosenView;
         const fit = this.clampZoom(fitZoomFor(drawn, now, this.isPhone(), FIT_FILL));
@@ -1238,7 +1238,11 @@ export class SvgGridService {
       return;
     }
     const { free, drawn } = settle;
-    if (!free || !drawn || (this.isPhone() && free.height < 64)) return;
+    if (!free || !drawn) return;
+    if (this.isPhone() && free.height < 120) {
+      if (free.height >= 56) this.keepSelectedInView();
+      return;
+    }
     if (settle.holdSteadyOnPhone) return this.keepSelectedInView();
 
     // The tracking above has already put the view where it belongs -- at the

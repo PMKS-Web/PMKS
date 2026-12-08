@@ -601,7 +601,8 @@ export class CanvasLabelsService {
       const bestCollides =
         pins.count(best.x, half, (pin) => hits(bestBox, pin)) > 0 ||
         taken.count(best.x, half, (other) => overlaps(bestBox, other)) > 0;
-      const suppressed = bestCollides && (room === undefined || width > room * 0.85);
+      const suppressed =
+        bestCollides && (order.length >= 10 || room === undefined || width > room * 0.85);
       if (!suppressed) taken.add(bestBox);
       this.placements.set(link, {
         ...rotate({ x: best.x - bodyOrigin(link).x, y: best.y - bodyOrigin(link).y }, -frame(link)),
@@ -833,7 +834,8 @@ export class CanvasLabelsService {
     if (key !== this.jointCullKey) {
       this.jointCullKey = key;
       const keep = new Set<string>();
-      const minDist = phone ? font * 1.45 : font * 1.15;
+      const dense = joints.length >= 12;
+      const minDist = phone ? font * (dense ? 1.55 : 1.45) : font * (dense ? 1.3 : 1.15);
       const accepted: Point[] = [];
       const rank = (j: Joint): number => {
         if (j.id === selectedId || j.showHighlight) return 0;

@@ -272,8 +272,8 @@ export class SynthesisCanvasService {
       };
     });
     // Separate pose pills that would collide on compact phone/tablet zooms.
-    const minDx = Math.max(this.svgGrid.scaleWithZoom(84), 1.8 * scale);
-    const minDy = Math.max(this.svgGrid.scaleWithZoom(26), 0.7 * scale);
+    const minDx = Math.max(this.svgGrid.scaleWithZoom(108), 2.1 * scale);
+    const minDy = Math.max(this.svgGrid.scaleWithZoom(30), 0.85 * scale);
     const placed: PoseChip[] = [];
     for (const chip of chips) {
       let guard = 0;
