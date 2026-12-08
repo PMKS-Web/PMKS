@@ -50,6 +50,7 @@ export class SelectedTabService {
    * the next thing to press, and no more.
    */
   readonly sheetHeight = signal<SheetHeight>('small');
+  readonly currentTab = signal<TabID>(TabID.EDIT);
 
   constructor() {
     this._tabNum = new BehaviorSubject<TabID>(TabID.EDIT);
@@ -69,6 +70,7 @@ export class SelectedTabService {
     }
 
     this._tabNum.next(tabID);
+    this.currentTab.set(tabID);
     this._tabVisible.next(true);
 
     if (isDifferentTab) this.onNewTab(previousTab);

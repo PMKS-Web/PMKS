@@ -18,22 +18,19 @@
       [attr.aria-label]="rowLabel() ? label() + (readout ? ' ' + readout + ' ' + unit : '') : null"
     >
       <span class="graphTitle">
-        <span class="graphTitleText" [attr.title]="rowLabel() || label()">{{
-          rowLabel() || label()
-        }}</span>
-        <!-- A question about the quantity, on its own mark beside the name, as
-             every other block's help is. On the whole row it fired on the way
-             to the chevron and hung over whatever was above. -->
-        @if (help) {
-          <mat-icon
-            class="graphHelp"
-            [matTooltip]="help"
-            matTooltipShowDelay="400"
-            aria-hidden="true"
-            (click)="$event.stopPropagation()"
-            >help_outline</mat-icon
-          >
-        }
+        <span class="graphTitleText" [attr.title]="rowLabel() || label()"
+          >{{ rowLabel() || label() }}
+          @if (help) {
+            <mat-icon
+              class="graphHelp"
+              [matTooltip]="help"
+              matTooltipShowDelay="400"
+              aria-hidden="true"
+              (click)="$event.stopPropagation()"
+              >help_outline</mat-icon
+            >
+          }
+        </span>
       </span>
       <!-- The curve the row opens onto, small. Its column is kept while the row
            is open, so the number does not jump sideways as the plot appears. -->

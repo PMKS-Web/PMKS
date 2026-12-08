@@ -5550,12 +5550,29 @@ export class NewGridComponent implements OnDestroy {
    * its name.
    */
   private linkTagKey(): string {
-    return canvasLinkTagKey(
-      this.mechanismSrv,
-      this.settings,
-      this.dragState.isPointerDown,
-      (link) => this.showsCoM(link) || this.lengthChipShown(link)
-    );
+    const mechanism = this.mechanismSrv;
+    const settings = this.settings;
+    const bodies = mechanism
+      .getLinks()
+      .map(
+        (link) =>
+          `${link.id}:${this.linkDisplayName(link)}:${mechanism.isPartInert(link) ? 1 : 0}` +
+          `${this.showsCoM(link) || this.lengthChipShown(link) ? 1 : 0}`
+      )
+      .join('|');
+    return [
+      mechanism.poseRevision,
+      mechanism.solveRevision,
+      mechanism.drawingRevision,
+      settings.forceScale,
+      settings.drawingScale,
+      settings.drawingZoom,
+      settings.drawingStyle.value,
+      settings.isShowCOM.value,
+      settings.isShowID.value,
+      `${this.dragState.isPointerDown}:${this.canvasLabels.focusKey()}`,
+      bodies,
+    ].join('/');
   }
 
   /** The area the line-gap mask covers (`labelGapRegion`). */

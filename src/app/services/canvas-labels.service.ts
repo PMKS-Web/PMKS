@@ -13,6 +13,9 @@ import { MechanismService } from './mechanism.service';
 import { ObjectDisplayService } from './object-display.service';
 import { SettingsService } from './settings.service';
 import { CylinderMark, SliderMark } from './slider-mark.service';
+import { ViewportService } from './viewport.service';
+import { SelectedTabService } from '../selected-tab.service';
+import { ActiveObjService } from './active-obj.service';
 
 /**
  * The smallest and largest a name is drawn on screen, in pixels.
@@ -265,6 +268,9 @@ export class CanvasLabelsService {
   private settings = inject(SettingsService);
   private display = inject(ObjectDisplayService);
   private drag = inject(DragStateService);
+  private viewport = inject(ViewportService);
+  private tabs = inject(SelectedTabService);
+  private activeObj = inject(ActiveObjService, { optional: true });
   private fontRevision = -1;
   private extent = 0;
   private layoutKey = '';
@@ -348,7 +354,21 @@ export class CanvasLabelsService {
   ): { link: Link; tag: CanvasLabel }[] {
     const links = this.mechanism.getLinks();
     this.relayIfChanged(links, preferred, marks, cylinders);
-    return links.map((link) => ({ link, tag: this.placedLabel(link, preferred) }));
+    const focusLink = this.activeObj?.objType === 'Link' ? this.activeObj.selectedLink : undefined;
+    const visible =
+      this.viewport.isPhone() && this.tabs.sheetHeight() === 'full'
+        ? focusLink
+          ? links.filter((link) => link === focusLink)
+          : []
+        : links;
+    return visible.map((link) => ({ link, tag: this.placedLabel(link, preferred) }));
+  }
+
+  /** Cache key fragment when phone Full sheet narrows canvas labels to the selected link. */
+  focusKey(): string {
+    if (!this.viewport.isPhone() || this.tabs.sheetHeight() !== 'full') return '';
+    const id = this.activeObj?.objType === 'Link' ? (this.activeObj.selectedLink?.id ?? '') : '';
+    return `full:${id}`;
   }
 
   private relayIfChanged(
@@ -801,6 +821,9 @@ export class CanvasLabelsService {
    * out on phone and tablet viewports.
    */
   isJointLabelClear(joint: Joint, selectedId = ''): boolean {
+    if (this.viewport.isPhone() && this.tabs.sheetHeight() === 'full') {
+      return joint.id === selectedId || joint.showHighlight;
+    }
     const joints = this.mechanism.visibleJoints();
     if (joints.length < 8) return true;
     const font = this.fontSize();

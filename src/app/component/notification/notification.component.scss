@@ -86,19 +86,19 @@ $accent: 5px;
         left: auto;
         bottom: calc(var(--playback-clearance, #{nav.$playback-clearance}) + 8px);
         transform: none;
-        max-width: min(440px, calc(100vw - var(--left-panel-width, 0px) - 32px));
+        max-width: min(380px, calc(100vw - var(--left-panel-width, 0px) - 32px));
 
         body:has(#rightPanel.drawerOpen) & {
           right: calc(var(--view-controls-width, 320px) + 28px);
           max-width: min(
-            420px,
+            380px,
             calc(100vw - var(--left-panel-width, 0px) - var(--view-controls-width, 320px) - 44px)
           );
         }
 
         &.withoutTransport {
           bottom: 40px;
-          max-width: min(440px, calc(100vw - var(--left-panel-width, 0px) - 32px));
+          max-width: min(380px, calc(100vw - var(--left-panel-width, 0px) - 32px));
 
           @media (pointer: coarse) {
             bottom: nav.$card-inset;
@@ -138,6 +138,16 @@ $accent: 5px;
       height: 16px;
       font-size: 16px;
       line-height: 16px;
+    }
+
+    // On phones the stack hangs down from the top bar, so the overflow toggle
+    // belongs below the top toast and its chevron points downward when collapsed.
+    @media (max-width: nav.$phone-max-width) {
+      order: 2;
+
+      mat-icon {
+        transform: rotate(180deg);
+      }
     }
 
     &:hover {

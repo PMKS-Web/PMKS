@@ -16,7 +16,7 @@ const NUMBER_FIELD = 'input[inputmode="decimal"]:not([data-unsigned])';
 const KEY_PX = 36;
 
 /** How far the key stands in from the field's end (or from a trailing overlay). */
-const KEY_INSET_PX = 4;
+const KEY_INSET_PX = 6;
 
 /** Minimum room kept for the number to the left of the key. */
 const MIN_TEXT_PX = 24;
