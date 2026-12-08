@@ -39,8 +39,8 @@
     form {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding-bottom: 28px;
+      gap: 6px;
+      padding-bottom: 10px;
     }
 
     // A checkbox is drawn as an 18px box inside a 40px touch target, so three
@@ -55,7 +55,7 @@
     .fieldGroup {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
 
     .fieldLabel {
@@ -68,7 +68,7 @@
     .fieldInput {
       width: 100%;
       box-sizing: border-box;
-      padding: 8px 10px;
+      padding: 6px 10px;
       border: 1px solid var(--border-control);
       border-radius: 6px;
       background: var(--surface);
@@ -81,7 +81,7 @@
         box-shadow 0.12s ease;
 
       html.touch-device & {
-        min-height: 40px;
+        min-height: 36px;
       }
 
       &::placeholder {
@@ -105,9 +105,9 @@
     }
 
     .fieldError {
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 500;
-      line-height: 17px;
+      line-height: 16px;
       color: var(--danger);
     }
 
@@ -115,10 +115,38 @@
     // validation and the Send Message CTA below the fold on mobile/tablet.
     .feedbackMessage {
       resize: vertical;
-      min-height: 58px;
+      min-height: 46px;
 
-      @media (max-width: nav.$phone-max-width) {
-        height: 58px;
+      html.touch-device & {
+        height: 48px;
+      }
+    }
+
+    @media (max-width: nav.$phone-max-width) {
+      .sectionNote {
+        font-size: 12px;
+        line-height: 16px;
+      }
+
+      form {
+        gap: 4px;
+      }
+
+      mat-checkbox {
+        --mat-checkbox-state-layer-size: 24px;
+      }
+
+      .fieldInput {
+        padding: 4px 8px;
+
+        html.touch-device & {
+          min-height: 32px;
+        }
+      }
+
+      .feedbackMessage {
+        height: 40px;
+        min-height: 40px;
       }
     }
 

@@ -419,14 +419,18 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       const minHalf = Math.round(window.innerHeight * 0.44 - transport);
       const maxHalf = Math.max(
         minHalf,
-        Math.min(Math.round(window.innerHeight * 0.67 - transport), fullCap - minGap - 4)
+        Math.min(Math.round(window.innerHeight * 0.72 - transport), fullCap - minGap - 4)
       );
       const graphBottom = this.analysisHalfBottom(scroller, box, frame, maxHalf);
       const halfPx =
         graphBottom !== null
-          ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 16)))
+          ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 14)))
           : Math.min(maxHalf, Math.round(window.innerHeight * 0.56 - transport));
       analysisOverrides = { drawingShare, halfPx, minGap };
+    } else if (transport > 150) {
+      // Unsynced multi-mechanism rows make the transport tall; relax drawingShare
+      // slightly so All Mechanisms still has room to expand and keeps its grabber.
+      analysisOverrides = { drawingShare: 0.22, minGap: 48 };
     }
     return {
       viewport: window.innerHeight,

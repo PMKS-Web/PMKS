@@ -257,7 +257,7 @@
         <kbd class="menuKeys">{{ shortcuts.keysFor('app.help') }}</kbd>
       }
     </button>
-    @if (isDevMode()) {
+    @if (showDebugMenu()) {
       <button class="menuItem" (click)="openDebug()"><mat-icon>bug_report</mat-icon>Debug</button>
     }
   </div>

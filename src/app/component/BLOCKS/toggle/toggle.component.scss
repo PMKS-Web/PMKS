@@ -162,8 +162,19 @@
   }
 
   html.touch-device #toggle-block {
-    &:not(.compact):not(.bare) .row {
-      min-height: 38px;
+    &:not(.compact):not(.bare) {
+      .row {
+        min-height: 40px;
+      }
+
+      mat-slide-toggle {
+        transform: scale(0.95);
+      }
+    }
+
+    &.compact mat-slide-toggle,
+    &.bare mat-slide-toggle {
+      transform: scale(0.86);
     }
 
     .customInputForm .mat-mdc-text-field-wrapper {
@@ -172,8 +183,19 @@
   }
 
   @media (pointer: coarse) {
-    #toggle-block:not(.compact):not(.bare) .row {
-      min-height: 38px;
+    #toggle-block:not(.compact):not(.bare) {
+      .row {
+        min-height: 40px;
+      }
+
+      mat-slide-toggle {
+        transform: scale(0.95);
+      }
+    }
+
+    #toggle-block.compact mat-slide-toggle,
+    #toggle-block.bare mat-slide-toggle {
+      transform: scale(0.86);
     }
 
     #toggle-block .customInputForm .mat-mdc-text-field-wrapper {

@@ -216,6 +216,15 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     return isDevMode();
   }
 
+  /** Gate internal Debug menu behind an explicit ?debug query flag so review/dev menus stay clean. */
+  showDebugMenu(): boolean {
+    return (
+      isDevMode() &&
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).has('debug')
+    );
+  }
+
   isActive(tab: TabID): boolean {
     return this.tabs.getCurrentTab() === tab && this.tabs.isTabVisible();
   }
@@ -338,13 +347,14 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   private placeInvite(): void {
     const tab = this.kinematicTab()?.nativeElement.getBoundingClientRect();
     if (!tab) return;
-    const width = Math.min(INVITE_WIDTH, window.innerWidth - 24);
+    const isPhone = this.viewport.isPhone();
+    const width = Math.min(isPhone ? 352 : INVITE_WIDTH, window.innerWidth - 24);
     const left = Math.max(12, Math.min(tab.left - 6, window.innerWidth - width - 12));
     const arrowLeft = Math.round(
       Math.max(18, Math.min(width - 28, tab.left + tab.width / 2 - left - 6))
     );
     this.inviteAt = {
-      top: tab.bottom + 14,
+      top: tab.bottom + (isPhone ? 8 : 14),
       left,
       arrowLeft,
     };

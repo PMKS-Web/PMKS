@@ -198,21 +198,21 @@
           }
         </div>
       }
-      @if (editable() && viewport.isTouch()) {
-        <div class="mechDeleteBand" [attr.inert]="frozen() || null">
-          <button-block
-            warn
-            customIcon="remove"
-            [disabled]="structureFrozen()"
-            [tooltip]="structureFreezeReason"
-            [click]="deleteMechanism"
-          >
-            Delete Mechanism
-          </button-block>
-        </div>
-      }
     }
     <!-- What the host adds under the machines: Edit's ways to build. -->
     <div class="mechExtra" [attr.inert]="frozen() || null"><ng-content /></div>
+    @if (!showsList && editable() && viewport.isTouch()) {
+      <div class="mechDeleteBand" [attr.inert]="frozen() || null">
+        <button-block
+          warn
+          customIcon="remove"
+          [disabled]="structureFrozen()"
+          [tooltip]="structureFreezeReason"
+          [click]="deleteMechanism"
+        >
+          Delete Mechanism
+        </button-block>
+      </div>
+    }
   </div>
 }

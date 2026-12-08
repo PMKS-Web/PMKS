@@ -28,6 +28,7 @@ import { MatIcon } from '@angular/material/icon';
       state(
         'closed',
         style({
+          visibility: 'hidden',
           opacity: '0',
           height: '0px',
           // Top and bottom only. Taking the sides to zero as well made the
@@ -38,7 +39,8 @@ import { MatIcon } from '@angular/material/icon';
         })
       ),
       transition(':enter', []),
-      transition('* => *', [animate('0.15s ease-in-out')]),
+      transition('open => closed', [animate('90ms ease-in')]),
+      transition('closed => open', [animate('140ms ease-out')]),
     ]),
   ],
   templateUrl: './collapsible-subsection.component.html',
@@ -62,7 +64,7 @@ export class CollapsibleSubsectionComponent implements OnChanges {
   private unsettle(): void {
     this.settled = false;
     clearTimeout(this.settling);
-    this.settling = setTimeout(() => (this.settled = true), 200);
+    this.settling = setTimeout(() => (this.settled = true), this.expanded ? 160 : 100);
   }
 
   ngOnChanges(changes: SimpleChanges): void {

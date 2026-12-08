@@ -103,14 +103,14 @@
   }
 
   .panel.sheet #analysisWrapper {
-    gap: 4px;
+    gap: 2px;
 
     .panelHead {
-      padding: 2px 15px 8px;
+      padding: 2px 15px 6px;
     }
 
     .panelHead.tabbedHead {
-      padding: 2px 0 4px;
+      padding: 0 0 2px;
 
       app-tabs-block {
         margin-top: 0;
@@ -118,7 +118,7 @@
     }
 
     .panelTitle {
-      min-height: 30px;
+      min-height: 28px;
     }
 
     .phoneGraphTabs {
@@ -126,16 +126,20 @@
     }
 
     .panelTab {
-      min-height: 32px;
+      min-height: 30px;
     }
 
     .graphHeader {
       align-items: center;
-      padding: 3px 0;
+      padding: 2px 0;
 
       .graphTitleText {
         -webkit-line-clamp: 1;
       }
+    }
+
+    .seriesSplit {
+      margin: 1px 0 3px;
     }
 
     .analysisAttachStrip button {

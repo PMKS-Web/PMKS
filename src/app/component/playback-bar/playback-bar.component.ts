@@ -371,11 +371,9 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     } else {
       root.removeProperty('--controls-top');
     }
-    // These cards declare the edge they take, so a change in how much of it
-    // they take has to reach the canvas. The cluster grows on its own account
-    // -- unsyncing gives every machine a row of its own -- and the drawing used
-    // to stay where it was while the scrub card came up over it.
-    CHROME_MOVED.next();
+    // ResizeObserver fires after layout has already shifted the transport card,
+    // so tell the framing watcher the chrome already moved.
+    CHROME_MOVED.next(true);
   }
 
   /**
