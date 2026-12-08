@@ -194,6 +194,23 @@
     }
   }
 
+  html.touch-device #input-block:not(.cell),
+  .touch-device #input-block:not(.cell) {
+    .customInputForm {
+      .mat-mdc-text-field-wrapper {
+        height: 38px;
+      }
+
+      .mat-mdc-form-field-infix {
+        min-height: 36px;
+      }
+
+      .unit-select {
+        height: 30px;
+      }
+    }
+  }
+
   @media (pointer: coarse) {
     #input-block:not(.cell) {
       .customInputForm {
@@ -213,7 +230,7 @@
   }
 
   @media (max-width: nav.$phone-max-width) {
-    #input-block:not(.cell):not(.stacked) {
+    #input-block:not(.cell):not(.stacked):not(.state-input-host) {
       .customInputForm .mat-mdc-text-field-wrapper {
         width: 112px;
       }

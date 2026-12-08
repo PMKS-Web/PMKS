@@ -39,6 +39,16 @@
   }
 }
 
+@media (max-width: nav.$phone-max-width) {
+  html.touch-device {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+}
+
 // The app fills the window and everything inside it scrolls on its own, so the
 // document itself never should. Without this a drawer parked past the right
 // edge can be scrolled back into view after being closed.

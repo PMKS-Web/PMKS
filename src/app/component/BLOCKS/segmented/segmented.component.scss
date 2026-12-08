@@ -237,16 +237,28 @@
     transition: none;
   }
 
+  html.touch-device segmented-block .segmented {
+    --height: 38px;
+
+    &.compact {
+      --height: 34px;
+    }
+
+    &.wrap {
+      --height: 40px;
+    }
+  }
+
   @media (pointer: coarse) {
     segmented-block .segmented {
-      --height: 36px;
+      --height: 38px;
 
       &.compact {
         --height: 34px;
       }
 
       &.wrap {
-        --height: 38px;
+        --height: 40px;
       }
     }
   }

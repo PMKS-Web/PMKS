@@ -43,6 +43,16 @@
   }
 
   // A finger needs 44px; the button keeps its 32px look and reaches further.
+  html.touch-device .closeButton {
+    position: relative;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+    }
+  }
+
   @media (pointer: coarse) {
     .closeButton {
       position: relative;

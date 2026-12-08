@@ -176,6 +176,17 @@
       }
     }
   }
+  html.touch-device .viewButton.labelled {
+    height: 40px;
+  }
+
+  @media (min-width: #{nav.$phone-max-width + 1px}) {
+    html.touch-device .viewButton:not(.labelled) {
+      width: 42px;
+      height: 42px;
+    }
+  }
+
   @media (pointer: coarse) {
     .viewButton.labelled {
       height: 40px;

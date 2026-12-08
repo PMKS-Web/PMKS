@@ -1,6 +1,7 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
 @use '../BLOCKS/blocks.common.scss' as blocks;
+@use '../left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -105,11 +106,11 @@
     gap: 4px;
 
     .panelHead {
-      padding: 2px 15px 2px;
+      padding: 2px 15px 8px;
     }
 
     .panelHead.tabbedHead {
-      padding: 2px 0 0;
+      padding: 2px 0 4px;
 
       app-tabs-block {
         margin-top: 0;
@@ -145,6 +146,11 @@
       border-bottom: 0;
       border-top: 1px solid var(--border-rule);
       padding: 8px 15px 12px;
+    }
+
+    .rowList:last-child,
+    .analysisTabPanel {
+      padding-bottom: 16px;
     }
   }
 
@@ -225,8 +231,21 @@
     outline-offset: 2px;
   }
 
-  @media (min-width: 901px) {
+  @media (min-width: #{nav.$phone-max-width + 1px}) {
     display: inline-flex;
+  }
+
+  html.touch-device & {
+    width: 36px;
+    height: 36px;
+    border-radius: 7px;
+
+    mat-icon {
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
+      line-height: 20px;
+    }
   }
 }
 

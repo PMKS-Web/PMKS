@@ -23,5 +23,8 @@
        design that no pose has a say in, so it can be typed while the machine
        runs; the freeze exists for the numbers a pose does have a say in. -->
   <ng-content select="[panelLive]"></ng-content>
+  <div class="sectionBody" [attr.inert]="frozen() || null">
+    <ng-content select="[panelFooter]"></ng-content>
+  </div>
   <div class="scrollFadeBottom" aria-hidden="true"></div>
 </div>
