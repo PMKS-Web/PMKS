@@ -389,8 +389,9 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
           frame.top
         : primary.getBoundingClientRect().bottom - frame.top;
     const noPeek = primary?.hasAttribute('data-sheet-no-peek') ?? false;
+    const smallPad = primary && !noPeek && scroller === panel ? 0 : primary && !noPeek ? 10 : 0;
     const small = Math.ceil(
-      end + (primary && !noPeek ? PEEK_PX : 0) + (scroller === panel ? 0 : pinned)
+      end + (primary && !noPeek ? PEEK_PX + smallPad : 0) + (scroller === panel ? 0 : pinned)
     );
     // The tutorial's band stands on the card, and what is under the drawing
     // is counted together: the card gives up the band's height (#396).
@@ -411,7 +412,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     const transport = Math.max(0, Math.round(window.innerHeight - frame.bottom));
     let analysisOverrides: Partial<SheetMetrics> = {};
     if (analysisGraphs) {
-      const drawingShare = 0.22;
+      const drawingShare = 0.18;
       const minGap = 48;
       const fullCap = Math.round(
         window.innerHeight - STRIP_BOTTOM_PX - drawingShare * window.innerHeight - transport
@@ -419,13 +420,13 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       const minHalf = Math.round(window.innerHeight * 0.44 - transport);
       const maxHalf = Math.max(
         minHalf,
-        Math.min(Math.round(window.innerHeight * 0.58 - transport), fullCap - minGap - 4)
+        Math.min(Math.round(window.innerHeight * 0.63 - transport), fullCap - minGap - 4)
       );
       const graphBottom = this.analysisHalfBottom(scroller, box, frame, maxHalf);
       const halfPx =
         graphBottom !== null
-          ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 8)))
-          : Math.min(maxHalf, Math.round(window.innerHeight * 0.54 - transport));
+          ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 14)))
+          : Math.min(maxHalf, Math.round(window.innerHeight * 0.56 - transport));
       analysisOverrides = { drawingShare, halfPx, minGap };
     }
     return {
@@ -451,7 +452,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     frame: DOMRect,
     maxHalf: number
   ): number | null {
-    const bottomOf = (el: HTMLElement | null): number | null => {
+    const bottomOf = (el: Element | null): number | null => {
       if (!el) return null;
       const rect = el.getBoundingClientRect();
       if (rect.height <= 0) return null;
@@ -462,13 +463,20 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
         'app-analysis-graph-section:not(.phoneHidden) .statsTable'
       )
     );
-    if (statsBottom !== null && statsBottom + 8 <= maxHalf) return statsBottom;
+    if (statsBottom !== null && statsBottom + 10 <= maxHalf) return statsBottom;
     const chartBottom = bottomOf(
       scroller.querySelector<HTMLElement>(
         'app-analysis-graph-section:not(.phoneHidden) app-analysis-apex-chart'
       )
     );
-    if (chartBottom !== null) return chartBottom;
+    const xTitleBottom = bottomOf(
+      scroller.querySelector(
+        'app-analysis-graph-section:not(.phoneHidden) .apexcharts-xaxis-title-text'
+      )
+    );
+    if (chartBottom !== null || xTitleBottom !== null) {
+      return Math.max(chartBottom ?? 0, xTitleBottom ?? 0);
+    }
     return bottomOf(
       scroller.querySelector<HTMLElement>('app-analysis-graph-section:not(.phoneHidden) .graphBody')
     );

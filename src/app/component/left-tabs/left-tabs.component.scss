@@ -495,6 +495,11 @@
             border-bottom: 1px solid var(--border-rule);
           }
         }
+
+        > .offer {
+          margin-top: 8px;
+          padding-top: 10px;
+        }
       }
     }
 
@@ -534,6 +539,18 @@
       width: 520px;
     }
 
+    // Give touch tablets a slightly roomier Edit inspector so paired inputs,
+    // mass overrides, and touch targets have comfortable breathing room.
+    @media (pointer: coarse) and (min-width: #{nav.$phone-max-width + 1px}) {
+      &:not(.sheet):not(.analysis):not(.synthesis) {
+        width: 316px !important;
+
+        .page2 {
+          width: 288px;
+        }
+      }
+    }
+
     // Give portrait tablets extra horizontal room for the mechanism beside
     // analysis graphs and synthesis poses without clipping canvas geometry.
     @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 900px) {
@@ -548,7 +565,7 @@
       }
 
       &.synthesis {
-        width: min(394px, 51vw) !important;
+        width: min(324px, 42vw) !important;
 
         .page1 {
           width: 100%;

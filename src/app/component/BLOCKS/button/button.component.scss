@@ -103,16 +103,21 @@
     &:not([disabled]) {
       &.warn {
         border-color: var(--danger) !important;
-        color: var(--danger);
+        color: var(--danger) !important;
+        background: color-mix(in srgb, var(--danger-bg) 42%, var(--surface));
 
         &:hover {
           background: var(--danger-bg);
-          color: var(--danger);
+          color: var(--danger) !important;
           border-color: var(--danger) !important;
         }
 
-        mat-icon > svg > path {
-          fill: currentColor;
+        mat-icon {
+          color: var(--danger);
+
+          svg path {
+            fill: currentColor;
+          }
         }
       }
 

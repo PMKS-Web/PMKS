@@ -212,13 +212,23 @@
         />
         @if (viewport.isPhone() && jointTypeChoice; as phoneChoice) {
           @if (jointIsOrphaned()) {
-            <div class="panelBand" panelAttached data-sheet-primary data-sheet-no-peek>
+            <div
+              class="panelBand phoneSmallOnlyNotice"
+              panelAttached
+              data-sheet-primary
+              data-sheet-no-peek
+            >
               <app-panel-notice tone="error" icon="error_outline" [lead]="orphanedJoint.lead">
                 {{ orphanedJoint.sentence }}
               </app-panel-notice>
             </div>
           } @else if (phoneChoice.invalid) {
-            <div class="panelBand" panelAttached data-sheet-primary data-sheet-no-peek>
+            <div
+              class="panelBand phoneSmallOnlyNotice"
+              panelAttached
+              data-sheet-primary
+              data-sheet-no-peek
+            >
               <app-panel-notice tone="error" icon="error_outline" [lead]="nowhereToSlide.lead">
                 {{ nowhereToSlide.sentence }}
                 <button-block
@@ -266,26 +276,24 @@
                 [invalid]="choice.invalid"
                 (selectedChange)="setJointType($event)"
               ></segmented-block>
-              @if (!viewport.isPhone()) {
-                @if (jointIsOrphaned()) {
-                  <app-panel-notice tone="error" icon="error_outline" [lead]="orphanedJoint.lead">
-                    {{ orphanedJoint.sentence }}
-                  </app-panel-notice>
-                } @else if (choice.invalid) {
-                  <app-panel-notice tone="error" icon="error_outline" [lead]="nowhereToSlide.lead">
-                    {{ nowhereToSlide.sentence }}
-                    <button-block
-                      noticeActions
-                      customIcon="joint_pin_in_slot"
-                      [filled]="isArmedTool('placeInSlot')"
-                      [disabled]="placeInSlotDisabled()"
-                      [tooltip]="placeInSlotTooltip()"
-                      (pressed)="togglePlaceInSlot()"
-                    >
-                      {{ isArmedTool('placeInSlot') ? 'Cancel Slot Pick' : 'Place in Slot' }}
-                    </button-block>
-                  </app-panel-notice>
-                }
+              @if (jointIsOrphaned()) {
+                <app-panel-notice tone="error" icon="error_outline" [lead]="orphanedJoint.lead">
+                  {{ orphanedJoint.sentence }}
+                </app-panel-notice>
+              } @else if (choice.invalid) {
+                <app-panel-notice tone="error" icon="error_outline" [lead]="nowhereToSlide.lead">
+                  {{ nowhereToSlide.sentence }}
+                  <button-block
+                    noticeActions
+                    customIcon="joint_pin_in_slot"
+                    [filled]="isArmedTool('placeInSlot')"
+                    [disabled]="placeInSlotDisabled()"
+                    [tooltip]="placeInSlotTooltip()"
+                    (pressed)="togglePlaceInSlot()"
+                  >
+                    {{ isArmedTool('placeInSlot') ? 'Cancel Slot Pick' : 'Place in Slot' }}
+                  </button-block>
+                </app-panel-notice>
               }
             }
             @if (isGroundedSlider || sealCylinder) {
@@ -329,7 +337,8 @@
             !playingNow() &&
             !structureRefused() &&
             !isArmedTool('attachLink') &&
-            !isArmedTool('attachCylinder')
+            !isArmedTool('attachCylinder') &&
+            !isArmedTool('placeInSlot')
               ? ''
               : null
           "
@@ -338,6 +347,7 @@
             !structureRefused() &&
             !isArmedTool('attachLink') &&
             !isArmedTool('attachCylinder') &&
+            !isArmedTool('placeInSlot') &&
             (sealCylinder || gridUtils.isVisuallyInput(activeSrv.selectedJoint))
               ? ''
               : null
@@ -426,10 +436,13 @@
         @if (!sealCylinder) {
           <div
             class="panelBand"
-            [attr.data-sheet-lift]="!playingNow() && !structureRefused() ? '' : null"
+            [attr.data-sheet-lift]="
+              !playingNow() && !structureRefused() && !isArmedTool('placeInSlot') ? '' : null
+            "
             [attr.data-sheet-primary]="
               !playingNow() &&
               !structureRefused() &&
+              !isArmedTool('placeInSlot') &&
               !gridUtils.isVisuallyInput(activeSrv.selectedJoint)
                 ? ''
                 : null

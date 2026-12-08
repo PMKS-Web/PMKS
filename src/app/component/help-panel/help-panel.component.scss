@@ -38,7 +38,8 @@
     form {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+      padding-bottom: 16px;
     }
 
     // A checkbox is drawn as an 18px box inside a 40px touch target, so three
@@ -99,16 +100,17 @@
     }
 
     .fieldError {
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 17px;
       color: var(--danger);
     }
 
-    // Room for a message at the size one is written, without dragging the
-    // corner first.
+    // Room for a message at the size one is written, without pushing email
+    // validation and the Send Message CTA below the fold on mobile/tablet.
     .feedbackMessage {
       resize: vertical;
-      min-height: 76px;
+      min-height: 58px;
     }
 
     // The list of keys: a name on the left, the key on the right, and the

@@ -26,7 +26,12 @@ import { SelectedTabService } from '../selected-tab.service';
 import { CHROME_MOVED } from '../model/chrome-motion';
 import { ViewportService } from './viewport.service';
 import { ActiveObjService } from './active-obj.service';
-import { applyPhoneTopInset, isPhoneKeyboardActive, phoneRevealDelta } from './phone-framing';
+import {
+  applyPhoneTopInset,
+  chromeTargetView,
+  isPhoneKeyboardActive,
+  phoneRevealDelta,
+} from './phone-framing';
 
 /**
  * Minor lines to a major cell, decided by the major cell.
@@ -1119,31 +1124,25 @@ export class SvgGridService {
     const restarting = this.settle.pending;
     if (!restarting && (!this.panZoomObject || !canvasHandle())) return;
     // A resize or newly opening drawer heard while a settle is finishing must
-    // not be dropped: grow any held view and restart the settle clock.
+    // not be dropped: grow any held view and keep tracking without adding a
+    // second SETTLE_MIN_MS pause when transitionend announces completion.
     this.settle = {
       pending: true,
-      startedAt: performance.now(),
+      startedAt: restarting && alreadyMoved ? this.settle.startedAt : performance.now(),
       stable: 0,
-      everMoved: alreadyMoved,
+      everMoved: alreadyMoved || (restarting && this.settle.everMoved),
+      doneNow: alreadyMoved,
     };
     if (restarting) {
       this.growChosenView(growth);
       return;
     }
-    const drawn = this.viewIsFittedToMotion
-      ? (this.fullMotionBox() ?? measureDrawingBox())
-      : measureDrawingBox();
-    const shown = drawn && screenBoxOf(drawn);
-    const matrix = drawnMatrix();
-    // A resize is heard once the window has already changed, so sampling from
-    // where the chrome is now would find it settled on the first frame and the
-    // view would never be moved at all. Started from where it was when the view
-    // was last put somewhere, so an instantaneous change is followed exactly
-    // like a panel gliding into place.
+    const measureDrawn = () =>
+      (this.viewIsFittedToMotion ? this.fullMotionBox() : null) ?? measureDrawingBox();
+    let drawn = measureDrawn();
+    let shown = drawn && screenBoxOf(drawn);
+    let matrix = drawnMatrix();
     let previous = alreadyMoved ? (this.settledFree ?? this.freeRect()) : this.freeRect();
-    // Where the drawing sits relative to the space it is being seen in. Held,
-    // not corrected: somebody who has panned to look at one corner keeps that
-    // corner, and the view merely follows the chrome that moved.
     const offset =
       shown && previous
         ? {
@@ -1151,27 +1150,13 @@ export class SvgGridService {
             y: centerOf(shown).y - centerOf(previous).y,
           }
         : null;
-    // Judged against where the chrome was when the view was last settled, not
-    // against where it is now: a resize is only heard once the window has
-    // already changed, so asking whether the drawing fits the rect it is about
-    // to be fitted to always answers no.
     const before = this.settledFree ?? previous;
-    const wasFramed = !!(shown && before && fitsInside(shown, before, OVERHANG_SLACK));
-    const stayFramed = this.viewIsFitted;
+    let wasFramed = !!(shown && before && fitsInside(shown, before, OVERHANG_SLACK));
+    let stayFramed = this.viewIsFitted;
     const holdSteadyOnPhone = this.isPhone() && !stayFramed && !alreadyMoved;
-    // The view to hold on to while the chrome moves. Whatever the reader last
-    // drove the canvas to, which may be from before an earlier squeeze -- so a
-    // drawer opening over a drawer does not lose the view under both of them.
     if (!stayFramed && !this.chosenView && matrix && offset) {
       this.chosenView = { zoom: matrix.a, offset };
     }
-    // Grown *after* the view is taken down, never before: on the way into a
-    // resize the canvas has not moved yet, so what is captured is the view for
-    // the window that has just gone and growth is what expresses it for the
-    // window that has arrived. Applied before the capture instead, a shrink
-    // that had nothing remembered yet scaled nothing while the matching grow
-    // scaled what the shrink had since written down -- and the round trip came
-    // back a size out.
     this.growChosenView(growth);
 
     const step = () => {
@@ -1179,15 +1164,17 @@ export class SvgGridService {
         this.settle.pending = false;
         return;
       }
+      if (!drawn) {
+        drawn = measureDrawn();
+        shown = drawn && screenBoxOf(drawn);
+        if (shown && before) wasFramed = fitsInside(shown, before, OVERHANG_SLACK);
+      }
+      matrix = drawnMatrix() ?? matrix;
+      stayFramed = this.viewIsFitted;
       const now = this.freeRect();
       const held = sameRect(previous, now);
       this.settle.stable = held ? this.settle.stable + 1 : 0;
       this.settle.everMoved = this.settle.everMoved || !held;
-      // Followed frame by frame rather than waited out: the panel takes about a
-      // third of a second to glide, and a view that holds still for all of it
-      // and then glides itself reads as two separate movements with a pause in
-      // between. Moved straight, with no transition of its own, the drawing
-      // travels with the panel.
       if (
         !held &&
         !holdSteadyOnPhone &&
@@ -1196,43 +1183,15 @@ export class SvgGridService {
         matrix &&
         (!this.isPhone() || now.height >= 64)
       ) {
-        // A drawing that is being shown whole goes on being shown whole, which
-        // is what makes the drawer symmetrical: it draws smaller as the drawer
-        // takes the canvas from the right and grows back as the drawer leaves.
         const heldView = stayFramed ? null : this.chosenView;
-        const at = heldView && {
-          x: centerOf(now).x + heldView.offset.x,
-          y: centerOf(now).y + heldView.offset.y,
-        };
-        const landing = heldView &&
-          at && {
-            x: at.x - (drawn.width * heldView.zoom) / 2,
-            y: at.y - (drawn.height * heldView.zoom) / 2,
-            width: drawn.width * heldView.zoom,
-            height: drawn.height * heldView.zoom,
-          };
-        // A view somebody drove to is put back exactly whenever there is room
-        // for it, and only stood aside from while there is not -- so a drawer
-        // that pushed a zoomed-in reader out of the way gives their view back
-        // on the way out, rather than leaving them at whatever it squeezed
-        // them down to.
-        if (heldView && at && landing && (!wasFramed || fitsInside(landing, now, OVERHANG_SLACK))) {
-          this.moveViewTo(drawn, at, heldView.zoom, false);
-        } else {
-          const target = this.clampZoom(
-            Math.min((now.width * FIT_FILL) / drawn.width, (now.height * FIT_FILL) / drawn.height)
-          );
-          this.moveViewTo(drawn, centerOf(now), target, false);
-        }
+        const t = chromeTargetView(drawn, now, heldView, wasFramed, OVERHANG_SLACK, FIT_FILL, (z) =>
+          this.clampZoom(z)
+        );
+        this.moveViewTo(drawn, t.center, t.zoom, false);
       }
       previous = now;
-      // Wait for at least SETTLE_MIN_MS when tracking an animated transition
-      // (`!alreadyMoved`): when a left panel hides instantaneously (`display: none`)
-      // on frame 1 while a right drawer is still crossing its off-screen margin,
-      // `everMoved` becomes true on frame 1 and `stable` would otherwise hit 3
-      // before the right drawer even enters the viewport.
       const waited = performance.now() - this.settle.startedAt;
-      const done = alreadyMoved
+      const done = this.settle.doneNow
         ? this.settle.stable >= SETTLE_STABLE_FRAMES
         : waited >= SETTLE_MIN_MS &&
           (!this.settle.everMoved || this.settle.stable >= SETTLE_STABLE_FRAMES);
@@ -1247,7 +1206,7 @@ export class SvgGridService {
     requestAnimationFrame(step);
   }
 
-  private settle = { pending: false, startedAt: 0, stable: 0, everMoved: false };
+  private settle = { pending: false, startedAt: 0, stable: 0, everMoved: false, doneNow: false };
   private lastWindowSize = { width: 0, height: 0 };
   /** Where the chrome stood the last time the view was put somewhere. */
   private settledFree: Rect | null = null;

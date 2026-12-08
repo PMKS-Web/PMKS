@@ -616,6 +616,35 @@
     }
   }
 
+  @media (pointer: coarse) and (min-width: #{nav.$phone-max-width + 1px}) {
+    .rowHead {
+      height: 34px;
+    }
+
+    .rowLabel {
+      height: 34px;
+    }
+
+    .mechChip {
+      height: 32px;
+      line-height: 32px;
+      font-size: 13.5px;
+    }
+
+    .rowPlay,
+    .dirButton {
+      width: 34px;
+      height: 34px;
+
+      mat-icon {
+        width: 22px;
+        height: 22px;
+        font-size: 22px;
+        line-height: 22px;
+      }
+    }
+  }
+
   .dirButton {
     color: var(--text-secondary);
 

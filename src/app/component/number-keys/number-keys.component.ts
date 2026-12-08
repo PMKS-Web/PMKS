@@ -88,7 +88,7 @@ export class NumberKeysComponent implements OnDestroy {
 
   private readonly onFocus = (event: FocusEvent): void => {
     const target = event.target as HTMLElement | null;
-    const serves = this.viewport.isPhone() && this.viewport.isTouch();
+    const serves = this.viewport.isTouch();
     this.show(serves && target?.matches(NUMBER_FIELD) ? (target as HTMLInputElement) : undefined);
   };
 

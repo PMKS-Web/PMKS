@@ -1,6 +1,6 @@
 import { Coord } from '../model/coord';
 import { ActiveObjService } from './active-obj.service';
-import { Rect, centerOf } from './view-framing';
+import { Rect, centerOf, fitsInside } from './view-framing';
 
 /**
  * True while a phone's software keyboard (or Safari's input accessory bar) is
@@ -104,4 +104,35 @@ export function phoneRevealDelta(
   if (!free || free.height < 80) return null;
   const box = selectedPartScreenBox(active, canvas, matrix);
   return box ? minimalPanToReveal(box, free) : null;
+}
+
+/** Target center and zoom while chrome slides around `drawn` inside `now`. */
+export function chromeTargetView(
+  drawn: Rect,
+  now: Rect,
+  heldView: { zoom: number; offset: { x: number; y: number } } | null,
+  wasFramed: boolean,
+  slack: number,
+  fitFill: number,
+  clampZoom: (zoom: number) => number
+): { center: { x: number; y: number }; zoom: number } {
+  if (heldView) {
+    const center = {
+      x: centerOf(now).x + heldView.offset.x,
+      y: centerOf(now).y + heldView.offset.y,
+    };
+    const landing: Rect = {
+      x: center.x - (drawn.width * heldView.zoom) / 2,
+      y: center.y - (drawn.height * heldView.zoom) / 2,
+      width: drawn.width * heldView.zoom,
+      height: drawn.height * heldView.zoom,
+    };
+    if (!wasFramed || fitsInside(landing, now, slack)) {
+      return { center, zoom: heldView.zoom };
+    }
+  }
+  const zoom = clampZoom(
+    Math.min((now.width * fitFill) / drawn.width, (now.height * fitFill) / drawn.height)
+  );
+  return { center: centerOf(now), zoom };
 }
