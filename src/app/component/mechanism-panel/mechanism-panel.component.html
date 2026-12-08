@@ -53,7 +53,7 @@
     } @else {
       @if (overview.count() > 1) {
         <div class="mechBack">
-          <back-link (pressed)="showAll()">All Mechanisms</back-link>
+          <back-link label="All Mechanisms" (pressed)="showAll()"></back-link>
         </div>
       }
       <!-- The name and, in Edit, its two actions: nothing else. Whether it runs
@@ -76,7 +76,7 @@
         ></editable-title-block>
         <!-- Only when something is wrong. A large drawing waiting for Play is
              not ready and not broken, and said "0 things to fix" here. -->
-        @if (overview.blocked(index)) {
+        @if (overview.blocked(index) && !setupDrawerOpen) {
           <app-panel-notice
             class="mechBanner"
             tone="error"
@@ -161,17 +161,19 @@
              narrow card it wrapped every row in two (issue #276). -->
         <div class="linkList">
           @for (link of overview.links(index); track $index) {
-            <span class="linkName"
-              ><part-link [part]="link.part">{{ link.name }}</part-link></span
-            >
-            <!-- The job and the size share a line when they fit, and the size
-                 wraps under the job, still flush right, only when they do not. -->
-            <span class="linkRest">
-              @if (!editable()) {
-                <span class="linkRole">{{ link.role }}</span>
-              }
-              <span class="linkLength">{{ link.length }}</span>
-            </span>
+            <div class="linkRow">
+              <span class="linkName"
+                ><part-link [part]="link.part">{{ link.name }}</part-link></span
+              >
+              <!-- The job and the size share a line when they fit, and the size
+                   wraps under the job, still flush right, only when they do not. -->
+              <span class="linkRest">
+                @if (!editable()) {
+                  <span class="linkRole">{{ link.role }}</span>
+                }
+                <span class="linkLength">{{ link.length }}</span>
+              </span>
+            </div>
           }
         </div>
       }

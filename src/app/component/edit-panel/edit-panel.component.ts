@@ -71,7 +71,6 @@ import { BackgroundImageService, MIN_WIDTH } from 'src/app/services/background-i
 import { NOT_A } from 'src/app/ui-text';
 import { MatIcon } from '@angular/material/icon';
 import { TutorialService } from '../../services/tutorial.service';
-import { MultiEditService } from '../../services/multi-edit.service';
 import {
   guidedCreation,
   guidedGrounding,
@@ -87,7 +86,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { CollapsibleSubsectionComponent } from '../BLOCKS/collapsible-subsection/collapsible-subsection.component';
 import { DualInputComponent } from '../BLOCKS/dual-input/dual-input.component';
 import { HoldFieldComponent } from '../BLOCKS/hold-field/hold-field.component';
-import { LockBannerComponent } from '../BLOCKS/banner/lock-banner.component';
+import { FieldLockComponent } from '../BLOCKS/field-lock/field-lock.component';
 import { ToggleComponent } from '../BLOCKS/toggle/toggle.component';
 import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { InputComponent } from '../BLOCKS/input/input.component';
@@ -144,7 +143,7 @@ const INPUT_SPEED_UNITS = [
     CollapsibleSubsectionComponent,
     DualInputComponent,
     HoldFieldComponent,
-    LockBannerComponent,
+    FieldLockComponent,
     FormsModule,
     ReactiveFormsModule,
     ToggleComponent,
@@ -206,7 +205,6 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     return isOrphanedJoint(this.activeSrv.selectedJoint);
   }
   tutorial = inject(TutorialService);
-  private tutorialMultiEdit = inject(MultiEditService);
 
   protected tutorialEditing(): boolean {
     return !!this.tutorial.editorGuide();
@@ -223,25 +221,6 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
         [joint]
       )
     );
-  }
-
-  protected tutorialGroupGroundActive(): boolean {
-    const guide = this.tutorial.editorGuide();
-    return (
-      !!guide &&
-      guidedGrounding(guide, false, this.activeSrv.selectedParts) &&
-      this.activeSrv.selectedParts.some(
-        (part) =>
-          part instanceof RealJoint &&
-          !this.gridUtils.getGround(this.mechanismService.sliderFor(part) ?? part)
-      )
-    );
-  }
-
-  protected groundTutorialGroup(): void {
-    if (this.tutorialGroupGroundActive() && !this.structureRefused()) {
-      this.tutorialMultiEdit.setGrounded(this.activeSrv.selectedPartRefs, true);
-    }
   }
 
   protected tutorialTypeIndex(): number {
@@ -369,6 +348,14 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   jointDeleteRefused(): boolean {
     const joint = this.activeSrv.selectedJoint;
     return !!joint && this.permission.deleteJointRefusal(joint) !== null;
+  }
+
+  /**
+   * A Lock holds this joint, the selected one by default: its position fields
+   * wear the padlock that points at the title bar's Lock.
+   */
+  jointLockedInPlace(joint = this.activeSrv.selectedJoint): boolean {
+    return !!joint && this.gridUtils.frozenJointIds().has(joint.id);
   }
 
   /** Why the selected force's Delete is grayed: a force is an annotation. */
@@ -1002,7 +989,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
         // part re-lays itself from whatever is still free -- so one held joint
         // is the ordinary case, exactly as a bar with one pinned end. All four
         // held is the real refusal: there is nothing left for either to move,
-        // which is also the state `app-lock-banner` puts a sentence under.
+        // which is also the state whose fields wear `field-lock`.
         const movable = [sealed.mountA, sealed.mountB, sealed.seal, sealed.inner].some(
           (joint) => !frozenIds.has(joint.id)
         );
@@ -1261,6 +1248,20 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     if (this.activeSrv.objType !== 'Joint') return undefined;
     const joint = this.activeSrv.selectedJoint;
     return joint instanceof PrisJoint ? joint : undefined;
+  }
+
+  /** Concise summary shown on the link Mass Settings header when collapsed. */
+  get linkMassSummary(): string {
+    const raw = (this.linkForm.get('mass')?.value ?? '').trim();
+    if (!raw) return '';
+    const link = this.activeSrv.selectedLink;
+    const custom = link && (link.moiIsCustom || link.comIsCustom);
+    return custom ? `${raw} · Custom` : raw;
+  }
+
+  /** Concise summary shown on the slider Mass Settings header when collapsed. */
+  get sliderMassSummary(): string {
+    return (this.jointForm.get('sliderMass')?.value ?? '').trim();
   }
 
   /**
@@ -2601,11 +2602,21 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
           length,
           this.settingsService.massUnit.value
         ),
-        comX: ((link.CoM.x - origin.x) / MODEL_SCALE).toFixed(2),
-        comY: ((link.CoM.y - origin.y) / MODEL_SCALE).toFixed(2),
+        comX: this.formatCoMValue((link.CoM.x - origin.x) / MODEL_SCALE),
+        comY: this.formatCoMValue((link.CoM.y - origin.y) / MODEL_SCALE),
       },
       { emitEvent: false }
     );
+  }
+
+  /** Active length unit abbreviation for bare coordinate inputs such as CoM X/Y. */
+  get lengthUnitLabel(): string {
+    return this.nup.unitLabel(this.settingsService.lengthUnit.value);
+  }
+
+  /** Format a center-of-mass coordinate without signed negative zero (-0.00). */
+  private formatCoMValue(value: number): string {
+    return Math.abs(value) < 0.005 ? '0.00' : value.toFixed(2);
   }
 
   /** A stored mass, in the reader's mass unit. */

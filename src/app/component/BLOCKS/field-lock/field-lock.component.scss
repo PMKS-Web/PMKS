@@ -1,0 +1,49 @@
+@mixin css($theme) {
+  field-lock {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    // As a field's text suffix it sits on the number's baseline; this puts its
+    // middle on the number's middle instead.
+    vertical-align: -3px;
+  }
+
+  // The Fixed padlock's ink and size, without its word. A button even though
+  // the field under it is disabled: pressing it points at the Lock above.
+  .fieldLock {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    border: none;
+    border-radius: 3px;
+    background: none;
+    color: var(--brand);
+    cursor: pointer;
+    pointer-events: auto;
+
+    // Darker ink and nothing else: a fill behind it read as a button to press
+    // for unlocking, which it is not -- it only points at the Lock above.
+    &:hover {
+      color: var(--brand-dark);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+    }
+
+    svg {
+      display: block;
+    }
+  }
+
+  // Held by a part that is not this panel's: nothing here releases it.
+  .fieldLock--elsewhere {
+    cursor: default;
+
+    &:hover {
+      color: var(--brand);
+    }
+  }
+}

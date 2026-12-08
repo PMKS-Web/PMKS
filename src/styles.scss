@@ -41,6 +41,33 @@ body {
   overscroll-behavior: none;
 }
 
+// Every control the keyboard reaches wears the same ring. A control with no
+// ring of its own otherwise shows the browser's, which some browsers color with
+// the operating system's accent -- a gold box round an analysis row on one
+// reviewer's Windows machine. `:where` keeps this at zero specificity, so any
+// component's own ring still wins.
+//
+// An element with tabindex="-1" is focused only by script -- a dialog's
+// heading, a list a menu hands focus back to -- and right after a page load a
+// browser treats a script's focus as keyboard work and would ring it. Those
+// draw nothing.
+:where(:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+:where([tabindex='-1']:focus-visible) {
+  outline: none;
+}
+
+// Material's buttons take their outline away and draw a focus indicator
+// instead, and the indicator is switched off on `body` below. Without this
+// every Material button was unringed under the keyboard.
+.mat-mdc-button-base:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 // Pinned to the window, so the document has nothing to pan. Safari on iOS does
 // not take `overflow: clip` on the root as a reason to stop a finger: anything
 // hanging past the right edge -- the closed drawer, parked a width off screen --
@@ -283,7 +310,7 @@ input {
   .viewRowWhy {
     font-size: 12px;
     line-height: 16px;
-    color: var(--text-muted);
+    color: var(--text-secondary);
   }
 
   // The app's switch, at the size the rows want.
@@ -326,5 +353,91 @@ input {
     font-size: 20px;
     line-height: 20px;
     color: var(--text-muted);
+  }
+}
+
+// Slide switches: remove Material's off-state dash/X icon so OFF reads cleanly
+// as an empty white thumb on a neutral track, reserving a centered indigo-tinted
+// dash strictly for multi-select Mixed state (`toggle-block--mixed`).
+mat-slide-toggle {
+  --mat-slide-toggle-unselected-handle-color: var(--surface);
+  --mat-slide-toggle-unselected-hover-handle-color: var(--surface);
+  --mat-slide-toggle-unselected-focus-handle-color: var(--surface);
+  --mat-slide-toggle-unselected-pressed-handle-color: var(--surface);
+  --mat-slide-toggle-unselected-track-color: var(--switch-track-off);
+  --mat-slide-toggle-unselected-hover-track-color: var(--switch-track-off-hover);
+  --mat-slide-toggle-unselected-focus-track-color: var(--switch-track-off);
+  --mat-slide-toggle-unselected-pressed-track-color: var(--switch-track-off-hover);
+
+  .mdc-switch:not(.mdc-switch--selected) {
+    .mdc-switch__icon--off {
+      display: none;
+    }
+
+    .mdc-switch__handle {
+      box-shadow:
+        0 0 0 1px var(--swatch-edge),
+        0 1px 2px rgba(15, 23, 42, 0.22);
+    }
+  }
+}
+
+#toggle-block.toggle-block--mixed mat-slide-toggle {
+  --mat-slide-toggle-unselected-track-color: var(--brand-pale);
+  --mat-slide-toggle-unselected-hover-track-color: var(--brand-light);
+  --mat-slide-toggle-unselected-focus-track-color: var(--brand-pale);
+  --mat-slide-toggle-unselected-pressed-track-color: var(--brand-light);
+  --mat-slide-toggle-unselected-handle-color: var(--brand-mid);
+  --mat-slide-toggle-unselected-hover-handle-color: var(--brand);
+  --mat-slide-toggle-unselected-focus-handle-color: var(--brand);
+  --mat-slide-toggle-unselected-pressed-handle-color: var(--brand);
+  --mat-slide-toggle-unselected-icon-color: var(--text-on-accent);
+
+  .mdc-switch:not(.mdc-switch--selected) {
+    .mdc-switch__handle-track {
+      transform: translateX(8px);
+    }
+
+    .mdc-switch__icon--off {
+      display: block;
+    }
+  }
+}
+
+// Crisp WCAG-compliant slate borders for unchecked Material checkboxes.
+mat-checkbox {
+  --mdc-checkbox-unselected-icon-color: var(--switch-track-off);
+  --mdc-checkbox-unselected-hover-icon-color: var(--text-secondary);
+  --mdc-checkbox-unselected-focus-icon-color: var(--brand);
+}
+
+// Match Material buttons to the app's own medium-weight, normal-tracking button
+// typography instead of Material 2's legacy wide letter-spacing.
+.mat-mdc-button,
+.mat-mdc-unelevated-button,
+.mat-mdc-raised-button,
+.mat-mdc-outlined-button {
+  --mdc-text-button-label-text-tracking: normal;
+  --mdc-filled-button-label-text-tracking: normal;
+  --mdc-protected-button-label-text-tracking: normal;
+  --mdc-outlined-button-label-text-tracking: normal;
+  --mat-text-button-label-text-tracking: normal;
+  --mat-filled-button-label-text-tracking: normal;
+  --mat-protected-button-label-text-tracking: normal;
+  --mat-outlined-button-label-text-tracking: normal;
+  letter-spacing: normal !important;
+
+  .mdc-button__label {
+    letter-spacing: normal !important;
+  }
+}
+
+// Keep confirmation and alert dialog explanations crisp beside destructive actions.
+.mat-mdc-dialog-container {
+  --mat-dialog-supporting-text-color: var(--text-primary);
+  --mdc-dialog-supporting-text-color: var(--text-primary);
+
+  .mat-mdc-dialog-content {
+    color: var(--text-primary);
   }
 }

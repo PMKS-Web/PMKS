@@ -46,11 +46,13 @@ export function fillRatesByDifference(mechanism: Sampled, index: number, rates: 
   const times = mechanism.timeNum;
   const direction = mechanism.framesRunBackwards ? -1 : 1;
   const bounds = branchBounds(mechanism, index, count);
+  const jointAt = byIdAtEachSample((i) => mechanism.joints[i], firstById);
+  const bodiesAt = byIdAtEachSample((i) => mechanism.links[i], bodiesById);
 
   for (const joint of mechanism.joints[index] ?? []) {
     if (finite(rates.jointVel.get(joint.id)) && finite(rates.jointAcc.get(joint.id))) continue;
-    const xs = (i: number) => mechanism.joints[i]?.find((one) => one.id === joint.id)?.x;
-    const ys = (i: number) => mechanism.joints[i]?.find((one) => one.id === joint.id)?.y;
+    const xs = (i: number) => jointAt(i)?.get(joint.id)?.x;
+    const ys = (i: number) => jointAt(i)?.get(joint.id)?.y;
     if (!finite(rates.jointVel.get(joint.id))) {
       rates.jointVel.set(joint.id, [
         direction * derivative(xs, times, index, count, 1, bounds),
@@ -71,8 +73,7 @@ export function fillRatesByDifference(mechanism: Sampled, index: number, rates: 
   // a dash. Each leaf is copied into every sample (`cloneLinkSubset`), so the
   // difference has the same three poses it has for any other bar.
   for (const link of bodiesUnder(mechanism.links[index])) {
-    const bodyAt = (i: number): RealLink | undefined =>
-      bodiesUnder(mechanism.links[i]).find((one) => one.id === link.id);
+    const bodyAt = (i: number): RealLink | undefined => bodiesAt(i)?.get(link.id);
     const comX = (i: number) => bodyAt(i)?.CoM.x;
     const comY = (i: number) => bodyAt(i)?.CoM.y;
     if (!finite(rates.linkCoM.get(link.id))) rates.linkCoM.set(link.id, [link.CoM.x, link.CoM.y]);
@@ -139,6 +140,42 @@ export function fillRatesByDifference(mechanism: Sampled, index: number, rates: 
 }
 
 /**
+ * A lookup by id into the samples one difference reads, built once a sample.
+ *
+ * Every derivative reads three samples, and every link's reads its body at
+ * each of them: searching the sample's bodies afresh at every read was
+ * quadratic in the link count, and a third of a large drawing's graph. The
+ * maps answer exactly what the searches did, the first joint of an id and the
+ * one body `bodiesUnder` keeps for it.
+ */
+function byIdAtEachSample<T, V>(
+  sample: (i: number) => T | undefined,
+  index: (items: T) => Map<string, V>
+): (i: number) => Map<string, V> | undefined {
+  const built = new Map<number, Map<string, V>>();
+  return (i) => {
+    let found = built.get(i);
+    if (!found) {
+      const items = sample(i);
+      if (items === undefined) return undefined;
+      found = index(items);
+      built.set(i, found);
+    }
+    return found;
+  };
+}
+
+function firstById(joints: Joint[]): Map<string, Joint> {
+  const found = new Map<string, Joint>();
+  for (const joint of joints) if (!found.has(joint.id)) found.set(joint.id, joint);
+  return found;
+}
+
+function bodiesById(links: Link[]): Map<string, RealLink> {
+  return new Map(bodiesUnder(links).map((body) => [body.id, body]));
+}
+
+/**
  * The bearing at the samples round `index`, continued past the seam of
  * two pi so the three values a difference reads are on one branch.
  */
@@ -157,6 +194,40 @@ function unwrapAround(
     while (turned - reference < -Math.PI) turned += 2 * Math.PI;
     return turned;
   };
+}
+
+/**
+ * One point's velocity or acceleration at one sample, read off the positions
+ * it passes through.
+ *
+ * For a gesture's coarse preview: a vector trace follows the hand, and the
+ * analytic rates at every sample of a large drawing would cost a frame of
+ * their own on every pointer move. The full-resolution solve when the hand
+ * comes up replaces this with the analytic answer, so nothing saved, exported
+ * or plotted ever reads it.
+ */
+export function differencedVector(
+  mechanism: Sampled,
+  index: number,
+  position: (sample: number) => { x: number; y: number } | undefined,
+  quantity: 'velocity' | 'acceleration'
+): { x: number; y: number } | undefined {
+  const count = Math.min(mechanism.joints.length, mechanism.timeNum.length);
+  if (count < 3) return undefined;
+  const times = mechanism.timeNum;
+  const bounds = branchBounds(mechanism, index, count);
+  const xs = (i: number) => position(i)?.x;
+  const ys = (i: number) => position(i)?.y;
+  const direction = mechanism.framesRunBackwards ? -1 : 1;
+  const x =
+    quantity === 'velocity'
+      ? direction * derivative(xs, times, index, count, 1, bounds)
+      : acceleration(xs, times, index, count, bounds);
+  const y =
+    quantity === 'velocity'
+      ? direction * derivative(ys, times, index, count, 1, bounds)
+      : acceleration(ys, times, index, count, bounds);
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { AnalyticsService } from '../../services/analytics.service';
+import { fittedScrubWidth, noteWidth, publishSidePanelClearance } from './side-panel-clearance';
 import { mechanismLabel, mechanismName } from '../../model/mechanism/mechanism-name';
 import {
   AfterViewChecked,
@@ -293,7 +294,22 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   }
 
   private heightWatch?: ResizeObserver;
+
+  /**
+   * Say that a card has begun rising over the canvas.
+   *
+   * The rise is a transform, which no ResizeObserver hears, so without this
+   * the drawing was framed for a window with no transport in it and moved only
+   * if some other settle happened to still be watching when the card stopped.
+   * On a phone that was one load in five: the linkage stayed fifty pixels low,
+   * off center in the space above the card.
+   */
+  protected announceRise(): void {
+    CHROME_MOVED.next();
+  }
   private lastClearance = -1;
+  /** The scrub card's width, decided once and then held: see `fittedScrubWidth`. */
+  protected scrubWidth: number | null | undefined;
   private readonly railWidthsPx = new Map<string, number>();
 
   private measureRailWidths(): void {
@@ -330,7 +346,11 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       Math.round(row.getBoundingClientRect().height) +
       cssPixels(style, BOTTOM_OFFSET_VAR, BOTTOM_OFFSET_FALLBACK) +
       cssPixels(style, CARD_GAP_VAR, CARD_GAP_FALLBACK);
-    this.publishEditClearance(row, clearance);
+    if (this.scrubWidth === undefined && !this.viewport.isPhone()) {
+      this.scrubWidth = fittedScrubWidth(row, CARD_GAP_FALLBACK);
+      if (this.scrubWidth !== undefined) this.changeDetector.detectChanges();
+    }
+    publishSidePanelClearance(row, clearance, CARD_GAP_FALLBACK);
     if (clearance === this.lastClearance) return;
     this.lastClearance = clearance;
     document.documentElement.style.setProperty('--playback-clearance', `${clearance}px`);
@@ -366,19 +386,6 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // -- unsyncing gives every machine a row of its own -- and the drawing used
     // to stay where it was while the scrub card came up over it.
     CHROME_MOVED.next();
-  }
-
-  /** Only shorten the Edit card when a playback card actually overlaps its width. */
-  private publishEditClearance(row: HTMLElement, clearance: number): void {
-    const panel = document.querySelector('app-left-tabs .panel.edit:not(.sheet)');
-    const right = panel?.getBoundingClientRect().right ?? 0;
-    const collides = Array.from(row.querySelectorAll('.transportCard, .scrubCard')).some((card) => {
-      const box = card.getBoundingClientRect();
-      return box.width > 0 && box.left < right;
-    });
-    const root = document.documentElement.style;
-    if (collides) root.setProperty('--edit-panel-clearance', `${clearance}px`);
-    else root.removeProperty('--edit-panel-clearance');
   }
 
   /**
@@ -844,12 +851,18 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       const setupNeeded =
         (!partition || !inputSetFor(partition)) &&
         blockers.every((check) => check.title === NO_INPUT_SET);
+      const hasGround = Boolean(
+        partition?.ownJoints.some((joint) => joint instanceof RealJoint && joint.ground)
+      );
+      const setupText = hasGround
+        ? 'Set one grounded joint as an input.'
+        : 'Ground a joint and set one joint as an input.';
       return this.inertRow(one.id, index, {
         // The count is drawn as a chip and the sentence reads through it:
         // "M1 [1 fix] before it will run". One word for this everywhere -- see
         // READINESS in ui-text.
         count: !setupNeeded && blockers.length ? READINESS.fixes(blockers.length) : undefined,
-        text: setupNeeded ? 'Ground a joint and set one joint as an input.' : 'before it will run.',
+        text: setupNeeded ? setupText : 'before it will run.',
         action: 'Analysis Setup',
       });
     });
@@ -889,10 +902,15 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
         // An input that is set and cannot turn is also known without solving,
         // and it is not the generic hint.
         const stuck = inputSetFor(partition);
+        const hasGround = partition.ownJoints.some(
+          (joint) => joint instanceof RealJoint && joint.ground
+        );
         return this.inertRow(partition.id, index, {
           text: stuck
             ? `The input at joint ${stuck.name || stuck.id} cannot turn.`
-            : 'Ground a joint and set one joint as an input.',
+            : hasGround
+              ? 'Set one grounded joint as an input.'
+              : 'Ground a joint and set one joint as an input.',
           action: 'Analysis Setup',
         });
       }
@@ -1108,7 +1126,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       const gap = parseFloat(getComputedStyle(line).columnGap) || 0;
       const taken = others.reduce((sum, child) => sum + child.offsetWidth, 0) + gap * others.length;
       const room = line.clientWidth - taken;
-      const full = this.widthOf(note, note.dataset['full'] ?? '');
+      const full = noteWidth(note, note.dataset['full'] ?? '');
       const wants = full > room + 0.5;
       if (wants !== this.shortNotes.has(index)) {
         if (wants) this.shortNotes.add(index);
@@ -1117,16 +1135,6 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       }
     }
     if (changed) this.changeDetector.detectChanges();
-  }
-
-  private widthOf(like: HTMLElement, text: string): number {
-    const probe = document.createElement('span');
-    probe.textContent = text;
-    probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${getComputedStyle(like).font}`;
-    like.parentElement?.appendChild(probe);
-    const width = probe.offsetWidth;
-    probe.remove();
-    return width;
   }
 
   /** Only worth offering when there is more than one machine to get out of step. */

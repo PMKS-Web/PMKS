@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '../blocks.common' as blocks;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -90,6 +91,23 @@
       transition: box-shadow 0.15s ease-in-out;
     }
 
+    // Crisp thin scrollbar so overflowing cards stay visually light yet clearly scrollable.
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-control-hover) transparent;
+
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background-color: var(--border-control-hover);
+      border-radius: 3px;
+    }
+
     // Something above, out of sight. The card scrolls under its own title, so
     // scrolled off its top it read as a card that simply started there: the
     // first setting ran up beneath the title and was gone, leaving white space
@@ -97,7 +115,20 @@
     // whatever is passing under it.
     &.scrolled > .sectionHead,
     &.scrolled > .sectionBody:first-child > .panelHead:first-child {
+      border-bottom: 1px solid var(--border-rule);
       box-shadow: var(--scroll-shadow);
+    }
+
+    // Something below, out of sight.
+    > .scrollFadeBottom {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      @include blocks.scroll-more-cue;
+    }
+
+    &.can-scroll-down > .scrollFadeBottom {
+      opacity: 1;
     }
   }
 }

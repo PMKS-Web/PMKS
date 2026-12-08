@@ -24,7 +24,7 @@
     box-shadow: var(--card-shadow);
   }
 
-  .mechHead {
+  .mechanismPanel .mechHead {
     padding: 12px 15px 14px;
 
     // Under "All mechanisms" the back link is the head's first line, and the
@@ -52,8 +52,8 @@
     margin: 10px 15px;
   }
 
-  .mechLead,
-  .mechNote {
+  .mechanismPanel .mechLead,
+  .mechanismPanel .mechNote {
     margin: 4px 0 0;
     font-size: 13px;
     line-height: 19px;
@@ -61,14 +61,13 @@
     text-wrap: balance;
   }
 
-  .mechNote {
+  .mechanismPanel .mechNote {
     padding: 10px 15px 12px;
     margin: 0;
     border-top: 1px solid var(--border-rule);
   }
 
-  // Back to the list: a text button in the primary ink, the way a part link
-  // reads, so it is plainly the way out rather than part of the title.
+  // Back to the list, above the machine's name (`back-link`).
   .mechBack {
     padding: 10px 15px 0;
   }
@@ -190,7 +189,7 @@
     // The one number on the panel that can be wrong, in the ink the chip uses
     // for a blocker.
     &.bad {
-      color: var(--refusal-text);
+      color: var(--danger);
     }
   }
 
@@ -225,6 +224,7 @@
     font-size: 12px;
     line-height: 17px;
     color: var(--text-secondary);
+    text-wrap: pretty;
   }
 
   // Two columns: the name, then the job and the size on one line. The size
@@ -236,10 +236,27 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
     column-gap: 10px;
-    row-gap: 6px;
-    padding: 10px 15px 14px;
+    row-gap: 0;
+    padding: 7px 15px 11px;
     font-size: 13px;
     line-height: 20px;
+  }
+
+  .linkRow {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+    margin: 0 -15px;
+    padding: 3px 15px;
+    transition: background-color 0.12s ease;
+
+    &:hover,
+    &:has(part-link:hover),
+    &:has(part-link:focus-visible) {
+      background: var(--brand-wash);
+      box-shadow: inset 3px 0 0 var(--brand);
+    }
   }
 
   .linkName {
@@ -296,6 +313,34 @@
     .helpRule {
       margin: 14px -15px;
       background: var(--border-rule);
+    }
+  }
+
+  // Inside the mobile bottom sheet, tighten vertical padding slightly so all
+  // summary facts and link rows stay visible while giving the canvas maximum room.
+  .panel.sheet .mechanismPanel {
+    padding-bottom: 6px;
+
+    .mechHead {
+      padding: 6px 15px 8px;
+    }
+
+    .sectionHeader {
+      min-height: 32px;
+      height: 32px;
+    }
+
+    .factList {
+      padding: 0 15px 4px;
+    }
+
+    .fact {
+      padding: 2px 0;
+    }
+
+    .linkList {
+      padding: 4px 15px 6px;
+      row-gap: 3px;
     }
   }
 }

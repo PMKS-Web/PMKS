@@ -3,6 +3,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActiveObjService } from 'src/app/services/active-obj.service';
 import { MechanismService } from 'src/app/services/mechanism.service';
 import { NotificationService } from '../../../services/notification.service';
+import { LockNudgeService } from '../../../services/lock-nudge.service';
 import { RealJoint } from '../../../model/joint';
 import { Link } from '../../../model/link';
 import { Force } from '../../../model/force';
@@ -39,6 +40,21 @@ export class EditableTitleComponent {
   protected activeObjService = inject(ActiveObjService);
   private mechanismService = inject(MechanismService);
   private notify = inject(NotificationService);
+  private lockNudge = inject(LockNudgeService);
+  /** Nudges from before this title was drawn are not this title's to answer. */
+  private readonly nudgesSeen = this.lockNudge.nudges();
+
+  /**
+   * Which of two identical wiggles the Lock button wears, or none: a locked
+   * field's padlock was pressed. Alternating the animation's name restarts it
+   * on every press without a timer, and the count starts from this title's
+   * own birth, so a panel opened later does not wiggle on arrival.
+   */
+  protected lockWiggle(): string {
+    const presses = this.lockNudge.nudges() - this.nudgesSeen;
+    if (presses <= 0) return '';
+    return presses % 2 ? 'lockWiggleA' : 'lockWiggleB';
+  }
 
   /** Shown instead of the object's own name — a cylinder displays its mounts. */
   readonly displayName = input<string>();
@@ -93,6 +109,7 @@ export class EditableTitleComponent {
    * the rest rather than unlocking the ones that are held.
    */
   readonly lockState = input<boolean | 'mixed'>();
+  readonly lockDisabled = input(false);
   readonly toggleLockAction = input<() => void>();
 
   /** Compact single-row header mode used by the Edit panel (title + inline rename + lock & trash icons). */
@@ -251,6 +268,7 @@ export class EditableTitleComponent {
   }
 
   protected toggleLock() {
+    if (this.lockDisabled()) return;
     const given = this.toggleLockAction();
     if (given) {
       given();

@@ -90,6 +90,10 @@
           <chip-block [kind]="statusOf(TabID.ANALYZE).kind">{{
             statusOf(TabID.ANALYZE).text
           }}</chip-block>
+          <span
+            class="tabStatusDot tabStatusDot--{{ statusOf(TabID.ANALYZE).kind }}"
+            aria-hidden="true"
+          ></span>
         }
       </button>
 
@@ -115,6 +119,10 @@
           <chip-block [kind]="statusOf(TabID.FORCE).kind">{{
             statusOf(TabID.FORCE).text
           }}</chip-block>
+          <span
+            class="tabStatusDot tabStatusDot--{{ statusOf(TabID.FORCE).kind }}"
+            aria-hidden="true"
+          ></span>
         }
       </button>
     </div>
@@ -255,7 +263,7 @@
      opened Kinematic Analysis: a card under its tab, saying so once. Fixed to
      the window rather than inside the strip, which clips and, on a phone,
      scrolls. -->
-@if (inviteOpen) {
+@if (inviteVisible) {
   <div
     class="analysisInvite"
     role="dialog"

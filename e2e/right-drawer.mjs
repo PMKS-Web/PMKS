@@ -190,6 +190,74 @@ await openTab(7);
   record('both scroll inside themselves', tutorial.scrolls && exportCard.scrolls, cards);
 }
 
+// --- Help opens without its sections jumping ---------------------------------
+//
+// Angular holds a child's animation states back while a parent's animation
+// runs, so inside the drawer's slide every section drew open and the closed
+// ones snapped shut as it landed; and a section opening animated its side
+// padding too, so Privacy's text re-wrapped on every frame.
+{
+  await load(950);
+  /** One sample a frame for `ms`, of `read` run in the page. */
+  const sampleFrames = (ms, read) =>
+    page.evaluate(
+      ({ ms, read }) =>
+        new Promise((resolve) => {
+          const probe = new Function(`return (${read})()`);
+          const samples = [];
+          const start = performance.now();
+          const tick = () => {
+            samples.push(probe());
+            if (performance.now() - start < ms) requestAnimationFrame(tick);
+            else resolve(samples);
+          };
+          requestAnimationFrame(tick);
+        }),
+      { ms, read: read.toString() }
+    );
+  const sectionContent = (title) => `() => {
+    const section = [...document.querySelectorAll('app-help-panel collapsible-subsection')].find(
+      (one) => one.querySelector('.panel-header__title')?.textContent.trim() === ${JSON.stringify(title)}
+    );
+    return section?.querySelector('.panel-content') ?? null;
+  }`;
+  await page.evaluate(() => document.querySelector('.helpButton')?.click());
+  const glossary = await sampleFrames(
+    450,
+    `() => { const box = (${sectionContent('Glossary')})(); return box ? box.offsetHeight : -1; }`
+  );
+  const drawn = glossary.filter((height) => height >= 0);
+  record(
+    'Help slides in with Glossary closed on every frame',
+    drawn.length > 3 && drawn.every((height) => height === 0),
+    glossary
+  );
+  await page.locator('.panel-header__toggle', { hasText: 'Send Feedback' }).click();
+  await page.waitForTimeout(400);
+  await page.locator('.panel-header__toggle', { hasText: 'Privacy' }).click({ noWaitAfter: true });
+  const privacy = await sampleFrames(
+    250,
+    `() => {
+      const box = (${sectionContent('Privacy')})();
+      if (!box || box.offsetHeight < 2) return null;
+      const text = box.querySelector('p') ?? box;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top - box.getBoundingClientRect().top)));
+      return { lines: lines.size, left: getComputedStyle(box).paddingLeft };
+    }`
+  );
+  const opening = privacy.filter(Boolean);
+  record(
+    "Privacy's text keeps its lines and its side padding while it opens",
+    opening.length > 2 &&
+      opening.every(
+        (one) => one.lines === opening.at(-1).lines && one.left === opening.at(-1).left
+      ),
+    opening
+  );
+}
+
 record('nothing threw', errors.length === 0, errors.slice(0, 3));
 await browser.close();
 

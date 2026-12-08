@@ -418,7 +418,15 @@
     font-size: 13px;
     cursor: pointer;
     font-weight: 500;
-    color: $indigo;
+    color: var(--brand-dark);
+    transition:
+      background-color 0.12s ease,
+      border-color 0.12s ease;
+
+    &:hover {
+      background: var(--selection);
+      border-color: var(--brand-light);
+    }
   }
 
   // ---------- the completion card ----------

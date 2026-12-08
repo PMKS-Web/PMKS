@@ -6,12 +6,15 @@ import {
   SlotDropCandidate,
 } from '../../model/drop-target';
 import { holdChips } from '../../model/hold-chips';
+import { pillWidthPx } from './canvas-pill/pill-width';
 import { Joint, PrisJoint, RealJoint, RevJoint } from '../../model/joint';
 import { barHalfWidth } from '../../model/joint-marks';
+import type { SvgGridService } from '../../services/svg-grid.service';
 import { Link, RealLink } from '../../model/link';
 import { derivedCenterOfMass } from '../../model/link-body';
 import { heldBars, heldBarsReaching } from '../../model/link-holds';
 import { AngleUnit, LengthUnit, gridStates, radToDeg } from '../../model/utils';
+import type { SettingsService } from '../../services/settings.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { NumberUnitParserService } from '../../services/number-unit-parser.service';
 
@@ -97,25 +100,65 @@ export function computeCreationDimensionPill(
   };
 }
 
-/** Inline hint pill whenever a drag or Place-in-Slot cursor is over a valid slot carrier. */
+/** What the slot hint says: a click while Place in Slot is armed, a release during a drag. */
+export function slotDropLabel(placing: boolean, bodyName: string): string {
+  return placing
+    ? `Click to place in slot on ${bodyName}`
+    : `Release to place in slot on ${bodyName}`;
+}
+
+/**
+ * Inline hint pill whenever a drag or Place-in-Slot cursor is over a valid slot
+ * carrier, set beside the bar rather than on it.
+ *
+ * It used to sit a fixed distance straight below the slot point, which clears
+ * a level bar and lands squarely on a steep one: over a vertical link the pill
+ * covered the very bar it named. Now it steps off the bar along the bar's own
+ * normal -- above a level bar, to the right of an upright one -- by the bar's
+ * half width, a gap, and however much of the pill's box lies along that normal.
+ *
+ * Both sides are tried, because the preferred one can be under a panel: beside
+ * a bar near the right edge, the clamp that keeps the pill on the free canvas
+ * pushed it straight back across the bar and onto the next link's name. The
+ * side the clamp has to move less is the one that stays where it was put.
+ */
 export function computeSlotDropPill(
   slot: SlotDropCandidate | undefined,
   placing: boolean,
   draggingJoint: boolean,
-  bodyName: string,
-  yOffset: number
+  nameOf: (carrier: Link) => string,
+  size: {
+    zoom: Pick<SvgGridService, 'scaleWithZoom'>;
+    drawingScale: number;
+    clamp?: (pill: CanvasPill) => CanvasPill;
+  }
 ): CanvasPill | undefined {
   if (!slot) return undefined;
   if (!placing && !draggingJoint) return undefined;
-  return {
-    label: placing
-      ? `Click to place in slot on ${bodyName}`
-      : `Release to place in slot on ${bodyName}`,
-    at: {
-      x: slot.x,
-      y: slot.y + yOffset,
-    },
+  const label = slotDropLabel(placing, nameOf(slot.carrier));
+  const room = {
+    clearance: barHalfWidth(size.drawingScale) + size.zoom.scaleWithZoom(8),
+    halfWidth: size.zoom.scaleWithZoom(pillWidthPx(label)) / 2,
+    halfHeight: size.zoom.scaleWithZoom(12),
   };
+  const dx = slot.b.x - slot.a.x;
+  const dy = slot.b.y - slot.a.y;
+  const span = Math.hypot(dx, dy);
+  let nx = span > 1e-9 ? -dy / span : 0;
+  let ny = span > 1e-9 ? dx / span : 1;
+  // Up the screen (the drawing is y-up), or to the right of an upright bar.
+  if (ny < -1e-6 || (Math.abs(ny) <= 1e-6 && nx < 0)) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const along = room.clearance + Math.abs(nx) * room.halfWidth + Math.abs(ny) * room.halfHeight;
+  const clamp = size.clamp ?? ((pill: CanvasPill) => pill);
+  const sides = [1, -1].map((side) => {
+    const placed = { x: slot.x + side * nx * along, y: slot.y + side * ny * along };
+    const kept = clamp({ label, at: placed });
+    return { pill: kept, pushed: Math.hypot(kept.at.x - placed.x, kept.at.y - placed.y) };
+  });
+  return sides[1].pushed + 1e-6 < sides[0].pushed ? sides[1].pill : sides[0].pill;
 }
 
 /**
@@ -199,6 +242,19 @@ export function buildHeldChips(opts: {
         : opts.angleLabelAt(a.x, a.y, b.x, b.y);
     const { x, y } = (hold === 'length' && opts.lengthChipPlace(link, w)) || at;
     chips.push({ id, hold, x, y, text, w });
+  }
+  // When both length and angle are fixed on the same bar, push the angle chip
+  // cleanly away if its pill bounding box touches the length chip.
+  for (const ang of chips) {
+    if (ang.hold !== 'angle') continue;
+    const len = chips.find((c) => c.id === ang.id && c.hold === 'length');
+    if (!len) continue;
+    const px = ang.w / pillWidthPx(ang.text, true);
+    const minY = 28 * px;
+    const minX = (len.w + ang.w) / 2 + 6 * px;
+    if (Math.abs(ang.x - len.x) < minX && Math.abs(ang.y - len.y) < minY) {
+      ang.y = ang.y <= len.y ? len.y - minY : len.y + minY;
+    }
   }
   return chips;
 }
@@ -432,11 +488,11 @@ export function computeForceLabelAt(
   const span = Math.hypot(dx, dy);
   let nx = span > 1e-9 ? -dy / span : 0;
   let ny = span > 1e-9 ? dx / span : 1;
-  if (ny < 0 || (Math.abs(ny) < 1e-9 && nx > 0)) {
+  if (ny < 0 || (Math.abs(ny) < 1e-9 && nx < 0)) {
     nx = -nx;
     ny = -ny;
   }
-  const clear = 0.45 * forceScale;
+  const clear = 0.5 * forceScale;
   return { x: mx + nx * clear, y: my + ny * clear };
 }
 
@@ -629,4 +685,187 @@ export function slotCarriedBy(link: Link, joints: readonly Joint[]): PrisJoint |
       !!joint.slotJointA &&
       !!joint.slotJointB
   );
+}
+
+/** Distance from point (px, py) to line segment AB. */
+function pointToSegmentDist(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (!(lenSq > 1e-12)) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function pointInTriangle(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number
+): boolean {
+  const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+  const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+  const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(hasNeg && hasPos);
+}
+
+/**
+ * Keep grid axis numbers off mechanism geometry (joints, ground/input symbols,
+ * slider guide rails, link bodies and plate interiors, and force arrows) so
+ * reference ticks never collide with parts.
+ */
+export function isAxisNumberClear(
+  mx: number,
+  my: number,
+  joints: readonly { x: number; y: number; angle?: number }[],
+  links: readonly { joints: readonly { x: number; y: number }[] }[],
+  forces: readonly { startCoord: { x: number; y: number }; endCoord: { x: number; y: number } }[],
+  clearance: number,
+  drawingScale = 1
+): boolean {
+  const jointClear = clearance * 1.35;
+  const railHalf = drawingScale * 1.65;
+  for (const joint of joints) {
+    if (Math.hypot(mx - joint.x, my - joint.y) < jointClear) return false;
+    if (joint instanceof PrisJoint) {
+      const rad = joint.angle_rad;
+      const dx = Math.cos(rad) * railHalf;
+      const dy = Math.sin(rad) * railHalf;
+      if (
+        pointToSegmentDist(mx, my, joint.x - dx, joint.y - dy, joint.x + dx, joint.y + dy) <
+        clearance * 1.4
+      ) {
+        return false;
+      }
+    }
+  }
+  for (const link of links) {
+    const pts = link.joints;
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        if (pointToSegmentDist(mx, my, pts[i].x, pts[i].y, pts[j].x, pts[j].y) < clearance) {
+          return false;
+        }
+      }
+    }
+    if (pts.length >= 3) {
+      for (let i = 0; i < pts.length - 2; i++) {
+        for (let j = i + 1; j < pts.length - 1; j++) {
+          for (let k = j + 1; k < pts.length; k++) {
+            if (
+              pointInTriangle(mx, my, pts[i].x, pts[i].y, pts[j].x, pts[j].y, pts[k].x, pts[k].y)
+            ) {
+              return false;
+            }
+          }
+        }
+      }
+    }
+  }
+  for (const force of forces) {
+    if (
+      pointToSegmentDist(
+        mx,
+        my,
+        force.startCoord.x,
+        force.startCoord.y,
+        force.endCoord.x,
+        force.endCoord.y
+      ) < clearance
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Clamp a canvas-anchored pill so it never slides beneath open side drawers,
+ * top tabs, or bottom docks.
+ */
+export function clampPillToFreeCanvas(
+  pill: CanvasPill | undefined,
+  pillWidthModel: number,
+  viewBoxMinX: number,
+  viewBoxMinY: number,
+  zoom: number,
+  free: { x: number; y: number; width: number; height: number }
+): CanvasPill | undefined {
+  if (!pill || !(zoom > 0) || !(free.width > 0) || !(free.height > 0)) return pill;
+  const halfPx = (pillWidthModel * zoom) / 2 + 12;
+  const minScreenX = free.x + halfPx;
+  const maxScreenX = free.x + free.width - halfPx;
+  const minScreenY = free.y + 22;
+  const maxScreenY = free.y + free.height - 22;
+  const sx = (pill.at.x - viewBoxMinX) * zoom;
+  const sy = (-pill.at.y - viewBoxMinY) * zoom;
+  const clampedX =
+    minScreenX <= maxScreenX
+      ? Math.max(minScreenX, Math.min(maxScreenX, sx))
+      : free.x + free.width / 2;
+  const clampedY =
+    minScreenY <= maxScreenY
+      ? Math.max(minScreenY, Math.min(maxScreenY, sy))
+      : free.y + free.height / 2;
+  return {
+    label: pill.label,
+    at: {
+      x: viewBoxMinX + clampedX / zoom,
+      y: -(viewBoxMinY + clampedY / zoom),
+    },
+  };
+}
+
+/**
+ * Truncate very long auto-concatenated link IDs (e.g. 10+ joint plates like
+ * "ABHKLMNOPQ") on the canvas so labels never overrun pins, while leaving
+ * named links (with spaces) and 2–9 joint IDs like "eghidjkl" intact.
+ */
+export function displayCanvasLinkName(name: string): string {
+  if (name.length > 9 && (/^[A-Z]+$/.test(name) || /^[a-z]+$/.test(name))) {
+    return `${name.slice(0, 6)}…`;
+  }
+  return name;
+}
+
+export function canvasLinkTagKey(
+  mechanism: MechanismService,
+  settings: SettingsService,
+  pointerDown: boolean,
+  takesSpace: (link: Link) => boolean
+): string {
+  const bodies = mechanism
+    .getLinks()
+    .map(
+      (link) =>
+        `${link.id}:${mechanism.visibleBodyName(link)}:${mechanism.isPartInert(link) ? 1 : 0}` +
+        `${takesSpace(link) ? 1 : 0}`
+    )
+    .join('|');
+  return [
+    mechanism.poseRevision,
+    mechanism.solveRevision,
+    mechanism.drawingRevision,
+    settings.forceScale,
+    settings.drawingScale,
+    settings.drawingZoom,
+    settings.drawingStyle.value,
+    settings.isShowCOM.value,
+    settings.isShowID.value,
+    pointerDown,
+    bodies,
+  ].join('/');
 }

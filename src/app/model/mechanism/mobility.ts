@@ -714,6 +714,32 @@ function outsideRange(gap: number[], rows: number[][], width: number): number {
 function outsideRangeVector(gap: number[], rows: number[][], width: number): number[] {
   const size = Math.hypot(...gap);
   if (size === 0) return gap.map(() => 0);
+  const basis = rangeBasis(rows, width);
+  const rest = [...gap];
+  for (const already of basis) {
+    const along = already.reduce((total, value, index) => total + value * rest[index], 0);
+    for (let index = 0; index < rest.length; index++) rest[index] -= along * already[index];
+  }
+  return rest;
+}
+
+/**
+ * An orthonormal basis for the span of the rows' first `width` columns.
+ *
+ * Kept per rows array: one mobility answer projects dozens of gaps against
+ * the same Jacobian -- every direction, every pair of them, every angle of
+ * the scan between -- and rebuilding the basis for each was most of the cost
+ * of counting the horse's freedoms on every pointer move. Nothing here writes
+ * to a Jacobian once it is built, so the basis cannot go stale.
+ */
+function rangeBasis(rows: number[][], width: number): number[][] {
+  let byWidth = rangeBases.get(rows);
+  if (!byWidth) {
+    byWidth = new Map();
+    rangeBases.set(rows, byWidth);
+  }
+  const kept = byWidth.get(width);
+  if (kept) return kept;
   const basis: number[][] = [];
   for (let col = 0; col < width; col++) {
     const direction = rows.map((row) => row[col]);
@@ -735,14 +761,11 @@ function outsideRangeVector(gap: number[], rows: number[][], width: number): num
     if (length <= raw * 1e-9) continue;
     basis.push(direction.map((value) => value / length));
   }
-
-  const rest = [...gap];
-  for (const already of basis) {
-    const along = already.reduce((total, value, index) => total + value * rest[index], 0);
-    for (let index = 0; index < rest.length; index++) rest[index] -= along * already[index];
-  }
-  return rest;
+  byWidth.set(width, basis);
+  return basis;
 }
+
+const rangeBases = new WeakMap<number[][], Map<number, number[][]>>();
 
 /**
  * The freedoms these rows leave: a basis for everything they do not forbid.

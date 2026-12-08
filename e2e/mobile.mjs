@@ -580,8 +580,13 @@ await waitForReady(page).catch(() => undefined);
 await page.waitForTimeout(700);
 await page.locator('.tabButton').first().click({ force: true });
 await page.waitForTimeout(900);
-await page.locator('.sheetHandle').click();
-await page.waitForTimeout(600);
+// Synthesis opens its own sheet on a phone -- there is nothing on the canvas to
+// look at until a kind of synthesis is chosen -- so the handle is pressed only
+// if it did not, rather than shutting the sheet it opened.
+if ((await page.locator('.sheetHandle').getAttribute('aria-expanded')) !== 'true') {
+  await page.locator('.sheetHandle').click();
+  await page.waitForTimeout(600);
+}
 await page.locator('#synthesisPanel .kindCard--on').click({ force: true });
 await page.waitForTimeout(700);
 await page.locator('#synthesisPanel button-block').first().click({ force: true });
@@ -691,8 +696,29 @@ const moved = (a, c) => Math.hypot(c.x - a.x, c.y - a.y);
 }
 
 // A pinch that happens to start on a joint is about the view, not the joint.
+//
+// Both fingers have to be on the canvas for this to ask anything. It used to
+// put the second 120px below and right of B, and once the phone layout gave the
+// sheet more room that point was on the sheet: the canvas saw one finger, which
+// is a drag, and before that both fingers were on the panel and the check
+// passed without touching the drawing at all. So the second finger goes above
+// and right, and the check first says where both landed.
 {
   const target = await jointBOnScreen();
+  const second = { x: target.x + 120, y: target.y - 120 };
+  const onCanvas = (point) =>
+    page.evaluate(({ x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      return !!hit && !!hit.closest('app-new-grid') && !hit.closest('app-left-tabs');
+    }, point);
+  record(
+    'both fingers of the pinch land on the drawing',
+    (await onCanvas(target)) && (await onCanvas(second)),
+    {
+      target,
+      second,
+    }
+  );
   const before = await jointB();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', {
@@ -704,7 +730,7 @@ const moved = (a, c) => Math.hypot(c.x - a.x, c.y - a.y);
     type: 'touchStart',
     touchPoints: [
       { x: target.x, y: target.y, id: 1 },
-      { x: target.x + 120, y: target.y + 120, id: 2 },
+      { x: second.x, y: second.y, id: 2 },
     ],
   });
   for (let step = 1; step <= 6; step += 1) {
@@ -712,8 +738,8 @@ const moved = (a, c) => Math.hypot(c.x - a.x, c.y - a.y);
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
       touchPoints: [
-        { x: target.x - step * 8, y: target.y - step * 8, id: 1 },
-        { x: target.x + 120 + step * 8, y: target.y + 120 + step * 8, id: 2 },
+        { x: target.x - step * 8, y: target.y + step * 8, id: 1 },
+        { x: second.x + step * 8, y: second.y - step * 8, id: 2 },
       ],
     });
   }
@@ -1220,6 +1246,39 @@ const screenOf = (id) =>
     'and every one of them carries its full name for the ones that still clip',
     names.length > 2 && names.every((one) => one.title === one.shown || one.title?.length > 0),
     names.slice(0, 3)
+  );
+}
+
+// --- a shared drawing arrives framed above the transport ---------------------
+// The transport rises from the bottom edge as a transform, which nothing that
+// watches sizes hears, so the drawing was framed for a window without it and
+// moved only if some other settle was still watching when the card stopped.
+// About one load in five it was not: the linkage sat fifty pixels low, off
+// center in the space above the card. A race, so it is asked of several loads.
+{
+  const offsets = [];
+  for (let load = 0; load < 6; load++) {
+    await open(payloads['4-Bar']);
+    await waitForReady(page).catch(() => undefined);
+    await page.waitForTimeout(1400);
+    offsets.push(
+      await page.evaluate(() => {
+        const top = document.querySelector('[data-canvas-inset="top"]').getBoundingClientRect();
+        const card = document.querySelector('.scrubCard')?.getBoundingClientRect();
+        const joints = [...document.querySelectorAll('#canvas [id^="joint_"]')].map((one) =>
+          one.getBoundingClientRect()
+        );
+        if (!card || joints.length === 0) return null;
+        const drawn =
+          (Math.min(...joints.map((b) => b.top)) + Math.max(...joints.map((b) => b.bottom))) / 2;
+        return Math.round(drawn - (top.bottom + card.top) / 2);
+      })
+    );
+  }
+  record(
+    'a shared drawing is framed in the space above the transport, every load',
+    offsets.every((offset) => offset !== null && Math.abs(offset) <= 20),
+    offsets
   );
 }
 

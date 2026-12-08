@@ -249,28 +249,15 @@
     display: flex;
     z-index: var(--layer-panel);
 
-    &.edit {
+    &.edit,
+    &.analysis {
+      // Measured by the playback bar against the active panel's width and the
+      // playback cluster: stop cleanly above the cluster whenever any playback
+      // card overlaps horizontally, and run down to the status strip when clear.
       --panel-clearance: calc(
         var(--edit-panel-clearance, #{nav.$panel-bottom-clearance + nav.$shadow-room}) -
           #{nav.$shadow-room}
       );
-    }
-
-    &.analysis {
-      // Measured by the playback bar, which is the only thing that knows how
-      // tall it is: unsynced it carries a row per machine. The fallback is the
-      // height of a transport with one row in it, which is what this was until
-      // a drawing with three machines came down through it.
-      --panel-clearance: calc(
-        var(--playback-clearance, #{nav.$playback-clearance}) - #{nav.$shadow-room}
-      );
-
-      // Wide enough for the cluster to sit beside the panel rather than under
-      // it, so the panel can run down to the status strip like it does in the
-      // other modes.
-      @media (min-width: nav.$cluster-clears-panel) {
-        --panel-clearance: #{nav.$panel-bottom-clearance};
-      }
     }
 
     // Hand the height down to the card, which is what scrolls. Each step needs
@@ -333,10 +320,10 @@
       // On top of the controls row, which is on top of the status strip. Both
       // of those stay where they are; the sheet is the only thing here that
       // moves, which is what makes its handle worth reaching for.
-      bottom: var(--controls-top, #{nav.$bottom-bar-height});
+      bottom: var(--controls-top, env(safe-area-inset-bottom, 0px));
       left: 0;
       right: 0;
-      // Beating the animation, which writes 278px or 428px straight onto the
+      // Beating the animation, which writes 298px or 428px straight onto the
       // element and would otherwise leave a phone-width sheet standing in a
       // desktop-width column. The file says so where the states are declared;
       // this is the other end of that warning.
@@ -359,7 +346,7 @@
       // *height*, which is decided by how many machines it has a row for and
       // never by where the sheet is.
       max-height: min(
-        48dvh,
+        40dvh,
         calc(
           100dvh - #{nav.$top-strip-bottom} - #{nav.$sheet-handle-height} -
             #{nav.$least-canvas} - var(--playback-clearance, #{nav.$playback-clearance})
@@ -442,12 +429,44 @@
     }
 
     .page2 {
-      width: 250px; //Be careful, there are multiple places to change this value
+      width: 270px; //Be careful, there are multiple places to change this value
     }
 
     .page3 {
       width: 400px; //Be careful, there are multiple places to change this value
     }
+
+    &.analysisWide .page3 {
+      width: 520px;
+    }
+
+    // Give portrait tablets extra horizontal room for the mechanism beside
+    // analysis graphs without crushing tick labels or sparklines.
+    @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 900px) {
+      &.analysis {
+        width: min(352px, 46vw) !important;
+
+        .page3 {
+          width: 100%;
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+      }
+    }
+  }
+
+  // More of the sheet below, out of sight.
+  .panel.sheet > .sheetScrollFade {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    flex: 0 0 auto;
+    border-radius: 0 0 var(--border-radius) var(--border-radius);
+    @include blocks.scroll-more-cue;
+  }
+
+  .panel.sheet.can-scroll-down > .sheetScrollFade {
+    opacity: 1;
   }
 
   // The grab handle for the phone sheet. A wide, shallow target -- the whole
@@ -461,7 +480,7 @@
     // Its bottom edge is the sheet's top edge -- or, shut, the top of the
     // controls row. Either way the pill is placed from here, which is what
     // makes the two states the same.
-    bottom: calc(var(--sheet-height, 0px) + var(--controls-top, #{nav.$bottom-bar-height}));
+    bottom: calc(var(--sheet-height, 0px) + var(--controls-top, env(safe-area-inset-bottom, 0px)));
     height: nav.$sheet-handle-height;
     display: flex;
     align-items: flex-end;
@@ -481,10 +500,10 @@
     pointer-events: none;
   }
 
-  // The pill is 44x5 and nobody can hit 5px with a thumb, so what takes the
-  // press is a box around it rather than the pill itself: 120 wide and the full
-  // height of the bar, which clears the 44px minimum in both directions. The
-  // rest of the bar stays transparent to the canvas underneath.
+  // The pill is small and nobody can hit 5px with a thumb, so what takes the
+  // press is a box around it rather than the pill itself: at least 120 wide and
+  // the full height of the bar, which clears the 44px minimum in both
+  // directions. The rest of the bar stays transparent to the canvas underneath.
   .sheetGrip {
     position: relative;
     pointer-events: auto;
@@ -492,40 +511,59 @@
     // The pill at the foot of the target rather than in the middle of it. What
     // a reader sees is the pill, so it is the pill that has to sit the same
     // distance above the sheet as it does above the controls row when the sheet
-    // is shut -- and centered in a 44px box it stood 22px clear of both, which
-    // reads as a thing floating near the sheet rather than a thing on it. The
-    // box keeps its full height, so all that grew is the reach *above* the
-    // pill, which is where a thumb coming up the screen arrives first.
+    // is shut.
     align-items: flex-end;
     justify-content: center;
-    width: 120px;
+    min-width: 120px;
     height: 100%;
     padding-bottom: nav.$sheet-grip-gap;
     box-sizing: border-box;
+  }
 
-    // A small card carrying the grip, rather than a bare pill with a white halo
-    // around it: the halo was a soft-edged blob sitting on the ruling, and read
-    // as something smudged onto the drawing rather than as a control.
-    &::before {
-      content: '';
-      width: 56px;
-      height: nav.$sheet-pill-height;
-      border-radius: 10px;
-      background: var(--card-surface);
-      box-shadow: var(--card-shadow);
-    }
+  .sheetPill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 56px;
+    height: nav.$sheet-pill-height;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-divider);
+    background: var(--card-surface);
+    box-shadow: var(--segment-shadow);
+    box-sizing: border-box;
 
-    &::after {
-      content: '';
-      position: absolute;
-      // Centered on the card above, which is at the foot of the box now rather
-      // than the middle of it. Written from the same two names the card is
-      // placed by, so the line cannot come adrift from the pill it is drawn on.
-      bottom: calc(#{nav.$sheet-grip-gap} + (#{nav.$sheet-pill-height} - 4px) / 2);
-      width: 28px;
-      height: 4px;
-      border-radius: 2px;
-      background: rgba(0, 0, 0, 0.32);
+    .sheetGrip--labeled & {
+      height: 28px;
+      padding: 0 12px 0 8px;
+      color: var(--text-primary);
     }
+  }
+
+  .sheetBar {
+    width: 28px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.28);
+  }
+
+  .sheetChevron {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    line-height: 16px;
+    color: var(--brand);
+  }
+
+  .sheetLabel {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

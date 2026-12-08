@@ -1,6 +1,6 @@
 @let summary = tutorial.onSummary();
 <div class="tutorialCard" [class.doneCard]="summary">
-  <back-link (pressed)="entry.browse()">Back to Tutorials</back-link>
+  <back-link label="Back to Tutorials" (pressed)="entry.browse()"></back-link>
   <close-button
     class="closeCard"
     label="Close tutorial"

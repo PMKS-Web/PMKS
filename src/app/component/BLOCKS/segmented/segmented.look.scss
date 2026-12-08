@@ -75,9 +75,13 @@
 
 /** The note that says the parts selected disagree. */
 @mixin mixed-ink($theme) {
-  color: mat.m2-get-color-from-palette(map.get(mat.m2-get-color-config($theme), 'primary'), 700);
-  font-size: 11px;
+  color: var(--brand-dark);
+  background: var(--brand-tint);
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
   font-weight: 500;
+  line-height: 15px;
 }
 
 /** A glyph, in the ink of the state its option is in. */

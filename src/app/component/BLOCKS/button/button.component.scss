@@ -106,9 +106,9 @@
         color: var(--danger);
 
         &:hover {
-          background: var(--refusal-bg);
-          color: var(--danger-dark);
-          border-color: var(--danger-dark) !important;
+          background: var(--danger-bg);
+          color: var(--danger);
+          border-color: var(--danger) !important;
         }
 
         mat-icon > svg > path {
@@ -135,11 +135,21 @@
     &:disabled {
       pointer-events: none;
       background: var(--surface-subtle);
-      border-color: var(--border-divider) !important;
+      border-style: solid !important;
+      border-color: var(--border-rule) !important;
       color: var(--text-disabled) !important;
+      opacity: 1;
+
+      &.filled {
+        background: var(--surface-field);
+        border-color: var(--border-divider) !important;
+        color: var(--text-tertiary) !important;
+        opacity: 0.78;
+      }
 
       mat-icon {
         color: var(--text-disabled);
+        opacity: 0.85;
 
         svg path {
           fill: currentColor;

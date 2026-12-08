@@ -8,6 +8,7 @@ import {
   labelRoom,
   uprightAngle,
 } from '../model/label-placement';
+import { DragStateService } from './drag-state.service';
 import { MechanismService } from './mechanism.service';
 import { ObjectDisplayService } from './object-display.service';
 import { SettingsService } from './settings.service';
@@ -66,6 +67,13 @@ function bodyOrigin(link: Link): Point {
   return (link instanceof RealLink && link.discCenter()) || link.joints[0];
 }
 function hits(box: Box, pin: Obstacle): boolean {
+  // Farther from the middle than half the diagonal and the radius together,
+  // a pin cannot reach the box: decided without the rotation below, which
+  // placing every name runs against every pin for every place it tries.
+  const far = Math.hypot(box.width, box.height) / 2 + pin.radius;
+  if (Math.abs(pin.x - box.x) > far * (1 + 1e-9) || Math.abs(pin.y - box.y) > far * (1 + 1e-9)) {
+    return false;
+  }
   const local = rotate({ x: pin.x - box.x, y: pin.y - box.y }, -box.angle);
   return (
     Math.hypot(
@@ -75,6 +83,12 @@ function hits(box: Box, pin: Obstacle): boolean {
   );
 }
 function overlaps(a: Box, b: Box): boolean {
+  // Two boxes whose middles are farther apart than their half-diagonals
+  // together cannot touch, whichever way they are turned.
+  const far = (Math.hypot(a.width, a.height) + Math.hypot(b.width, b.height)) / 2;
+  if (Math.abs(a.x - b.x) > far * (1 + 1e-9) || Math.abs(a.y - b.y) > far * (1 + 1e-9)) {
+    return false;
+  }
   // Separating axes of both rectangles, rather than their large axis-aligned
   // boxes: two parallel names on diagonal rods can be quite close and clear.
   for (const angle of [a.angle, a.angle + Math.PI / 2, b.angle, b.angle + Math.PI / 2]) {
@@ -100,6 +114,140 @@ function inkPoints(box: Box): Point[] {
 }
 
 /**
+ * The place with the lowest score, the earliest of equals, or `fallback` when
+ * no place scores below Infinity.
+ *
+ * A score is a cheap part (pins, names, distance, order) and a dear one (path
+ * tests against the furniture, the rails and the other bodies), and the dear
+ * part is never negative, so a place whose cheap part already loses is not
+ * tested. Tried in order of the cheap part, the winner is usually among the
+ * first few tried and every place after it is dismissed unopened; tried in
+ * list order, as this used to, a good place late in the list cost the path
+ * tests of every place before it. Lowest score and then lowest index is the
+ * same choice either way.
+ */
+function bestPlace(
+  fallback: Point,
+  candidates: Point[],
+  cheapScore: (point: Point, i: number) => number,
+  penalty: (point: Point, cheap: number) => number
+): Point {
+  const cheap = candidates.map((point, i) => cheapScore(point, i));
+  let best = fallback;
+  let bestScore = Infinity;
+  let bestIndex = -1;
+  // A score that is not a number would not sort; take the places as listed.
+  const order = cheap.every(Number.isFinite)
+    ? candidates.map((_, i) => i).sort((a, b) => cheap[a] - cheap[b] || a - b)
+    : candidates.map((_, i) => i);
+  for (const i of order) {
+    if (!(cheap[i] < bestScore || (cheap[i] === bestScore && i < bestIndex))) continue;
+    const score = penalty(candidates[i], cheap[i]);
+    if (score < bestScore || (score === bestScore && i < bestIndex)) {
+      best = candidates[i];
+      bestScore = score;
+      bestIndex = i;
+    }
+  }
+  return best;
+}
+
+/**
+ * Obstacles in order along x, so a place is tested only against the ones that
+ * could reach it.
+ *
+ * `hits` and `overlaps` already answer false, before any rotation, for a pair
+ * farther apart along x than their two reaches together; this leaves those
+ * pairs out without asking, with a margin far wider than any rounding, so the
+ * count is the count the whole list gave. Every name was tested against every
+ * pin and every name placed before it, at every place it tried.
+ */
+class AlongX<T extends Point> {
+  private readonly items: T[] = [];
+  /** Anything without a finite place, which no order can hold: always tested. */
+  private readonly unplaced: T[] = [];
+  private widest = 0;
+
+  constructor(
+    items: T[],
+    private readonly reachOf: (item: T) => number
+  ) {
+    items.forEach((item) => this.add(item));
+  }
+
+  add(item: T): void {
+    if (!Number.isFinite(item.x)) {
+      this.unplaced.push(item);
+      return;
+    }
+    let low = 0;
+    let high = this.items.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (this.items[middle].x <= item.x) low = middle + 1;
+      else high = middle;
+    }
+    this.items.splice(low, 0, item);
+    this.widest = Math.max(this.widest, this.reachOf(item));
+  }
+
+  /** How many of the items within `reach` (plus their own) of `x` pass `test`. */
+  count(x: number, reach: number, test: (item: T) => boolean): number {
+    const span = (reach + this.widest) * (1 + 1e-6);
+    let low = 0;
+    let high = this.items.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (this.items[middle].x < x - span) low = middle + 1;
+      else high = middle;
+    }
+    let found = 0;
+    for (const item of this.unplaced) if (test(item)) found++;
+    for (let i = low; i < this.items.length && this.items[i].x <= x + span; i++) {
+      if (test(this.items[i])) found++;
+    }
+    return found;
+  }
+}
+
+/** A straight stroke in model units, and the box it lies in. */
+type Stroke = { x1: number; y1: number; x2: number; y2: number };
+/**
+ * The lines a name should not be printed across: the rails as plain segments,
+ * and, in Schematic, every body's own line as a path.
+ */
+interface Scenery {
+  strokes: Stroke[];
+  bounds: { left: number; right: number; bottom: number; top: number };
+  lines?: Path2D;
+}
+
+/**
+ * Whether a point lies on any of these strokes drawn `width` wide, with the
+ * butt ends a canvas gives an open segment.
+ *
+ * Asked of the canvas, through `isPointInStroke`, this was most of the cost of
+ * placing the names: fifteen points a place, dozens of places a name, every
+ * name on every edit, each against every rail and every hatch tick of every
+ * slider. A segment is two subtractions and a dot product.
+ */
+function onStroke(point: Point, strokes: Stroke[], width: number): boolean {
+  const half = width / 2;
+  for (const s of strokes) {
+    const dx = s.x2 - s.x1;
+    const dy = s.y2 - s.y1;
+    const length = Math.hypot(dx, dy);
+    if (length < 1e-12) continue;
+    const px = point.x - s.x1;
+    const py = point.y - s.y1;
+    const along = (px * dx + py * dy) / length;
+    if (along < 0 || along > length) continue;
+    if (Math.abs(px * dy - py * dx) / length <= half) return true;
+  }
+  return false;
+}
+
+/**
  * Model-sized typography and clearance, chosen once per edit, carried by each
  * body in motion.
  *
@@ -115,9 +263,20 @@ export class CanvasLabelsService {
   private mechanism = inject(MechanismService);
   private settings = inject(SettingsService);
   private display = inject(ObjectDisplayService);
+  private drag = inject(DragStateService);
   private fontRevision = -1;
   private extent = 0;
   private layoutKey = '';
+  /**
+   * The drawing the layout was made for, without its pose: what a layout held
+   * through a gesture must still match.
+   */
+  private layoutDrawing = '';
+  /**
+   * The layout is being held through a gesture, each name carried by its body
+   * from the place it was given before the press (`relayIfChanged`).
+   */
+  private carried = false;
   private quickKey = '';
   private placements = new Map<Link, Placement>();
   private canvas?: CanvasRenderingContext2D;
@@ -198,20 +357,37 @@ export class CanvasLabelsService {
     cylinders: CylinderMark[]
   ): void {
     const names = links.map((one) => this.mechanism.visibleBodyName(one));
-    const drawing = `${this.mechanism.solveRevision}/${this.settings.drawingStyle.value}/${this.settings.drawingScale}/${this.settings.isShowCOM.value}/${this.settings.isShowID.value}/${links.map((one, i) => names[i] + this.mechanism.isPartInert(one)).join('|')}`;
-    const quick = `${drawing}/${this.screenUnits(MIN_LABEL_PX)}`;
-    if (quick !== this.quickKey) {
-      this.quickKey = quick;
-      // The zoom reaches the layout only through the sizes it sets, and those
-      // move only at the screen limits. Keyed on the sizes themselves, a zoom
-      // between the limits re-lays nothing.
-      const sizes = links.map((one, i) => this.fontFor(one, names[i]).toPrecision(6)).join(',');
-      const scene = `${drawing}/${this.fontSize()}/${sizes}`;
-      if (scene !== this.layoutKey) {
-        this.layoutKey = scene;
-        this.arrange(links, preferred, marks, cylinders);
-      }
+    const drawing = `${this.settings.drawingStyle.value}/${this.settings.drawingScale}/${this.settings.isShowCOM.value}/${this.settings.isShowID.value}/${links.map((one, i) => names[i] + this.mechanism.isPartInert(one)).join('|')}`;
+    const quick = `${this.mechanism.drawingRevision}/${drawing}/${this.screenUnits(MIN_LABEL_PX)}`;
+    if (quick === this.quickKey) return;
+    // A drag re-solves at every pointer move, and laying every name out again
+    // each time was most of a large drawing's frame -- for names that hopped
+    // from one place to the next as the hand passed through poses it was not
+    // stopping at. Through the gesture each name rides its body from the place
+    // it had, as it does in playback, at the size it was placed at, and the
+    // layout is done once the hand is up. No key is written, so the first pass
+    // after the release re-lays. Held only while the drawing is the same
+    // drawing: a name, a style or a body that changes lays everything out
+    // again at once.
+    if (
+      this.drag.isPointerDown &&
+      drawing === this.layoutDrawing &&
+      links.every((link) => this.placements.has(link))
+    ) {
+      this.carried = true;
+      return;
     }
+    this.carried = false;
+    this.quickKey = quick;
+    // The zoom reaches the layout only through the sizes it sets, and those
+    // move only at the screen limits. Keyed on the sizes themselves, a zoom
+    // between the limits re-lays nothing.
+    const sizes = links.map((one, i) => this.fontFor(one, names[i]).toPrecision(6)).join(',');
+    const layout = `${this.mechanism.drawingRevision}/${drawing}/${this.fontSize()}/${sizes}`;
+    if (layout === this.layoutKey) return;
+    this.layoutKey = layout;
+    this.layoutDrawing = drawing;
+    this.arrange(links, preferred, marks, cylinders);
   }
 
   private placedLabel(link: Link, preferred: PreferredLabel): CanvasLabel {
@@ -222,9 +398,12 @@ export class CanvasLabelsService {
     );
     if (!held) return { ...tag, ink: 'black' };
     const direction = frame(link);
-    const cylinder = this.mechanism.cylinderOfBar(link);
-    const point = rotate(cylinder ? held.offset : held, direction);
-    const origin = cylinder ? tag : bodyOrigin(link);
+    // From the body's preferred place rather than its first pin: a cylinder's
+    // members change length as it strokes, and so does any bar a held layout
+    // is carried along through a drag.
+    const fromTag = this.carried || this.mechanism.cylinderOfBar(link) !== undefined;
+    const point = rotate(fromTag ? held.offset : held, direction);
+    const origin = fromTag ? tag : bodyOrigin(link);
     const angle = held.turns ? held.angle - ((direction - held.frame) * 180) / Math.PI : held.angle;
     return {
       ...tag,
@@ -291,8 +470,11 @@ export class CanvasLabelsService {
     const jointFont = this.fontSize();
     const scenery = this.scenery(links, marks);
     const furniture = this.furniture(marks, cylinders, scale);
-    const pins = this.pins(links, scale);
-    const taken: Box[] = this.settings.isShowID.value ? this.jointBoxes(jointFont, scale) : [];
+    const pins = new AlongX(this.pins(links, scale), (pin) => pin.radius);
+    const taken = new AlongX<Box>(
+      this.settings.isShowID.value ? this.jointBoxes(jointFont, scale) : [],
+      (other) => Math.hypot(other.width, other.height) / 2
+    );
     const bodies = schematic
       ? []
       : links.map((link) => ({ link, ...this.bodyExtent(link, scale) }));
@@ -323,7 +505,9 @@ export class CanvasLabelsService {
         inside(point) || canvas.isPointInStroke(path, point.x, point.y);
       const nearby = [
         ...this.candidates(tag, font, scale).filter(close),
-        ...this.besideBar(link, tag, width, height, scale),
+        // The farther row beside a bar can overshoot on a thin body, so it
+        // answers to the same distance as everything else.
+        ...this.besideBar(link, tag, width, height, scale).filter(close),
         ...this.acrossBody(link, scale).filter(inside),
       ];
       // Other bodies this name could be printed on, found by their extents
@@ -347,15 +531,19 @@ export class CanvasLabelsService {
       const candidates = nearby;
       // The cheap terms first: a place that already scores worse than the best
       // so far is not worth the path tests, which are most of the cost.
-      const penalty = (point: Point, i: number, best: number): number => {
+      const half = Math.hypot(width, height) / 2;
+      const cheapScore = (point: Point, i: number): number => {
         const rect = box(point);
-        const cheap =
-          (pins.filter((pin) => hits(rect, pin)).length +
-            taken.filter((other) => overlaps(rect, other)).length) *
+        return (
+          (pins.count(point.x, half, (pin) => hits(rect, pin)) +
+            taken.count(point.x, half, (other) => overlaps(rect, other))) *
             10000 +
           distance(tag, point) / font +
-          i * 1e-4;
-        if (cheap >= best) return Infinity;
+          i * 1e-4
+        );
+      };
+      const penalty = (point: Point, cheap: number): number => {
+        const rect = box(point);
         const letters = inkPoints(rect);
         const collisions = letters.some((p) => canvas.isPointInPath(furniture, p.x, p.y)) ? 1 : 0;
         canvas.lineWidth = font * 1.1;
@@ -364,8 +552,7 @@ export class CanvasLabelsService {
         const onOwnLine =
           schematic &&
           letters.some((p, k) => k % 3 === 1 && canvas.isPointInStroke(ownLine, p.x, p.y));
-        canvas.lineWidth = font * 0.3;
-        const ruled = letters.some((p) => canvas.isPointInStroke(scenery, p.x, p.y));
+        const ruled = this.ruled(rect, letters, scenery, font * 0.3, canvas);
         // Wholly on the body or wholly off it. Half on the fill and half on the
         // grid is the one placement that reads worst, so it is all but refused.
         // A schematic body is a line, which the own-line test already keeps
@@ -373,8 +560,8 @@ export class CanvasLabelsService {
         const painted = schematic ? 0 : letters.filter(inside).length;
         const straddles = painted > 0 && painted < letters.length;
         const off = !schematic && painted === 0;
-        // Printed over another body, a name reads as that body's. Not refused:
-        // a wheel crossed by its rods may have nowhere else to be.
+        // Printed over another body, a name reads as that body's. Strongly
+        // penalized so labels beside short links step clear of neighboring bars.
         const covered = !schematic && onAnother(rect, letters);
         return (
           cheap +
@@ -382,18 +569,12 @@ export class CanvasLabelsService {
           (straddles ? 3000 : 0) +
           (onOwnLine ? 2500 : 0) +
           (ruled ? 1000 : 0) +
-          (covered ? 150 : 0) +
+          (covered ? 800 : 0) +
           (off ? 12 : 0)
         );
       };
-      const best = candidates.reduce(
-        (best, point, i) => {
-          const score = penalty(point, i, best.score);
-          return score < best.score ? { point, score } : best;
-        },
-        { point: tag as Point, score: Infinity }
-      ).point;
-      taken.push(box(best));
+      const best = bestPlace(tag, candidates, cheapScore, penalty);
+      taken.add(box(best));
       this.placements.set(link, {
         ...rotate({ x: best.x - bodyOrigin(link).x, y: best.y - bodyOrigin(link).y }, -frame(link)),
         offset: rotate({ x: best.x - tag.x, y: best.y - tag.y }, -frame(link)),
@@ -461,15 +642,20 @@ export class CanvasLabelsService {
     // The letters are about a font tall, inside a padded box of 1.4: three
     // quarters of a font from the edge leaves a quarter-font gap to the glyphs.
     const across = half + (height / 1.4) * 0.75;
-    const reach = Math.max(0, (length - width) / 2);
+    // Even when a bar is shorter than its name (e.g. "Luffing crank" on KG),
+    // allow sliding along the bar so the label can steer clear of neighboring
+    // pins and joint letters instead of getting trapped dead-center.
+    const reach = Math.max(length * 0.45, (length - width) / 2);
     const points: Point[] = [];
-    for (const t of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1]) {
-      for (const side of [1, -1]) {
-        const along = t * reach;
-        points.push({
-          x: middle.x + axis.x * along + normal.x * side * across,
-          y: middle.y + axis.y * along + normal.y * side * across,
-        });
+    for (const dist of [across, across * 1.38]) {
+      for (const t of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1]) {
+        for (const side of [1, -1]) {
+          const along = t * reach;
+          points.push({
+            x: middle.x + axis.x * along + normal.x * side * dist,
+            y: middle.y + axis.y * along + normal.y * side * dist,
+          });
+        }
       }
     }
     // The bar's name can sit nowhere but along it, so these are only useful
@@ -590,8 +776,8 @@ export class CanvasLabelsService {
           : jointLabelOffset(joint, font, scale, ref);
       return {
         ...offset(joint, delta.x, delta.y),
-        width: font * 0.75 * Math.max(1, joint.name.length),
-        height: font * 1.2,
+        width: font * 0.9 * Math.max(1, joint.name.length) + font * 0.25,
+        height: font * 1.35,
         angle: 0,
       };
     });
@@ -608,22 +794,70 @@ export class CanvasLabelsService {
   }
 
   /** Lines a name should not be printed across: the rails, and in Schematic every body. */
-  private scenery(links: Link[], marks: SliderMark[]): Path2D {
-    const path = new Path2D();
-    if (this.settings.isSchematic) {
-      for (const link of links) path.addPath(new Path2D(this.lineFor(link)));
-    }
+  private scenery(links: Link[], marks: SliderMark[]): Scenery {
+    const strokes: Stroke[] = [];
     for (const mark of marks) {
       const rails = mark.rails;
       if (!rails) continue;
-      const local = new Path2D(
-        [...rails.rails, ...rails.dashedRails, ...rails.ticks]
-          .map((s) => `M ${s.x1} ${s.y1} L ${s.x2} ${s.y2}`)
-          .join(' ')
-      );
-      path.addPath(local, new DOMMatrix().translate(rails.x, rails.y).rotate(rails.rotation));
+      const turn = (rails.rotation * Math.PI) / 180;
+      const cos = Math.cos(turn);
+      const sin = Math.sin(turn);
+      const place = (x: number, y: number) => ({
+        x: rails.x + x * cos - y * sin,
+        y: rails.y + x * sin + y * cos,
+      });
+      for (const s of [...rails.rails, ...rails.dashedRails, ...rails.ticks]) {
+        const a = place(s.x1, s.y1);
+        const b = place(s.x2, s.y2);
+        strokes.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+      }
     }
-    return path;
+    const xs = strokes.flatMap((s) => [s.x1, s.x2]);
+    const ys = strokes.flatMap((s) => [s.y1, s.y2]);
+    const bounds = strokes.length
+      ? {
+          left: Math.min(...xs),
+          right: Math.max(...xs),
+          bottom: Math.min(...ys),
+          top: Math.max(...ys),
+        }
+      : { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity };
+    if (!this.settings.isSchematic) return { strokes, bounds };
+    const lines = new Path2D();
+    for (const link of links) lines.addPath(new Path2D(this.lineFor(link)));
+    return { strokes, bounds, lines };
+  }
+
+  /** Whether any of a name's letters falls across the scenery's lines. */
+  private ruled(
+    rect: Box,
+    letters: Point[],
+    scenery: Scenery,
+    width: number,
+    canvas: CanvasRenderingContext2D
+  ): boolean {
+    const reach = Math.hypot(rect.width, rect.height) / 2 + width;
+    const { left, right, bottom, top } = scenery.bounds;
+    const nearRails =
+      rect.x + reach >= left &&
+      rect.x - reach <= right &&
+      rect.y + reach >= bottom &&
+      rect.y - reach <= top;
+    if (nearRails) {
+      // Only the strokes that come within reach of this name at all.
+      const near = scenery.strokes.filter(
+        (s) =>
+          Math.max(s.x1, s.x2) >= rect.x - reach &&
+          Math.min(s.x1, s.x2) <= rect.x + reach &&
+          Math.max(s.y1, s.y2) >= rect.y - reach &&
+          Math.min(s.y1, s.y2) <= rect.y + reach
+      );
+      if (near.length && letters.some((p) => onStroke(p, near, width))) return true;
+    }
+    const lines = scenery.lines;
+    if (!lines) return false;
+    canvas.lineWidth = width;
+    return letters.some((p) => canvas.isPointInStroke(lines, p.x, p.y));
   }
 
   private lineFor(link: Link): string {

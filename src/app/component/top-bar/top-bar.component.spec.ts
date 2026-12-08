@@ -27,6 +27,7 @@ describe('top bar modes', () => {
   function ready(kinematic: boolean, force = kinematic): void {
     vi.spyOn(mechanism, 'oneValidMechanismExists').mockReturnValue(kinematic);
     vi.spyOn(mechanism, 'forceAnalysisReady').mockReturnValue(force);
+    vi.spyOn(mechanism, 'forceAnalysisReadyNow').mockReturnValue(force);
     vi.spyOn(mechanism, 'blockerCount').mockReturnValue(kinematic ? 0 : 2);
   }
 

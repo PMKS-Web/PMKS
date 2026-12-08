@@ -227,6 +227,10 @@
           font-weight: 400;
         }
       }
+
+      &.empty {
+        opacity: 0.45;
+      }
     }
 
     .chipCount {
@@ -362,17 +366,29 @@
       &:hover:not(:disabled) {
         background: $indigo-500;
       }
+
+      &.incomplete:not(:disabled) {
+        background: var(--surface-field);
+        border-color: var(--border-control);
+        color: var(--text-tertiary);
+
+        &:hover {
+          background: var(--surface-well);
+          color: var(--text-secondary);
+        }
+      }
     }
 
     .btnQuiet {
       height: 40px;
       padding: 0 20px;
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
+      border: 1px solid var(--border-divider);
+      background: var(--card-surface);
+      color: var(--text-primary);
       font-size: 15px;
 
       &:hover:not(:disabled) {
+        border-color: var(--border-control);
         background: var(--hover-wash);
       }
     }
@@ -391,30 +407,6 @@
       }
     }
 
-    .iconButton {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex: none;
-      width: 36px;
-      height: 36px;
-      padding: 0;
-      border: none;
-      border-radius: 50%;
-      background: transparent;
-      color: var(--text-secondary);
-      cursor: pointer;
-
-      &:hover:not(:disabled) {
-        background: var(--hover-wash);
-      }
-
-      &:disabled {
-        color: var(--text-disabled);
-        cursor: default;
-      }
-    }
-
     // ---- the scrolling list -------------------------------------------------
 
     .libraryBody {
@@ -430,8 +422,8 @@
       margin: 18px 0 10px;
       padding: 0 24px;
       font-size: 15px;
-      font-weight: 500;
-      color: var(--text-secondary);
+      font-weight: 600;
+      color: var(--text-strong);
 
       &:first-child {
         margin-top: 14px;
@@ -485,14 +477,11 @@
 
     .templateCard .thumb {
       position: relative;
-      height: 220px;
+      flex: 0 0 auto;
+      height: 128px;
       overflow: hidden;
-      // The card's own white, not a shade of it. The thumbnails are captures of
-      // the app's own grid, which is white, so any other color here draws a
-      // rectangle around every drawing — the seam is the panel showing through
-      // the padding that keeps the drawing clear of the caption. The card's
-      // border is what separates the picture from the page.
       background: var(--card-surface);
+      border-bottom: 1px solid var(--border-rule);
     }
 
     .templateCard .thumb img {
@@ -501,15 +490,32 @@
       width: 100%;
       height: 100%;
       object-fit: contain;
-      // The bottom inset is the caption's room: the drawing sits above the
-      // words rather than under them.
-      padding: 10px 10px 92px;
+      padding: 0;
+      transform: scale(1.12);
       box-sizing: border-box;
     }
 
-    // A credit is one more line, so the drawing gives up that much more room.
-    .templateCard.credited .thumb img {
-      padding-bottom: 110px;
+    .templateCard .thumbEmpty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px;
+      background: var(--surface-subtle);
+      color: var(--text-tertiary);
+      font-size: 12px;
+      text-align: center;
+
+      mat-icon {
+        width: 24px;
+        height: 24px;
+        font-size: 24px;
+        line-height: 24px;
+        opacity: 0.7;
+      }
     }
 
     // The still is what is there at rest; the loop fades in over it under the
@@ -523,20 +529,13 @@
       opacity: 1;
     }
 
-    // Over the thumbnail. The band is opaque enough on its own that the
-    // contrast does not depend on the drawing behind it -- a scrim tuned to
-    // these images would be wrong for the next one added.
     .templateCard .caption {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
+      flex: 1 1 auto;
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      padding: 8px 12px 10px;
+      gap: 3px;
+      padding: 10px 12px 8px;
       background: var(--card-surface);
-      border-top: 1px solid var(--border-rule);
     }
 
     .templateCard .cardName {
@@ -595,7 +594,24 @@
 
       button {
         width: 80px;
+        height: 32px;
+        border: 1px solid var(--selection-border);
+        background: var(--brand-wash);
+        color: $indigo-700;
+        box-shadow: none;
+        transition:
+          background-color 0.12s ease,
+          border-color 0.12s ease,
+          color 0.12s ease;
       }
+    }
+
+    .templateCard:hover .cardActions button,
+    .templateCard:focus-within .cardActions button,
+    .templateCard .cardActions button:hover {
+      border-color: $indigo-500;
+      background: $indigo-500;
+      color: var(--text-on-accent);
     }
 
     // ---- nothing matched ----------------------------------------------------
@@ -604,10 +620,19 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 16px;
-      padding: 64px 24px;
+      justify-content: center;
+      min-height: 280px;
+      gap: 14px;
+      padding: 40px 24px;
       color: var(--text-secondary);
       text-align: center;
+
+      .emptyIcon {
+        width: 36px;
+        height: 36px;
+        font-size: 36px;
+        color: var(--text-muted);
+      }
 
       p {
         margin: 0;
@@ -632,11 +657,17 @@
       align-items: center;
       gap: 4px;
       min-height: 53px;
-      padding: 4px 12px;
+      padding: 8px 12px 8px 24px;
       border-bottom: 1px solid var(--border-rule);
 
-      h1 {
+      .suggestHeadText {
+        display: flex;
+        flex-direction: column;
         flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      h1 {
         margin: 0;
         @include mat.m2-typography-level($typography-config, 'headline-6');
         color: var(--text-strong);
@@ -755,28 +786,38 @@
       width: 100%;
       height: 40px;
       padding: 0 12px;
-      border: 1.5px solid transparent;
+      border: 1px solid var(--border-control);
       border-radius: 6px;
-      background: var(--surface-field);
+      background: var(--card-surface);
       font-family: inherit;
       font-size: 14px;
       color: var(--text-strong);
       outline: none;
+      transition:
+        border-color 0.12s ease,
+        box-shadow 0.12s ease;
 
       &::placeholder {
         color: var(--text-tertiary);
       }
 
+      &:hover:not(:disabled):not(:focus) {
+        border-color: var(--border-control-hover);
+      }
+
       &:focus {
         border-color: $indigo-500;
+        box-shadow: 0 0 0 1px $indigo-500;
         background: var(--card-surface);
       }
 
       &.bad {
-        border-color: var(--refusal-text);
+        border-color: var(--danger);
       }
 
       &:disabled {
+        background: var(--surface-sunken);
+        border-color: var(--border-rule);
         color: var(--text-secondary);
       }
     }
@@ -816,7 +857,7 @@
       color: var(--text-secondary);
 
       &.bad {
-        color: var(--refusal-text);
+        color: var(--danger);
       }
     }
 
@@ -826,7 +867,7 @@
       font-variant-numeric: tabular-nums;
 
       &.over {
-        color: var(--refusal-text);
+        color: var(--danger);
       }
     }
 
@@ -848,7 +889,7 @@
         }
 
         &.err {
-          color: var(--refusal-text);
+          color: var(--danger);
         }
 
         &.busy {
@@ -1002,28 +1043,27 @@
       color: var(--text-secondary);
     }
 
-    // The card at its real 300px, with the next one in its section beside it
-    // and cut off by the frame: placed among its neighbors, not floating.
+    // The card at its real 300px, centered cleanly inside the preview frame.
     .pvStage {
       position: relative;
       overflow: hidden;
-      padding: 14px 0 18px 18px;
+      padding: 16px 18px 20px;
       border: 1px solid var(--border-rule);
       border-radius: var(--card-radius);
       background: var(--card-surface);
     }
 
     .pvSection {
-      margin: 0 0 10px;
-      font-size: 15px;
-      font-weight: 500;
-      color: var(--text-secondary);
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-strong);
     }
 
     .pvRow {
       display: flex;
-      gap: 16px;
-      width: max-content;
+      justify-content: center;
+      width: 100%;
 
       .templateCard {
         flex: none;
@@ -1032,37 +1072,26 @@
     }
 
     // A preview is looked at, not pressed: no lift, no pointer.
-    .templateCard.live,
-    .templateCard.ghost {
+    .templateCard.live {
       cursor: default;
+      box-shadow: var(--card-shadow) !important;
 
       &:hover,
       &:focus-within {
-        box-shadow: none;
+        box-shadow: var(--card-shadow) !important;
       }
     }
 
-    .templateCard.live {
-      box-shadow:
-        0 0 0 2px var(--card-surface),
-        0 0 0 4px var(--brand-light) !important;
-    }
-
-    .templateCard.ghost {
-      opacity: 0.38;
-    }
-
-    // Material's flat button, drawn rather than used: it is a picture of the
-    // Open button and must not be one a keyboard can reach.
+    // Static picture of the Library card's Open button, unreachable by keyboard.
     .openStandIn {
       width: 80px;
-      height: 36px;
-      border: none;
-      border-radius: 4px;
-      background: $indigo-500;
-      color: var(--text-on-accent);
+      height: 32px;
+      border: 1px solid var(--selection-border);
+      border-radius: 5px;
+      background: var(--brand-wash);
+      color: $indigo-700;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 500;
       pointer-events: none;
     }
@@ -1163,7 +1192,7 @@
       }
 
       &.problem {
-        color: var(--refusal-text);
+        color: var(--danger);
       }
     }
 
@@ -1369,8 +1398,16 @@
 
       .templateGrid {
         grid-template-columns: minmax(0, 1fr);
-        gap: 14px;
+        gap: 12px;
         padding: 0 16px 20px;
+      }
+
+      .templateCard .thumb {
+        height: 108px;
+      }
+
+      .templateCard .cardActions {
+        padding: 6px 10px 8px;
       }
 
       .endLine {
@@ -1443,7 +1480,7 @@
       }
 
       .suggestHead {
-        padding: 4px;
+        padding: 6px 4px 6px 16px;
         min-height: 52px;
 
         h1 {

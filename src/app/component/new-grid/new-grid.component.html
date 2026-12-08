@@ -269,9 +269,13 @@
       <!-- Axes Labels -->
       <ng-container>
         @for (line of svgGrid.verticalLines; track line) {
-          <ng-container>
+          @if (
+            line > svgGrid.viewBoxMinX + svgGrid.scaleWithZoom(26) &&
+            line < svgGrid.viewBoxMaxX - svgGrid.scaleWithZoom(26)
+          ) {
             <text
               id="axes_numbers"
+              [class.axis-dim]="!objectDisplay.axisNumberVisible(line, svgGrid.scaleWithZoom(20))"
               text-anchor="middle"
               [attr.x]="line"
               [attr.y]="svgGrid.scaleWithZoom(20)"
@@ -280,12 +284,16 @@
             >
               {{ axisLabel(line) }}
             </text>
-          </ng-container>
+          }
         }
         @for (line of svgGrid.horizontalLines; track line) {
-          <ng-container>
+          @if (
+            line > svgGrid.viewBoxMinY + svgGrid.scaleWithZoom(64) &&
+            line < svgGrid.viewBoxMaxY - svgGrid.scaleWithZoom(124)
+          ) {
             <text
               id="axes_numbers"
+              [class.axis-dim]="!objectDisplay.axisNumberVisible(svgGrid.scaleWithZoom(-10), line)"
               text-anchor="end"
               [attr.y]="line"
               [attr.x]="svgGrid.scaleWithZoom(-10)"
@@ -294,10 +302,13 @@
             >
               {{ axisLabel(-line) }}
             </text>
-          </ng-container>
+          }
         }
         <text
           id="axes_numbers"
+          [class.axis-dim]="
+            !objectDisplay.axisNumberVisible(svgGrid.scaleWithZoom(-10), svgGrid.scaleWithZoom(20))
+          "
           text-anchor="end"
           [attr.y]="svgGrid.scaleWithZoom(20)"
           [attr.x]="svgGrid.scaleWithZoom(-10)"
@@ -442,7 +453,7 @@
               [attr.y1]="rail.y1"
               [attr.x2]="rail.x2"
               [attr.y2]="rail.y2"
-              stroke="#000000"
+              stroke="#334155"
               stroke-linecap="round"
               [attr.stroke-width]="groundLineWidth"
             />
@@ -457,7 +468,7 @@
               [attr.y1]="rail.y1"
               [attr.x2]="rail.x2"
               [attr.y2]="rail.y2"
-              stroke="#000000"
+              stroke="#334155"
               stroke-linecap="butt"
               [attr.stroke-width]="groundLineWidth"
               [attr.stroke-dasharray]="groundLineWidth * 2 + ' ' + groundLineWidth * 2"
@@ -469,7 +480,7 @@
               [attr.y1]="tick.y1"
               [attr.x2]="tick.x2"
               [attr.y2]="tick.y2"
-              stroke="#000000"
+              stroke="#334155"
               stroke-linecap="round"
               [attr.stroke-width]="groundHatchWidth"
             />
@@ -905,7 +916,8 @@
             [attr.d]="mark.block"
             fill="none"
             [attr.stroke]="orphanMarkInk"
-            [attr.stroke-width]="svgGrid.scaleWithZoom(4)"
+            [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
+            stroke-linecap="round"
           />
         </g>
       }
@@ -1285,7 +1297,7 @@
       <g
         class="cylinder-preview"
         pointer-events="none"
-        opacity="0.5"
+        opacity="0.72"
         [attr.transform]="sliderMarks.frame(ghost)"
       >
         @if (settings.isSchematic) {
@@ -1314,15 +1326,16 @@
             />
           }
         } @else {
-          <!-- Same per-path alphas as the committed skin, so the black block
-               reads through the rod exactly as it will once built — and the same
-               color, which is the one the barrel is about to be handed rather
-               than a stand-in that changes at the moment of the click. -->
+          <!-- Same per-path alphas as the committed skin, with a subtle body
+               stroke and endpoint pins so even pale palette colors read clearly
+               against the grid while placing. -->
           <path
             class="cylinder-barrel"
             [attr.d]="ghost.barrel"
             [attr.fill]="ghost.fill"
             fill-opacity="0.7"
+            [attr.stroke]="ghost.fill"
+            [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
           />
           <path class="cylinder-seal" [attr.d]="ghost.block" fill="#000000" />
           <path
@@ -1330,7 +1343,17 @@
             [attr.d]="ghost.rod"
             [attr.fill]="ghost.fill"
             fill-opacity="0.7"
+            [attr.stroke]="ghost.fill"
+            [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
           />
+          @for (at of [ghost.anchor, ghost.reach]; track $index) {
+            <circle
+              class="preview-pin"
+              [attr.cx]="at"
+              cy="0"
+              [attr.r]="0.15 * settings.drawingScale"
+            />
+          }
         }
       </g>
     }
@@ -1698,24 +1721,14 @@
                drawn over the drawing in any state, so it says its piece plainly
                and gets out of the way; the verb carries the consequence, which
                is what letting go will do rather than what has gone wrong. -->
-          <g [upright]="ghostTagAt(ghost)">
-            <rect
-              class="startGhostTagPill"
-              x="0"
-              [attr.y]="svgGrid.scaleWithZoom(-11)"
-              [attr.width]="svgGrid.scaleWithZoom(196)"
-              [attr.height]="svgGrid.scaleWithZoom(22)"
-              [attr.rx]="svgGrid.scaleWithZoom(11)"
-            />
-            <text
-              class="startGhostTag"
-              [attr.x]="svgGrid.scaleWithZoom(12)"
-              [attr.y]="svgGrid.scaleWithZoom(4)"
-              [attr.font-size]="svgGrid.scaleWithZoom(12)"
-            >
-              Letting go moves the start here
-            </text>
-          </g>
+          <g
+            canvasPill
+            class="startGhostTag"
+            tone="consequence"
+            label="Letting go moves the start here"
+            [align]="dragState.isPointerDown ? 'start' : 'center'"
+            [upright]="ghostTagAt(ghost)"
+          ></g>
         }
       }
     </g>
@@ -1844,10 +1857,11 @@
       <!-- Where the middle of the coupler goes over the whole of the travel. -->
       @if (showSynthesis() && synthSolution.generated) {
         <path
+          id="synthesisCouplerTrace"
           class="synthTrace"
           pointer-events="none"
           [attr.d]="synthCanvas.couplerTrace()"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1.4)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(1.1)"
           [attr.stroke-dasharray]="svgGrid.scaleWithZoom(6) + ' ' + svgGrid.scaleWithZoom(5)"
         />
       }
@@ -1930,6 +1944,7 @@
                 [upright]="jt"
                 [attr.x]="svgGrid.scaleWithZoom(11)"
                 [attr.y]="svgGrid.scaleWithZoom(-9)"
+                [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
                 [style.font-size.px]="svgGrid.scaleWithZoom(13)"
               >
                 {{ jt.id }}
@@ -2097,47 +2112,16 @@
         <g id="synthesisChips" pointer-events="none">
           @for (chip of synthCanvas.poseChips(); track chip.id) {
             <!-- Placed in model coordinates, then flipped back so the words read
-               the right way up inside the grid's own y-flip. A filled pill
-               rather than bare text: it is read against whatever the drawing
-               puts behind it, and gray words over a link are words nobody can
-               read. -->
-            <g [upright]="chip">
-              <rect
-                class="synthChip"
-                [class.synthChip--sel]="chip.selected"
-                [attr.x]="svgGrid.scaleWithZoom(-11)"
-                [attr.y]="svgGrid.scaleWithZoom(-16)"
-                [attr.width]="svgGrid.scaleWithZoom(chip.width)"
-                [attr.height]="svgGrid.scaleWithZoom(22)"
-                [attr.rx]="svgGrid.scaleWithZoom(11)"
-                [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-              />
-              <circle
-                class="synthChipDot"
-                [attr.cx]="0"
-                [attr.cy]="svgGrid.scaleWithZoom(-5)"
-                [attr.r]="svgGrid.scaleWithZoom(7.5)"
-                [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-                [attr.fill]="chip.dot"
-              />
-              <text
-                class="synthChipNumber"
-                [attr.x]="0"
-                [attr.y]="svgGrid.scaleWithZoom(-1.5)"
-                [style.font-size.px]="svgGrid.scaleWithZoom(10.5)"
-              >
-                {{ chip.id }}
-              </text>
-              <text
-                class="synthChipText"
-                [attr.x]="svgGrid.scaleWithZoom(12)"
-                y="0"
-                [style.font-size.px]="svgGrid.scaleWithZoom(13)"
-                [class.synthChipText--sel]="chip.selected"
-              >
-                {{ chip.text }}
-              </text>
-            </g>
+                 the right way up inside the grid's own y-flip. -->
+            <g
+              canvasPill
+              class="synthChip"
+              align="start"
+              [upright]="chip"
+              [label]="chip.text"
+              [badge]="chip.badge"
+              [tone]="chip.selected ? 'selected' : 'readout'"
+            ></g>
           }
         </g>
       }
@@ -2285,33 +2269,45 @@
        standing still; one heavier arrow at the pose on screen says what is
        happening now, and moves with the animation. Both come from the service
        already cached, because this group is redrawn every frame. -->
-  @if (mechanismSrv.anyVectorTrace) {
+  @if (vectorTraces.anyShown) {
     <g id="vectorTraceHolder" modelFrame style="pointer-events: none">
-      @for (trace of mechanismSrv.vectorTracePaths(); track trace.key) {
+      @for (trace of vectorTraces.vectorTracePaths(); track trace.key) {
         <path
           [attr.d]="trace.d"
           fill="none"
           [attr.stroke]="trace.ink"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(trace.quantity === 'force' ? 1.8 : 1.4)"
           stroke-linecap="round"
-          opacity="0.45"
+          [attr.opacity]="trace.quantity === 'force' ? 0.58 : 0.32"
         ></path>
       }
-      <!-- The present instant: full strength, twice the weight, and a dot on
-           its tail, so it cannot be mistaken for one of the pale ones behind. -->
-      @for (live of mechanismSrv.liveVectorArrows(); track live.key) {
+      <!-- The present instant: full strength, twice the weight, crisp white
+           halo underneath, and a dot on its tail so it pops cleanly over links. -->
+      @for (live of vectorTraces.liveVectorArrows(); track live.key) {
+        <path
+          [attr.d]="live.d"
+          fill="none"
+          stroke="var(--canvas-halo)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(5.2)"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          opacity="0.88"
+        ></path>
         <path
           [attr.d]="live.d"
           fill="none"
           [attr.stroke]="live.ink"
           [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
           stroke-linecap="round"
+          stroke-linejoin="round"
         ></path>
         <circle
           [attr.cx]="live.x"
           [attr.cy]="live.y"
-          [attr.r]="svgGrid.scaleWithZoom(3)"
+          [attr.r]="svgGrid.scaleWithZoom(3.2)"
           [attr.fill]="live.ink"
+          stroke="var(--canvas-halo)"
+          [attr.stroke-width]="svgGrid.scaleWithZoom(1.2)"
         ></circle>
       }
     </g>
@@ -2429,12 +2425,14 @@
               fill="transparent"
             />
             <rect
-              [attr.x]="-0.075 * settings.forceScale"
-              [attr.y]="-0.075 * settings.forceScale"
-              [attr.width]="0.15 * settings.forceScale"
-              [attr.height]="0.15 * settings.forceScale"
+              [attr.x]="-0.05 * settings.forceScale"
+              [attr.y]="-0.05 * settings.forceScale"
+              [attr.width]="0.1 * settings.forceScale"
+              [attr.height]="0.1 * settings.forceScale"
+              [attr.rx]="0.025 * settings.forceScale"
+              [attr.ry]="0.025 * settings.forceScale"
               [attr.transform]="'rotate(' + force.angleRad * 57.29577951308232 + ')'"
-              [attr.stroke-width]="0.03 * settings.forceScale"
+              [attr.stroke-width]="0.026 * settings.forceScale"
               class="forceEndpointHandle"
             />
           </svg>
@@ -2457,7 +2455,14 @@
           [attr.x1]="bg.centerX"
           [attr.y1]="bgImage.topOf(bg)"
           [attr.x2]="bg.centerX"
-          [attr.y2]="bgImage.topOf(bg) - backgroundImageRotateReach()"
+          [attr.y2]="
+            bgImage.rotateKnobY(
+              bg,
+              backgroundImageRotateReach(),
+              svgGrid.viewBoxMinY,
+              svgGrid.scaleWithZoom(68)
+            )
+          "
           [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
         />
         <circle
@@ -2465,7 +2470,14 @@
           pointer-events="all"
           cursor="grab"
           [attr.cx]="bg.centerX"
-          [attr.cy]="bgImage.topOf(bg) - backgroundImageRotateReach()"
+          [attr.cy]="
+            bgImage.rotateKnobY(
+              bg,
+              backgroundImageRotateReach(),
+              svgGrid.viewBoxMinY,
+              svgGrid.scaleWithZoom(68)
+            )
+          "
           [attr.r]="backgroundImageHandleSize() * 0.65"
           [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
           (contextmenu)="setLastRightClick('grid')"
@@ -2517,10 +2529,10 @@
         } @else if (
           !isMergingAway(joint) &&
           !isCylinderInner(joint) &&
-          (settings.isShowID.value ||
-            joint.showHighlight ||
-            (this.activeObjService.selectedJoint == joint &&
-              this.activeObjService.objType == 'Joint'))
+          ((this.activeObjService.selectedJoint == joint &&
+            this.activeObjService.objType == 'Joint') ||
+            (objectDisplay.labelInViewport(anchor.x, anchor.y) &&
+              (settings.isShowID.value || joint.showHighlight)))
         ) {
           <!-- A slider wears its own letter. It was the one joint with none,
                because the coincident pin beside it carried the name a reader
@@ -2603,15 +2615,23 @@
                   "
                 ></circle>
               }
+              <circle
+                class="com-backing"
+                [attr.cx]="$any(link).CoM.x"
+                [attr.cy]="$any(link).CoM.y"
+                [attr.r]="objectDisplay.comRadius()"
+                fill="#ffffff"
+                fill-opacity="0.92"
+              ></circle>
               @for (quarter of objectDisplay.comPaths(link); track $index) {
                 <path
                   [attr.d]="quarter"
-                  [attr.fill]="$index % 2 === 0 ? 'black' : 'white'"
-                  fill-opacity="0.45"
-                  stroke="black"
-                  stroke-opacity="0.45"
+                  [attr.fill]="$index % 2 === 0 ? '#1e293b' : '#ffffff'"
+                  fill-opacity="0.92"
+                  stroke="#1e293b"
+                  stroke-opacity="0.92"
                   stroke-linejoin="round"
-                  [attr.stroke-width]="settings.drawingScale * 0.02"
+                  [attr.stroke-width]="settings.drawingScale * 0.022"
                 ></path>
               }
             </g>
@@ -2627,41 +2647,14 @@
     <g id="holdChipHolder" modelFrame style="pointer-events: none">
       @for (chip of heldChips(); track chip.id + chip.hold) {
         <g
+          canvasPill
           class="holdChip"
           [upright]="chip"
           [attr.data-hold-chip]="chip.id"
           [attr.data-hold-value]="chip.hold"
-        >
-          <rect
-            [attr.x]="-chip.w / 2"
-            [attr.y]="-svgGrid.scaleWithZoom(11)"
-            [attr.width]="chip.w"
-            [attr.height]="svgGrid.scaleWithZoom(22)"
-            [attr.rx]="svgGrid.scaleWithZoom(11)"
-            [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-          ></rect>
-          <path
-            class="holdChipGlyph"
-            [attr.d]="lockGlyphPath"
-            [attr.transform]="
-              'translate(' +
-              (-chip.w / 2 + svgGrid.scaleWithZoom(7)) +
-              ' ' +
-              -svgGrid.scaleWithZoom(7) +
-              ') scale(' +
-              svgGrid.scaleWithZoom(0.58) +
-              ')'
-            "
-          ></path>
-          <text
-            [attr.x]="-chip.w / 2 + svgGrid.scaleWithZoom(24)"
-            [attr.y]="svgGrid.scaleWithZoom(0.5)"
-            [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-            dominant-baseline="middle"
-          >
-            {{ chip.text }}
-          </text>
-        </g>
+          [label]="chip.text"
+          [locked]="true"
+        ></g>
       }
     </g>
   }
@@ -2696,10 +2689,11 @@
               [attr.fill]="tag.ink"
               [attr.fill-opacity]="tag.opacity"
               [attr.transform]="tag.angle ? 'rotate(' + tag.angle + ')' : null"
+              [attr.stroke-width]="(3 / 90) * settings.drawingScale"
               [style.font-size.px]="tag.fontSize ?? tagFontSize"
               style="text-anchor: middle"
             >
-              {{ tag.name }}
+              {{ objectDisplay.linkTagName(tag.name) }}
             </text>
           }
         </svg>
@@ -2748,7 +2742,7 @@
   <!-- The bar being drawn. Same capsule, same half-width as the link it will
        become, so the preview is the part rather than a line suggesting one. -->
   @if (linkPreview; as preview) {
-    <g modelFrame style="pointer-events: none" opacity="0.5">
+    <g modelFrame class="link-preview" style="pointer-events: none" opacity="0.72">
       <path
         [attr.d]="preview.bar"
         [attr.fill]="preview.fill"
@@ -2756,6 +2750,18 @@
         [attr.stroke]="preview.fill"
         [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
       ></path>
+      <circle
+        class="preview-pin"
+        [attr.cx]="preview.from.x"
+        [attr.cy]="preview.from.y"
+        [attr.r]="0.12 * settings.drawingScale"
+      ></circle>
+      <circle
+        class="preview-pin"
+        [attr.cx]="preview.to.x"
+        [attr.cy]="preview.to.y"
+        [attr.r]="0.12 * settings.drawingScale"
+      ></circle>
     </g>
   }
   <!-- The force being drawn. Same two paths the finished arrow is made of, so
@@ -2810,24 +2816,12 @@
         ></path>
       </g>
       @if (!overlayValueLocked('length')) {
-        <g class="dimensionPill" [upright]="getSVGLengthOverlayTextPos()">
-          <rect
-            [attr.x]="-pillWidth(lengthOverlayLabel()) / 2"
-            [attr.y]="-svgGrid.scaleWithZoom(11)"
-            [attr.width]="pillWidth(lengthOverlayLabel())"
-            [attr.height]="svgGrid.scaleWithZoom(22)"
-            [attr.rx]="svgGrid.scaleWithZoom(11)"
-            [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-          ></rect>
-          <text
-            text-anchor="middle"
-            dominant-baseline="middle"
-            [attr.y]="svgGrid.scaleWithZoom(0.5)"
-            [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-          >
-            {{ lengthOverlayLabel() }}
-          </text>
-        </g>
+        <g
+          canvasPill
+          class="dimensionPill"
+          [upright]="getSVGLengthOverlayTextPos()"
+          [label]="lengthOverlayLabel()"
+        ></g>
       }
     </g>
   }
@@ -2849,71 +2843,31 @@
         ></path>
       </g>
       @if (!overlayValueLocked('angle')) {
-        <g class="dimensionPill" [upright]="getSVGAngleOverlayTextPos()">
-          <rect
-            [attr.x]="-pillWidth(angleOverlayLabel()) / 2"
-            [attr.y]="-svgGrid.scaleWithZoom(11)"
-            [attr.width]="pillWidth(angleOverlayLabel())"
-            [attr.height]="svgGrid.scaleWithZoom(22)"
-            [attr.rx]="svgGrid.scaleWithZoom(11)"
-            [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-          ></rect>
-          <text
-            text-anchor="middle"
-            dominant-baseline="middle"
-            [attr.y]="svgGrid.scaleWithZoom(0.5)"
-            [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-          >
-            {{ angleOverlayLabel() }}
-          </text>
-        </g>
+        <g
+          canvasPill
+          class="dimensionPill"
+          [upright]="getSVGAngleOverlayTextPos()"
+          [label]="angleOverlayLabel()"
+        ></g>
       }
     </g>
   }
   <!-- Live length and angle readout while placing a new link or cylinder. -->
   @if (creationDimensionPill; as pill) {
     <g modelFrame style="pointer-events: none">
-      <g class="dimensionPill creationPill" [upright]="pill.at">
-        <rect
-          [attr.x]="-pillWidth(pill.label) / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(11)"
-          [attr.width]="pillWidth(pill.label)"
-          [attr.height]="svgGrid.scaleWithZoom(22)"
-          [attr.rx]="svgGrid.scaleWithZoom(11)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-        >
-          {{ pill.label }}
-        </text>
-      </g>
+      <g canvasPill class="dimensionPill creationPill" [upright]="pill.at" [label]="pill.label"></g>
     </g>
   }
   <!-- Inline slot-target hint when dragging a joint over a link or using Place in Slot. -->
   @if (slotDropPill; as pill) {
     <g modelFrame style="pointer-events: none">
-      <g class="dimensionPill slotDropPill" [upright]="pill.at">
-        <rect
-          [attr.x]="-pillWidth(pill.label) / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(11)"
-          [attr.width]="pillWidth(pill.label)"
-          [attr.height]="svgGrid.scaleWithZoom(22)"
-          [attr.rx]="svgGrid.scaleWithZoom(11)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(12)"
-        >
-          {{ pill.label }}
-        </text>
-      </g>
+      <g
+        canvasPill
+        class="dimensionPill slotDropPill"
+        tone="consequence"
+        [upright]="pill.at"
+        [label]="pill.label"
+      ></g>
     </g>
   }
   <!-- Which joint stays fixed and which one moves when editing a binary link's
@@ -2936,47 +2890,18 @@
         [attr.stroke-dasharray]="svgGrid.scaleWithZoom(4) + ' ' + svgGrid.scaleWithZoom(3)"
       />
       <g
-        class="dimensionPill endpointPill anchor"
-        [upright]="{ x: ends.anchor.x, y: ends.anchor.y + ends.pillOffset }"
-      >
-        <rect
-          [attr.x]="-pillWidth('Fixed') / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(9.5)"
-          [attr.width]="pillWidth('Fixed')"
-          [attr.height]="svgGrid.scaleWithZoom(19)"
-          [attr.rx]="svgGrid.scaleWithZoom(9.5)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(11)"
-        >
-          Fixed
-        </text>
-      </g>
+        canvasPill
+        class="endpointPill anchor"
+        label="Fixed"
+        [upright]="{ x: ends.anchor.x, y: ends.anchor.y - ends.pillOffset * 1.15 }"
+      ></g>
       <g
-        class="dimensionPill endpointPill moving"
-        [upright]="{ x: ends.moving.x, y: ends.moving.y + ends.pillOffset }"
-      >
-        <rect
-          [attr.x]="-pillWidth('Moves') / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(9.5)"
-          [attr.width]="pillWidth('Moves')"
-          [attr.height]="svgGrid.scaleWithZoom(19)"
-          [attr.rx]="svgGrid.scaleWithZoom(9.5)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(11)"
-        >
-          Moves
-        </text>
-      </g>
+        canvasPill
+        class="endpointPill moving"
+        label="Moves"
+        tone="consequence"
+        [upright]="{ x: ends.moving.x, y: ends.moving.y - ends.pillOffset * 1.15 }"
+      ></g>
     </g>
   }
   <!-- The distance a CoM field states, drawn where it is measured: from the
@@ -3010,24 +2935,12 @@
            hairline where the number stands, which is what a dimension does and
            what saves a vertical measure from running its digits through the
            stroke. -->
-      <g class="dimensionPill" [upright]="comMeasureLabelPos(measure)">
-        <rect
-          [attr.x]="-pillWidth(comMeasureLabel(measure)) / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(11)"
-          [attr.width]="pillWidth(comMeasureLabel(measure))"
-          [attr.height]="svgGrid.scaleWithZoom(22)"
-          [attr.rx]="svgGrid.scaleWithZoom(11)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-        >
-          {{ comMeasureLabel(measure) }}
-        </text>
-      </g>
+      <g
+        canvasPill
+        class="dimensionPill"
+        [upright]="comMeasureLabelPos(measure)"
+        [label]="comMeasureLabel(measure)"
+      ></g>
     </g>
   }
   <!-- The cylinder's travel, as the stretch of ground its rod's end joint
@@ -3064,24 +2977,12 @@
           />
         }
       </g>
-      <g class="dimensionPill" [upright]="cylinderRangeLabelPos(range)">
-        <rect
-          [attr.x]="-pillWidth(range.label) / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(11)"
-          [attr.width]="pillWidth(range.label)"
-          [attr.height]="svgGrid.scaleWithZoom(22)"
-          [attr.rx]="svgGrid.scaleWithZoom(11)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-        >
-          {{ range.label }}
-        </text>
-      </g>
+      <g
+        canvasPill
+        class="dimensionPill"
+        [upright]="cylinderRangeLabelPos(range)"
+        [label]="range.label"
+      ></g>
     </g>
   }
   @if (slotAngleGuide; as guide) {
@@ -3114,36 +3015,23 @@
           marker-end="url(#hairlineArrow)"
         />
       </g>
-      <g class="dimensionPill" [upright]="guide.labelAt">
-        <rect
-          [attr.x]="-pillWidth(guide.label) / 2"
-          [attr.y]="-svgGrid.scaleWithZoom(11)"
-          [attr.width]="pillWidth(guide.label)"
-          [attr.height]="svgGrid.scaleWithZoom(22)"
-          [attr.rx]="svgGrid.scaleWithZoom(11)"
-          [attr.stroke-width]="svgGrid.scaleWithZoom(1)"
-        ></rect>
-        <text
-          text-anchor="middle"
-          dominant-baseline="middle"
-          [attr.y]="svgGrid.scaleWithZoom(0.5)"
-          [attr.font-size]="svgGrid.scaleWithZoom(12.5)"
-        >
-          {{ guide.label }}
-        </text>
-      </g>
+      <g canvasPill class="dimensionPill" [upright]="guide.labelAt" [label]="guide.label"></g>
     </g>
   }
 </svg>
 <!-- The file dialog the Add background image menu item opens. Off-screen
      rather than display:none, because a hidden input cannot be driven by the
      browser's own picker on every platform. Its value is cleared after each
-     pick so choosing the same file twice still fires a change. -->
+     pick so choosing the same file twice still fires a change. Out of the tab
+     order too: only the menu item opens it, and Tab landing on an invisible
+     input reads as focus vanishing. -->
 <input
   #backgroundImageInput
   type="file"
   accept="image/*"
   class="offscreenFileInput"
+  tabindex="-1"
+  aria-hidden="true"
   (change)="onBackgroundImageChosen($event)"
 />
 @if (settings.isGridDebugOn) {

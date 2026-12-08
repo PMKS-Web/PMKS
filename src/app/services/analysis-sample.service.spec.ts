@@ -1,4 +1,5 @@
 import { KinematicsSolver } from '../model/mechanism/kinematic-solver';
+import { differencedVector } from '../model/mechanism/finite-difference-kinematics';
 import { RealJoint } from '../model/joint';
 import { MODEL_SCALE } from '../model/render-scale';
 import { TEMPLATE_LINKAGES } from '../component/MODALS/templates/template-linkages';
@@ -463,4 +464,133 @@ describe('AnalysisSampleService keeps each solve', () => {
     expect(solves).toHaveBeenCalledTimes(3);
     solves.mockRestore();
   });
+});
+
+describe('AnalysisSampleService rates worked out in idle slices', () => {
+  // The panel and the graph read a warmed cycle instead of solving it, so the
+  // warm has to leave exactly the numbers the synchronous read would have
+  // given: compared with Object.is, so even a signed zero would show.
+  const read = (service: AnalysisSampleService, fixture: MechanismFixture): number[][] => {
+    const mechanism = fixture.mechanism;
+    const joints = (mechanism.joints[0] ?? []).map((joint) => joint.id);
+    const links = (mechanism.links[0] ?? []).map((link) => link.id);
+    const rows: number[][] = [];
+    for (let index = 0; index < mechanism.joints.length; index++) {
+      for (const id of joints) {
+        rows.push(service.sampleAt(mechanism, index, 'kinematic', '', 'Linear Joint Vel', id));
+        rows.push(service.sampleAt(mechanism, index, 'kinematic', '', 'Linear Joint Acc', id));
+      }
+      for (const id of links) {
+        rows.push(service.sampleAt(mechanism, index, 'kinematic', '', "Linear Link's CoM Acc", id));
+        rows.push(service.sampleAt(mechanism, index, 'kinematic', '', 'Angular Link Vel', id));
+        rows.push(service.sampleAt(mechanism, index, 'kinematic', '', 'Angular Link Acc', id));
+      }
+    }
+    return rows;
+  };
+  const same = (a: number[][], b: number[][]): boolean =>
+    a.length === b.length &&
+    a.every((row, i) => row.length === b[i].length && row.every((v, j) => Object.is(v, b[i][j])));
+
+  for (const name of [
+    'Running_Horse',
+    'Cylinder_Gripper',
+    'Steam_Locomotive',
+    'Jansen_Leg',
+  ] as const) {
+    it(`leaves the same numbers as a synchronous read on ${name}`, async () => {
+      const fixture = buildMechanismFixture(TEMPLATE_LINKAGES[name]);
+      const providers = [{ provide: SettingsService, useValue: fixture.settings }];
+      const direct = withTestInjector(providers, () => new AnalysisSampleService());
+      KinematicsSolver.resetVariables();
+      const expected = read(direct, fixture);
+
+      const warmed = withTestInjector(providers, () => new AnalysisSampleService());
+      expect(warmed.hasKinematics(fixture.mechanism)).toBe(false);
+      KinematicsSolver.resetVariables();
+      warmed.solveKinematicsLater(fixture.mechanism, () => true);
+      while (warmed.idleSolves === 0) await new Promise((resolve) => setTimeout(resolve));
+      expect(warmed.hasKinematics(fixture.mechanism)).toBe(true);
+      expect(same(read(warmed, fixture), expected)).toBe(true);
+    });
+  }
+
+  // Between two slices, anything else may solve on the solver's one set of
+  // statics: another machine's panel, a force solve. The warm has to pick up
+  // its own state afterwards, not carry on with the other mechanism's maps.
+  it('leaves the same numbers when another solve lands between its slices', async () => {
+    const horse = buildMechanismFixture(TEMPLATE_LINKAGES['Running_Horse']);
+    const train = buildMechanismFixture(TEMPLATE_LINKAGES['Steam_Locomotive']);
+    const providers = [{ provide: SettingsService, useValue: horse.settings }];
+    const direct = withTestInjector(providers, () => new AnalysisSampleService());
+    const expected = read(direct, horse);
+
+    const warmed = withTestInjector(providers, () => new AnalysisSampleService());
+    const other = withTestInjector(providers, () => new AnalysisSampleService());
+    const trainJoint = train.mechanism.joints[0][0].id;
+    warmed.solveKinematicsLater(horse.mechanism, () => true);
+    let interruptions = 0;
+    for (let sample = 0; warmed.idleSolves === 0; sample++) {
+      await new Promise((resolve) => setTimeout(resolve));
+      other.sampleAt(train.mechanism, sample, 'kinematic', '', 'Linear Joint Vel', trainJoint);
+      interruptions++;
+    }
+    expect(interruptions).toBeGreaterThan(1);
+    expect(same(read(warmed, horse), expected)).toBe(true);
+  });
+
+  it('drops the work when the mechanism is no longer wanted', async () => {
+    const fixture = buildMechanismFixture(TEMPLATE_LINKAGES['Running_Horse']);
+    const service = withTestInjector(
+      [{ provide: SettingsService, useValue: fixture.settings }],
+      () => new AnalysisSampleService()
+    );
+    let wanted = true;
+    service.solveKinematicsLater(fixture.mechanism, () => wanted);
+    wanted = false;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(service.idleSolves).toBe(0);
+    expect(service.hasKinematics(fixture.mechanism)).toBe(false);
+  });
+});
+
+describe('vector arrows read off the positions during a drag preview', () => {
+  // A large drawing's preview draws its trace arrows from differences of the
+  // solved positions rather than the rate solver. They are replaced on
+  // release, but while the hand is down they have to point the way the
+  // analytic arrows will: within a few percent of the cycle's largest value.
+  const worst = (
+    fixture: MechanismFixture,
+    joint: string,
+    quantity: 'velocity' | 'acceleration'
+  ) => {
+    const mechanism = fixture.mechanism;
+    const providers = [{ provide: SettingsService, useValue: fixture.settings }];
+    const service = withTestInjector(providers, () => new AnalysisSampleService());
+    const property = quantity === 'velocity' ? 'Linear Joint Vel' : 'Linear Joint Acc';
+    const position = (i: number) => mechanism.joints[i]?.find((one) => one.id === joint);
+    let largest = 0;
+    let error = 0;
+    for (let index = 0; index < mechanism.joints.length; index++) {
+      const [x, y] = service.sampleAt(mechanism, index, 'kinematic', '', property, joint);
+      const read = differencedVector(mechanism, index, position, quantity);
+      if (!read || !Number.isFinite(x) || !Number.isFinite(y)) continue;
+      largest = Math.max(largest, Math.hypot(x, y));
+      error = Math.max(error, Math.hypot(read.x / MODEL_SCALE - x, read.y / MODEL_SCALE - y));
+    }
+    return error / largest;
+  };
+
+  for (const [name, joint] of [
+    ['Running_Horse', 'M'],
+    ['Four_Bar', 'T'],
+    ['Jansen_Leg', 'F'],
+  ] as const) {
+    it(`points the way the solved rates do on ${name}`, () => {
+      const fixture = buildMechanismFixture(TEMPLATE_LINKAGES[name]);
+      KinematicsSolver.resetVariables();
+      expect(worst(fixture, joint, 'velocity')).toBeLessThan(0.02);
+      expect(worst(fixture, joint, 'acceleration')).toBeLessThan(0.05);
+    });
+  }
 });

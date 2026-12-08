@@ -47,39 +47,46 @@
         Do you want to attach a file? Send us an email at help&#64;pmksplus.com
       </p>
       <form [formGroup]="commentForm">
-        <mat-form-field class="max-width" subscriptSizing="dynamic">
-          <mat-label>Leave a message</mat-label>
+        <div class="fieldGroup">
+          <label class="fieldLabel" for="helpFeedbackMessage">Message</label>
           <textarea
-            type="text"
-            matInput
-            class="feedbackMessage"
-            rows="8"
+            id="helpFeedbackMessage"
+            class="fieldInput feedbackMessage"
+            rows="4"
+            placeholder="Describe what happened or what you would like to see..."
             formControlName="comment"
           ></textarea>
-          @if (commentForm.controls['comment'].hasError('required')) {
-            <mat-error> Type a message before sending it. </mat-error>
+          @if (
+            commentForm.controls['comment'].hasError('required') &&
+            (commentForm.controls['comment'].dirty || commentForm.controls['comment'].touched)
+          ) {
+            <span class="fieldError">Type a message before sending it.</span>
           }
-        </mat-form-field>
+        </div>
         <mat-checkbox color="primary" formControlName="response">
           I would like a response
         </mat-checkbox>
         @if (commentForm.value.response) {
-          <mat-form-field class="max-width" subscriptSizing="dynamic">
-            <mat-label>Email</mat-label>
+          <div class="fieldGroup">
+            <label class="fieldLabel" for="helpFeedbackEmail">Email</label>
             <input
+              id="helpFeedbackEmail"
               type="email"
-              matInput
+              class="fieldInput"
+              [class.invalid]="
+                commentForm.controls['email'].invalid &&
+                (commentForm.controls['email'].dirty || commentForm.controls['email'].touched)
+              "
               formControlName="email"
-              [errorStateMatcher]="matcher"
-              placeholder="Ex. pat@example.com"
+              placeholder="pat@example.com"
             />
             @if (
               commentForm.controls['email'].hasError('email') &&
-              !commentForm.controls['email'].hasError('required')
+              (commentForm.controls['email'].dirty || commentForm.controls['email'].touched)
             ) {
-              <mat-error> That is not an email address. </mat-error>
+              <span class="fieldError">That is not an email address.</span>
             }
-          </mat-form-field>
+          </div>
         }
         <mat-checkbox color="primary" checked formControlName="diagnostics">
           Send browser and version data
@@ -87,7 +94,17 @@
         <mat-checkbox color="primary" checked formControlName="project">
           Send a copy of the open project
         </mat-checkbox>
-        <button-block [disabled]="sendingEmail" icon="send" [click]="sendCommentEmail">
+        <button-block
+          filled
+          [disabled]="
+            sendingEmail ||
+            !commentForm.value.comment?.trim() ||
+            (!!commentForm.value.response &&
+              (!commentForm.value.email?.trim() || commentForm.controls['email'].invalid))
+          "
+          icon="send"
+          [click]="sendCommentEmail"
+        >
           Send Message
         </button-block>
       </form>
@@ -104,7 +121,7 @@
 
     <!-- Kept last and quiet on purpose: a link someone can find, never a
          prompt. Nothing else in the app mentions it. -->
-    <collapsible-subsection titleLabel="Donate" [expanded]="true">
+    <collapsible-subsection titleLabel="Donate" [expanded]="false">
       <p class="sectionNote">
         PMKS is free and stays free. If it has helped you, a small donation helps pay for hosting.
       </p>

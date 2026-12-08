@@ -73,7 +73,9 @@ the pane lets the pointer through when a small window flips a tooltip back over 
 ### Tooltips
 
 **Every tooltip is left-aligned, at one width (280px).** `styles.scss` says it once for all of
-them; do not give a tooltip a `matTooltipClass` to change either. There is no choice to make
+them; do not give a tooltip a `matTooltipClass` to change either. 280px is the cap, not the
+width: a tooltip whose text wraps is shrunk to its longest line by `BLOCKS/tooltip-fit.ts`, which
+CSS alone cannot do, so no bubble carries an empty gutter down its right-hand side. There is no choice to make
 per tooltip, because alignment only shows once the text wraps. A one-line tooltip (`Undo`,
 `Zoom in`) shrinks to its text and looks the same either way. A tooltip that wraps is a sentence,
 and centered wrapped text starts every line at a different place, which is the hardest way to read
@@ -220,7 +222,11 @@ Accessibility is one of the four principles, and it is checked, not assumed.
   registry: a shortcut gets an id, a section and a label there, and `appShortcutTip` shows its
   keys in the control's tooltip.
 - **Focus is visible.** A focused control shows a ring. Style `:focus-visible`, so a mouse click
-  does not draw one, and never write `outline: none` without putting a ring back. **Except where
+  does not draw one, and never write `outline: none` without putting a ring back. The ring is
+  `2px solid var(--focus-ring)`, and `styles.scss` gives it to every control that has none of its
+  own, Material's buttons included. A control left to the browser's ring gets whatever color the
+  browser picks, which on some Windows machines is the system's gold accent. `e2e/focus-rings.mjs`
+  tabs through the app looking for either a browser ring or a stop that shows nothing. **Except where
   the app moves focus itself** — a popover that takes focus as it opens, like the project menu or
   the right-click card. The browser reads a script moving focus as keyboard work unless the
   reader's last act was a pointer that moved focus too, so `:focus-visible` there draws a ring on
@@ -304,7 +310,8 @@ Use the component that does the job:
 | --- | --- |
 | A labeled number | `input-block` |
 | A pair of numbers | `dual-input-block` |
-| A length or angle with a padlock to hold it | `hold-field-block` |
+| A length or angle with a padlock to hold it | `hold-field-block`: the padlock with the word Fixed holds that one value, and pressing it releases it |
+| A value a Lock holds | `field-lock` in the field: a blue padlock with no word, whose press wiggles the title bar's Lock (the one control that releases it). No banner |
 | A bare field with a derived-or-typed mark | `state-input` |
 | A hand-written `<input>` | add `appStandardField` |
 | A color | `color-picker` |
@@ -316,8 +323,10 @@ Use the component that does the job:
 | A view toggle that shows its state | `app-view-button` |
 | A panel card, a flat primary band, and a section that folds | `panel-section`, `.panelBand` / `.bandOverline`, `collapsible-subsection` |
 | A heading, large or small | `title-block`, `subtitle-block` |
+| The way out of a sub-view | `back-link`, above the title, named for where it goes ("← All Mechanisms"); not a wizard's Back step |
+| A pill floating on the drawing | `g[canvasPill]` (`new-grid/canvas-pill`): `readout` for a value, `consequence` (indigo) for what letting go or clicking will do, `selected` for the chosen item |
 | The editable name at the top of a panel | `editable-title-block` (`headerMode="compact"` for inspector and mechanism headers) |
-| An inline note, state notice, or actionable refusal inside a card | `app-panel-notice` (`info`, `status`, `error`), `app-edit-banner`, `app-lock-banner` |
+| An inline note, state notice, or actionable refusal inside a card | `app-panel-notice` (`info`, `status`, `error`), `app-edit-banner` |
 | A message to the reader | `NotificationService`, never a snackbar of your own |
 | An action on a part | a row in `ContextMenuBuilderService` |
 

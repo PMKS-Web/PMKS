@@ -558,6 +558,43 @@ try {
         await nextStep(guided).click();
         continue;
       }
+      if (id === 'four-bar' && n === 3 && !captureSteps) {
+        const a = await jointCenter(page, 'A');
+        const b = await jointCenter(page, 'B');
+        const d = await jointCenter(page, 'D');
+        const group = page.locator('app-multi-edit-panel');
+        const ground = group.getByRole('switch', { name: 'Grounded', exact: true });
+        async function selectPair(second) {
+          await page.mouse.click(a.x, a.y);
+          const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+          await page.keyboard.down(modifier);
+          await page.mouse.click(second.x, second.y);
+          await page.keyboard.up(modifier);
+        }
+        await selectPair(b);
+        check(
+          'the normal selection panel disables Grounded for the wrong pair',
+          await ground.isDisabled()
+        );
+        await filmstrip(page, out + '/group-grounding').during(55, 7, 'select-supports', () =>
+          selectPair(d)
+        );
+        check(
+          'the normal selection panel highlights Grounded for the two supports',
+          (await ground.isEnabled()) &&
+            (await group.locator('.guidedGround').count()) === 1 &&
+            (await group.getByRole('button', { name: 'Lock', exact: true }).isDisabled()) &&
+            /2\s+Joints/i.test(await group.locator('editable-title-block').innerText()) &&
+            (await group.getByText('Geometry', { exact: true }).isVisible())
+        );
+        await ground.click();
+        check(
+          'the standard Grounded switch grounds both supports',
+          await nextStep(guided).isEnabled()
+        );
+        await nextStep(guided).click();
+        continue;
+      }
       if (id === 'slider' && n === 4) {
         check(
           'the slot is set before either end is grounded',

@@ -33,6 +33,7 @@
       [attr.inert]="tutorialPlaybackLocked || null"
       data-canvas-inset="bottom"
       @riseFromBottom
+      (@riseFromBottom.start)="announceRise()"
     >
       <ng-container *ngTemplateOutlet="transportButtons" />
     </div>
@@ -43,8 +44,10 @@
       class="scrubCard"
       [attr.inert]="tutorialPlaybackLocked || null"
       [class.phoneCard]="viewport.isPhone()"
+      [style.max-width.px]="viewport.isPhone() ? null : scrubWidth"
       data-canvas-inset="bottom"
       @riseFromBottom
+      (@riseFromBottom.start)="announceRise()"
     >
       <!-- A tab off the top edge of the desktop card. On a phone the same
            choice sits inside the card, where an overhanging tab would collide

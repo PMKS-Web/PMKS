@@ -33,10 +33,9 @@ export interface PoseChip {
   x: number;
   y: number;
   text: string;
-  dot: string;
+  /** The position's number, once the words are about something else. */
+  badge?: number;
   selected: boolean;
-  /** How wide the pill behind the words has to be, in screen pixels. */
-  width: number;
 }
 
 export interface Handle {
@@ -253,20 +252,19 @@ export class SynthesisCanvasService {
     return this.design.getAllPoses().map((pose) => {
       const reached = cand ? cand.onBranch[pose.id - 1] : undefined;
       const far = pose.posBack.x > pose.posFront.x ? pose.posBack : pose.posFront;
+      // Before a linkage is chosen the pill is the position's name; after, it is
+      // the verdict, led by the number it is about. Saying both at once read
+      // "1 position 1". No color for the verdict: the words carry it, and a
+      // green or amber dot was one more color on a drawing that has enough.
       const text =
-        reached === undefined ? 'position ' + pose.id : reached ? 'reached' : 'needs reassembly';
+        reached === undefined ? `Position ${pose.id}` : reached ? 'Reached' : 'Needs reassembly';
       return {
         id: pose.id,
         x: far.x + 0.5 * this.settings.drawingScale,
         y: Math.max(pose.posBack.y, pose.posFront.y) + 0.75 * this.settings.drawingScale,
         text,
-        dot: reached === undefined ? '#8a90a0' : reached ? '#43a047' : '#f5a623',
+        badge: reached === undefined ? undefined : pose.id,
         selected: this.design.selectedPose === pose.id,
-        // Estimated rather than measured: SVG cannot report a text width before
-        // it is laid out, and this only has to be wide enough that the pill
-        // does not clip the words. Roboto Medium at 13px runs a little over
-        // half its size per character, plus the numbered dot and its padding.
-        width: 30 + text.length * 6.9,
       };
     });
   }

@@ -1,20 +1,7 @@
 <div id="editWrapper">
   <div class="editBody" [class.frozen]="panelIsFrozen()">
     @if (this.activeSrv.objType == 'MultiSelection') {
-      @if (!tutorialEditing()) {
-        <app-multi-edit-panel></app-multi-edit-panel>
-      } @else {
-        <panel-section>
-          <div class="bgTitle">Edit Selection</div>
-          <button-block
-            customIcon="add_ground"
-            [class.tutorial-next]="tutorialGroupGroundActive()"
-            [disabled]="!tutorialGroupGroundActive()"
-            [click]="groundTutorialGroup.bind(this)"
-            >Grounded</button-block
-          >
-        </panel-section>
-      }
+      <app-multi-edit-panel [tutorialGuide]="tutorial.editorGuide()" />
     }
 
     @if (
@@ -210,6 +197,8 @@
               formControl1="xPos"
               formControl2="yPos"
               [formGroup]="jointForm"
+              [locked1]="jointLockedInPlace()"
+              [locked2]="jointLockedInPlace()"
               tooltip="Where this joint sits on the grid."
               [attr.inert]="tutorialEditing() || null"
             >
@@ -225,6 +214,7 @@
                 [icons]="choice.icons"
                 [selected]="choice.chosen"
                 [highlighted]="tutorialTypeIndex()"
+                [disabled]="structureRefused()"
                 [disabledAt]="choice.disabledAt"
                 [reasons]="choice.reasons"
                 [invalid]="choice.invalid"
@@ -261,6 +251,9 @@
                 (fieldEntry)="setSlotAngleOverlay($event !== -2)"
                 tooltip="The direction the slot runs. Counter-clockwise is positive."
                 >Slider Angle
+                @if (jointLockedInPlace()) {
+                  <field-lock fieldSuffix></field-lock>
+                }
               </input-block>
             }
             @if (sealCylinder) {
@@ -274,6 +267,9 @@
                 (fieldEntry)="setCylinderStartOverlay($event !== -2)"
                 tooltip="Where the rod begins its cycle, as a share of the stroke."
                 >Starts At
+                @if (jointLockedInPlace()) {
+                  <field-lock fieldSuffix></field-lock>
+                }
               </input-block>
             }
           </div>
@@ -455,6 +451,7 @@
             panelLive
             [attr.inert]="playingNow() || null"
             titleLabel="Mass Settings"
+            [summary]="sliderMassSummary"
             [expanded]="sectionExpanded['JMass']"
             (opened)="sectionExpanded['JMass'] = true"
             (closed)="sectionExpanded['JMass'] = false"
@@ -476,12 +473,15 @@
             (closed)="sectionExpanded['JDistToJ'] = false"
           >
             @for (joint of listOfOtherJoints; track joint; let i = $index) {
+              <!-- One name over each joint's fields and nothing between them:
+                   the names already part the list. The captions are marks, the
+                   dimension line and the angle, with the help on the mark, so
+                   the fields keep the width the unit needs. -->
               @if (distanceRows[i]?.bar && distanceBarForms[i]) {
                 <div class="distance-bar" [attr.data-distance-bar]="distanceRows[i].bar!.id">
-                  <div class="row">
-                    <span class="label">Joint {{ joint!.name }}</span>
-                  </div>
+                  <span class="distanceName">Joint {{ joint!.name }}</span>
                   <hold-field-block
+                    [compact]="true"
                     [formGroup]="distanceBarForms[i]!"
                     [link]="distanceRows[i].bar!"
                     [lengthHelp]="distanceBarHelp(distanceRows[i])"
@@ -491,15 +491,21 @@
                   ></hold-field-block>
                 </div>
               } @else {
-                <div>
+                <div class="distance-plate">
+                  <span class="distanceName" aria-hidden="true">Joint {{ joint!.name }}</span>
                   <dual-input-block
-                    label1="D"
-                    label2="⊾"
+                    noHeader
+                    icon1="dimension"
+                    label1="Dist"
+                    label2="∠"
                     tooltip="Distance and angle to the connected joint. Editing either moves that joint."
                     [formGroup]="jointForm"
                     formSubGroup="otherJoints"
                     [formControl1]="(i * 2).toString()"
                     [formControl2]="(i * 2 + 1).toString()"
+                    [locked1]="jointLockedInPlace(joint)"
+                    [locked2]="jointLockedInPlace(joint)"
+                    [lockedBy]="'Joint ' + joint!.name"
                     (field1Entry)="setShowLinkLengthOverlay($event)"
                     (field2Entry)="setShowLinkAngleOverlay($event)"
                     [emitterOutputID]="i"
@@ -529,7 +535,6 @@
           >{{ bodyNoun }}</editable-title-block
         >
         <app-edit-banner panelAttached />
-        <app-lock-banner panelAttached />
 
         <div class="panelBand">
           <div class="bandOverline">Geometry</div>
@@ -633,6 +638,7 @@
           panelLive
           [attr.inert]="playingNow() || null"
           titleLabel="Mass Settings"
+          [summary]="linkMassSummary"
           [expanded]="sectionExpanded['LMass']"
           (opened)="sectionExpanded['LMass'] = true"
           (closed)="sectionExpanded['LMass'] = false"
@@ -685,7 +691,9 @@
                 </span>
               </div>
               <div class="dotRow comFrameRow">
-                <span class="dotRowLabel" id="comFrameLabel">CoM Measured From</span>
+                <span class="dotRowLabel" id="comFrameLabel"
+                  >CoM Measured From ({{ lengthUnitLabel }})</span
+                >
                 <mat-icon
                   class="label-help"
                   [matTooltip]="comFrameHelp"
@@ -800,10 +808,11 @@
           <div class="bandBody">
             <dual-input-block
               label1="M"
-              label2="⊾"
+              label2="∠"
               formControl1="magnitude"
               formControl2="angle"
               [formGroup]="forceForm"
+              [locked2]="!!activeSrv.selectedForce.locked"
               tooltip="The magnitude and angle in this force’s reference frame. Counter-clockwise is positive."
               [emitterOutputID]="0"
               (field2Entry)="setForceAngleGuide($event !== -2)"
@@ -825,6 +834,8 @@
               formControl1="xComp"
               formControl2="yComp"
               [formGroup]="forceForm"
+              [locked1]="!!activeSrv.selectedForce.locked"
+              [locked2]="!!activeSrv.selectedForce.locked"
               tooltip="Components along the global grid X and Y axes, in {{
                 forceUnitLabel
               }}, regardless of the Reference Frame above."

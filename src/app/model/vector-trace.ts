@@ -24,22 +24,106 @@ export interface VectorArrow {
   y: number;
   dx: number;
   dy: number;
+  /** Drawn well short of its true length, so it wears a break mark. */
+  broken?: boolean;
 }
 
 /** Spatial spacing is one swept span divided by this count; short paths get fewer arrows. */
-export const PATH_ARROW_COUNT = 24;
+export const PATH_ARROW_COUNT = 16;
 
 /**
- * The longest arrow of a cycle, as a fraction of what the machine sweeps.
+ * How long a typical large arrow is, as a fraction of what the machine sweeps.
  *
  * Velocity is a length per second, acceleration a length per second squared
  * and a force is not a length at all, so none of the three has a size on the
- * drawing until one is chosen. Each is normalized against its own largest
- * value over the cycle and that largest one is drawn this long, which makes
- * every arrow in a trace readable as a fraction of the biggest — and keeps the
- * three from being drawn at wildly different sizes on the same picture.
+ * drawing until one is chosen. Each is normalized against its own cycle, which
+ * keeps the three from being drawn at wildly different sizes on one picture.
+ *
+ * The yardstick is a high percentile of the cycle rather than its maximum. A
+ * machine driven by a rocker or a reciprocating input passes through a dead
+ * point where a velocity or acceleration spikes, and scaling every arrow
+ * against that one instant left one arrow huge and the rest of the cycle as
+ * dots. For a machine with no spike the two are the same number.
  */
-export const LONGEST_ARROW_FRACTION = 0.085;
+export const REFERENCE_ARROW_FRACTION = 0.085;
+
+/** Which magnitude of the cycle is drawn at the reference length. */
+export const REFERENCE_PERCENTILE = 0.85;
+
+/**
+ * The longest any arrow is drawn, in reference lengths.
+ *
+ * Above the reference an arrow keeps growing, but more and more slowly, and
+ * never past this. The cap is what keeps a spike -- or a drag through a dead
+ * point, while the path is held at its pre-drag size -- from throwing an arrow
+ * across the drawing.
+ */
+export const ARROW_CAP = 1.6;
+
+/**
+ * Drawn shorter than this fraction of its true length, an arrow carries a
+ * break mark across its shaft: the drafting sign for "not to scale".
+ */
+const BREAK_RATIO = 1.25;
+
+/** What one trace's arrows are measured against. */
+export interface ArrowSizing {
+  /** The magnitude drawn at the reference length, in the quantity's own units. */
+  reference: number;
+  /** The reference length, in model units. */
+  length: number;
+}
+
+/**
+ * Lengths in reference units: linear up to the reference, then easing into
+ * the cap with the same slope at the join, so nothing visibly kinks.
+ */
+export function easedRatio(ratio: number): number {
+  if (ratio <= 1) return ratio;
+  const room = ARROW_CAP - 1;
+  return 1 + room * (1 - Math.exp(-(ratio - 1) / room));
+}
+
+/** One arrow for this value at this tail, eased and marked where it had to be. */
+export function sizedArrow(
+  x: number,
+  y: number,
+  value: { x: number; y: number },
+  sizing: ArrowSizing
+): VectorArrow | undefined {
+  const magnitude = Math.hypot(value.x, value.y);
+  if (!Number.isFinite(magnitude) || !(sizing.reference > 0)) return undefined;
+  const ratio = magnitude / sizing.reference;
+  const drawn = easedRatio(ratio);
+  if (drawn * sizing.length < 1e-6) return undefined;
+  const perUnit = (drawn * sizing.length) / magnitude;
+  return {
+    x,
+    y,
+    dx: value.x * perUnit,
+    dy: value.y * perUnit,
+    broken: ratio > drawn * BREAK_RATIO,
+  };
+}
+
+/** The one arrow at the pose on screen, as a path, or '' where there is none to draw. */
+export function liveArrowPath(
+  tail: { x: number; y: number },
+  value: { x: number; y: number },
+  sizing: ArrowSizing
+): string {
+  const arrow = sizedArrow(tail.x, tail.y, value, sizing);
+  return arrow ? arrowPath([arrow]) : '';
+}
+
+/** The magnitude at this fraction of a sorted list, interpolated. */
+function percentile(sorted: number[], fraction: number): number {
+  if (sorted.length === 0) return 0;
+  const at = fraction * (sorted.length - 1);
+  const low = Math.floor(at);
+  const high = Math.min(sorted.length - 1, low + 1);
+  return sorted[low] + (sorted[high] - sorted[low]) * (at - low);
+}
 
 /**
  * What each quantity is drawn in: the analysis graphs' own series palette.
@@ -129,7 +213,7 @@ export function arrowPath(arrows: VectorArrow[]): string {
 const HEAD_LENGTH_FRACTION = 0.26;
 const HEAD_HALF_WIDTH_FRACTION = 0.42;
 
-function oneArrow({ x, y, dx, dy }: VectorArrow): string {
+function oneArrow({ x, y, dx, dy, broken }: VectorArrow): string {
   const length = Math.hypot(dx, dy);
   // Below this the head would be larger than the shaft and the arrow reads as
   // a blot. A quantity that is genuinely zero at this instant draws nothing,
@@ -144,11 +228,34 @@ function oneArrow({ x, y, dx, dy }: VectorArrow): string {
   const baseY = tipY - head * unitY;
   const halfX = -unitY * head * HEAD_HALF_WIDTH_FRACTION;
   const halfY = unitX * head * HEAD_HALF_WIDTH_FRACTION;
-  return (
+  const arrow =
     `M ${round(x)} ${round(y)} L ${round(tipX)} ${round(tipY)} ` +
     `M ${round(baseX + halfX)} ${round(baseY + halfY)} L ${round(tipX)} ${round(tipY)} ` +
-    `M ${round(baseX - halfX)} ${round(baseY - halfY)} L ${round(tipX)} ${round(tipY)}`
-  );
+    `M ${round(baseX - halfX)} ${round(baseY - halfY)} L ${round(tipX)} ${round(tipY)}`;
+  return broken ? `${arrow} ${breakMark(x, y, unitX, unitY, length, head)}` : arrow;
+}
+
+/** Two short slashes across the shaft, a little behind its middle. */
+function breakMark(
+  x: number,
+  y: number,
+  unitX: number,
+  unitY: number,
+  length: number,
+  head: number
+): string {
+  const half = head * 0.55;
+  // Slanted rather than square to the shaft, so they read as a break and not
+  // as a tick on a scale.
+  const slashX = (-unitY + unitX * 0.6) * half;
+  const slashY = (unitX + unitY * 0.6) * half;
+  return [0.38, 0.46]
+    .map((along) => {
+      const cx = x + unitX * length * along;
+      const cy = y + unitY * length * along;
+      return `M ${round(cx - slashX)} ${round(cy - slashY)} L ${round(cx + slashX)} ${round(cy + slashY)}`;
+    })
+    .join(' ');
 }
 
 /** Four decimals is finer than the drawing can express; more is just bytes. */
@@ -173,8 +280,8 @@ export function arrowSampleIndices(samples: number, wanted = PATH_ARROW_COUNT): 
 export interface VectorTraceShape {
   /** Every path arrow, as one `d`. */
   d: string;
-  /** Model units per unit of the quantity — the live arrow uses it too. */
-  scale: number;
+  /** What the arrows were measured against — the live arrow uses it too. */
+  sizing: ArrowSizing;
   /** The largest magnitude anywhere in the cycle, in the quantity's own units. */
   largest: number;
 }
@@ -182,10 +289,9 @@ export interface VectorTraceShape {
 /**
  * A whole cycle of one quantity on one part.
  *
- * The maximum is taken over every solved sample rather than over the two dozen
- * that get an arrow: the live arrow at the current pose is drawn to the same
- * scale, and normalizing against a subset would let it grow past the longest
- * one on the path and look like a spike that is not there.
+ * The yardstick is taken over every solved sample rather than over the two
+ * dozen that get an arrow: the live arrow at the current pose is drawn against
+ * the same one, and measuring a subset would let it outgrow the path's.
  */
 export function buildVectorTrace(
   samples: number,
@@ -194,15 +300,23 @@ export function buildVectorTrace(
   span: number
 ): VectorTraceShape | undefined {
   if (samples <= 0 || !(span > 0)) return undefined;
-  let largest = 0;
+  const magnitudes: number[] = [];
   for (let index = 0; index < samples; index++) {
     const value = vectorAt(index);
     if (!value) continue;
     const magnitude = Math.hypot(value.x, value.y);
-    if (Number.isFinite(magnitude)) largest = Math.max(largest, magnitude);
+    if (Number.isFinite(magnitude)) magnitudes.push(magnitude);
   }
+  magnitudes.sort((a, b) => a - b);
+  const largest = magnitudes[magnitudes.length - 1] ?? 0;
   if (largest <= 0) return undefined;
-  const scale = (span * LONGEST_ARROW_FRACTION) / largest;
+  // A quantity that is zero for most of the cycle still has a size: fall back
+  // to the largest when the percentile lands on the zeros.
+  const typical = percentile(magnitudes, REFERENCE_PERCENTILE);
+  const sizing: ArrowSizing = {
+    reference: typical > 0 ? typical : largest,
+    length: span * REFERENCE_ARROW_FRACTION,
+  };
   const arrows: VectorArrow[] = [];
   for (let index = 0; index < samples; index++) {
     const tail = at(index);
@@ -210,22 +324,23 @@ export function buildVectorTrace(
     if (!tail || !value) continue;
     if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) continue;
     if (!Number.isFinite(tail.x) || !Number.isFinite(tail.y)) continue;
-    const magnitude = Math.hypot(value.x, value.y);
-    if (magnitude * scale < 1e-6) continue;
+    const arrow = sizedArrow(tail.x, tail.y, value, sizing);
+    if (!arrow) continue;
     // Space tails in the drawing, not in time. A short reciprocating stroke
     // should not receive the same dense two dozen arrows as a full revolution.
     // Keep a return pass when its vectors point the other way, but suppress
     // overlapping arrows that tell the same story at the same place.
     const crowded = arrows.some(
-      (arrow) =>
-        Math.hypot(arrow.x - tail.x, arrow.y - tail.y) < span / PATH_ARROW_COUNT &&
-        (arrow.dx * value.x + arrow.dy * value.y) / (Math.hypot(arrow.dx, arrow.dy) * magnitude) >
+      (other) =>
+        Math.hypot(other.x - tail.x, other.y - tail.y) < span / PATH_ARROW_COUNT &&
+        (other.dx * arrow.dx + other.dy * arrow.dy) /
+          (Math.hypot(other.dx, other.dy) * Math.hypot(arrow.dx, arrow.dy)) >
           0.5
     );
     if (crowded) continue;
-    arrows.push({ x: tail.x, y: tail.y, dx: value.x * scale, dy: value.y * scale });
+    arrows.push(arrow);
   }
-  return { d: arrowPath(arrows), scale, largest };
+  return { d: arrowPath(arrows), sizing, largest };
 }
 
 /** How big this machine is on the drawing: the box its cycle sweeps out. */

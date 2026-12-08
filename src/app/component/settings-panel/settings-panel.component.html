@@ -2,7 +2,12 @@
   <panel-section>
     <!-- {{ this.currentAngleUnit }} -->
     <title-block>Settings</title-block>
-    <collapsible-subsection #basicSettings titleLabel="Basic Settings" [expanded]="true">
+    <collapsible-subsection
+      #basicSettings
+      titleLabel="Basic Settings"
+      [summary]="basicSettingsSummary()"
+      [expanded]="true"
+    >
       <!-- The Edit panel's own strip, verbatim: same indigo, same glyph, same
            underlined way out. It was a bare sentence here, which read as a
            note somebody had left rather than as the panel saying why the
@@ -80,7 +85,11 @@
            joint's Input Settings section in the Edit panel rather than here. -->
     </collapsible-subsection>
 
-    <collapsible-subsection titleLabel="Visual Settings" [expanded]="true">
+    <collapsible-subsection
+      titleLabel="Visual Settings"
+      [summary]="visualSettingsSummary()"
+      [expanded]="true"
+    >
       <toggle-block
         [formGroup]="this.settingsForm"
         _formControl="showMajorGrid"

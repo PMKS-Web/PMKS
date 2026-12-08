@@ -7,6 +7,7 @@ import { ActiveObjService } from '../../services/active-obj.service';
 import { DragStateService } from '../../services/drag-state.service';
 import { GridUtilsService } from '../../services/grid-utils.service';
 import { MechanismService } from '../../services/mechanism.service';
+import { VectorTraceService } from '../../services/vector-trace.service';
 import { linkStates } from '../../model/utils';
 import { SettingsService } from '../../services/settings.service';
 import { SvgGridService } from '../../services/svg-grid.service';
@@ -19,7 +20,7 @@ import { NotificationService } from '../../services/notification.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { Coord } from '../../model/coord';
 import { SaveHistoryService } from '../../services/save-history.service';
-import { LONGEST_ARROW_FRACTION } from '../../model/vector-trace';
+import { REFERENCE_ARROW_FRACTION } from '../../model/vector-trace';
 import { CYLINDER, MARK, slideMarkPath } from '../../model/joint-marks';
 import { ColorService } from '../../services/color.service';
 import { CanvasLabelsService } from '../../services/canvas-labels.service';
@@ -1379,22 +1380,23 @@ describe('NewGridComponent vector traces', () => {
 
   function analyzing() {
     const mechanism = TestBed.inject(MechanismService);
+    const traces = TestBed.inject(VectorTraceService);
     const scene = twoBars(mechanism);
     TestBed.inject(SelectedTabService).setTab(TabID.ANALYZE);
-    return { mechanism, ...scene };
+    return { mechanism, traces, ...scene };
   }
 
   it('draws nothing until a part is switched on', () => {
-    const { mechanism } = analyzing();
-    expect(mechanism.anyVectorTrace).toBe(false);
-    expect(mechanism.vectorTracePaths()).toEqual([]);
+    const { mechanism, traces } = analyzing();
+    expect(traces.anyShown).toBe(false);
+    expect(traces.vectorTracePaths()).toEqual([]);
   });
 
   it('spaces arrows along the whole cycle, and puts one at the pose', () => {
-    const { mechanism, b } = analyzing();
+    const { mechanism, traces, b } = analyzing();
     mechanism.toggleVectorTrace(b, 'velocity');
 
-    const [trace] = mechanism.vectorTracePaths();
+    const [trace] = traces.vectorTracePaths();
     expect(trace.key).toBe('velocity:B');
     // A shaft and two barbs per arrow, and two dozen arrows for the cycle --
     // not one per solved sample, which is 361 of them.
@@ -1402,64 +1404,67 @@ describe('NewGridComponent vector traces', () => {
     expect(count).toBeGreaterThan(10);
     expect(count).toBeLessThan(mechanism.mechanisms[0].joints.length / 2);
 
-    const [live] = mechanism.liveVectorArrows();
+    const [live] = traces.liveVectorArrows();
     // Attached to the part: the tail is where the joint is drawn right now.
     expect([live.x, live.y]).toEqual([b.x, b.y]);
     expect(live.d.split('M').length - 1).toBe(3);
   });
 
-  it('retains sampled paths during dragging, updates the live arrow, and refreshes on release', () => {
-    const { mechanism, b } = analyzing();
+  it('moves the arrows with a drag, so they stay on the path the part now takes', () => {
+    const { mechanism, traces, b } = analyzing();
     const drag = TestBed.inject(DragStateService);
     mechanism.toggleVectorTrace(b, 'velocity');
-    const before = mechanism.vectorTracePaths();
+    const before = traces.vectorTracePaths();
     drag.press();
     drag.beginDraggingJoint();
     b.x += 1;
     mechanism.updateMechanism();
-    expect(mechanism.vectorTracePaths()).toBe(before);
-    expect(mechanism.liveVectorArrows()[0].x).toBe(b.x);
+    const during = traces.vectorTracePaths();
+    expect(during).not.toBe(before);
+    expect(during[0].d).not.toBe(before[0].d);
+    expect(traces.liveVectorArrows()[0].x).toBe(b.x);
     drag.cancel();
-    expect(mechanism.vectorTracePaths()).not.toBe(before);
-    expect(mechanism.vectorTracePaths()[0].d).not.toBe(before[0].d);
+    // A drawing this small is never coarsened, so the arrows under the hand
+    // are already the full answer and the release has nothing to change.
+    expect(traces.vectorTracePaths()[0].d).toBe(during[0].d);
   });
 
   it('scales the biggest arrow of a cycle against the size of the machine', () => {
-    const { mechanism, b } = analyzing();
+    const { mechanism, traces, b } = analyzing();
     mechanism.toggleVectorTrace(b, 'velocity');
-    const longest = Math.max(...shaftLengths(mechanism.vectorTracePaths()[0].d));
+    const longest = Math.max(...shaftLengths(traces.vectorTracePaths()[0].d));
     // The crank sweeps a circle of radius sqrt(50) about the origin, so its
     // swept box has a diagonal of 4 * sqrt(50) / sqrt(2) -- and the longest
     // arrow is the agreed fraction of that.
     const span = Math.hypot(2 * Math.hypot(5, 5), 2 * Math.hypot(5, 5));
-    expect(longest).toBeCloseTo(span * LONGEST_ARROW_FRACTION, 3);
+    expect(longest).toBeCloseTo(span * REFERENCE_ARROW_FRACTION, 3);
   });
 
   it('carries a rate across Edit and both analysis modes', () => {
-    const { mechanism, b } = analyzing();
+    const { mechanism, traces, b } = analyzing();
     mechanism.toggleVectorTrace(b, 'velocity');
-    expect(mechanism.vectorTracePaths().length).toBe(1);
+    expect(traces.vectorTracePaths().length).toBe(1);
     // Motion is the same in either analysis mode, so crossing into Force keeps
     // the arrows. Losing them there was exactly when a reader wanted to see a
     // reaction and the acceleration behind it at once.
     TestBed.inject(SelectedTabService).setTab(TabID.FORCE);
-    expect(mechanism.vectorTracePaths().length).toBe(1);
+    expect(traces.vectorTracePaths().length).toBe(1);
     TestBed.inject(SelectedTabService).setTab(TabID.EDIT);
-    expect(mechanism.vectorTracePaths().length).toBe(1);
+    expect(traces.vectorTracePaths().length).toBe(1);
   });
 
   it('keeps force vectors visible across all three drawing modes', () => {
-    const { mechanism, a } = analyzing();
+    const { mechanism, traces, a } = analyzing();
     mechanism.links.forEach((link) => mechanism.assignBodyMass(link as RealLink, 1));
     TestBed.inject(SettingsService).isGravity.next(true);
     mechanism.updateMechanism(false);
     mechanism.toggleVectorTrace(a, 'force');
     TestBed.inject(SelectedTabService).setTab(TabID.FORCE);
-    const force = mechanism.vectorTracePaths();
+    const force = traces.vectorTracePaths();
     expect(force.map((one) => one.quantity)).toEqual(['force']);
     for (const mode of [TabID.ANALYZE, TabID.EDIT]) {
       TestBed.inject(SelectedTabService).setTab(mode);
-      expect(mechanism.vectorTracePaths()).toEqual(force);
+      expect(traces.vectorTracePaths()).toEqual(force);
     }
   });
 
@@ -1474,36 +1479,38 @@ describe('NewGridComponent vector traces', () => {
    * to be served stale.
    */
   it('answers a switch the moment it is flipped, and nothing else has to change', () => {
-    const { mechanism, b, c } = analyzing();
+    const { mechanism, traces, b, c } = analyzing();
 
     mechanism.toggleVectorTrace(b, 'velocity');
-    expect(mechanism.vectorTracePaths().length).toBe(1);
+    expect(traces.vectorTracePaths().length).toBe(1);
 
     mechanism.toggleVectorTrace(b, 'velocity');
-    expect(mechanism.vectorTracePaths()).toEqual([]);
+    expect(traces.vectorTracePaths()).toEqual([]);
 
     mechanism.toggleVectorTrace(b, 'velocity');
-    expect(mechanism.vectorTracePaths().length).toBe(1);
+    expect(traces.vectorTracePaths().length).toBe(1);
 
     // A second quantity on the same part, read between every flip.
     mechanism.toggleVectorTrace(b, 'acceleration');
-    expect(mechanism.vectorTracePaths().length).toBe(2);
+    expect(traces.vectorTracePaths().length).toBe(2);
     mechanism.toggleVectorTrace(b, 'acceleration');
-    expect(mechanism.vectorTracePaths().length).toBe(1);
+    expect(traces.vectorTracePaths().length).toBe(1);
 
     // The live arrows are cached against the path list's identity, so they have
     // to follow it out rather than answering from their own stale copy.
-    expect(mechanism.liveVectorArrows().length).toBe(1);
+    expect(traces.liveVectorArrows().length).toBe(1);
     mechanism.toggleVectorTrace(b, 'velocity');
-    expect(mechanism.liveVectorArrows()).toEqual([]);
+    expect(traces.liveVectorArrows()).toEqual([]);
   });
 
   it('forgets a switch whose part has been deleted', () => {
-    const { mechanism, b } = analyzing();
+    const { mechanism, traces, b } = analyzing();
     mechanism.toggleVectorTrace(b, 'velocity');
     mechanism.joints = mechanism.joints.filter((joint) => joint.id !== 'B');
-    expect(mechanism.vectorTracePaths()).toEqual([]);
-    expect(mechanism.anyVectorTrace).toBe(false);
+    expect(traces.vectorTracePaths()).toEqual([]);
+    expect(traces.anyShown).toBe(false);
+    // Not merely hidden: the switch itself is gone.
+    expect(mechanism.isVectorTraceOn(b, 'velocity')).toBe(false);
   });
 });
 

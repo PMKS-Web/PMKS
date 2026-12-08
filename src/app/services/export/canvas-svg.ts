@@ -1,3 +1,5 @@
+import { inlineCanvasAssetDataUrl } from './canvas-asset-svgs';
+
 /**
  * The mechanism exactly as the canvas draws it, as a self-contained SVG.
  *
@@ -187,9 +189,9 @@ function absolutiseHrefs(root: Element): void {
       // A fragment points inside this file — at a filter or a gradient — and
       // must stay a fragment.
       if (!value || value.startsWith('#') || value.startsWith('data:')) return;
-      const absolute = new URL(value, document.baseURI).href;
-      if (name === 'href') element.setAttribute('href', absolute);
-      else element.setAttributeNS(XLINK, 'xlink:href', absolute);
+      const resolved = inlineCanvasAssetDataUrl(value) ?? new URL(value, document.baseURI).href;
+      if (name === 'href') element.setAttribute('href', resolved);
+      else element.setAttributeNS(XLINK, 'xlink:href', resolved);
     });
   });
 }

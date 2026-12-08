@@ -1,5 +1,5 @@
-import { BackLinkComponent } from '../BLOCKS/back-link/back-link.component';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { BackLinkComponent } from '../BLOCKS/back-link/back-link.component';
 import { MatIcon } from '@angular/material/icon';
 import { RealJoint } from '../../model/joint';
 import { MOST_MACHINES } from '../../model/mechanism/mechanism-partition';
@@ -155,6 +155,14 @@ export class MechanismPanelComponent {
   protected get fixesBeforeAnalysis(): string {
     const count = this.overview.blockers(this.index);
     return count === 1 ? '1 thing to fix' : `${count} things to fix`;
+  }
+
+  /** True when the Kinematic Setup drawer is already open on the right. */
+  protected get setupDrawerOpen(): boolean {
+    return (
+      RightPanelComponent.isOpen &&
+      RightPanelComponent.openTab === RightPanelComponent.KINEMATIC_SETUP_TAB
+    );
   }
 
   /** The drawer that lists what the machine needs, opened rather than toggled. */

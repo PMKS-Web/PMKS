@@ -156,7 +156,7 @@ check(
   'a joint group is headed by its kind and count',
   (await page.locator('app-multi-edit-panel').innerText())
     .replace(/\u00a0/g, ' ')
-    .includes('Edit 2 Joints')
+    .includes('2 Joints')
 );
 // One kind at a time (#295 review): a link Control-clicked onto joints starts
 // a selection of its own rather than joining them.

@@ -27,6 +27,7 @@ import { issueText } from '../model/mechanism/setup-issue';
 import { OperationRefusal, refuseAttach } from '../model/joint-operation-permission';
 import { refusePlaceInSlot } from '../model/drop-target';
 import { MechanismService } from './mechanism.service';
+import { VectorTraceService } from './vector-trace.service';
 import { GridUtilsService } from './grid-utils.service';
 import { SettingsService } from './settings.service';
 import { ActiveObjService } from './active-obj.service';
@@ -91,6 +92,7 @@ export interface DrawingSwitch {
 @Injectable({ providedIn: 'root' })
 export class ContextMenuBuilderService {
   private mechanism = inject(MechanismService);
+  private vectorTraces = inject(VectorTraceService);
   private linkTraces = inject(LinkTraceService);
   private gridUtils = inject(GridUtilsService);
   private multiEdit = inject(MultiEditService);
@@ -802,7 +804,7 @@ export class ContextMenuBuilderService {
     part: RealJoint | RealLink,
     quantity: VectorQuantity
   ): MenuRefusal | undefined {
-    return this.analysisRefusal(part) ?? this.mechanism.vectorTraceRefusal(part, quantity);
+    return this.analysisRefusal(part) ?? this.vectorTraces.vectorTraceRefusal(part, quantity);
   }
 
   /**

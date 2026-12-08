@@ -49,7 +49,16 @@ import { selectAll } from '../select-all';
                   [title]="clearTitle"
                   (click)="cleared.emit(); $event.stopPropagation()"
                 >
-                  &#10005;
+                  <!-- Drawn, not typed: the ✕ glyph sat on whatever baseline the
+                       reader's font gave it, low in its circle on some machines. -->
+                  <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
+                    <path
+                      d="M1 1l6 6M7 1L1 7"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                    />
+                  </svg>
                 </button>
               }
             </span>

@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { Subject } from 'rxjs';
 import { forceStates, gridStates, jointStates, linkStates } from '../model/utils';
 
 /** What a released gesture asks the caller to do, once. */
@@ -39,6 +40,12 @@ export class DragStateService {
   private _force: forceStates = forceStates.waiting;
 
   private pointerIsDown = false;
+  /**
+   * Fires once whenever a press ends, however it ended: released, cancelled,
+   * or abandoned by a long press or a pinch. For work that waits for the hand
+   * to come up, such as solving a large drawing at full resolution again.
+   */
+  readonly pressEnded = new Subject<void>();
   private pointerMoved = false;
   private mechanismModified = false;
   /** The creation states this press's release restores, set by `keepCreatingThroughRelease`. */
@@ -295,6 +302,8 @@ export class DragStateService {
     // The press is over too. It used to be left latched, so a gesture abandoned
     // rather than released -- which is what a long press and a pinch both are
     // -- left the canvas believing a pointer was still down.
+    const wasDown = this.pointerIsDown;
     this.pointerIsDown = false;
+    if (wasDown) this.pressEnded.next();
   }
 }

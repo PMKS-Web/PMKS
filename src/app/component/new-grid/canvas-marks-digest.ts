@@ -1,4 +1,5 @@
-import { Joint, PrisJoint, RealJoint } from '../../model/joint';
+import { Joint, RealJoint } from '../../model/joint';
+import { slotMarksKey } from './slot-marks-key';
 import { RealLink } from '../../model/link';
 import { MechanismService } from '../../services/mechanism.service';
 import type { Channel, SliderMark } from '../../services/slider-mark.service';
@@ -103,25 +104,7 @@ export class CanvasMarksDigest {
     const r = 0.15 * scale;
     const paint = this.linkPaint(mechanism);
     const forward = this.driveDirections(joints, drivenClockwise);
-    const marksKey =
-      `${r}|${paint}|${forward}|` +
-      joints
-        .map((joint) => {
-          const real = joint as RealJoint;
-          const base = `${joint.id},${joint.x.toFixed(6)},${joint.y.toFixed(6)},${real.ground},${real.input},${real.isWelded}`;
-          // Rebinding a slot changes its channel without moving anything, and a
-          // grounded guide's angle turns its whole mark while every coordinate
-          // in the mechanism stays exactly where it was -- so both have to be in
-          // here, or editing the angle field redraws nothing.
-          //
-          // `rotates` too: it decides whether the mark draws a weld plate or
-          // its riders, and it moves no joint at all. The bit lived on the
-          // coincident pin, so it used to arrive in that joint's own `base`.
-          return joint instanceof PrisJoint
-            ? `${base},${joint.rotates},${joint.angle_rad},${joint.carrier?.id},${joint.slotJointA?.id},${joint.slotJointB?.id}`
-            : base;
-        })
-        .join(';');
+    const marksKey = slotMarksKey(joints, r, paint, forward);
     this.digestMemo = { pose, solve, cylinders, scale, painted, paint, forward, marksKey };
     return this.digestMemo;
   }

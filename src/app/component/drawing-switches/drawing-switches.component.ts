@@ -11,6 +11,7 @@ import {
 import { LinkTraceService } from '../../services/link-trace.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { SettingsService } from '../../services/settings.service';
+import { MenuRow } from '../BLOCKS/context-menu/menu-model';
 import { ViewButtonComponent } from '../BLOCKS/view-button/view-button.component';
 
 /** The chips' short names: the heading already says "on the drawing". */
@@ -43,8 +44,10 @@ const CHIP_LABEL: Record<DrawingSwitch['key'], string> = {
   imports: [MatIcon, MatTooltip, ViewButtonComponent],
 })
 export class DrawingSwitchesComponent {
-  /** The part whose switches these are. */
-  readonly part = input.required<RealJoint | RealLink>();
+  /** The part whose switches these are (single selection). */
+  readonly part = input<RealJoint | RealLink | undefined>(undefined);
+  /** Homogeneous group of parts (multi-selection); falls back to `[part()]`. */
+  readonly parts = input<readonly (RealJoint | RealLink)[] | undefined>(undefined);
   /** Switches this place does not offer, such as Force on a link in Edit. */
   readonly omit = input<DrawingSwitch['key'][]>([]);
   /** Off where a band's overline already names the block. */
@@ -61,19 +64,60 @@ export class DrawingSwitchesComponent {
 
   private cache?: { key: string; switches: DrawingSwitch[] };
 
+  private targetParts(): readonly (RealJoint | RealLink)[] {
+    const group = this.parts();
+    if (group && group.length > 0) return group;
+    const single = this.part();
+    return single ? [single] : [];
+  }
+
   /** The rows, rebuilt when anything they quote could have changed. */
   get switches(): DrawingSwitch[] {
-    const part = this.part();
+    const targets = this.targetParts();
+    if (targets.length === 0) return [];
     const key = [
-      part.id,
-      part instanceof RealJoint ? 'joint' : 'link',
+      targets
+        .map(
+          (p) =>
+            `${p instanceof RealJoint ? 'j' : 'l'}:${p.id}:${p instanceof RealJoint ? p.showCurve : this.linkTraces.isOn(p)}`
+        )
+        .join(','),
       this.mechanism.solveRevision,
       this.mechanism.vectorTraceVersion,
       this.settings.forceAnalysisMode.value,
-      part instanceof RealJoint ? part.showCurve : false,
+      // A large drawing's force answer lands after the edit, under the same
+      // revision; a Force row built from the held one is built again then.
+      this.mechanism.forceAnswerIsHeld(),
     ].join('|');
     if (this.cache?.key !== key) {
-      this.cache = { key, switches: this.menuRules.drawingSwitches(part) };
+      if (targets.length === 1) {
+        this.cache = { key, switches: this.menuRules.drawingSwitches(targets[0]) };
+      } else {
+        const perPart = targets.map((p) => this.menuRules.drawingSwitches(p));
+        const base = perPart[0] ?? [];
+        const aggregated: DrawingSwitch[] = base.map((template) => {
+          const matching = perPart
+            .map((list, idx) => ({
+              part: targets[idx],
+              sw: list.find((s) => s.key === template.key),
+            }))
+            .filter(
+              (entry): entry is { part: RealJoint | RealLink; sw: DrawingSwitch } => !!entry.sw
+            );
+          const available = matching.filter((e) => !e.sw.row.refusal);
+          const allRefused = available.length === 0;
+          return {
+            key: template.key,
+            help: template.help,
+            row: new MenuRow({
+              ...template.row,
+              refusal: allRefused ? matching[0]?.sw.row.refusal : undefined,
+              action: () => this.flipGroup(template.key, available),
+            }),
+          };
+        });
+        this.cache = { key, switches: aggregated };
+      }
     }
     return this.cache.switches;
   }
@@ -116,13 +160,36 @@ export class DrawingSwitchesComponent {
     return one.key === 'traces' ? '#3f51b5' : VECTOR_INK[one.key];
   }
 
-  /** Whether the chip is lit: read from the drawing, so a flip made from the menu shows here. */
-  isOn(one: DrawingSwitch): boolean {
-    const part = this.part();
-    if (one.key === 'traces') {
+  private partIsOn(part: RealJoint | RealLink, key: DrawingSwitch['key']): boolean {
+    if (key === 'traces') {
       return part instanceof RealJoint ? part.showCurve === true : this.linkTraces.isOn(part);
     }
-    return this.mechanism.isVectorTraceOn(part, one.key);
+    return this.mechanism.isVectorTraceOn(part, key);
+  }
+
+  /** Whether the chip is lit: read from the drawing, so a flip made from the menu shows here. */
+  isOn(one: DrawingSwitch): boolean {
+    const targets = this.targetParts();
+    if (targets.length === 0) return false;
+    if (targets.length === 1) return this.partIsOn(targets[0], one.key);
+    const available = targets.filter((p) => {
+      const sw = this.menuRules.drawingSwitches(p).find((s) => s.key === one.key);
+      return sw && !sw.row.refusal;
+    });
+    return available.length > 0 && available.every((p) => this.partIsOn(p, one.key));
+  }
+
+  private flipGroup(
+    key: DrawingSwitch['key'],
+    available: { part: RealJoint | RealLink; sw: DrawingSwitch }[]
+  ): void {
+    if (available.length === 0) return;
+    const targetOn = !available.every((e) => this.partIsOn(e.part, key));
+    for (const entry of available) {
+      if (this.partIsOn(entry.part, key) !== targetOn) {
+        entry.sw.row.action();
+      }
+    }
   }
 
   /** The menu row's own action; a gray chip does nothing, and says why on hover. */

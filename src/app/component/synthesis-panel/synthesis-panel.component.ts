@@ -1,4 +1,5 @@
 import { AnalyticsService } from '../../services/analytics.service';
+import { BackLinkComponent } from '../BLOCKS/back-link/back-link.component';
 import { AngleUnit } from '../../model/unit-enums';
 import { NumberDragDirective } from '../../directives/number-drag.directive';
 import { SegmentedComponent } from '../BLOCKS/segmented/segmented.component';
@@ -38,6 +39,7 @@ import {
 } from 'src/app/services/synthesis/synthesis-candidates';
 import { MODEL_SCALE } from 'src/app/model/render-scale';
 import { SvgGridService } from '../../services/svg-grid.service';
+import { ScrollShadowDirective } from '../../scroll-shadow.directive';
 
 /** One requirement row: what it costs, and what switching it off buys. */
 interface Requirement {
@@ -56,6 +58,8 @@ interface CandidateCard {
   kind: string;
   thumb: string;
   thumbCoupler: string;
+  thumbGrounds: { x: string; y: string }[];
+  thumbPins: { x: string; y: string }[];
   selected: boolean;
   reachText: string;
   defectFree: boolean;
@@ -113,6 +117,7 @@ export function niceRound(value: number): number {
   styleUrls: ['./synthesis-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    BackLinkComponent,
     NumberDragDirective,
     FormsModule,
     ReactiveFormsModule,
@@ -125,6 +130,7 @@ export function niceRound(value: number): number {
     ButtonComponent,
     ToggleComponent,
     PanelNoticeComponent,
+    ScrollShadowDirective,
   ],
 })
 export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
@@ -294,6 +300,9 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
         if (finished) {
           this.revealTheAnswer();
           this.playTheAnswer();
+          if (this.solution.candidates().length > 0) {
+            setTimeout(() => this.svgGrid.scaleToFitLinkage(true), 60);
+          }
         }
       })
     );
@@ -359,8 +368,27 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
     setTimeout(() => {
       const box = this.workScroll()?.nativeElement;
       if (!box) return;
+      // When the full panel (including the results footer) already fits inside
+      // the scroll box, keep scrollTop at 0 so the first section header isn't
+      // half-clipped at the top edge.
+      if (box.scrollHeight <= box.clientHeight + 2) return;
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      box.scrollTo({ top: box.scrollHeight, behavior: still ? 'auto' : 'smooth' });
+      const results = box.querySelector<HTMLElement>('.sect--results');
+      if (results) {
+        const boxRect = box.getBoundingClientRect();
+        const resRect = results.getBoundingClientRect();
+        // Already fully visible inside the scroll container: no jump needed.
+        if (resRect.top >= boxRect.top && resRect.bottom <= boxRect.bottom) return;
+      }
+      const top = results
+        ? Math.max(
+            0,
+            Math.round(
+              box.scrollTop + results.getBoundingClientRect().top - box.getBoundingClientRect().top
+            )
+          )
+        : box.scrollHeight;
+      box.scrollTo({ top, behavior: still ? 'auto' : 'smooth' });
     });
   }
 
@@ -678,7 +706,7 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
       return this.isPreviewingRow(i) ? 'ads_click' : 'radio_button_unchecked';
     }
     const ok = this.reached(i);
-    if (ok === undefined) return 'help_outline';
+    if (ok === undefined) return 'radio_button_checked';
     return ok ? 'check_circle' : 'link_off';
   }
 
@@ -1011,9 +1039,13 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
     const maxX = Math.max(...xs);
     const minY = Math.min(...ys);
     const maxY = Math.max(...ys);
-    const k = Math.min(102 / Math.max(1e-6, maxX - minX), 32 / Math.max(1e-6, maxY - minY));
-    const tx = (p: { x: number }) => (9 + (p.x - minX) * k).toFixed(1);
-    const ty = (p: { y: number }) => (40 - (p.y - minY) * k).toFixed(1);
+    const spanX = Math.max(1e-6, maxX - minX);
+    const spanY = Math.max(1e-6, maxY - minY);
+    const k = Math.min(92 / spanX, 42 / spanY);
+    const ox = (120 - spanX * k) / 2;
+    const oy = (60 - spanY * k) / 2;
+    const tx = (p: { x: number }) => (ox + (p.x - minX) * k).toFixed(1);
+    const ty = (p: { y: number }) => (60 - oy - (p.y - minY) * k).toFixed(1);
     return {
       key: c.key,
       name: c.name,
@@ -1022,6 +1054,14 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
         `M ${tx(c.A)} ${ty(c.A)} L ${tx(c.B)} ${ty(c.B)} ` +
         `M ${tx(c.C)} ${ty(c.C)} L ${tx(c.D)} ${ty(c.D)}`,
       thumbCoupler: `M ${tx(c.B)} ${ty(c.B)} L ${tx(c.C)} ${ty(c.C)}`,
+      thumbGrounds: [
+        { x: tx(c.A), y: ty(c.A) },
+        { x: tx(c.D), y: ty(c.D) },
+      ],
+      thumbPins: [
+        { x: tx(c.B), y: ty(c.B) },
+        { x: tx(c.C), y: ty(c.C) },
+      ],
       // The same construction, whichever way it is closed: a card is the
       // solution, and the assembly is a switch inside it.
       selected: !!picked && picked.pair === c.pair,
@@ -1186,7 +1226,16 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
   dimensionsSummary(): string {
     const c = this.solution.driven();
     if (!c) return '';
-    return [c.r1, c.d, c.r2, c.g].map((v) => this.plain(v)).join(' · ') + ' ' + this.lengthUnit;
+    const e = this.solution.previewLetters(c);
+    const pairs: [string, number][] = [
+      [`${e.A}${e.B}`, c.r1],
+      [`${e.B}${e.C}`, c.d],
+      [`${e.C}${e.D}`, c.r2],
+      [`${e.A}${e.D}`, c.g],
+    ];
+    return (
+      pairs.map(([label, v]) => `${label} ${this.plain(v)}`).join(' · ') + ' ' + this.lengthUnit
+    );
   }
 
   dimensionRows(): { label: string; value: string }[] {

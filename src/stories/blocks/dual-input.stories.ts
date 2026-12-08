@@ -21,6 +21,7 @@ const meta: Meta = {
     second: '-1.25',
     disabled: false,
     noHeader: false,
+    icon1: undefined,
     placeholder1: '',
     placeholder2: '',
   },
@@ -43,6 +44,7 @@ const meta: Meta = {
         [tooltip]="tooltip"
         [disabled]="disabled"
         [noHeader]="noHeader"
+        [icon1]="icon1"
         [placeholder1]="placeholder1"
         [placeholder2]="placeholder2"
       >{{ label }}</dual-input-block>
@@ -76,3 +78,19 @@ export const MixedValues: Story = {
 
 /** Fields only, for a pair whose caption is the row above it. */
 export const WithoutHeader: Story = { args: { noHeader: true } };
+
+/**
+ * Distance to Joints: the dimension mark in place of "Dist", with the help on
+ * the marks, so a narrow pair keeps the width its unit needs.
+ */
+export const DistanceMark: Story = {
+  args: {
+    noHeader: true,
+    icon1: 'dimension',
+    label1: 'Dist',
+    label2: '∠',
+    tooltip: 'Distance and angle to the connected joint. Editing either moves that joint.',
+    first: '18.79 cm',
+    second: '-134 deg',
+  },
+};

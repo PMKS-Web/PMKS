@@ -103,6 +103,21 @@ therefore passes whether or not the path solves. `oracle-export-boundary.spec.ts
 instead, and proves its own guard can fail by expecting calls from `buildMechanism`. Build a
 fixture with `buildDrawing` when you need its parts without a solve.
 
+### A `var()` naming an undefined token drops the whole declaration
+
+`outline: 2px solid var(--focus-ring)` with `--focus-ring` undefined does not fall back to a
+default color: the declaration is invalid at computed-value time and `outline` takes its initial
+value, `none`. Fifteen focus rings were written that way before the token existed, and none of them
+ever drew. Nothing warns — not the build, not stylelint, not the console. When a style "does
+nothing", read the computed value in the browser before reading the rule.
+
+### Material's buttons draw no focus ring here
+
+`.mdc-button` sets `outline: none` and leaves focus to Material's focus indicator, and `styles.scss`
+sets that indicator's width to 0 on `body`. So every Material button was unringed under the keyboard
+until `.mat-mdc-button-base:focus-visible` put the app's ring back. A new Material button gets it
+for free; a component rule that writes `outline: none` on one takes it away again.
+
 ### A dialog is in the browser's top layer, and no `z-index` reaches it
 
 Angular's CDK opens its overlays -- dialogs, menus, tooltips -- as `popover="manual"` elements in
@@ -263,6 +278,30 @@ chart bridge moves the axis-annotation groups under the series group after each 
 redraws too. The move must be a no-op once the order is right: moving a node that is already in
 place is itself a mutation, and the first version of this looped the tab solid.
 
+### An ApexCharts annotation needs its group on the page, which a new or empty chart lacks
+
+`addXaxisAnnotation` and its siblings append to the `.apexcharts-*-annotations` group and throw
+on a chart without one: one whose first `render()` has not resolved (the instance exists from
+its constructor), or one drawn mid-redraw or with nothing to plot. The chart bridge holds a call
+made during the first drawing until it is done, and skips one whose group is missing. A skipped
+annotation is not lost: the held `annotations` are in the options, which the next drawing reads.
+
+### ApexCharts 5.15 keeps the first `grid.padding` it saw, and pads its y axis by character count
+
+Three things in how Apex lays out the analysis plot's left side, all answered in
+`analysis-graph/plot-gutters.ts`. It sizes the y axis as `max(labels.minWidth, widest label) + 10`,
+finding the widest label by *string length* and padding a one-character label to "6.0" first, then
+right-aligns the labels against the plot -- so all the slack lands between the card's edge and the
+numbers (37px for ticks 0 to 6). It clamps the axis to `[labels.minWidth, labels.maxWidth]`, which
+is the one thing it honors exactly, so the gutter is measured from the formatted ticks and both
+limits set to it. And its `Dimensions` instance survives every `updateOptions`: it reads the grid
+padding from the object the chart was *built* with and never resets `xPadRight`, so a padding
+handed in later did nothing and the room once made for a wide end label stayed. The bridge's
+`syncLayoutPadding` brings that object up to date before each update. Apex also re-divides any
+tick count above `(height - 100) / 15` when `forceNiceScale` is on, and a prime count can only
+become one interval: hand it a ready-made scale with `forceNiceScale: false`.
+`e2e/analysis-graph-gutters.mjs` measures all of it.
+
 ### `panel-section` has a live slot for what a frozen panel may still change
 
 `[frozen]` makes the card's body `inert`. A child marked `panelLive` is projected after the
@@ -276,8 +315,17 @@ descendants for the same reason, so the live section keeps its ink.
 `template-linkages.ts`; the entries above it and everything in `dev-templates.ts` are typed in.
 A default that lives in the URL's settings flags (joint labels, say) therefore has to be flipped
 in those strings too: the first two characters are the packed bool settings in the URL's
-base-64 alphabet, and the checksum on the end is a function of the length alone, so a flipped
-bit needs no other change.
+base-64 alphabet. The length character on the end does not notice a flipped bit, but the
+six-character digest after the `*` does: decode with `StringTranscoder`, change the data, keep the
+original's first four `.` sections (the settings prefix, which a re-encode would widen), splice in
+the re-encoded rest and `Checksum.stamp` it. Compare the two strings character by character before
+committing: only the characters you meant should differ.
+
+A fixture link is built custom -- center of mass and inertia flagged as chosen -- so its MATLAB
+numbers survive. A library payload must hand that back (`followShape` in `fixture-payload.ts`), or
+Mass Settings reads "Custom" over a center on the centroid and a mass a reader gives the bar keeps
+the zero inertia it was published with. `template-payloads.spec.ts` fails on any massless body
+that still says Custom.
 
 ### `LIBRARY_TEMPLATE_SIZES` draws a template larger than the fixture it comes from
 
@@ -305,8 +353,15 @@ Schematic, froze Playwright's headless Chromium most times: the compositor stuck
 frame, no `requestAnimationFrame`, every click timing out (`drawing-styles.mjs`). The trigger was
 the slider block's entrance animation, a `transform: scale` on an SVG child; headed Chrome
 recovered, and the staging-sized flywheel never tripped it. The slider entrances in
-`new-grid.component.scss` are opacity alone now. A suite that suddenly cannot click anything on a
-large drawing is worth checking for a transform animation before blaming the drawing.
+`new-grid.component.scss` were made opacity alone, and that was not enough: once the Dev Object
+Gallery was solved in Edit (the solve-in-edit limit rose from 24 joints to 45), its first load froze
+the same way in about two loads out of five, `--disable-gpu` or not. A trace showed the renderer's
+compositor thread stuck in `LayerTreeHostImpl::ActivateSyncTree`, and its main thread waiting on it
+in `ProxyMain::Stop`, so not even a debugger pause got an answer. With the slider and cylinder
+entrances turned off, 0 of 48 loads froze, against 21 of 48 with them, and moving them off the
+compositor did not help (20 of 48). Those marks have no entrance animation now. A suite that
+suddenly cannot click anything, or whose page will not answer `page.evaluate`, is worth checking
+for an animation on an SVG element before blaming the drawing.
 
 ### A context menu is one menu per kind of thing
 
@@ -2700,8 +2755,9 @@ After a second click, `selectedLink` is a primitive absent from the root link ar
   Starts at, and the head's axial size used to read Object Size. Preserve the legacy physical scale
   before changing display thickness and serialize it separately; changing only the solver default
   misses explicit radius arguments in grid edits and the Starts at overlay. See [object sizing](object-sizing.md).
-- **An Angular template guard must see the same pruned trace state as its child.** `anyVectorTrace`
-  checked a Set before `vectorTracePaths()` removed deleted parts; the next verification pass saw
+- **An Angular template guard must see the same pruned trace state as its child.**
+  `VectorTraceService.anyShown` (once `anyVectorTrace`) checked a Set before
+  `vectorTracePaths()` removed deleted parts; the next verification pass saw
   the guard change and raised NG0100. Resolve the cached paths before returning the guard.
 - **Synthesis length conversion must finish before recomputing pose endpoints.** Moving centers
   before converting the shared length leaves endpoint caches in the old unit even though fields
@@ -3250,7 +3306,10 @@ to links**. Every name is black. The two navies are *painted* a step lighter (`p
 changed in `PART_COLORS`: every URL stores the hex, and the picker matches on it, so only the paint
 moves. Keep link text plain, without the previously removed contrasting outline. Names must stay on
 or immediately beside their own body: clearance cannot push a name into empty space. A name half on
-its body and half on the grid scores almost as badly as a collision.
+its body and half on the grid scores almost as badly as a collision. Every kind of place a name
+can take goes through the same `close` filter in `CanvasLabelsService.arrange`, the places beside a
+bar included: the farther row beside a bar once skipped it, and on a thin bar it floated names a
+letter height out into the grid.
 
 The `labelGaps` mask is written in the drawing's own coordinates, because the groups it masks wear
 `modelFrame`, and its region is the drawing plus a margin. A region of a billion units in each
@@ -3398,3 +3457,84 @@ grayed while playing. `edit-permission.spec.ts` holds the two strips to the same
 The strip, and the lock strip, stay on screen while the panel scrolls: `panel-section` puts its
 title and its `[panelAttached]` slot in one sticky `.sectionHead`, which is also what casts the
 scroll shadow now.
+
+### Motion that has to start with the thing that moves (2026-12-02)
+
+- **`CHROME_MOVED` is announced when a card starts moving, never when it has stopped.**
+  `AnalysisPanelStateService.toggleWidePanel` used to announce 180ms after Widen, by which time
+  the 160ms slide had ended: the canvas sampled the old and new rects already apart on its first
+  frame and the drawing jumped, then slid back. Announced at the toggle, the settle loop in
+  `SvgGridService.notifyChromeChanged` follows the card frame by frame. `LeftTabsComponent`'s
+  height observer announces only on a phone, where the sheet takes the canvas by its height; on a
+  desktop it was a second settle a quarter second after the first.
+- **A child's Angular animation states wait for its parent's animation.** Inside the right
+  drawer's slide, every `collapsible-subsection` drew open, because the `closed` state style was
+  held back with the animation, and the closed ones snapped shut when the drawer landed. The
+  block now also carries `.collapsed` while at rest, which applies on the first frame; only at
+  rest, because added as a close begins it is the height the animation measures as its start.
+- **Collapse a section's vertical padding only.** Its closed state took `padding` to zero on every
+  side, so opening Privacy widened the text box by 30px over the animation and re-wrapped every
+  line on every frame.
+- **The scroll cue fades all the way.** Stopping at 40% white, with an inset shadow under it, cut
+  the last row off at a hard gray line above the card's white foot.
+- **Click or drag is decided by time and travel together** (`pastDragThreshold`): ten pixels at
+  once, or four held for 150ms. Time alone made a slow click that wobbled a pixel into a drag.
+- **A wrapped tooltip is measured on a copy.** CSS sizes a box whose text wraps to its max-width,
+  however short the lines come out, so `BLOCKS/tooltip-fit.ts` reads the lines and sets the width.
+  Material grows a tooltip in from `scale(0)`, so the one on screen measures zero on arrival: the
+  first version measured that, saw one line, and fitted nothing. It now measures an invisible,
+  untransformed clone in the same overlay pane, and ignores that clone's own mutations.
+- **`radio-block` asks its form control, not only its input.** A panel freezes a pick-one the way it
+  freezes a field, by disabling the control, and the pill heard only `[disabled]`, so a force's
+  Reference Frame at a paused mid-cycle pose drew live, took the press and changed nothing.
+- **The scroll cue fades into the row under it.** The fade is painted, so it has to name a color;
+  white drew a pale band over an open graph, whose section is tinted. A mask was tried and is
+  wrong here: the scroller is the card, and a mask fades its own background and shadow too.
+  `ScrollShadowDirective` composites the backgrounds under the cue into `--scroll-fade-to`.
+
+### A drag on a large drawing is solved coarser, so `mechanism.stride` may not be 1
+
+While the pointer is down, a machine of more than fifteen joints is solved at two or three degrees
+a sample, and twice that in an analysis mode (`MechanismService.previewStride`). Anything read
+mid-gesture (sample counts, the scrubber, the graphs) sees 60 to 180 samples rather than 360.
+`refineAfterGesture` solves at full resolution again when `DragStateService.pressEnded` fires. A
+spec that drags a big drawing and counts samples before the release is counting a preview. See
+[performance.md](performance.md#a-drag-solves-a-coarse-preview).
+
+### `forceSetupIssues` may answer from before the edit; decide with `forceSetupIssuesNow`
+
+On a drawing large enough that its static force solve is more than a frame,
+`forceSetupIssues` returns the list it had and works out the new one in idle slices. That is
+right for a chip or a drawer, which can catch up a frame later. It is wrong for a gate: the mode
+tabs, the URL reader and export ask `forceSetupIssuesNow` or `forceAnalysisReadyNow`, which solve
+on the spot. See [performance.md](performance.md#force-readiness-is-worked-out-in-slices).
+
+### Rates solved in idle slices pick their solver state back up, because anything can solve between
+
+`KinematicsSolver` keeps its state in statics, and builds its index maps only when they are
+empty. Solved a cycle at a time, a caller could reset once per mechanism and carry on. Solved in
+idle slices, another machine's warm, a panel read or a force solve can land between two slices,
+and carrying on then read that mechanism's maps: an unhandled `TypeError` in `matProduct`, or
+worse, a wrong number. `AnalysisSampleService` keeps each mechanism's state from
+`KinematicsSolver.saveState` and hands it to `resume` before every sample. A reset puts new
+objects in every field, so the state is kept by reference and costs nothing; it is thrown away
+only when someone solved over it without resetting first.
+
+### A timer queued per rebuild holds every service a spec run builds, and a `WeakRef` does not save it
+
+A long synchronous spec run (`split-joint-templates.spec.ts` rebuilds hundreds of drawings) never
+lets a timer fire, so a `setTimeout` queued on every `updateMechanism` kept its service, and every
+solved mechanism in it, to the end of the file: about 7 MB a test, and a CI worker out of memory.
+A `WeakRef` was no cure: V8 keeps a new `WeakRef`'s target alive until the current job ends
+(`weak_refs_keep_during_job` in a heap snapshot), and that run is one job. `afterThisTask` in
+`idle-slices.ts` queues one timer per job and keeps only the latest owner. To find a leak like
+this, write `process.memoryUsage().heapUsed` to a file after every tenth test with `--expose-gc`,
+and walk a heap snapshot's retainers from the leaked class.
+
+### `Object.assign` onto a `MechanismService` cast to `Record<string, unknown>` can hang `tsc`
+
+In `mechanism-fixtures.ts`, five stubs assigned with one `Object.assign(service as unknown as
+Record<string, unknown>, { ... })` left the spec project's type check running for over fifteen
+minutes with no output. The same stubs assigned one property at a time check in seconds. If
+`ng test` sits at "Building..." for minutes, run `npx tsc -p tsconfig.spec.json --noEmit` and look
+for a large object literal being inferred against a cast service.

@@ -64,11 +64,11 @@ export default defineConfig([
     // raise one only in a pull request that says why the code could not live
     // in a model or a narrower service.
     files: ['src/app/services/mechanism.service.ts'],
-    rules: { 'max-lines': ['error', { max: 4335, skipBlankLines: true, skipComments: true }] },
+    rules: { 'max-lines': ['error', { max: 4235, skipBlankLines: true, skipComments: true }] },
   },
   {
     files: ['src/app/component/new-grid/new-grid.component.ts'],
-    rules: { 'max-lines': ['error', { max: 3829, skipBlankLines: true, skipComments: true }] },
+    rules: { 'max-lines': ['error', { max: 3807, skipBlankLines: true, skipComments: true }] },
   },
   {
     // The import graph runs one way: components import services, never the

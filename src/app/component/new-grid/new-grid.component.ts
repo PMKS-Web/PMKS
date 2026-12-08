@@ -1,4 +1,5 @@
 import { ObjectDisplayService } from '../../services/object-display.service';
+import { pillWidthPx } from './canvas-pill/pill-width';
 import { forceInk } from '../../model/force-ink';
 import { ForceMarkComponent } from '../force-mark/force-mark.component';
 import { barLabelAxis } from '../../model/bar-label-axis';
@@ -11,12 +12,14 @@ import {
 import { PlacementTargetService } from '../../services/placement-target.service';
 import { placementBearing } from '../../model/placement-snap';
 import { LinkTraceService } from '../../services/link-trace.service';
+import { VectorTraceService } from '../../services/vector-trace.service';
 import { SvgGridService } from '../../services/svg-grid.service';
 import { heldBySentence, holdList, releaseLabel } from '../../model/link-holds';
 import {
   ArmedCanvasTool,
   buildHeldChips,
   CanvasPill,
+  canvasLinkTagKey,
   computeComMeasureCaps,
   computeComMeasureLine,
   computeCreationDimensionPill,
@@ -40,6 +43,7 @@ import {
   svgPrimaryAxisSegment,
 } from './canvas-affordances';
 import { overlayBarEnds } from '../../model/hover-dimension';
+import { CanvasPillComponent } from './canvas-pill/canvas-pill.component';
 import {
   OnDestroy,
   Component,
@@ -123,11 +127,9 @@ import {
   CylinderMark,
   Guide,
   PlatedSlide,
-  RiderDraw,
   SlideMarkDraw,
   SliderMark,
   SliderMarkService,
-  WeldPlate,
 } from '../../services/slider-mark.service';
 import {
   barHalfWidth,
@@ -165,24 +167,14 @@ import { memberIsFused, PaintStep } from '../../model/cylinder-paint-order';
 import { SnapGuide, SnapPoint, snapToAxes } from '../../model/axis-snap';
 import { SnapLine, snapToLines } from '../../model/line-snap';
 import { placementLines, tracerSnapTargets } from '../../model/tracer-lines';
-import { drawDepths } from '../../model/draw-order';
+import { labelGapRegion, labelGapTransform, GapRegion } from './label-gap';
+import { SlotStackItem, slotStackOf } from './slot-stack';
 import { MODEL_SCALE } from '../../model/render-scale';
 import { derivedCenterOfMass } from '../../model/link-body';
 import { buildCompoundPath } from '../../model/compound-link-path';
 
 import { angleReference, GROUND_BODY, resolveActuator } from '../../model/actuator';
 
-/** One thing to draw in the slider layer, and how deep in the stack it sits. */
-export interface SlotStackItem {
-  key: string;
-  depth: number;
-  kind: 'block' | 'plate' | 'rider';
-  mark: SliderMark;
-  /** Set for a rider; the link this item draws. */
-  rider?: RiderDraw;
-  /** Set for a plate; the fused rider-and-block outline this item draws. */
-  plate?: WeldPlate;
-}
 import { SvgArrowComponent } from '../svg-arrow/svg-arrow.component';
 import { KeyboardShortcutsService, ShortcutId } from '../../services/keyboard-shortcuts.service';
 import { INK_FLIPS_AT, luminanceOf } from '../../model/contrast';
@@ -257,6 +249,7 @@ const SELECTION_RING_PX = 3;
     ModelFrameDirective,
     NgTemplateOutlet,
     UprightDirective,
+    CanvasPillComponent,
   ],
 })
 export class NewGridComponent implements OnDestroy {
@@ -266,6 +259,7 @@ export class NewGridComponent implements OnDestroy {
   svgGrid = inject(SvgGridService);
   mechanismSrv = inject(MechanismService);
   protected linkTraces = inject(LinkTraceService);
+  protected vectorTraces = inject(VectorTraceService);
   private placementTargets = inject(PlacementTargetService);
   protected readonly tutorial = inject(TutorialService);
   private whatsNew = inject(WhatsNewService);
@@ -1885,11 +1879,10 @@ export class NewGridComponent implements OnDestroy {
    * capsule a two-joint link is drawn as, at the same half-width, so what is
    * under the cursor is the bar the click commits.
    */
-  get linkPreview(): { bar: string; from: Coord; fill: string } | undefined {
+  get linkPreview(): { bar: string; from: Coord; to: Coord; fill: string } | undefined {
     const from = this.linkCreateStart;
     if (!this.dragState.isCreatingLink || !from) return undefined;
     const to = this.creationLanding();
-    const half = barHalfWidth(this.settings.drawingScale);
     const span = Math.hypot(to.x - from.x, to.y - from.y);
     // Nothing to point along yet: the first pixel of the gesture would spin a
     // zero-length bar through every angle at once.
@@ -1901,9 +1894,10 @@ export class NewGridComponent implements OnDestroy {
             { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
             Math.atan2(to.y - from.y, to.x - from.x),
             span / 2,
-            half
+            barHalfWidth(this.settings.drawingScale)
           ),
       from,
+      to,
       fill: this.nextLinkColor,
     };
   }
@@ -2158,7 +2152,8 @@ export class NewGridComponent implements OnDestroy {
       !this.pressDidNotTravel($event)
     ) {
       this.heldGestureNotice();
-      this.heldGestureNotice = undefined;
+      // Said once, but still armed: the press goes on holding the canvas still.
+      this.heldGestureNotice = () => undefined;
     }
 
     switch (this.dragState.joint) {
@@ -2554,7 +2549,7 @@ export class NewGridComponent implements OnDestroy {
       lengthUnit: this.settings.lengthUnit.getValue(),
       angleUnit: this.settings.angleUnit.getValue(),
       nup: this.nup,
-      pillWidth: (text, locked) => this.pillWidth(text, locked),
+      pillWidth: (text, locked) => this.svgGrid.scaleWithZoom(pillWidthPx(text, locked)),
       lengthLabelAt: (x1, y1, x2, y2) => this.lengthLabelAt(x1, y1, x2, y2),
       angleLabelAt: (x1, y1, x2, y2) => this.angleLabelAt(x1, y1, x2, y2),
       lengthChipPlace: (link, w) => this.lengthChipPlace(link, w),
@@ -2635,11 +2630,6 @@ export class NewGridComponent implements OnDestroy {
       this.getAngleBetweenOverlayPoints(),
       this.settings.angleUnit.getValue()
     );
-  }
-
-  /** A pill wide enough for its words, in screen pixels at the current zoom. */
-  pillWidth(text: string, withGlyph = false): number {
-    return this.svgGrid.scaleWithZoom((withGlyph ? 32 : 20) + text.length * 7.2);
   }
 
   private refuseLockedForce(force: Force): void {
@@ -2887,11 +2877,9 @@ export class NewGridComponent implements OnDestroy {
    * far enough overrides the hold, because by then the intent is unambiguous.
    */
   private pastDragThreshold($event: MouseEvent): boolean {
-    if (getDistance(new Coord(this.startX, this.startY), new Coord($event.x, $event.y)) > 10) {
-      this.timeMouseDown = 0;
-    }
+    const travel = getDistance(new Coord(this.startX, this.startY), new Coord($event.x, $event.y));
     // A finger that has not yet decided whether it is a press holds the drag
-    // off entirely, however long it has been down. The 100ms below is a mouse's
+    // off entirely, however long it has been down. The 150ms below is a mouse's
     // number: a press is a click or it is a drag, and neither takes half a
     // second. A long press does, and every tremor in that half second used to
     // move the joint the reader was trying to open a menu on -- about thirty
@@ -2899,7 +2887,13 @@ export class NewGridComponent implements OnDestroy {
     // the same on both sides, so exactly one of the two ever happens.
     const gestures = this.longPress();
     if (gestures?.pressPending || gestures?.pinching) return false;
-    return !(this.timeMouseDown !== undefined && Date.now() - this.timeMouseDown < 100);
+    // Time and distance together: time alone made a slow click that wobbled a
+    // pixel a drag, so selecting a joint nudged it. Ten pixels at once, or four
+    // held for 150ms; once decided it stays decided.
+    const held = Date.now() - this.timeMouseDown;
+    if (this.timeMouseDown !== 0 && travel <= 10 && (travel < 4 || held < 150)) return false;
+    this.timeMouseDown = 0;
+    return true;
   }
 
   /** How close a dragged joint has to get to another before it will merge. */
@@ -3921,7 +3915,9 @@ export class NewGridComponent implements OnDestroy {
 
   /** Either of the two, for the pan-zoom service (`CanvasHandle`). */
   isGestureLive(): boolean {
-    return this.synthCanvas.dragging || this.selectionGesture !== undefined;
+    // A press on a locked part holds the canvas too: the hand meant the part.
+    const held = this.heldGestureNotice !== undefined;
+    return this.synthCanvas.dragging || this.selectionGesture !== undefined || held;
   }
 
   private placeInSlotSource?: RealJoint;
@@ -4036,13 +4032,12 @@ export class NewGridComponent implements OnDestroy {
   }
 
   get slotDropPill(): CanvasPill | undefined {
-    const slot = this.slotCandidate;
     return computeSlotDropPill(
-      slot,
+      this.slotCandidate,
       this.dragState.grid === gridStates.placeInSlot,
       this.dragState.joint === jointStates.dragging,
-      slot ? this.mechanismSrv.visibleBodyName(slot.carrier) : '',
-      this.svgGrid.scaleWithZoom(28)
+      (carrier) => this.mechanismSrv.visibleBodyName(carrier),
+      this.objectDisplay.pillRoom()
     );
   }
 
@@ -5279,50 +5274,14 @@ export class NewGridComponent implements OnDestroy {
     return this.cylinderPaint.some((step) => step.fused?.body.id === link.id);
   }
 
-  /**
-   * Everything in the slider layer, deepest first.
-   *
-   * A block is above the carrier it slides in; a link is above the block it is
-   * pinned to. Emitting each assembly as a unit — block, then its riders — can
-   * only honor those two while no link is ever both a carrier and a rider, and
-   * the Scotch yoke's yoke is exactly that. It also put one assembly's block
-   * over another's rider whenever the two shared a link, which is what a pair
-   * of dangling blocks on one bar looks like. Ordering by depth is the same two
-   * rules, applied to the chain rather than to a layer number.
-   */
+  /** Everything in the slider layer, deepest first (`slotStackOf`). */
   get slotStack(): SlotStackItem[] {
-    const depths = drawDepths(this.mechanismSrv.getJoints());
     const marks = this.sliderMarkList;
-    const items: SlotStackItem[] = [];
-    for (const mark of marks) {
-      if (this.isSkinned(mark)) continue;
-      const blockDepth = depths.block.get(mark.id) ?? 1;
-      items.push({ key: `${mark.id}:block`, depth: blockDepth, kind: 'block', mark });
-      // A plate holding a cylinder member is painted in that member's place in
-      // the skin's stack instead (S18), so this layer draws the block alone.
-      // Schematic paints no fused bodies, so a painted plate's riders stay here.
-      const painted = this.sliderMarks.plateIsPainted(mark, this.cylinderList, marks);
-      const plate = painted && !this.settings.isSchematic ? undefined : mark.plate;
-      if (plate) {
-        items.push({
-          key: `${mark.id}:plate`,
-          depth: depths.link.get(plate.links[0]?.id ?? '') ?? blockDepth + 1,
-          kind: 'plate',
-          mark,
-          plate,
-        });
-      }
-      for (const rider of mark.riders) {
-        items.push({
-          key: `${mark.id}:${rider.link.id}`,
-          depth: depths.link.get(rider.link.id) ?? blockDepth + 1,
-          kind: 'rider',
-          mark,
-          rider,
-        });
-      }
-    }
-    return items.sort((a, b) => a.depth - b.depth);
+    return slotStackOf(this.mechanismSrv.getJoints(), marks, {
+      skinned: (mark) => this.isSkinned(mark),
+      platePainted: (mark) => this.sliderMarks.plateIsPainted(mark, this.cylinderList, marks),
+      schematic: this.settings.isSchematic,
+    });
   }
 
   /**
@@ -5457,9 +5416,8 @@ export class NewGridComponent implements OnDestroy {
     const state = this.mechanismSrv.getJointCSSClass(joint);
     if (state.includes('joint-inert')) return null;
     const family = this.colors.jointFamily(joint.colorFamily);
-    if (state.includes('joint-selected')) return family.selected;
-    if (state.includes('joint-highlight') || state.includes('joint-dragging')) return family.hover;
-    return family.normal;
+    const hot = state.includes('joint-highlight') || state.includes('joint-dragging');
+    return hot && !state.includes('joint-selected') ? family.hover : family.normal;
   }
 
   /**
@@ -5545,7 +5503,7 @@ export class NewGridComponent implements OnDestroy {
    * gray with the rest of the body it marks.
    */
   get orphanMarkInk(): string {
-    return this.tabService.isAnalysisMode() ? '#b6bac6' : '#F44336';
+    return this.tabService.isAnalysisMode() ? '#b6bac6' : '#d32f2f'; // --danger
   }
 
   /** The pale fill inside that mark, likewise. */
@@ -5606,41 +5564,50 @@ export class NewGridComponent implements OnDestroy {
    * and the gap mask cuts the lines under them, and both must agree.
    */
   linkTags(): { link: Link; tag: CanvasLabel }[] {
-    return this.canvasLabels.forLinks(
+    const key = this.linkTagKey();
+    if (this.linkTagCache?.key === key) return this.linkTagCache.tags;
+    const tags = this.canvasLabels.forLinks(
       (one, font) => this.preferredLinkLabelStyle(one, font),
       this.sliderMarkList,
       this.cylinderList
     );
+    this.linkTagCache = { key, tags };
+    return tags;
   }
 
   /**
-   * The area the line-gap mask covers, in the drawing's own coordinates: the
-   * drawing with a wide margin, for the rails that run past their pins. Not
-   * unbounded -- a mask region of a billion units drew nothing at all, which
-   * blanked every line it was applied to.
+   * The last pass's tags, and everything they were worked out from.
+   *
+   * The canvas asks for every body's tag on every change-detection pass, and a
+   * pass that moved nothing -- a click, a hover, a pan, a keystroke in a panel
+   * -- asked them all again: a dozen milliseconds on the horse, most of a
+   * frame. They change only with what is below.
    */
-  labelGapRegion(): { x: number; y: number; width: number; height: number } {
-    const joints = this.mechanismSrv.joints;
-    if (!joints.length) return { x: -1, y: -1, width: 2, height: 2 };
-    const xs = joints.map((joint) => joint.x);
-    const ys = joints.map((joint) => joint.y);
-    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    const margin = span * 2 + this.settings.drawingScale * 20;
-    return {
-      x: Math.min(...xs) - margin,
-      y: Math.min(...ys) - margin,
-      width: Math.max(...xs) - Math.min(...xs) + 2 * margin,
-      height: Math.max(...ys) - Math.min(...ys) + 2 * margin,
-    };
-  }
+  private linkTagCache?: { key: string; tags: { link: Link; tag: CanvasLabel }[] };
 
   /**
-   * Where a name's line gap sits, in the drawing's own y-up frame: the text's
-   * rotation is a screen one, so it turns the other way here.
+   * What a body's tag is worked out from. The pose and the cycle are the
+   * mechanism's revisions, structure and names its drawing revision, the size
+   * the settings and the zoom. A tag rides its body from where it was placed
+   * while the pointer is down, and the mode decides which parts read inert.
+   * Per body, whether a CoM mark or a length chip takes room beside it, and
+   * its name.
    */
-  labelGapTransform(tag: CanvasLabel): string {
-    return `translate(${tag.x} ${tag.y})` + (tag.angle ? ` rotate(${-tag.angle})` : '');
+  private linkTagKey(): string {
+    return canvasLinkTagKey(
+      this.mechanismSrv,
+      this.settings,
+      this.dragState.isPointerDown,
+      (link) => this.showsCoM(link) || this.lengthChipShown(link)
+    );
   }
+
+  /** The area the line-gap mask covers (`labelGapRegion`). */
+  labelGapRegion(): GapRegion {
+    return labelGapRegion(this.mechanismSrv.joints, this.settings.drawingScale);
+  }
+
+  protected readonly labelGapTransform = labelGapTransform;
 
   private preferredLinkLabelStyle(link: Link, font: number): CanvasLabel {
     const name = this.linkDisplayName(link);
@@ -5662,9 +5629,9 @@ export class NewGridComponent implements OnDestroy {
       return {
         x: (from.x + to.x) / 2,
         y: (from.y + to.y) / 2,
-        // Every name is black: the palette is painted light enough for black
-        // to read on each color (`paintOf`), in a channel or on metal alike.
-        ink: 'black',
+        // Dark CAD slate ink: the palette is painted light enough for high
+        // contrast on every link color, in a channel or on metal alike.
+        ink: '#1e293b',
         opacity: 1,
         name,
         angle,
@@ -5686,14 +5653,14 @@ export class NewGridComponent implements OnDestroy {
       );
       return {
         ...placed,
-        ink: 'black',
+        ink: '#1e293b',
         opacity: 1,
         name,
         angle,
         fontSize: font,
       };
     }
-    return { ...center, ink: 'black', opacity: 1, name, angle, fontSize: font };
+    return { ...center, ink: '#1e293b', opacity: 1, name, angle, fontSize: font };
   }
 
   /**
@@ -5764,7 +5731,7 @@ export class NewGridComponent implements OnDestroy {
     const axis = this.barAxis(link);
     if (!axis) return undefined;
     // Sized for the chip, glyph and all, so the pill lands where the chip will.
-    const width = this.pillWidth(this.lengthOverlayLabel(), true);
+    const width = this.svgGrid.scaleWithZoom(pillWidthPx(this.lengthOverlayLabel(), true));
     const center = this.lengthChipPlace(link, width);
     if (!center) return undefined;
     return {
@@ -5788,7 +5755,7 @@ export class NewGridComponent implements OnDestroy {
    * part (`linkLabelStyle`).
    */
   linkDisplayName(link: Link): string {
-    return this.mechanismSrv.visibleBodyName(link);
+    return this.objectDisplay.linkTagName(this.mechanismSrv.visibleBodyName(link));
   }
 
   /** A member link of a sealed cylinder: never a slot-drop target. */

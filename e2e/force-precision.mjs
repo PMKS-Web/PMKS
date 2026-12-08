@@ -196,6 +196,23 @@ try {
   // Keep a real pointer gesture as well as the controlled color matrix.
   await capture('#00695C', false, false, false);
   await grid((g) => g.svgGrid.fitToLinkage(false));
+  // The fit is deferred until any settle or glide in progress has finished, so
+  // wait for the view to hold still before aiming the pointer at the force.
+  await page.waitForFunction(
+    () => {
+      const m = document.querySelector('.svg-pan-zoom_viewport').getAttribute('transform');
+      const w = window;
+      const now = performance.now();
+      if (w.__lastView !== m) {
+        w.__lastView = m;
+        w.__viewSince = now;
+        return false;
+      }
+      return now - w.__viewSince > 400;
+    },
+    undefined,
+    { polling: 50, timeout: 5000 }
+  );
   const target = await grid((g) => {
     const f = g.mechanismSrv.forces[0];
     const point = g.svgGrid.modelToScreen({

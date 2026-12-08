@@ -418,8 +418,8 @@ has to stay unique now names what kind of body it is (`AD welded`) rather than
 falling back to the id.
 
 **Barrel and Rod are the names in every mode, not just Edit.** The two members
-are selected apart and hold different numbers, so `Kinematics for Barrel AC` and
-`Forces for Rod CB` read exactly as `Edit Barrel AC` and `Edit Rod CB` do, and
+are selected apart and hold different numbers, so `Kinematics of Barrel AC` and
+`Forces on Rod CB` read exactly as `Edit Barrel AC` and `Edit Rod CB` do, and
 the cylinder's own name — `Cylinder AD`, by its two end joints — is for the
 whole part: the export catalog's row for it, and a sentence about the part.
 

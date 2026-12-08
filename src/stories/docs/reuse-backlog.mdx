@@ -122,7 +122,7 @@ full-width wrapper leaves a band of empty row beside it that swallows presses: "
   the base branch too — so this is written up as the divergence it is, not as a bug fix.
   `e2e/field-overlay-reassert.mjs` guards the rule for the one block it can drive.
 - **The four shared components moved into `BLOCKS/`**, where the rest of the gallery lives:
-  `app-edit-banner` + `app-lock-banner` (from `edit-panel/`, now `BLOCKS/banner/`), `app-view-button`
+  `app-edit-banner` (from `edit-panel/`, now `BLOCKS/banner/`; its sibling `app-lock-banner` was removed when a locked field took a `field-lock` padlock), `app-view-button`
   (from `view-controls/`), `app-context-menu` with its `menu-model.ts` (from `context-menu/`), and
   `ShortcutTipDirective` / `app-shortcut-tip` (from the app root). Their stories moved from
   `src/stories/shared/` to `src/stories/blocks/` with them, and the shortcut tip — the one of the
@@ -167,6 +167,17 @@ full-width wrapper leaves a band of empty row beside it that swallows presses: "
   two of them already shared, at the 4% every other icon button in the app uses. Three call sites
   therefore changed on purpose, each declared in `e2e/reuse-parity.mjs` with its shots saved.
   Its host is `display: contents`, so a caller that has to place it positions `.closeButton`.
+- `back-link` replaced the three ways out of a sub-view, and **the look was deliberately
+  unified** on the mechanism panel's "← All Mechanisms": a blue link naming its destination,
+  above the title. The Synthesis panel's and Suggest a Mechanism's gray icon-only arrows beside
+  their titles became "← Synthesis" and "← Mechanism Library". The export dialog's footer Back
+  is a step in a wizard, not a place, and stays a button.
+- The seven pills drawn on the canvas — hover dimensions, held values, Fixed and Moves, the slot
+  hint, the start-pose warning and the Synthesis positions — are one component,
+  `new-grid/canvas-pill`, with one height, radius and font and a width measured from its words
+  (`pill-width.ts`) rather than estimated or typed in. Only the tone varies: `readout` (white),
+  `consequence` (brand indigo: what letting go or clicking will do) and `selected` (the selection
+  yellow). It has no story yet: the gallery's canvas section waits on the joint-type plan.
 - Four dead rules went with them: `.factGrid` / `.fact` / `.factLabel` / `.factValue` and
   `.sectionHint` in `analysis-setup` (the fact grid is the mechanism panel's, and that panel has
   its own copy), `.actionButton.slim` in the same file, and `.settingRow.spaced` in `export-panel`.

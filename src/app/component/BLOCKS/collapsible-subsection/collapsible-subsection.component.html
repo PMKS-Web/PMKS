@@ -5,7 +5,10 @@
          neither valid nor operable -- the outer button swallows the press. -->
     <div class="panel-header">
       <button class="panel-header__toggle" (click)="toggleExpand()">
-        {{ titleLabel() }}
+        <span class="panel-header__title">{{ titleLabel() }}</span>
+        @if (!expanded && summary()) {
+          <span class="panel-header__summary">{{ summary() }}</span>
+        }
         <mat-icon class="{{ expanded ? 'rotate180' : '' }}"> expand_more </mat-icon>
       </button>
       <span class="panel-header__actions"><ng-content select="[headerActions]"></ng-content></span>
@@ -18,6 +21,7 @@
     [@openClose]="expanded ? 'open' : 'closed'"
     class="panel-content"
     [class.settled]="expanded && settled"
+    [class.collapsed]="!expanded && settled"
   >
     <ng-content></ng-content>
   </div>
