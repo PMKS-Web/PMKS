@@ -48,6 +48,8 @@ export interface ForceAnalysisRow {
   label: string;
 }
 
+import { EditPermissionService } from '../../services/edit-permission.service';
+import { ButtonComponent } from '../BLOCKS/button/button.component';
 @Component({
   selector: 'app-analysis-panel',
   templateUrl: './analysis-panel.component.html',
@@ -65,6 +67,7 @@ export interface ForceAnalysisRow {
     ReactiveFormsModule,
     NgTemplateOutlet,
     DrawingSwitchesComponent,
+    ButtonComponent,
   ],
 })
 export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
@@ -104,6 +107,42 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
   selectPanelTab(index: number): void {
     if (this.showKinematic) this.kinematicsTab.set(index === 1 ? 'com' : 'rot');
     else this.forceAnalysisFormGroup.patchValue({ mode: String(index) });
+  }
+
+  /** Whether the phone Analysis sheet is currently expanded to its dedicated Full graph view. */
+  get phoneExpanded(): boolean {
+    return this.tabs.sheetHeight() === 'full';
+  }
+
+  /** Show the phone expand toggle whenever graphs are available for the selected part. */
+  get canExpandOnPhone(): boolean {
+    return (
+      this.viewport.isPhone() &&
+      this.selectionIsSimulatable &&
+      (!!this.phoneGraphs || this.usesTabs)
+    );
+  }
+
+  /** Toggle between dedicated Full graph view and split Half view on phones. */
+  togglePhoneExpand(): void {
+    this.tabs.sheetHeight.set(this.phoneExpanded ? 'half' : 'full');
+  }
+
+  /**
+   * On phones, hide the redundant "Readings at 0.00 s" subtitle when the
+   * transport bar pinned directly below already shows the current timestamp,
+   * unless comparison, tuning, or a force explanation needs that row.
+   */
+  get showPanelSub(): boolean {
+    if (!((this.showKinematic && this.shownType === 'Joint') || this.usesTabs)) return false;
+    if (!this.viewport.isPhone()) return true;
+    return this.hasComparison || this.tuning;
+  }
+
+  /** A graph choice should reveal its reading when the card only shows its tabs. */
+  revealPhoneGraph(): void {
+    if (!this.viewport.isPhone()) return;
+    if (this.tabs.sheetHeight() === 'small') this.tabs.sheetHeight.set('half');
   }
 
   /**
@@ -280,7 +319,9 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
    */
   graphTheLinkUnder(): void {
     const link = this.shownForce?.link;
-    if (link) this.activeSrv.updateSelectedObj(link);
+    if (!link) return;
+    this.activeSrv.updateSelectedObj(link);
+    this.revealPhoneGraph();
   }
 
   /** Whether the force graphs this card points at exist in the mode we are in. */
@@ -296,6 +337,57 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
    */
   goToForceAnalysis(): void {
     this.tabs.setTab(TabID.FORCE);
+  }
+
+  private permission = inject(EditPermissionService);
+
+  /** The three graphs a phone shows as tabs for what is selected, if any. */
+  get phoneGraphs(): { keys: readonly string[]; labels: readonly string[] } | null {
+    if (!this.viewport.isPhone() || !this.showKinematic || !this.selectionIsSimulatable)
+      return null;
+    const motion = ['Position', 'Velocity', 'Acceleration'];
+    if (this.shownType === 'Joint') return { keys: ['JPos', 'JVel', 'JAcc'], labels: motion };
+    if (this.shownType !== 'Link') return null;
+    return this.panelTabIndex === 0
+      ? { keys: ['LAng', 'LAngVel', 'LAngAcc'], labels: ['Angle', 'Velocity', 'Acceleration'] }
+      : { keys: ['LPos', 'LVel', 'LAcc'], labels: motion };
+  }
+
+  /** Which of the three is open: the first the reader opened, or Velocity. */
+  phoneGraph(keys: readonly string[]): number {
+    const open = keys.findIndex((key, i) => this.isExpanded(key, i === 1));
+    return open < 0 ? 1 : open;
+  }
+
+  /** Every graph but the chosen tab's is hidden on a phone. */
+  phoneHides(key: string): boolean {
+    const graphs = this.phoneGraphs;
+    if (!graphs || !graphs.keys.includes(key)) return false;
+    return graphs.keys[this.phoneGraph(graphs.keys)] !== key;
+  }
+
+  /** A tab chosen: that graph alone is open, and the card shows it whole. */
+  choosePhoneGraph(keys: readonly string[], index: number): void {
+    keys.forEach((key, i) => this.setExpanded(key, i === index));
+    this.revealPhoneGraph();
+  }
+
+  /**
+   * Why a force or tracer point cannot be attached to the shown link now, or
+   * undefined when it can: at the start pose, on a link that takes them.
+   */
+  attachRefusal(): string | undefined | null {
+    const link = this.shownLink;
+    if (!link) return null;
+    return this.permission.linkAttachmentRefusal(link)?.long;
+  }
+
+  addForceAtCOM(): void {
+    if (this.attachRefusal() === undefined) this.mechanismService.createForceAtCOM();
+  }
+
+  addTracerAtCOM(): void {
+    if (this.attachRefusal() === undefined) this.mechanismService.addJointAtCOM();
   }
 
   /** The selected joint or link, when the selection is one of those. */

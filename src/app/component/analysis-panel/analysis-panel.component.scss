@@ -1,6 +1,7 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
 @use '../BLOCKS/blocks.common.scss' as blocks;
+@use '../left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -54,6 +55,125 @@
     //   justify-content: space-between;
     //   align-items: center;
     // }
+  }
+
+  // A link's Attach row in the analysis modes (#396): the Edit panel's band.
+  .analysisAttach {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 2px 15px 6px;
+    border-bottom: 1px solid var(--border-rule);
+  }
+
+  .analysisAttachOverline {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 15px;
+    color: var(--text-secondary);
+  }
+
+  .analysisAttachRefusal {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 19px;
+  }
+
+  .analysisAttachStrip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+
+    button-block {
+      display: block;
+      min-width: 0;
+    }
+  }
+
+  // A phone's graph tabs (#396): the chosen graph alone, opened, with its own
+  // row reduced to the reading -- the tab is how it closes and opens now.
+  // Beat `.rowList > app-analysis-graph-section { display: grid }` in
+  // `analysis-graph-section.component.scss`.
+  .rowList > app-analysis-graph-section.phoneHidden,
+  app-analysis-graph-section.phoneHidden {
+    display: none !important;
+  }
+
+  .panel.sheet #analysisWrapper {
+    gap: 2px;
+
+    .panelHead {
+      padding: 2px 15px 6px;
+    }
+
+    .panelHead.tabbedHead {
+      padding: 0 0 2px;
+
+      app-tabs-block {
+        margin-top: 0;
+      }
+    }
+
+    .panelTitle {
+      min-height: 28px;
+    }
+
+    .phoneGraphTabs {
+      margin-top: 0;
+    }
+
+    .panelTab {
+      min-height: 30px;
+    }
+
+    .graphHeader {
+      align-items: center;
+      padding: 2px 0;
+
+      .graphTitleText {
+        -webkit-line-clamp: 1;
+      }
+    }
+
+    .seriesSplit {
+      margin: 1px 0 3px;
+    }
+
+    .analysisAttachStrip button {
+      min-height: 44px;
+    }
+
+    .analysisAttach {
+      border-bottom: 0;
+      border-top: 1px solid var(--border-rule);
+      padding: 8px 15px 12px;
+    }
+
+    .rowList:last-child,
+    .analysisTabPanel {
+      padding-bottom: 16px;
+    }
+  }
+
+  .panel.sheet .forceRedirectAction {
+    min-height: 44px;
+  }
+
+  .phoneGraphTabs {
+    display: block;
+    margin-top: 4px;
+  }
+
+  .panel.sheet app-analysis-graph-section[id^='phone-graph-'] .graphSection.open .graphHeader {
+    pointer-events: none;
+
+    .graphChevron,
+    mat-icon:last-child {
+      visibility: hidden;
+    }
   }
 }
 // The head of a panel of graphs: the card title every panel shares, on the
@@ -115,11 +235,56 @@
     outline-offset: 2px;
   }
 
-  @media (min-width: 901px) {
+  @media (min-width: #{nav.$phone-max-width + 1px}) {
     display: inline-flex;
+  }
+
+  html.touch-device & {
+    width: 36px;
+    height: 36px;
+    border-radius: 7px;
+
+    mat-icon {
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
+      line-height: 20px;
+    }
   }
 }
 
+#analysisWrapper .phoneExpandBtn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 36px;
+  margin-right: -8px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--brand);
+  cursor: pointer;
+  touch-action: manipulation;
+
+  mat-icon {
+    width: 19px;
+    height: 19px;
+    font-size: 19px;
+    line-height: 19px;
+  }
+
+  &:active {
+    background: var(--selection);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
 // Names what is under the hand, in the accent the status strip uses for it.
 #analysisWrapper .tuningChip {
   display: inline-flex;
@@ -144,13 +309,19 @@
 
 #analysisWrapper .panelSub {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  column-gap: 10px;
+  row-gap: 4px;
   min-height: 22px;
   padding-top: 2px;
   font-size: 13px;
   line-height: 18px;
   color: var(--text-secondary);
+
+  .panelSubText {
+    white-space: nowrap;
+  }
 }
 
 // The switch that shows or hides the curves from before the drag, on every

@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '../../left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
   $color-config: mat.m2-get-color-config($theme);
@@ -71,6 +72,60 @@
           inset 0 0 0 1px var(--swatch-edge),
           0 0 0 2px var(--surface),
           0 0 0 3.5px var(--brand);
+      }
+    }
+
+    html.touch-device & {
+      .color-picker__swatches {
+        gap: 6px;
+      }
+
+      .swatch {
+        position: relative;
+        width: 28px;
+        height: 28px;
+
+        &::before {
+          content: '';
+          position: absolute;
+          inset: -6px;
+        }
+      }
+    }
+
+    @media (pointer: coarse) {
+      .color-picker__swatches {
+        gap: 6px;
+      }
+
+      .swatch {
+        position: relative;
+        width: 28px;
+        height: 28px;
+
+        &::before {
+          content: '';
+          position: absolute;
+          inset: -6px;
+        }
+      }
+    }
+
+    @media (max-width: nav.$phone-max-width) {
+      .color-picker__swatches {
+        gap: 8px;
+      }
+
+      .swatch {
+        position: relative;
+        width: 26px;
+        height: 26px;
+
+        &::before {
+          content: '';
+          position: absolute;
+          inset: -7px;
+        }
       }
     }
   }

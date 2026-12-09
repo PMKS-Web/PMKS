@@ -9,6 +9,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { INK_FLIPS_AT, luminanceOf } from '../../../model/contrast';
 import { paintOf } from '../../../model/joint-colors';
+import { ViewportService } from '../../../services/viewport.service';
 
 @Component({
   selector: 'color-picker',
@@ -20,6 +21,7 @@ import { paintOf } from '../../../model/joint-colors';
 export class ColorPickerComponent implements OnChanges {
   private colorService = inject(ColorService);
   private mechanism = inject(MechanismService);
+  protected viewport = inject(ViewportService);
 
   readonly link = input<RealLink>();
   readonly joint = input<Joint>();

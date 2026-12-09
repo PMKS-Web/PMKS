@@ -1,23 +1,47 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { ViewportService } from './viewport.service';
+import { SelectedTabService, TabID } from '../selected-tab.service';
+import { AnalysisPanelStateService } from './analysis-panel-state.service';
 
-/** A phone's plot: its sheet is short. */
-export const PHONE_PLOT_HEIGHT = 116;
-/** A plot on a desk or a tablet: room enough to read a peak's shape. */
+/** A phone's split-view Kinematic plot: fits cleanly with both axes and stats in Half. */
+export const PHONE_PLOT_HEIGHT = 122;
+/** A phone's expanded Kinematic plot when the Analysis sheet is raised to Full. */
+export const PHONE_PLOT_FULL_HEIGHT = 164;
+/** Force Analysis carries Static/In-motion tabs plus an accordion header above the plot. */
+export const PHONE_FORCE_PLOT_HEIGHT = 108;
+export const PHONE_FORCE_PLOT_FULL_HEIGHT = 144;
+/** A plot on a desk: room enough to read a peak's shape. */
 export const DESK_PLOT_HEIGHT = 150;
+/** Taller plots on touch tablets where more vertical panel room is available. */
+export const TABLET_PLOT_HEIGHT = 178;
+export const TABLET_WIDE_PLOT_HEIGHT = 224;
 
 /**
  * How tall an analysis plot draws.
  *
- * Every plot keeps the same height however many are open. Shrinking them so
- * three fit the panel at once was tried and given back: a flatter curve is
- * harder to read than a panel that scrolls, and the panel says when it does.
+ * Every plot keeps the same height however many are open. On phones, Force
+ * Analysis leaves extra vertical room for its Static/In-motion tabs and
+ * per-link reaction header so both axes and X/Y extrema stay clear of the
+ * transport bar in Half and Full alike. On touch tablets, plots scale up
+ * comfortably and grow further when the analysis drawer widens.
  */
 @Injectable({ providedIn: 'root' })
 export class AnalysisPlotHeightService {
   private readonly viewport = inject(ViewportService);
+  private readonly tabs = inject(SelectedTabService);
+  private readonly panelState = inject(AnalysisPanelStateService);
 
-  readonly height = computed((): number =>
-    this.viewport.isPhone() ? PHONE_PLOT_HEIGHT : DESK_PLOT_HEIGHT
-  );
+  readonly height = computed((): number => {
+    if (this.viewport.isPhone()) {
+      const isForce = this.tabs.currentTab() === TabID.FORCE;
+      if (this.tabs.sheetHeight() === 'full') {
+        return isForce ? PHONE_FORCE_PLOT_FULL_HEIGHT : PHONE_PLOT_FULL_HEIGHT;
+      }
+      return isForce ? PHONE_FORCE_PLOT_HEIGHT : PHONE_PLOT_HEIGHT;
+    }
+    if (this.viewport.isTouch()) {
+      return this.panelState.widePanel() ? TABLET_WIDE_PLOT_HEIGHT : TABLET_PLOT_HEIGHT;
+    }
+    return DESK_PLOT_HEIGHT;
+  });
 }

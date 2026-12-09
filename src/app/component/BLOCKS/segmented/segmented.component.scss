@@ -237,6 +237,32 @@
     transition: none;
   }
 
+  html.touch-device segmented-block .segmented {
+    --height: 40px;
+
+    &.compact {
+      --height: 36px;
+    }
+
+    &.wrap {
+      --height: 42px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    segmented-block .segmented {
+      --height: 40px;
+
+      &.compact {
+        --height: 36px;
+      }
+
+      &.wrap {
+        --height: 42px;
+      }
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     segmented-block .segmented .thumb {
       transition: none;

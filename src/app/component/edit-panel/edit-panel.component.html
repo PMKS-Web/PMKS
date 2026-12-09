@@ -20,14 +20,20 @@
       } @else {
         <div class="helpPanel" [attr.inert]="panelIsFrozen() || null">
           <div class="helpTitle">Edit</div>
-          <div class="helpRule"></div>
+          @if (!isArmedTool('addLink') && !isArmedTool('addCylinder')) {
+            <div class="helpRule"></div>
+          }
           <ng-container *ngTemplateOutlet="buildHints" />
         </div>
       }
     }
 
     <ng-template #buildHints>
-      <div class="createActions">
+      <div
+        class="createActions"
+        [attr.data-sheet-lift]="!playingNow() && !structureRefused() ? '' : null"
+        [attr.data-sheet-primary]="!playingNow() && !structureRefused() ? '' : null"
+      >
         <div class="bandOverline">Add</div>
         <div class="compactAttachStrip">
           <button-block
@@ -37,8 +43,8 @@
             [tooltip]="
               createRefusal() ??
               (isArmedTool('addLink')
-                ? 'Click two points on the grid to draw a link, or press again to cancel.'
-                : 'Click two points on the grid to draw a link.')
+                ? 'Drag across the grid to draw a link, or click its two ends. Press again to cancel.'
+                : 'Drag across the grid to draw a link, or click its two ends.')
             "
             ariaLabel="Add Link"
             [click]="toggleAddLink"
@@ -52,8 +58,8 @@
             [tooltip]="
               createRefusal() ??
               (isArmedTool('addCylinder')
-                ? 'Click two points on the grid to place a cylinder, or press again to cancel.'
-                : 'Click two points on the grid to place a cylinder.')
+                ? 'Drag across the grid to place a cylinder, or click its two ends. Press again to cancel.'
+                : 'Drag across the grid to place a cylinder, or click its two ends.')
             "
             ariaLabel="Add Cylinder"
             [click]="toggleAddCylinder"
@@ -62,33 +68,37 @@
           </button-block>
         </div>
       </div>
-      <div class="helpRule"></div>
-      <div class="helpHints">
-        @if (!gridIsEmpty()) {
+      @if (!isArmedTool('addLink') && !isArmedTool('addCylinder')) {
+        <div class="helpRule"></div>
+        <div class="helpHints">
+          @if (!gridIsEmpty()) {
+            <div class="helpHint">
+              <mat-icon>touch_app</mat-icon>
+              <span
+                >{{ viewport.isTouch() ? 'Tap' : 'Click' }} a joint, link, or force to select it, or
+                drag to move it.</span
+              >
+            </div>
+          }
           <div class="helpHint">
-            <mat-icon>touch_app</mat-icon>
-            <span
-              >{{ viewport.isTouch() ? 'Tap' : 'Click' }} a joint, link, or force to select it, or
-              drag to move it.</span
-            >
+            <mat-icon>add_circle_outline</mat-icon>
+            <span>
+              @if (viewport.isTouch()) {
+                Tap Link or Cylinder above, then drag across the grid from one end to the other.
+              } @else if (gridIsEmpty()) {
+                {{ press }} the grid to add a link or a cylinder.
+              } @else {
+                {{ press }} the grid to add a link or a cylinder. {{ press }} any joint, link, or
+                force for more actions.
+              }
+            </span>
           </div>
-        }
-        <div class="helpHint">
-          <mat-icon>add_circle_outline</mat-icon>
-          <span>
-            @if (gridIsEmpty()) {
-              {{ press }} the grid to add a link or a cylinder.
-            } @else {
-              {{ press }} the grid to add a link or a cylinder. {{ press }} any joint, link, or
-              force for more actions.
-            }
-          </span>
         </div>
-      </div>
+      }
 
       @if (tutorial.offerVisible()) {
         <div class="helpRule"></div>
-        <div class="offer">
+        <div class="offer" data-sheet-lift data-sheet-primary>
           <mat-icon>school</mat-icon>
           <div class="offerText">
             <div class="offerTitle">First time here?</div>
@@ -140,6 +150,7 @@
                 [formGroup]="backgroundImageForm"
                 _formControl="width"
                 wide
+                unsigned
                 tooltip="Width of the image on the grid. Height scales automatically to keep the aspect ratio."
                 >Image Width
               </input-block>
@@ -154,6 +165,7 @@
                 [formGroup]="backgroundImageForm"
                 _formControl="opacity"
                 unit="%"
+                unsigned
                 tooltip="Opacity of the image. Lower it to see the mechanism clearly over the image."
                 >Opacity
               </input-block>
@@ -172,6 +184,16 @@
               >
             </div>
           </div>
+
+          @if (viewport.isTouch()) {
+            <div class="panelBand phoneDeleteBand" panelFooter>
+              <div class="bandBody">
+                <button-block warn customIcon="remove" [click]="deleteBackgroundImage.bind(this)">
+                  Delete Image
+                </button-block>
+              </div>
+            </div>
+          }
         </panel-section>
       }
     }
@@ -188,7 +210,46 @@
           [deleteReason]="jointDeleteReason()"
           >Joint</editable-title-block
         >
-        <app-edit-banner panelAttached />
+        <app-edit-banner
+          panelAttached
+          [attr.data-sheet-primary]="playingNow() || structureRefused() ? '' : null"
+          [attr.data-sheet-no-peek]="playingNow() || structureRefused() ? '' : null"
+        />
+        @if (viewport.isPhone() && jointTypeChoice; as phoneChoice) {
+          @if (jointIsOrphaned()) {
+            <div
+              class="panelBand phoneSmallOnlyNotice"
+              panelAttached
+              data-sheet-primary
+              data-sheet-no-peek
+            >
+              <app-panel-notice tone="error" icon="error_outline" [lead]="orphanedJoint.lead">
+                {{ orphanedJoint.sentence }}
+              </app-panel-notice>
+            </div>
+          } @else if (phoneChoice.invalid) {
+            <div
+              class="panelBand phoneSmallOnlyNotice"
+              panelAttached
+              data-sheet-primary
+              data-sheet-no-peek
+            >
+              <app-panel-notice tone="error" icon="error_outline" [lead]="nowhereToSlide.lead">
+                {{ nowhereToSlide.sentence }}
+                <button-block
+                  noticeActions
+                  customIcon="joint_pin_in_slot"
+                  [filled]="isArmedTool('placeInSlot')"
+                  [disabled]="placeInSlotDisabled()"
+                  [tooltip]="placeInSlotTooltip()"
+                  (pressed)="togglePlaceInSlot()"
+                >
+                  {{ isArmedTool('placeInSlot') ? 'Cancel Slot Pick' : 'Place in Slot' }}
+                </button-block>
+              </app-panel-notice>
+            </div>
+          }
+        }
 
         <div class="panelBand">
           <div class="bandOverline">Geometry</div>
@@ -259,6 +320,7 @@
                 [formGroup]="jointForm"
                 _formControl="cylinderStart"
                 unit="%"
+                unsigned
                 dataField="cylinderStart"
                 [emitterOutputID]="-1"
                 (fieldEntry)="setCylinderStartOverlay($event !== -2)"
@@ -272,50 +334,75 @@
           </div>
         </div>
 
-        <div class="panelBand">
+        <!-- A cylinder's seal has no Attach (below), so its drive is the row
+             a phone's card keeps in view. -->
+        <div
+          class="panelBand"
+          [attr.data-sheet-lift]="
+            !isArmedTool('attachLink') &&
+            !isArmedTool('attachCylinder') &&
+            !isArmedTool('placeInSlot')
+              ? ''
+              : null
+          "
+        >
           <div class="bandOverline">State</div>
           <div class="bandBody">
-            @if (!groundRefused) {
-              <div
-                class="stateItem"
-                [attr.tabindex]="structureRefused() ? 0 : null"
-                [matTooltip]="structureReason() ?? ''"
-                [matTooltipDisabled]="!structureRefused()"
-                [matTooltipShowDelay]="400"
-              >
-                <toggle-block
-                  [formGroup]="jointForm"
-                  _formControl="ground"
-                  tooltip="Fixes this joint to the frame, so nothing can move it."
-                >
-                  Grounded
-                </toggle-block>
-              </div>
-            }
-
             <div
-              class="stateItem nativeSwitchRow"
-              [class.nativeSwitchRow--disabled]="drivenInputDisabled()"
-              [attr.tabindex]="drivenInputDisabled() && inputRefusal() ? 0 : null"
-              [matTooltip]="drivenInputDisabled() ? (inputRefusal() ?? '') : ''"
-              [matTooltipDisabled]="!drivenInputDisabled() || !inputRefusal()"
-              [matTooltipShowDelay]="400"
+              class="statePrimaryGroup"
+              [attr.data-sheet-primary]="
+                !playingNow() &&
+                !structureRefused() &&
+                !isArmedTool('attachLink') &&
+                !isArmedTool('attachCylinder') &&
+                !isArmedTool('placeInSlot') &&
+                (sealCylinder || gridUtils.isVisuallyInput(activeSrv.selectedJoint))
+                  ? ''
+                  : null
+              "
             >
-              <span class="nativeSwitchRow__label">Driven Input</span>
-              <mat-icon
-                class="label-help"
-                matTooltip="Drives the mechanism from this joint."
+              @if (!groundRefused) {
+                <div
+                  class="stateItem"
+                  [attr.tabindex]="structureRefused() ? 0 : null"
+                  [matTooltip]="structureReason() ?? ''"
+                  [matTooltipDisabled]="!structureRefused()"
+                  [matTooltipShowDelay]="400"
+                >
+                  <toggle-block
+                    [formGroup]="jointForm"
+                    _formControl="ground"
+                    tooltip="Fixes this joint to the frame, so nothing can move it."
+                  >
+                    Grounded
+                  </toggle-block>
+                </div>
+              }
+
+              <div
+                class="stateItem nativeSwitchRow"
+                [class.nativeSwitchRow--disabled]="drivenInputDisabled()"
+                [attr.tabindex]="drivenInputDisabled() && inputRefusal() ? 0 : null"
+                [matTooltip]="drivenInputDisabled() ? (inputRefusal() ?? '') : ''"
+                [matTooltipDisabled]="!drivenInputDisabled() || !inputRefusal()"
                 [matTooltipShowDelay]="400"
-                >help_outline</mat-icon
               >
-              <div class="nativeSwitchRow__right">
-                <mat-slide-toggle
-                  color="primary"
-                  aria-label="Driven Input"
-                  [checked]="gridUtils.isVisuallyInput(activeSrv.selectedJoint)"
-                  [disabled]="drivenInputDisabled()"
-                  (change)="toggleDrivenInput()"
-                ></mat-slide-toggle>
+                <span class="nativeSwitchRow__label">Driven Input</span>
+                <mat-icon
+                  class="label-help"
+                  matTooltip="Drives the mechanism from this joint."
+                  [matTooltipShowDelay]="400"
+                  >help_outline</mat-icon
+                >
+                <div class="nativeSwitchRow__right">
+                  <mat-slide-toggle
+                    color="primary"
+                    aria-label="Driven Input"
+                    [checked]="gridUtils.isVisuallyInput(activeSrv.selectedJoint)"
+                    [disabled]="drivenInputDisabled()"
+                    (change)="toggleDrivenInput()"
+                  ></mat-slide-toggle>
+                </div>
               </div>
             </div>
 
@@ -351,29 +438,44 @@
           </div>
         </div>
 
-        <div class="panelBand">
-          <div class="bandOverline">Attach</div>
-          <div class="bandBody">
-            <div class="compactAttachStrip">
-              <button-block
-                customIcon="new_link"
-                [filled]="isArmedTool('attachLink')"
-                [disabled]="attachDisabled()"
-                [tooltip]="attachTooltip('link')"
-                (pressed)="toggleAttachLink()"
-                >Link</button-block
-              >
-              <button-block
-                customIcon="add_cylinder"
-                [filled]="isArmedTool('attachCylinder')"
-                [disabled]="attachDisabled()"
-                [tooltip]="attachTooltip('cylinder')"
-                (pressed)="toggleAttachCylinder()"
-                >Cylinder</button-block
-              >
+        <!-- Absent on a cylinder's seal, which is inside the cylinder for good:
+             a control that can never apply is left out rather than grayed. -->
+        @if (!sealCylinder) {
+          <div
+            class="panelBand"
+            [attr.data-sheet-lift]="!isArmedTool('placeInSlot') ? '' : null"
+            [attr.data-sheet-primary]="
+              !playingNow() &&
+              !structureRefused() &&
+              !isArmedTool('placeInSlot') &&
+              !gridUtils.isVisuallyInput(activeSrv.selectedJoint)
+                ? ''
+                : null
+            "
+          >
+            <div class="bandOverline">Attach</div>
+            <div class="bandBody">
+              <div class="compactAttachStrip">
+                <button-block
+                  customIcon="new_link"
+                  [filled]="isArmedTool('attachLink')"
+                  [disabled]="attachDisabled()"
+                  [tooltip]="attachTooltip('link')"
+                  (pressed)="toggleAttachLink()"
+                  >Link</button-block
+                >
+                <button-block
+                  customIcon="add_cylinder"
+                  [filled]="isArmedTool('attachCylinder')"
+                  [disabled]="attachDisabled()"
+                  [tooltip]="attachTooltip('cylinder')"
+                  (pressed)="toggleAttachCylinder()"
+                  >Cylinder</button-block
+                >
+              </div>
             </div>
           </div>
-        </div>
+        }
 
         <div class="panelBand">
           <div class="bandOverline">Appearance</div>
@@ -437,6 +539,7 @@
             <input-block
               [formGroup]="jointForm"
               _formControl="sliderMass"
+              unsigned
               tooltip="The sliding body's mass, acting at this pin. Zero is an idealized massless slide."
               >Sliding Body</input-block
             >
@@ -476,6 +579,7 @@
                     icon1="dimension"
                     label1="Dist"
                     label2="∠"
+                    unsigned1
                     tooltip="Distance and angle to the connected joint. Editing either moves that joint."
                     [formGroup]="jointForm"
                     formSubGroup="otherJoints"
@@ -495,6 +599,21 @@
             }
           </collapsible-subsection>
         }
+        @if (viewport.isTouch()) {
+          <div class="panelBand phoneDeleteBand" panelFooter>
+            <div class="bandBody">
+              <button-block
+                warn
+                customIcon="remove"
+                [disabled]="jointDeleteRefused()"
+                [tooltip]="jointDeleteReason()"
+                [click]="deleteJoint.bind(this)"
+              >
+                Delete Joint
+              </button-block>
+            </div>
+          </div>
+        }
       </panel-section>
     }
 
@@ -512,9 +631,22 @@
           [deleteHint]="selectedCylinder ? 'Delete Cylinder' : undefined"
           >{{ bodyNoun }}</editable-title-block
         >
-        <app-edit-banner panelAttached />
+        <app-edit-banner
+          panelAttached
+          [attr.data-sheet-primary]="playingNow() || structureRefused() ? '' : null"
+          [attr.data-sheet-no-peek]="playingNow() || structureRefused() ? '' : null"
+        />
 
-        <div class="panelBand">
+        <div
+          class="panelBand"
+          [attr.data-sheet-primary]="
+            !playingNow() &&
+            !structureRefused() &&
+            (selectedCylinder || activeSrv.selectedLink.joints.length <= 2)
+              ? ''
+              : null
+          "
+        >
           <div class="bandOverline">Geometry</div>
           <div class="bandBody">
             <!-- A body of three or more joints has no one length or angle, so
@@ -540,10 +672,36 @@
 
         @if (!selectedCylinder) {
           @let attachmentRefusal = permission.linkAttachmentRefusal(activeSrv.selectedLink);
-          <div class="panelBand">
+          <div
+            class="panelBand"
+            [attr.data-sheet-lift]="
+              !playingNow() && !structureRefused() && activeSrv.selectedLink.joints.length > 2
+                ? ''
+                : null
+            "
+            [attr.data-sheet-primary]="
+              !playingNow() && !structureRefused() && activeSrv.selectedLink.joints.length > 2
+                ? ''
+                : null
+            "
+          >
             <div class="bandOverline">Attach</div>
             <div class="bandBody">
-              <div class="compactAttachStrip">
+              <div class="compactAttachStrip compactAttachStrip--three">
+                <!-- A new link starting on this bar: the menu's row, in the
+                     panel, so a touch reader has it without a held finger
+                     (#396). The press on the bar is where the new joint goes. -->
+                <button-block
+                  customIcon="new_link"
+                  ariaLabel="Attach Link"
+                  [filled]="isArmedTool('addLink')"
+                  [disabled]="!permission.may('create')"
+                  [tooltip]="
+                    createRefusal() ?? 'Drag from a point on this link to where the new link ends.'
+                  "
+                  [click]="toggleAddLink"
+                  >Link</button-block
+                >
                 <button-block
                   customIcon="add_tracer"
                   ariaLabel="Add Tracer Point"
@@ -625,6 +783,7 @@
             <input-block
               [formGroup]="linkForm"
               _formControl="mass"
+              unsigned
               tooltip="The mass of this link. Zero is an idealized massless bar, which gravity and inertia skip."
               >Mass</input-block
             >
@@ -737,6 +896,7 @@
               <input-block
                 [formGroup]="linkForm"
                 _formControl="massMoI"
+                unsigned
                 class="moiBlock"
                 tooltip="Mass moment of inertia about the link's center of mass. Derived from its shape until you type a value."
                 [class.derived]="!activeSrv.selectedLink.moiIsCustom"
@@ -764,6 +924,21 @@
             }
           </div>
         </collapsible-subsection>
+        @if (viewport.isTouch()) {
+          <div class="panelBand phoneDeleteBand" panelFooter>
+            <div class="bandBody">
+              <button-block
+                warn
+                customIcon="remove"
+                [disabled]="structureRefused()"
+                [tooltip]="structureReason()"
+                [click]="deleteLink.bind(this)"
+              >
+                {{ selectedCylinder ? 'Delete Cylinder' : 'Delete ' + bodyNoun }}
+              </button-block>
+            </div>
+          </div>
+        }
       </panel-section>
     }
 
@@ -779,7 +954,11 @@
           [deleteReason]="forceDeleteReason()"
           >Force</editable-title-block
         >
-        <app-edit-banner panelAttached />
+        <app-edit-banner
+          panelAttached
+          [attr.data-sheet-primary]="playingNow() || structureRefused() ? '' : null"
+          [attr.data-sheet-no-peek]="playingNow() || structureRefused() ? '' : null"
+        />
 
         <div class="panelBand">
           <div class="bandOverline">Load &amp; Direction</div>
@@ -787,6 +966,7 @@
             <dual-input-block
               label1="M"
               label2="∠"
+              unsigned1
               formControl1="magnitude"
               formControl2="angle"
               [formGroup]="forceForm"
@@ -794,6 +974,7 @@
               tooltip="The magnitude and angle in this force’s reference frame. Counter-clockwise is positive."
               [emitterOutputID]="0"
               (field2Entry)="setForceAngleGuide($event !== -2)"
+              [attr.data-sheet-primary]="!playingNow() && !structureRefused() ? '' : null"
             >
               Magnitude and Angle
             </dual-input-block>
@@ -847,6 +1028,22 @@
             >
           </div>
         </div>
+
+        @if (viewport.isTouch()) {
+          <div class="panelBand phoneDeleteBand" panelFooter>
+            <div class="bandBody">
+              <button-block
+                warn
+                customIcon="remove"
+                [disabled]="forceDeleteRefused()"
+                [tooltip]="forceDeleteReason()"
+                [click]="deleteForce.bind(this)"
+              >
+                Delete Force
+              </button-block>
+            </div>
+          </div>
+        }
       </panel-section>
     }
 

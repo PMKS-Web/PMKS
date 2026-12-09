@@ -17,6 +17,10 @@ import { MatInput } from '@angular/material/input';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { FieldOverlay } from '../field-overlay';
 import { selectAll } from '../select-all';
+import { ViewportService } from '../../../services/viewport.service';
+
+/** Numbers each block's label, so its switch can point at it. */
+let nextLabel = 0;
 
 @Component({
   selector: 'toggle-block',
@@ -34,6 +38,7 @@ import { selectAll } from '../select-all';
   ],
 })
 export class ToggleComponent {
+  protected viewport = inject(ViewportService);
   /**
    * A click selects the whole value — including a second click on a field
    * that already has focus, which `select()` alone loses to the caret the
@@ -75,6 +80,12 @@ export class ToggleComponent {
    * `mat-slide-toggle` inside is what carries the `switch` role.
    */
   readonly ariaLabel = input<string>();
+  /**
+   * Without `ariaLabel`, the switch is named by the block's own label, which
+   * a screen reader otherwise does not connect to it: the Edit panel's
+   * Grounded was an unnamed switch.
+   */
+  protected readonly labelId = `toggle-block-label-${nextLabel++}`;
   /**
    * The switch alone: no label, no help mark, no spacer, and scaled to sit on
    * a row that has already said what it is.

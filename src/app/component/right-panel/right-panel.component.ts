@@ -31,6 +31,7 @@ import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { LinkageTableComponent } from '../linkage-table/linkage-table.component';
 import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.component';
 
+import { ViewportService } from '../../services/viewport.service';
 @Component({
   selector: 'app-right-panel',
   templateUrl: './right-panel.component.html',
@@ -61,8 +62,13 @@ import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.compon
         })
       ),
       state('openWide', style({})),
+      // On a phone a page is docked at the bottom like the mode card (#396),
+      // so it rises from the bottom edge rather than sliding in from the side.
+      state('phoneOpen', style({ transform: 'translateY(0)' })),
+      state('phoneClosed', style({ transform: 'translateY(100%)', visibility: 'hidden' })),
       transition('open => openWide', [animate('0.1s ease-in-out')]),
       transition('openWide => open', [animate('0.1s ease-in-out')]),
+      transition('phoneOpen => phoneClosed', [animate('0.18s ease-in')]),
       transition('* => *', [animate('0.3s ease-in-out')]),
     ]),
     // The page inside the frame, kept for as long as the frame takes to leave.
@@ -109,6 +115,7 @@ export class RightPanelComponent implements DoCheck {
    * the service -- so the request travels the other way.
    */
   private tutorial = inject(TutorialService);
+  readonly viewport = inject(ViewportService);
 
   /**
    * Whether the tutorial's card is showing above whatever page is open.
@@ -127,13 +134,42 @@ export class RightPanelComponent implements DoCheck {
     return RightPanelComponent.isOpen || this.tutorialShowing();
   }
 
+  /**
+   * The phone's drawer has finished sliding shut, and is taken out of the
+   * layout until it next moves. Slid off and hidden is not gone to iOS 26
+   * Safari, which reads the fixed boxes on the window's edges, at any height
+   * and however hidden, when it decides what to paint behind its bars (#396,
+   * read on the hardware). Only `display: none` takes a box off its list.
+   */
+  protected parked = false;
+
   constructor() {
     // A setup drawer answers a question about one mode, so it goes when that
-    // mode does. The tab service announces the change; the drawer reacts here
-    // rather than being called from the service, which would make a service
-    // import a component (mode-change-hooks.ts).
-    const stop = whenModeChanges((tab) => RightPanelComponent.closeSetupUnlessFor(tab));
-    inject(DestroyRef).onDestroy(stop);
+    // mode does. On a phone, any docked drawer occupies the mode sheet's place,
+    // so switching modes always closes it and returns the reader to that mode.
+    const stop = whenModeChanges((tab) => {
+      if (this.viewport.isPhone()) RightPanelComponent.dismiss();
+      else RightPanelComponent.closeSetupUnlessFor(tab);
+    });
+    // On a phone, tapping a part on the canvas while Analysis Setup is docked
+    // dismisses Setup so the selected part's sheet is immediately reachable.
+    const sub = this.activeObjService.onActiveObjChange.subscribe((type) => {
+      if (
+        !this.viewport.isPhone() ||
+        !RightPanelComponent.isOpen ||
+        (RightPanelComponent.openTab !== RightPanelComponent.KINEMATIC_SETUP_TAB &&
+          RightPanelComponent.openTab !== RightPanelComponent.FORCE_SETUP_TAB)
+      ) {
+        return;
+      }
+      if (type === 'Joint' || type === 'Link' || type === 'Force') {
+        RightPanelComponent.dismiss();
+      }
+    });
+    inject(DestroyRef).onDestroy(() => {
+      stop();
+      sub.unsubscribe();
+    });
   }
 
   static openTab = 0; //Default open tab to "Edit" /
@@ -213,8 +249,19 @@ export class RightPanelComponent implements DoCheck {
    * already true, so the first check announces nothing.
    */
   private shownShape = this.drawerShape();
+  private lastPhoneSoleTutorial = this.isPhoneSoleTutorial();
+
+  private isPhoneSoleTutorial(): boolean {
+    return this.viewport.isPhone() && this.tutorialShowing() && !RightPanelComponent.isOpen;
+  }
 
   private drawerShape(): string {
+    // On phones, utility/setup drawers sit behind a full-screen scrim as modal
+    // overlays and should never bounce the dimmed canvas underneath. Only the
+    // docked soleTutorial band shares the live viewport with the canvas.
+    if (this.viewport.isPhone()) {
+      return `phoneSoleTutorial:${this.isPhoneSoleTutorial()}`;
+    }
     // `frameOpen`, not `isOpen`: the tutorial card opens the frame on its own,
     // so starting or ending it with no page open changes the drawer's shape
     // without any page changing. And the width class rather than one of the
@@ -239,6 +286,16 @@ export class RightPanelComponent implements DoCheck {
       this.attention = true;
       setTimeout(() => (this.attention = false), 650);
     }
+  }
+
+  onDrawerDone(toState: string): void {
+    this.parked = toState === 'phoneClosed';
+    if (this.viewport.isPhone()) {
+      const sole = this.isPhoneSoleTutorial();
+      if (sole === this.lastPhoneSoleTutorial) return;
+      this.lastPhoneSoleTutorial = sole;
+    }
+    CHROME_MOVED.next(true);
   }
 
   /** Shut the drawer, whichever one is open. */

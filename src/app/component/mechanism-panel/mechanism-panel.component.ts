@@ -132,6 +132,15 @@ export class MechanismPanelComponent {
       : `${press} a joint or link on the grid to view its position, velocity, and acceleration graphs.`;
   }
 
+  /** The graph instruction belongs beside the title while the card is Small. */
+  protected get phoneGraphHint(): string | null {
+    if (this.editable() || !this.viewport.isPhone()) return null;
+    const action = this.viewport.isTouch() ? 'Tap' : 'Click';
+    const reading =
+      this.tabs.getCurrentTab() === TabID.FORCE ? 'to see its reactions' : 'to graph it';
+    return `${action} a joint or link ${reading}.`;
+  }
+
   protected pick(index: number): void {
     this.mechanism.hoveredMechanismIndex = -1;
     this.activeObj.selectMechanism(index);

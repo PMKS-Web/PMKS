@@ -69,6 +69,9 @@ export class DualInputComponent {
   readonly placeholder2 = input<string>('');
   readonly dataField1 = input<string>();
   readonly dataField2 = input<string>();
+  /** Non-negative quantities (distance, magnitude, length) omit the phone +/- sign key. */
+  readonly unsigned1 = input<boolean, unknown>(false, { transform: booleanAttribute });
+  readonly unsigned2 = input<boolean, unknown>(false, { transform: booleanAttribute });
   @Input() formSubGroup: string | undefined;
   /**
    * Drop the label/help header row: for a pair whose caption is provided by

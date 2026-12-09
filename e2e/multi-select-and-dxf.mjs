@@ -924,10 +924,11 @@ await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: []
 await touch.detach();
 await page.waitForTimeout(350);
 check(
-  'a narrow-layout long-press inside the selection preserves it and opens group actions',
-  (await selection()).length === 2 &&
-    longPressMenu.includes('2 selected objects') &&
-    longPressMenu.includes('Delete Selected (2)'),
+  // A held finger opens no menu on touch (#396). Where a touch reader reaches
+  // group actions instead is still to be decided; until then the hold must at
+  // least keep the selection it landed in.
+  'a narrow-layout long-press inside the selection keeps it and opens no menu',
+  (await selection()).length === 2 && longPressMenu === '',
   longPressMenu.replaceAll('\n', ' | ')
 );
 await page.keyboard.press('Escape');

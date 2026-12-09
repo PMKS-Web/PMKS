@@ -1,24 +1,34 @@
 <!-- A manual popover, so it can be raised into the browser's top layer, which
      is where Angular's dialogs now open. See `raise`. -->
 <div class="notificationStack" [class.withoutTransport]="withoutTransport" popover="manual" #stack>
-  @if (hiddenCount > 0 || (expanded && notifications.live.length > 2)) {
+  @if (hiddenCount > 0 || (expanded && notifications.live.length > maxVisible)) {
     <button
       class="notificationOverflow"
       type="button"
       (click)="toggleExpanded()"
       [attr.aria-expanded]="expanded"
       [attr.aria-label]="
-        expanded ? 'Show fewer notifications' : 'Show ' + hiddenCount + ' more notifications'
+        expanded
+          ? 'Show fewer notifications'
+          : 'Show ' +
+            hiddenCount +
+            ' more ' +
+            (hiddenCount === 1 ? 'notification' : 'notifications')
       "
     >
       <mat-icon>{{ expanded ? 'expand_more' : 'expand_less' }}</mat-icon>
-      <span>{{ expanded ? 'Show fewer' : '+' + hiddenCount + ' more notifications' }}</span>
+      <span>{{
+        expanded
+          ? 'Show fewer'
+          : '+' + hiddenCount + ' more ' + (hiddenCount === 1 ? 'notification' : 'notifications')
+      }}</span>
     </button>
   }
   @for (one of visibleNotifications; track one.key) {
     <div
       class="notification notification--{{ one.kind }}"
       [@card]
+      (@card.done)="cardDone($event.toState)"
       role="status"
       [attr.aria-live]="politenessFor(one)"
     >

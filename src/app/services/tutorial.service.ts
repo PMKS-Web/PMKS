@@ -677,6 +677,12 @@ export class TutorialService {
       return false;
     }
     this.makeStep(before);
+    // On a phone the drawing has a third of the window, and a step made for
+    // the student lands parts wherever the shape puts them -- often off its
+    // edge. Framed once it is drawn, so they see what was done (#396).
+    if (before < 5 && this.viewport.isPhone()) {
+      this.svgGrid.scaleToFitLinkage();
+    }
     if (before < 5 && this.step() === before) {
       this.notify.news(
         'tutorial.cannot-do',

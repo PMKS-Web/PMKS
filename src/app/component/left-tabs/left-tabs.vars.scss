@@ -152,3 +152,28 @@ $sheet-grip-gap: $card-inset;
  * the one thing here with a handle for opening again.
  */
 $least-canvas: 120px;
+
+/**
+ * The room above the card's title row that the grabber's bar is drawn in, and
+ * how far the grabber's 44px target reaches above the card's top edge.
+ */
+$sheet-grab-room: 16px;
+$sheet-handle-overhang: 14px;
+
+/**
+ * The Small sheet floats (#396): inset from the window's edges by the one gap
+ * the top strip keeps, with its corners, the way a map app's sheet sits when
+ * it is down. Opened, it runs out to the edges. `--sheet-float` goes from 1 at
+ * Small to 0 at the next stop up, written every frame by the card, so these
+ * ease rather than jump. Everything in the bottom stack -- the card, the
+ * transport under it, the tutorial's band on it, the grabber -- moves by them.
+ */
+$sheet-lift: calc(var(--sheet-float, 0) * #{$card-inset});
+$sheet-float-radius: calc(var(--sheet-float, 0) * var(--card-radius));
+/**
+ * What the keyboard takes from the bottom of the window while a field has
+ * focus, the browser's own bars on it included.
+ */
+$keyboard-top: var(--keyboard-inset, 0px);
+/** Where the sheet's foot stands: on the transport or the keyboard, lifted by the float. */
+$sheet-foot: calc(max(var(--controls-top, 0px), #{$keyboard-top}) + #{$sheet-lift});

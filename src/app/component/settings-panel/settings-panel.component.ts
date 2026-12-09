@@ -26,6 +26,7 @@ import { MechanismService } from '../../services/mechanism.service';
 import { SvgGridService } from '../../services/svg-grid.service';
 import { NumberUnitParserService } from '../../services/number-unit-parser.service';
 import { Coord } from '../../model/coord';
+import { canvasOrigin } from '../../services/canvas-origin';
 import { combineLatest, Subscription } from 'rxjs';
 import { PanelSectionComponent } from '../BLOCKS/panel-section/panel-section.component';
 import { TitleBlock } from '../BLOCKS/title/title.component';
@@ -467,7 +468,7 @@ export class SettingsPanelComponent implements OnDestroy {
 
     // Compensate the viewport zoom so the mechanism keeps its apparent size,
     // then scale visual affordances to match.
-    const tempOriginInScreen = this.svgGrid.modelToScreen(new Coord(0, 0));
+    const tempOriginInScreen = canvasOrigin.toCanvas(this.svgGrid.modelToScreen(new Coord(0, 0)));
     // Through `ourOwnMove`: holding the drawing still across a change of units
     // is the app compensating, not the reader choosing a zoom, and the canvas
     // tells the two apart by which of them made the move.

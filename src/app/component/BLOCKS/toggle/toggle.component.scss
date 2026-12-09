@@ -160,4 +160,46 @@
       }
     }
   }
+
+  html.touch-device #toggle-block {
+    &:not(.compact):not(.bare) {
+      .row {
+        min-height: 42px;
+      }
+
+      mat-slide-toggle {
+        transform: scale(1);
+      }
+    }
+
+    &.compact mat-slide-toggle,
+    &.bare mat-slide-toggle {
+      transform: scale(0.9);
+    }
+
+    .customInputForm .mat-mdc-text-field-wrapper {
+      height: 38px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    #toggle-block:not(.compact):not(.bare) {
+      .row {
+        min-height: 42px;
+      }
+
+      mat-slide-toggle {
+        transform: scale(1);
+      }
+    }
+
+    #toggle-block.compact mat-slide-toggle,
+    #toggle-block.bare mat-slide-toggle {
+      transform: scale(0.9);
+    }
+
+    #toggle-block .customInputForm .mat-mdc-text-field-wrapper {
+      height: 38px;
+    }
+  }
 }

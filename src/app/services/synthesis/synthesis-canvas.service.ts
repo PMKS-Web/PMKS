@@ -171,6 +171,7 @@ export class SynthesisCanvasService {
   public cursor: Coord | undefined;
 
   private drag:
+    | { kind: 'aim'; id: number; angleBefore: number }
     | {
         kind: 'pose';
         id: number;
@@ -249,24 +250,43 @@ export class SynthesisCanvasService {
 
   poseChips(): PoseChip[] {
     const cand = this.solution.driven();
-    return this.design.getAllPoses().map((pose) => {
+    const scale = this.settings.drawingScale;
+    const chips: PoseChip[] = this.design.getAllPoses().map((pose) => {
       const reached = cand ? cand.onBranch[pose.id - 1] : undefined;
-      const far = pose.posBack.x > pose.posFront.x ? pose.posBack : pose.posFront;
+      const midX = (pose.posBack.x + pose.posFront.x) / 2;
+      const selected = this.design.selectedPose === pose.id;
       // Before a linkage is chosen the pill is the position's name; after, it is
       // the verdict, led by the number it is about. Saying both at once read
       // "1 position 1". No color for the verdict: the words carry it, and a
       // green or amber dot was one more color on a drawing that has enough.
       const text =
         reached === undefined ? `Position ${pose.id}` : reached ? 'Reached' : 'Needs reassembly';
+      const yPad = (selected ? 1.35 : 0.85) * scale;
       return {
         id: pose.id,
-        x: far.x + 0.5 * this.settings.drawingScale,
-        y: Math.max(pose.posBack.y, pose.posFront.y) + 0.75 * this.settings.drawingScale,
+        x: midX,
+        y: Math.max(pose.posBack.y, pose.posFront.y) + yPad,
         text,
         badge: reached === undefined ? undefined : pose.id,
-        selected: this.design.selectedPose === pose.id,
+        selected,
       };
     });
+    // Separate pose pills that would collide on compact phone/tablet zooms.
+    const minDx = Math.max(this.svgGrid.scaleWithZoom(108), 2.1 * scale);
+    const minDy = Math.max(this.svgGrid.scaleWithZoom(30), 0.85 * scale);
+    const placed: PoseChip[] = [];
+    for (const chip of chips) {
+      let guard = 0;
+      while (
+        guard < 4 &&
+        placed.some((p) => Math.abs(p.x - chip.x) < minDx && Math.abs(p.y - chip.y) < minDy)
+      ) {
+        chip.y += minDy;
+        guard++;
+      }
+      placed.push(chip);
+    }
+    return chips;
   }
 
   /**
@@ -550,6 +570,21 @@ export class SynthesisCanvasService {
 
   // --- gestures ------------------------------------------------------------
 
+  /**
+   * A finger on the grid while placing is armed (#396): the press drops the
+   * next position where it landed, and the drag that follows aims it. A phone
+   * has no wheel to turn the ghost with, so this is how a touch reader sets
+   * the direction. Returns whether there was a position left to place.
+   */
+  placeAndAim(at: Coord): boolean {
+    const next = this.design.getFirstUndefinedPose();
+    if (next === undefined) return false;
+    this.drag = { kind: 'aim', id: next, angleBefore: this.design.placeAngleDeg };
+    this.solution.interactive = true;
+    this.design.placePose(at);
+    return true;
+  }
+
   /** Take hold of a position, to slide it, turn it, or stretch the link. */
   grabPose(at: Coord, id: number, mode: 'move' | 'rotate' | 'length'): void {
     if (!this.design.isPoseDefined(id)) return;
@@ -589,6 +624,18 @@ export class SynthesisCanvasService {
     this.cursor = at;
     const drag = this.drag;
     if (!drag) return false;
+
+    if (drag.kind === 'aim') {
+      const pose = this.design.getPose(drag.id);
+      const dx = at.x - pose.position.x;
+      const dy = at.y - pose.position.y;
+      // Keep the initial angle while the finger is still near the press.
+      if (Math.hypot(dx, dy) > this.settings.objectScale * 0.25) {
+        pose.thetaDegrees = (Math.atan2(dy, dx) * 180) / Math.PI;
+        this.design.valueChanges.next(true);
+      }
+      return true;
+    }
 
     if (drag.kind === 'pose') {
       const pose = this.design.getPose(drag.id);
@@ -642,14 +689,18 @@ export class SynthesisCanvasService {
     return true;
   }
 
-  /** Let go. Returns whether anything was in flight. */
-  release(): boolean {
-    const had = this.drag !== undefined;
+  /** Let go. Returns whether the gesture reached a release worth saving. */
+  release(cancelPlacement = false): boolean {
+    const drag = this.drag;
     this.drag = undefined;
+    if (drag?.kind === 'aim') {
+      if (cancelPlacement) this.design.cancelPlacement(drag.id, drag.angleBefore);
+      else this.solution.invalidate();
+    }
     // The search was held still through the gesture; let it catch up now.
     this.solution.interactive = false;
     if (this.design.regionDraw) this.design.regionDraw = false;
-    return had;
+    return drag !== undefined && !(cancelPlacement && drag.kind === 'aim');
   }
 
   /** Turn the position that has not been dropped yet. */

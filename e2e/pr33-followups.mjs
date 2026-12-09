@@ -221,8 +221,10 @@ const tablet = await touch.newPage();
 await openMechanism(tablet, BASE);
 const touchHelp = await tablet.locator('#editWrapper .helpHints').innerText();
 check(
-  'wide touch device names only press and hold',
-  /Press and hold/.test(touchHelp) && !/Right-click/.test(touchHelp),
+  // A held finger opens no menu on touch (#396), so the hint teaches the
+  // panel's Add buttons and a drag instead, and still never right-click.
+  'wide touch device names the tap-and-drag route, not a right-click',
+  /Tap Link or Cylinder/.test(touchHelp) && !/Right-click/.test(touchHelp),
   touchHelp
 );
 await touch.close();

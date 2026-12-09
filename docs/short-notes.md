@@ -103,21 +103,6 @@ therefore passes whether or not the path solves. `oracle-export-boundary.spec.ts
 instead, and proves its own guard can fail by expecting calls from `buildMechanism`. Build a
 fixture with `buildDrawing` when you need its parts without a solve.
 
-### A `var()` naming an undefined token drops the whole declaration
-
-`outline: 2px solid var(--focus-ring)` with `--focus-ring` undefined does not fall back to a
-default color: the declaration is invalid at computed-value time and `outline` takes its initial
-value, `none`. Fifteen focus rings were written that way before the token existed, and none of them
-ever drew. Nothing warns — not the build, not stylelint, not the console. When a style "does
-nothing", read the computed value in the browser before reading the rule.
-
-### Material's buttons draw no focus ring here
-
-`.mdc-button` sets `outline: none` and leaves focus to Material's focus indicator, and `styles.scss`
-sets that indicator's width to 0 on `body`. So every Material button was unringed under the keyboard
-until `.mat-mdc-button-base:focus-visible` put the app's ring back. A new Material button gets it
-for free; a component rule that writes `outline: none` on one takes it away again.
-
 ### A dialog is in the browser's top layer, and no `z-index` reaches it
 
 Angular's CDK opens its overlays -- dialogs, menus, tooltips -- as `popover="manual"` elements in
@@ -3532,3 +3517,167 @@ Record<string, unknown>, { ... })` left the spec project's type check running fo
 minutes with no output. The same stubs assigned one property at a time check in seconds. If
 `ng test` sits at "Building..." for minutes, run `npx tsc -p tsconfig.spec.json --noEmit` and look
 for a large object literal being inferred against a cast service.
+
+### The phone card has fewer stops than it has names
+
+`sheetHeights` (`model/sheet-heights.ts`) folds Half into Full when the two come out closer than
+`MIN_GAP_PX`, which on a 390x664 phone they always do (332 against 405). The state can still say
+`'half'`, so ask for a stop by its pixels, not its name: `stopsOf` lists the real stops and
+`tappedHeight` decides by height, so a tap on a folded Half goes down. A drag anywhere above the
+card's scroller, the title row included, always moves the card; only a number label, a slider, a
+graph or a focused field keeps a vertical drag for itself (`listenForBodyDrag`).
+
+### The tutorial band folds by an attribute on the root, not by its own state
+
+On a phone the band and the card are one sheet. The card is the only thing that knows its height,
+so `LeftTabsComponent.markOpen` sets `data-sheet-open` on `<html>` whenever the card is open past
+Small, and the tutorial panel's stylesheet folds the band to its step row under that attribute.
+The card counts the band whole at Small and folded above it (`band` / `bandFolded` in
+`SheetMetrics`), each kept from when it was last seen, because only one can be measured at a time.
+The grabber sits on the band's top edge through `--sheet-band`, one layer above it, and
+`markOpen` republishes it the moment the band folds: a drag measures nothing until it ends, and a
+stale value left the grabber floating 140px up in the drawing for the whole drag.
+A drag moves band and card as one height (`sheetBounds`), so the sheet's top stays under the
+finger when the band folds and the card grows by what the band gave up; a stop above Small that
+would leave band and card together shorter than at Small is dropped by `sheetHeights`, or pulling
+up would bring the top down.
+
+### A card that fits its content cannot measure its content by its own height
+
+`LeftTabsComponent` used to take the card's height plus whatever overflowed as the content's
+height. Once nothing overflows, that is just the card's height, so a card stretched past its
+content -- a drag let go in the rubber band past Full, or a shorter part selected at Full -- read
+the stretch as content and never came back down. `naturalHeight` now reads the content with the
+written height lifted for a moment when nothing overflows, once per DOM change rather than per
+frame, and never under a running slide (a Web Animation's height beats the inline one).
+
+### A finger on a transport rail waits to show its direction
+
+A range input takes a value the moment a finger lands, and `touch-action: pan-y` on `.rowScrubber`
+lets the rows scroll but does not stop that value, so a vertical swipe over the phone card used to
+seek the machine under it. `RailTouch` (`playback-bar/rail-touch.ts`, driven by `ScrubPress`) holds
+a touch's values until it has gone `SLOP_PX`: sideways seeks, up or down puts the handle back, and a tap that never moved
+lands where it was tapped. Mouse and keyboard skip the gate. Chromium still paints the native thumb
+under the finger for one frame before it goes back; the machine never moves.
+
+### The Small sheet floats, and the float is one number every piece of the stack reads
+
+At Small the phone's sheet is a card inset by `$card-inset` with `--card-radius` corners, the
+top strip's own gap and corners; opened, it runs out to the edges. `LeftTabsComponent.write`
+publishes `--sheet-float` (1 at Small, 0 at the next stop up, `sheetFloat` in
+`model/sheet-heights.ts`) from the height the card has *this frame*, so a drag or a slide opens it
+out rather than jumping at a stop. The card, the transport row, the tutorial's band and the
+grabber all move by `$sheet-lift` / `$sheet-float-radius` (`left-tabs.vars.scss`), and each pair
+that meets at a seam clips its shadow off the other. `--controls-top` is measured *without* the
+row's lift (`PlaybackBarComponent` subtracts its computed `bottom`) and `$sheet-foot` adds it
+back: a number that changed every frame would re-frame the drawing every frame.
+
+### A number field asks for the decimal pad, and `app-number-keys` supplies the minus
+
+The three field blocks carry `inputmode="decimal"`, the pad a length or a mass wants. On an
+iPhone that pad has no minus, so while a number field has focus on a touch phone
+`app-number-keys` draws a sign key at the end of the field's outlined box (`flipSign`, sent as an
+`input` event so the form hears typing), and the box gives up its room with `padding-right`. It was
+a row standing on the keyboard, with a Done, and on a real iPhone that row sat on top of Safari's
+own address bar and its row of field keys, which already has a Done: three bars between the thumb
+and the number. Pad the box, not the input: the input is content-box and grows by its padding,
+past its wrapper's border. The key `preventDefault`s its press so the field keeps focus, and
+follows the field on a frame loop outside the zone while the card slides. While the keyboard is up
+the card takes everything up to the top strip (`typingHeight`) and runs edge to edge: the stops
+counted the keyboard as transport and left the field in an 89px sliver, and nothing redraws until
+the field is finished anyway.
+
+Every field on a phone reads at 16px (`styles.scss`, `!important` because every block sets its
+own). iOS zooms the page in on a field that takes focus with smaller text, and leaves it zoomed,
+so the cards hung off the right side of the screen. Zoom itself stays enabled.
+
+A focused field that a re-render removes blurs *during* that render, so a document `focusout`
+listener that writes a signal throws NG0600. `app-number-keys` writes nothing when nothing changed
+(always, off a phone) and otherwise writes on a microtask after the render.
+
+### A docked page closes by its X on a phone, as on a desk
+
+The phone's docked pages used to close when a part link inside them was tapped, so the panel
+showing the part could come up. That was the one way a page shut on a phone and not on a desk;
+it went (#396), so Escape and the X are the only ways out everywhere.
+
+### `startQuiet` also marks the phone sheet's swipe tip seen
+
+A first-time reader's sheet raises "Swipe up for more" over the canvas 1.5 s after load. On a slow
+CI runner it was already up when `posed-editing-adversarial`'s pinch put its second finger down,
+and that finger pressed the tip instead of the drawing, so the drag it should have cancelled
+committed. `QUIET_START` carries `sheetSwipeTipSeen` beside the tutorial's and the release notes'
+marks; a suite about the tip itself starts without it.
+
+### On an iPhone the grid stops at Safari's bars, on purpose: the runway that reached under them was withdrawn
+
+iOS 26 Safari floats its status bar and its address bar over the page and paints only ordinary,
+scrolled page content behind them: a `position: fixed` layer, and everything inside the fixed
+body (#298), is clipped to the strip between the bars. PR #401 laid the canvas on a **runway**
+for a day -- the page a screen tall plus 80px above and below, held scrolled to the top margin --
+and on the hardware it did reach under both bars. It was withdrawn because it rested on
+undocumented behavior at every step, and each step broke on the phone while passing in Chromium:
+
+- A visible root over the hidden body clips nothing by the spec, and in Chromium; Safari kept the
+  `hidden` on the body, which cut the canvas off exactly where the bars begin.
+- Laid right was not enough. Safari also declines to paint under its bars while the page holds an
+  open popover or a box laid out on the window's edge, however hidden or small: the notification
+  stack (opened at boot, never closed) and the shut phone drawer (slid off, zero tall) each kept
+  the bands. Both now take `display: none` when they have nothing to show (`cardDone`,
+  `parked`), which is worth keeping whatever the layout.
+- The keyboard scrolls the page to its field, so typing needed the fixed layout back; going back
+  to the runway afterwards left the bands for good, and the switch made the drawing jump.
+
+Every fix found the next undocumented rule, and only the phone could find it. If it is tried
+again, it needs to stay on the runway while typing (no layout switch), and to be judged on the
+hardware first; `canvasOrigin` already takes every client pixel from the canvas's own corner,
+which a canvas laid past the window needs.
+
+What it does instead is make the stop look meant: in a Safari tab (`hasSafariBars`, in
+`model/safari-bars.ts`, which reads the user agent because no API says whether a browser's bars
+float over the page) the grid fades out into white over 28px at both edges (`app-new-grid::after`
+and `::before`), so it runs out into the white bands rather than being cut off. Chrome, Firefox
+and the other iOS browsers name themselves in the agent (`CriOS`, `FxiOS`...), keep their bars
+beside the page, and get no fade. Brave copies Safari's agent exactly, so it gets the fade too,
+which is harmless. `::before` needs `z-index: 1`: it is generated ahead of the canvas, which would
+otherwise paint over it.
+
+The bands are white because Safari decides, and grey bands were tried on the phone and dropped.
+Safari 26 ignores `theme-color`; a grey root and body background still gave white bands. Our
+reading: it paints each band the color the page shows along that edge, falling back to the
+background only when the edge is not one color (which is why Google Earth's map gets its dark page
+color). A 6px strip of grey along each edge did turn the bands grey, but cost the drawing 6px a
+side; 1px was too thin for Safari to go by; and a fade into grey left white bands over a grey
+edge, which looked odd. Grey bands with rounded corners concentric with the cards were the design
+being chased, if anyone tries again.
+
+### The phone's Play button is pinned to the Edit card, so the title row under it must be pinned too
+
+`.sheetPlay` is drawn by `left-tabs`, not by the panel, so it stays live while the mechanism
+plays and the panel is frozen. It is absolutely positioned at the top of the card, over the end
+of the title row. Cards built of `panel-section` pin their head anyway. The machine overview, the
+machine list and the empty Edit panel are scrolled whole by the page, so their title row
+(`.mechEditTitle`, `.mechHead`, `.helpTitle`) is made sticky in the phone's Edit sheet. Without
+that, a scrolled card left Play floating over the facts below it (#396). A new Edit panel shown
+on a phone needs a pinned title row too. `e2e/mobile.mjs` checks it.
+
+### Phone sign key (`data-unsigned`), minimal-pan framing, `data-sheet-no-peek`, and 3-stop Analysis graphs
+
+Four phone-only invariants settled during real-device iOS Safari testing at `390×664` (#396):
+
+- **`app-number-keys` (`signKey`)**: non-negative decimal inputs (link lengths, masses, speeds,
+  scale factors) carry `data-unsigned` so the `+/−` key stays hidden there. On inputs with a
+  trailing lock/suffix (like Link `Angle`), `app-number-keys` places `.signKey` immediately to the
+  left of the field's `.mat-mdc-form-field-icon-suffix` box instead of pinning to the field's right
+  edge, so `+/−` never overlaps the padlock.
+- **Minimal-pan reframing (`keepSelectedInView`)**: selecting a part, placing a link/joint, or
+  focusing a numeric field on a phone pans *only* when the target is obscured by the top bar or
+  bottom sheet, keeping the current zoom intact instead of re-fitting and shrinking the whole
+  mechanism.
+- **Compact playback/posed `Small` sheet (`data-sheet-no-peek`)**: while playing or paused off-home
+  in Edit, the playback/return banner carries `data-sheet-no-peek`, which suppresses the one-section
+  preview below it so disabled Geometry fields never peek into the collapsed card.
+- **Expandable Analysis plots**: on a phone (`390×664`), Kinematic and Force Analysis keep three
+  distinct sheet stops (`Small` sparkline, `Half` at `halfShare: 0.62` showing the full plot plus
+  time axis with the mechanism visible above, and `Full` at `drawingShare: 0.02` toggled by
+  `button[data-analysis-expand]` for a full-height chart above the transport bar).

@@ -43,6 +43,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { DialogButtonComponent } from '../../BLOCKS/dialog-button/dialog-button.component';
 import { CloseButtonComponent } from '../../BLOCKS/close-button/close-button.component';
 import { ViewportService } from 'src/app/services/viewport.service';
+import { SelectedTabService } from 'src/app/selected-tab.service';
 import { TemplateCardComponent } from './template-card/template-card.component';
 import { SuggestMechanismComponent } from './suggest-mechanism/suggest-mechanism.component';
 import { SuggestionSentComponent } from './suggest-mechanism/suggestion-sent.component';
@@ -150,6 +151,7 @@ export class TemplatesComponent {
   private analytics = inject(AnalyticsService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly viewport = inject(ViewportService);
+  private tabs = inject(SelectedTabService);
   readonly drafts = inject(SuggestionDraftService);
   /** The search being typed in, given back when a phone turns. */
   readonly focusKeeper = new FocusAcrossLayouts(
@@ -466,6 +468,12 @@ export class TemplatesComponent {
     // Left alone, a velocity vector switched on for one mechanism's B reappears
     // on a completely different mechanism's B.
     this.mechanismSrv.replaceTraceSwitches();
+    // On a phone, greet a newly opened library mechanism with the sheet tucked
+    // at Small so the full linkage is immediately readable rather than squeezed
+    // into a leftover Half/Full analysis band.
+    if (this.viewport.isPhone()) {
+      this.tabs.sheetHeight.set('small');
+    }
     // Closed first, so the wait is watched over the grid rather than over the
     // library the reader has already finished with.
     this.dialogRef?.close();

@@ -103,16 +103,21 @@
     &:not([disabled]) {
       &.warn {
         border-color: var(--danger) !important;
-        color: var(--danger);
+        color: var(--danger) !important;
+        background: color-mix(in srgb, var(--danger-bg) 42%, var(--surface));
 
         &:hover {
           background: var(--danger-bg);
-          color: var(--danger);
+          color: var(--danger) !important;
           border-color: var(--danger) !important;
         }
 
-        mat-icon > svg > path {
-          fill: currentColor;
+        mat-icon {
+          color: var(--danger);
+
+          svg path {
+            fill: currentColor;
+          }
         }
       }
 
@@ -162,5 +167,23 @@
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
     border-radius: 4px;
+  }
+
+  html.touch-device #button-block {
+    height: 40px;
+
+    &.inline {
+      height: 36px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    #button-block {
+      height: 40px;
+
+      &.inline {
+        height: 36px;
+      }
+    }
   }
 }

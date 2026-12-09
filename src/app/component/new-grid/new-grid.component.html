@@ -10,7 +10,7 @@
   [cdkContextMenuTriggerFor]="context_menu"
   (contextmenu)="onContextMenu($event)"
   appLongPress
-  (longPress)="onLongPress($event)"
+  [holdOpensMenu]="false"
   (pinched)="onPinch()"
   (pointermove)="mouseMove($event)"
   (pointerup)="mouseUp($event)"
@@ -784,6 +784,7 @@
                  marker: the block is the handle, the mark is the joint. -->
               <g
                 class="slider-block"
+                [attr.data-placement-joint]="item.mark.joint.id"
                 [class.driven]="item.mark.driven"
                 [class.link-inert]="mechanismSrv.isPartInert(item.mark.joint)"
                 cursor="move"
@@ -1109,6 +1110,7 @@
              it: a hit area is a handle, not a joint. -->
         <path
           class="cylinder-seal-hit"
+          [attr.data-placement-joint]="cyl.seal.id"
           [attr.cursor]="mechanismSrv.isJointLockedVisual(cyl.seal) ? 'not-allowed' : 'move'"
           (pointerover)="cyl.seal.showHighlight = true"
           (pointerout)="cyl.seal.showHighlight = false"
@@ -1551,6 +1553,7 @@
            cross on the square. -->
       @if (!isCylinderInner(joint)) {
         <svg
+          [attr.data-placement-joint]="joint.id"
           [attr.x]="joint.x"
           [attr.y]="joint.y"
           (pointerover)="joint.showHighlight = true"
@@ -2028,7 +2031,7 @@
       }
 
       <!-- The bar about to be dropped, following the pointer. -->
-      @if (showSynthesis() && synthCanvas.ghostBar(); as ghost) {
+      @if (showSynthesis() && !viewport.isTouch() && synthCanvas.ghostBar(); as ghost) {
         <g class="synthGhost" pointer-events="none">
           <path
             class="synthBar"
@@ -2117,7 +2120,7 @@
             <g
               canvasPill
               class="synthChip"
-              align="start"
+              align="center"
               [upright]="chip"
               [label]="chip.text"
               [badge]="chip.badge"
@@ -2533,7 +2536,8 @@
           ((this.activeObjService.selectedJoint == joint &&
             this.activeObjService.objType == 'Joint') ||
             (objectDisplay.labelInViewport(anchor.x, anchor.y) &&
-              (settings.isShowID.value || joint.showHighlight)))
+              (settings.isShowID.value || joint.showHighlight) &&
+              canvasLabels.isJointLabelClear(joint, activeObjService.selectedJoint?.id ?? '')))
         ) {
           <!-- A slider wears its own letter. It was the one joint with none,
                because the coincident pin beside it carried the name a reader
@@ -2894,14 +2898,20 @@
         canvasPill
         class="endpointPill anchor"
         label="Fixed"
-        [upright]="{ x: ends.anchor.x, y: ends.anchor.y - ends.pillOffset * 1.15 }"
+        [upright]="{
+          x: ends.anchor.x,
+          y: ends.anchor.y + (ends.anchorPillAbove ? 1 : -1) * ends.pillOffset * 1.65,
+        }"
       ></g>
       <g
         canvasPill
         class="endpointPill moving"
         label="Moves"
         tone="consequence"
-        [upright]="{ x: ends.moving.x, y: ends.moving.y - ends.pillOffset * 1.15 }"
+        [upright]="{
+          x: ends.moving.x,
+          y: ends.moving.y + (ends.movingPillAbove ? 1 : -1) * ends.pillOffset * 1.5,
+        }"
       ></g>
     </g>
   }

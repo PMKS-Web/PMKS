@@ -4,7 +4,7 @@
      the moment it wrapped, which on a phone it always does: the transport and
      the scrub card were two rows the drawing knew nothing about, and a ground
      pivot would be framed neatly behind them. -->
-<div class="playbackRow">
+<div class="playbackRow" [class.behindPhonePage]="phonePageOpen">
   <!-- In and out from the bottom edge, the way a transport arrives. The view
        controls beside it never move: they say what you can see, which is a
        question every mode has, so they belong in the same corner in all of
@@ -38,7 +38,10 @@
     </div>
   }
 
-  @if (!inSynthesis) {
+  <!-- On a phone the transport belongs to the analysis modes alone: Edit's
+       Play is in the panel's title row, and the card has the bottom of the
+       window to itself (#396). -->
+  @if (!inSynthesis && !phoneEdit) {
     <div
       class="scrubCard"
       [class.phoneCard]="viewport.isPhone()"
@@ -56,11 +59,24 @@
           {{ synced ? 'Control mechanisms independently' : 'Synchronize mechanisms' }}
         </button>
       }
+      <!-- With several machines, the shared transport and the choice to run
+           them apart share the top line, so every machine's row below gets the
+           card's full width for its handle. -->
       @if (canSync && viewport.isPhone()) {
-        <button class="phoneSync" [class.on]="!synced" (click)="toggleSync()">
-          <mat-icon>{{ synced ? 'unfold_more' : 'unfold_less' }}</mat-icon>
-          {{ synced ? 'Control independently' : 'Synchronize mechanisms' }}
-        </button>
+        <div class="phoneTop">
+          <ng-container *ngTemplateOutlet="transportButtons" />
+          <button
+            class="phoneSync"
+            [class.on]="!synced"
+            [attr.aria-label]="
+              synced ? 'Control mechanisms independently' : 'Synchronize mechanisms'
+            "
+            (click)="toggleSync()"
+          >
+            <mat-icon>{{ synced ? 'unfold_more' : 'unfold_less' }}</mat-icon>
+            {{ synced ? 'Control independently' : 'Synchronize mechanisms' }}
+          </button>
+        </div>
       }
 
       @for (row of shownRows; track row.id; let first = $first) {
@@ -72,6 +88,7 @@
           class="mechRow"
           [class.selectable]="row.isMechanism"
           [class.combined]="!row.isMechanism"
+          [class.refused]="row.inert"
           [class.selected]="isSelected(row)"
           (click)="selectMechanism(row, $event)"
           (mouseenter)="hoverMechanism(row, true)"
@@ -268,7 +285,7 @@
               </button>
             }
 
-            @if (row.isMechanism) {
+            @if (row.isMechanism && !(viewport.isPhone() && !canSync && first && !row.inert)) {
               <!-- The glyph says what the note beside it says, from the same
                    function (`driveDirectionIcon`): a turn for a pin, a straight
                    arrow for anything that translates. It drew a rotate glyph
@@ -295,14 +312,22 @@
                  independent mechanism still gets its own rail and the play
                  control in its heading. -->
             <div class="phoneTransport">
-              @if (first) {
+              @if (first && !canSync) {
                 <ng-container *ngTemplateOutlet="transportButtons" />
                 <span class="phoneRule" aria-hidden="true"></span>
               }
               <ng-container *ngTemplateOutlet="machineRail; context: { $implicit: row }" />
-              @if (first) {
-                <span class="phoneRule tight" aria-hidden="true"></span>
-                <app-view-controls></app-view-controls>
+              @if (row.isMechanism && !canSync && first && !row.inert) {
+                <button
+                  class="dirButton"
+                  (click)="flipDirection(row); $event.stopPropagation()"
+                  [title]="row.heading ? 'Input direction: ' + row.heading : 'Input direction'"
+                  [attr.aria-label]="
+                    row.heading ? 'Reverse ' + row.id + ', now ' + row.heading : 'Reverse ' + row.id
+                  "
+                >
+                  <mat-icon>{{ row.directionIcon }}</mat-icon>
+                </button>
               }
             </div>
           } @else {
@@ -313,7 +338,7 @@
     </div>
   }
 
-  <!-- On a phone they are inside the card above, on the transport's own line. -->
+  <!-- On a phone they are one button in the top strip, beside Undo and Redo. -->
   @if (!viewport.isPhone()) {
     <app-view-controls></app-view-controls>
   }
@@ -438,8 +463,8 @@
         (mouseup)="onScrubUp(row)"
         (input)="scrubRow(row, $event)"
         (pointerdown)="holdScrub(row, $event)"
-        (keydown)="scrubPointerHeld = false"
-        (change)="settleScrub(row, $event)"
+        (keydown)="scrubPress?.keyed()"
+        (change)="settleScrub()"
       />
     }
   </div>

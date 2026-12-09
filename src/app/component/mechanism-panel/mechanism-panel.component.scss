@@ -11,8 +11,19 @@
   $color-config: mat.m2-get-color-config($theme);
   $primary-palette: map.get($color-config, 'primary');
 
+  app-mechanism-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 100%;
+  }
+
   .mechanismPanel {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
     padding-bottom: 8px;
     background: var(--card-surface);
     border-top: 5px solid mat.m2-get-color-from-palette($primary-palette, 500);
@@ -22,6 +33,8 @@
     // and keeps the wider corner.
     border-radius: var(--border-radius);
     box-shadow: var(--card-shadow);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-control-hover) transparent;
   }
 
   .mechanismPanel .mechHead {
@@ -161,7 +174,7 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 12px;
+    gap: 8px;
     padding: 5px 0;
   }
 
@@ -173,9 +186,11 @@
   }
 
   .mechanismPanel .factLabel {
+    flex: 0 0 auto;
     font-size: 13px;
     line-height: 20px;
     color: var(--text-secondary);
+    white-space: nowrap;
   }
 
   .mechanismPanel .factValue {
@@ -185,6 +200,10 @@
     color: var(--text-strong);
     font-variant-numeric: tabular-nums;
     text-align: right;
+
+    html.touch-device & {
+      font-size: 13px;
+    }
 
     // The one number on the panel that can be wrong, in the ink the chip uses
     // for a blocker.
@@ -341,6 +360,11 @@
     .linkList {
       padding: 4px 15px 6px;
       row-gap: 3px;
+    }
+
+    .mechDeleteBand {
+      padding: 10px 15px 4px;
+      border-top: 1px solid var(--border-rule);
     }
   }
 }

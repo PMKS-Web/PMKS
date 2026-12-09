@@ -67,6 +67,14 @@
         </div>
         @if (massesOpen) {
           <div class="massTable" massPartLinks [class.readonly]="!massEditable()">
+            @if (!massEditable()) {
+              <app-panel-notice class="massPlayNotice" tone="status" icon="pause_circle">
+                Mechanism is running. Pause to edit masses.
+                <button-block noticeActions icon="pause" (pressed)="pauseToEditMasses()"
+                  >Pause</button-block
+                >
+              </app-panel-notice>
+            }
             <div class="massRow head">
               <span>Body</span>
               <span>Mass</span>
@@ -90,6 +98,7 @@
                   <input-block
                     class="cellField"
                     cell
+                    unsigned
                     [formGroup]="tableForm"
                     [_formControl]="massControlName(row)"
                   />
@@ -104,6 +113,7 @@
                     <input-block
                       class="cellField"
                       cell
+                      unsigned
                       [formGroup]="tableForm"
                       [_formControl]="moiControlName(row)"
                       [class.derived]="moiIsAuto(row)"

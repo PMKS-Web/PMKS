@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '../left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -371,16 +372,22 @@
   margin-top: 8px;
 }
 
+.panel.sheet:not([data-sheet-height='small']) .phoneSmallOnlyNotice {
+  display: none;
+}
+
 .massArea .comPairRow {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 5px;
   /* One extra bottom pixel: the row above contributes 8px of air, the row
      below only 7, and the eye catches the difference. Measured, both 8. */
   padding: 4px 0 5px;
+  width: 100%;
 
   state-input {
-    flex: 1 1 0;
+    width: 100%;
     min-width: 0;
   }
 
@@ -412,6 +419,25 @@
 .massArea #input-block .customInputForm .mat-mdc-text-field-wrapper {
   width: 140px;
   max-width: 100%;
+}
+
+@media (max-width: nav.$phone-max-width) {
+  .massArea input-block #input-block:not(.state-input-host) .customInputForm {
+    flex: 0 0 152px;
+    min-width: 152px;
+  }
+
+  .massArea
+    input-block
+    #input-block:not(.state-input-host):not(.cell):not(.stacked)
+    .customInputForm
+    .mat-mdc-text-field-wrapper {
+    width: 152px;
+  }
+
+  .massArea state-input #input-block.state-input-host .customInputForm .mat-mdc-text-field-wrapper {
+    width: 100%;
+  }
 }
 
 /* The dot and its ✕ sit on the field's visible center, not the baseline.
@@ -523,6 +549,12 @@
   gap: 6px;
 }
 
+.statePrimaryGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .stateItem {
   border-radius: 4px;
 
@@ -581,6 +613,10 @@
   margin: 0 0 2px 2px;
   padding: 6px 0 4px 10px;
   border-left: 2px solid var(--brand-pale);
+
+  button-block .label {
+    white-space: nowrap;
+  }
 }
 
 /* Compact 2-column Attach strip using unified <button-block> */
@@ -588,6 +624,11 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+// A link's Attach row: Link, Tracer and Force side by side.
+.compactAttachStrip--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .compactActionStack {
@@ -598,4 +639,101 @@
 
 .massNoticeWrap {
   margin-top: 8px;
+}
+
+.phoneDeleteBand {
+  padding-top: 8px;
+  padding-bottom: 10px;
+  border-top: 1px solid var(--border-rule);
+}
+
+@media (pointer: coarse) {
+  .nativeSwitchRow {
+    min-height: 42px;
+
+    mat-slide-toggle {
+      transform: scale(1);
+    }
+  }
+
+  .massArea .comFrameSelect {
+    height: 38px;
+  }
+
+  .massArea .stateSuffix .clearDot {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+html.touch-device {
+  .nativeSwitchRow {
+    min-height: 42px;
+
+    mat-slide-toggle {
+      transform: scale(1);
+    }
+  }
+
+  .massArea .comFrameSelect {
+    height: 38px;
+  }
+
+  .massArea .stateSuffix .clearDot {
+    width: 24px;
+    height: 24px;
+  }
+
+  .massArea #input-block .mat-mdc-form-field-icon-suffix,
+  .massArea #input-block .mat-mdc-form-field-text-suffix {
+    margin-top: 10px;
+  }
+}
+
+@media (min-width: #{nav.$phone-max-width + 1px}) {
+  html.touch-device #editWrapper .bandOverline {
+    font-size: 11.5px;
+    line-height: 16px;
+  }
+}
+
+@media (min-width: #{nav.$phone-max-width + 1px}) and (max-height: 820px) {
+  #editWrapper {
+    .panelBand {
+      padding: 4px 15px 5px;
+      gap: 4px;
+    }
+
+    .bandBody,
+    .statePrimaryGroup {
+      gap: 4px;
+    }
+
+    .phoneDeleteBand {
+      padding-top: 6px;
+      padding-bottom: 8px;
+    }
+
+    .collapsibleSubsection .panel-header {
+      height: 38px;
+    }
+  }
+
+  html.touch-device #editWrapper {
+    .nativeSwitchRow {
+      min-height: 38px;
+    }
+
+    #button-block {
+      height: 38px;
+    }
+
+    #input-block:not(.cell) .customInputForm .mat-mdc-text-field-wrapper {
+      height: 38px;
+    }
+
+    #input-block:not(.cell) .customInputForm .mat-mdc-form-field-infix {
+      min-height: 36px;
+    }
+  }
 }

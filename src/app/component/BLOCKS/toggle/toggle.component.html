@@ -7,10 +7,11 @@
 >
   <div [formGroup]="this.formGroup()" class="row">
     <!-- <input type="checkbox" id="vehicle1" name="vehicle1" value="Bike" [formControlName]="this._formControl" /> -->
-    <span class="label"><ng-content></ng-content></span>
+    <span class="label" [id]="labelId"><ng-content></ng-content></span>
     @if (!addInput()) {
       <mat-icon
         matTooltip="{{ this.tooltip() }}"
+        [matTooltipDisabled]="!tooltip() || viewport.isTouch()"
         matTooltipPosition="right"
         matTooltipShowDelay="400"
         class="label-help"
@@ -45,7 +46,8 @@
       color="primary"
       [formControlName]="this._formControl()"
       [attr.data-action]="dataAction()"
-      [aria-label]="ariaLabel() ?? ''"
+      [aria-label]="ariaLabel() ?? null"
+      [aria-labelledby]="ariaLabel() ? null : labelId"
     ></mat-slide-toggle>
     @if (mixed()) {
       <span class="mixed-state">Mixed</span>

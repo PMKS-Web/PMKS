@@ -32,6 +32,8 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { SegmentedComponent } from '../BLOCKS/segmented/segmented.component';
 import { DragStateService } from '../../services/drag-state.service';
+import { ViewportService } from '../../services/viewport.service';
+import { SelectedTabService } from '../../selected-tab.service';
 import {
   pathSparkline,
   SPARK_HEIGHT,
@@ -97,6 +99,13 @@ export class AnalysisGraphSectionComponent {
   private samples = inject(AnalysisSampleService);
   private analytics = inject(AnalyticsService);
   private drag = inject(DragStateService);
+  private viewport = inject(ViewportService, { optional: true });
+  private tabs = inject(SelectedTabService, { optional: true });
+
+  /** True while the phone sheet is collapsed to Small, so the peek row shows the live sparkline. */
+  get collapsedOnPhone(): boolean {
+    return !!this.viewport?.isPhone() && this.tabs?.sheetHeight() === 'small';
+  }
 
   readonly label = input('');
   /** Short text in a row whose surrounding heading already names the subject. */
@@ -108,6 +117,9 @@ export class AnalysisGraphSectionComponent {
   readonly mechPart = input('');
   readonly reactionLinkId = input('');
   readonly expanded = input(false);
+  readonly collapsible = input(true);
+  /** True on phones when an outer tab already names this graph, merging split + readout on one row. */
+  readonly tabTitled = input(false);
   readonly expandedChange = output<boolean>();
   readonly graph = viewChild<AnalysisGraphComponent>('graph');
 
@@ -392,7 +404,14 @@ export class AnalysisGraphSectionComponent {
   protected readonly sparkHeight = SPARK_HEIGHT;
 
   /** The two halves of the split, held so the pill is not handed a new array each pass. */
-  readonly splitOptions = ['Magnitude', 'X & Y Components'];
+  private readonly splitOptionsFull = ['Magnitude', 'X & Y Components'];
+  private readonly splitOptionsCompact = ['Magnitude', 'X & Y'];
+
+  get splitOptions(): string[] {
+    return this.tabTitled() || this.viewport?.isPhone()
+      ? this.splitOptionsCompact
+      : this.splitOptionsFull;
+  }
 
   /** Whether this plot has a magnitude and its components to choose between. */
   get hasSplit(): boolean {

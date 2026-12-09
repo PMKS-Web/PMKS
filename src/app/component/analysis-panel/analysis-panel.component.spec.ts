@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { DrawingSwitchesComponent } from '../drawing-switches/drawing-switches.component';
 import { MechanismPanelComponent } from '../mechanism-panel/mechanism-panel.component';
@@ -30,7 +31,14 @@ async function createPanel(payload: string, selectedId: string, mode: TabID = Ta
   // Which mode the panel is being asked about. Kinematic and force analysis are
   // separate modes now and the panel shows one at a time, so a spec about force
   // rows has to be asking the force question.
-  const tabs = { getCurrentTab: () => mode } as unknown as SelectedTabService;
+  // The link's Attach row asks the permission model, which asks whether this
+  // is an analysis mode; the phone's graph tabs set the card's height.
+  const tabs = {
+    getCurrentTab: () => mode,
+    isAnalysisMode: () =>
+      tabs.getCurrentTab() === TabID.ANALYZE || tabs.getCurrentTab() === TabID.FORCE,
+    sheetHeight: signal('small'),
+  } as unknown as SelectedTabService;
 
   await TestBed.configureTestingModule({
     imports: [

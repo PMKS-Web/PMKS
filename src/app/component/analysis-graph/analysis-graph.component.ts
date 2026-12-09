@@ -222,12 +222,14 @@ export function ghostOf(color: string): string {
  */
 export function snugAxisScale(
   low: number,
-  high: number
+  high: number,
+  maxTicks = 4
 ): { min: number; max: number; tickAmount: number } | undefined {
-  const fits = [3, 4, 5]
+  const candidates = maxTicks <= 3 ? [2, 3, 4] : [3, 4, 5];
+  const fits = candidates
     .map((intervals) => niceAxisScale(low, high, intervals))
-    .filter((scale): scale is NonNullable<typeof scale> => !!scale && scale.tickAmount <= 4);
-  if (!fits.length) return niceAxisScale(low, high, 3);
+    .filter((scale): scale is NonNullable<typeof scale> => !!scale && scale.tickAmount <= maxTicks);
+  if (!fits.length) return niceAxisScale(low, high, Math.min(3, maxTicks));
   return fits.reduce((best, one) => {
     const span = one.max - one.min;
     const bestSpan = best.max - best.min;
@@ -307,6 +309,7 @@ export class AnalysisGraphComponent
       ...this.chartOptions,
       chart: { ...this.chartOptions.chart!, height },
     };
+    if (this.displayedSeries.length) this.applyYAxisScale();
   }
 
   public chartOptions: Partial<ChartOptions> = {
@@ -1111,6 +1114,17 @@ export class AnalysisGraphComponent
     return values;
   }
 
+  /** When outlier trimming clips a toggle spike, say where the true peak sits. */
+  protected clippedPeakNote = '';
+  /** Lets the reader expand a trimmed comparison axis to the true min/max. */
+  protected expandFullRange = false;
+
+  protected toggleFullRange(): void {
+    this.expandFullRange = !this.expandFullRange;
+    this.applyYAxisScale();
+    this.updateYAxis();
+  }
+
   private applyYAxisScale(): void {
     const values = this.valuesOf(this.displayedSeries);
     const yaxis = this.chartOptions.yaxis!;
@@ -1125,6 +1139,7 @@ export class AnalysisGraphComponent
     // range they were read against stays in force, and the live curve stays
     // trimmed, until the comparison is actually gone.
     const held = this.baseline;
+    if (!held && this.expandFullRange) this.expandFullRange = false;
     // The live values only. The baseline contributes the range it was drawn to,
     // untouched; what can contain a singularity is the curve the drag is making
     // right now, and that is the only half worth trimming. An ordinary graph
@@ -1133,16 +1148,17 @@ export class AnalysisGraphComponent
     const liveValues = this.valuesOf(
       this.displayedSeries.filter((one) => !BEFORE.test(one.name ?? ''))
     );
-    const range = held
-      ? liveValues.length
-        ? readableRange(liveValues)
-        : { low: 0, high: 0 }
-      : values.length
-        ? { low: Math.min(...values), high: Math.max(...values) }
-        : { low: 0, high: 0 };
+    const trueLow = values.length ? Math.min(...values) : 0;
+    const trueHigh = values.length ? Math.max(...values) : 0;
+    const range =
+      held && !this.expandFullRange
+        ? liveValues.length
+          ? readableRange(liveValues)
+          : { low: 0, high: 0 }
+        : { low: trueLow, high: trueHigh };
     const low = range.low;
     const high = range.high;
-    if (held && values.length) {
+    if (held && !this.expandFullRange && values.length) {
       // A *running* range, not this frame's. Recomputed from the live values
       // each frame it shrank as readily as it grew, so the axis swam: a drag
       // through a toggle sent it to 30,000 and the next frame brought it back
@@ -1151,12 +1167,26 @@ export class AnalysisGraphComponent
       held.low = Math.min(held.low, low);
       held.high = Math.max(held.high, high);
     }
+    const maxTicks = this.plotHeight <= 125 ? 2 : this.plotHeight <= 155 ? 3 : 4;
     const scale = values.length
-      ? held
-        ? snugAxisScale(Math.min(low, held.low), Math.max(high, held.high))
-        : snugAxisScale(low, high)
+      ? held && !this.expandFullRange
+        ? snugAxisScale(Math.min(low, held.low), Math.max(high, held.high), maxTicks)
+        : snugAxisScale(low, high, maxTicks)
       : undefined;
     const step = scale ? (scale.max - scale.min) / scale.tickAmount : 1;
+    const clippedHigh =
+      !!scale && held && !this.expandFullRange && trueHigh > scale.max + step * 0.05;
+    const clippedLow =
+      !!scale && held && !this.expandFullRange && trueLow < scale.min - step * 0.05;
+    if (clippedHigh && clippedLow) {
+      this.clippedPeakNote = `Peaks ${formatReading(trueLow)}..${formatReading(trueHigh)}`;
+    } else if (clippedHigh) {
+      this.clippedPeakNote = `↑ Peaks at ${formatReading(trueHigh)}`;
+    } else if (clippedLow) {
+      this.clippedPeakNote = `↓ Drops to ${formatReading(trueLow)}`;
+    } else {
+      this.clippedPeakNote = '';
+    }
     const tick = (value: number) => formatAxisTick(value, step).replace('-', '\u2212');
     // What the axis will say, so its gutter can be exactly that wide.
     const tickLabels = scale

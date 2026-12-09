@@ -1,18 +1,30 @@
 <div>
+  @if (viewport.isPhone() && getIsOpen()) {
+    <div class="drawerScrim" (click)="close()"></div>
+  }
   <div
     [@openClose]="
-      frameOpen()
-        ? getOpenTab() === 1 ||
-          getOpenTab() === 3 ||
-          getOpenTab() === 5 ||
-          getOpenTab() === 6 ||
-          getOpenTab() === 7
-          ? 'open'
-          : 'openWide'
-        : 'closed'
+      viewport.isPhone()
+        ? frameOpen()
+          ? 'phoneOpen'
+          : 'phoneClosed'
+        : frameOpen()
+          ? getOpenTab() === 1 ||
+            getOpenTab() === 3 ||
+            getOpenTab() === 5 ||
+            getOpenTab() === 6 ||
+            getOpenTab() === 7
+            ? 'open'
+            : 'openWide'
+          : 'closed'
     "
     id="rightPanel"
-    data-canvas-inset="right"
+    (@openClose.start)="parked = false"
+    (@openClose.done)="onDrawerDone($event.toState)"
+    [class.drawerOpen]="frameOpen()"
+    [class.parked]="parked"
+    [attr.data-canvas-inset]="viewport.isPhone() ? (getIsOpen() ? null : 'bottom') : 'right'"
+    [class.soleTutorial]="tutorialShowing() && !getIsOpen()"
     [class.insisting]="attention"
     [class.wide]="drawerWidthClass() === 'wide'"
   >

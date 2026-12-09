@@ -15,6 +15,7 @@ import { animate, style, transition, trigger } from '@angular/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ViewportService } from '../../services/viewport.service';
+import { ViewControlsComponent } from '../view-controls/view-controls.component';
 import { MechanismService } from '../../services/mechanism.service';
 import { SaveHistoryService } from '../../services/save-history.service';
 import { AnalyticsService } from '../../services/analytics.service';
@@ -158,7 +159,7 @@ function writeFlag(key: string): void {
       ]),
     ]),
   ],
-  imports: [ShortcutTipDirective, MatTooltip, MatIcon, ChipComponent],
+  imports: [ShortcutTipDirective, MatTooltip, MatIcon, ChipComponent, ViewControlsComponent],
 })
 export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestroy {
   tabs = inject(SelectedTabService);
@@ -183,7 +184,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   private analytics: AnalyticsService = inject(AnalyticsService);
   shortcuts = inject(KeyboardShortcutsService);
   private gridUtils = inject(GridUtilsService);
-  private viewport = inject(ViewportService);
+  readonly viewport = inject(ViewportService);
   private permission = inject(EditPermissionService);
 
   readonly tabStrip = viewChild<ElementRef<HTMLElement>>('tabStrip');
@@ -215,8 +216,34 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     return isDevMode();
   }
 
+  /** Gate internal Debug menu behind an explicit ?debug query flag so review/dev menus stay clean. */
+  showDebugMenu(): boolean {
+    return (
+      isDevMode() &&
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).has('debug')
+    );
+  }
+
   isActive(tab: TabID): boolean {
     return this.tabs.getCurrentTab() === tab && this.tabs.isTabVisible();
+  }
+
+  /**
+   * Which mode button wears the active highlight: while a mode's setup drawer
+   * is open, highlight that analysis tab so the reader knows which mode they
+   * are configuring, without altering the underlying active tab state.
+   */
+  isTabSelected(tab: TabID): boolean {
+    if (RightPanelComponent.isOpen) {
+      if (RightPanelComponent.openTab === RightPanelComponent.KINEMATIC_SETUP_TAB) {
+        return tab === TabID.ANALYZE;
+      }
+      if (RightPanelComponent.openTab === RightPanelComponent.FORCE_SETUP_TAB) {
+        return tab === TabID.FORCE;
+      }
+    }
+    return this.isActive(tab);
   }
 
   /**
@@ -269,13 +296,16 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    */
   inviteOpen = false;
   /** Where the card stands: under the Kinematic Analysis tab, in window pixels. */
-  inviteAt = { top: 0, left: 0 };
+  inviteAt = { top: 0, left: 0, arrowLeft: 34 };
 
   /**
    * Defer the coachmark when paused mid-cycle in Edit so it never competes
    * with the "Paused mid-cycle / Return to Start" edit banner.
    */
   get inviteVisible(): boolean {
+    // On a phone the tutorial's band is where this would drop down over, and
+    // its last step already says the same thing (#396).
+    if (this.viewport.isPhone() && this.tutorial.isRunning()) return false;
     return this.inviteOpen && (this.mechanism.isPlaying || this.mechanism.isAtStartPose());
   }
 
@@ -313,14 +343,20 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     }
   }
 
-  /** Under the tab it points at, its arrow on the tab's icon. */
+  /** Under the tab it points at, its arrow centered on the Kinematic tab. */
   private placeInvite(): void {
     const tab = this.kinematicTab()?.nativeElement.getBoundingClientRect();
     if (!tab) return;
-    const width = Math.min(INVITE_WIDTH, window.innerWidth - 24);
+    const isPhone = this.viewport.isPhone();
+    const width = Math.min(isPhone ? 352 : INVITE_WIDTH, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(tab.left - 6, window.innerWidth - width - 12));
+    const arrowLeft = Math.round(
+      Math.max(18, Math.min(width - 28, tab.left + tab.width / 2 - left - 6))
+    );
     this.inviteAt = {
-      top: tab.bottom + 14,
-      left: Math.max(12, Math.min(tab.left - 6, window.innerWidth - width - 12)),
+      top: tab.bottom + (isPhone ? 8 : 14),
+      left,
+      arrowLeft,
     };
   }
 
@@ -371,6 +407,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
       this.statusOf(TabID.ANALYZE).text,
       this.statusOf(TabID.FORCE).text,
       this.tabs.getCurrentTab(),
+      RightPanelComponent.isOpen ? RightPanelComponent.openTab : -1,
     ].join('|');
     if (question === this.lastFit) return;
     this.lastFit = question;
@@ -396,7 +433,13 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     }
 
     const width = this.stripWidth;
-    const level = wants.reduce((best, want, at) => (want <= width ? Math.max(best, at) : best), 0);
+    // Below desktop widths, cap at short labels + chips (`fit2`) so adding the
+    // first link does not jarringly jump "Kinematic Analysis" -> "Kinematic".
+    const maxLevel = width < 1180 ? 2 : 3;
+    const level = wants.reduce(
+      (best, want, at) => (at <= maxLevel && want <= width ? Math.max(best, at) : best),
+      0
+    );
     if (level !== this.labelLevel) {
       this.labelLevel = level;
       this.changes.detectChanges();
@@ -507,9 +550,13 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    */
   select(tab: TabID): void {
     this.closeMenu();
-    if (this.locked(tab)) return;
+    if (this.locked(tab)) {
+      this.notify.refusal('mode-locked', this.tipFor(tab, 'Force Analysis'));
+      return;
+    }
     const setup = this.setupTabFor(tab);
     if (setup === null) {
+      if (this.viewport.isPhone() && RightPanelComponent.isOpen) RightPanelComponent.dismiss();
       this.tabs.setTab(tab);
       return;
     }
@@ -637,6 +684,14 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     return warnings > 0
       ? { text: READINESS.toCheck(warnings), ready: true, kind: 'warning' }
       : { text: 'Ready', ready: true, kind: 'ok' };
+  }
+
+  /** Compact count for phone mode-tab micro-badges (empty for Ready). */
+  phoneStatusCount(tab: TabID): string {
+    const status = this.statusOf(tab);
+    if (status.kind === 'ok') return '';
+    const match = /^\d+/.exec(status.text);
+    return match ? match[0] : '';
   }
 
   /**

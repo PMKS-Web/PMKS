@@ -3,6 +3,7 @@
 // Colors, shadows, radii and the card gap, as custom properties on :root. The
 // one place a hex color may be written; see the file for why.
 @use 'styles/tokens';
+@use 'app/component/left-tabs/left-tabs.vars' as nav;
 
 // A reader who has asked for reduced motion gets none, from every stylesheet at
 // once. Durations go to almost zero rather than to none so that a transition
@@ -22,6 +23,29 @@
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+}
+
+// A field on a phone is read at 16px or more. iOS zooms the whole page in on
+// any field that takes focus with smaller text, and leaves it zoomed when the
+// field is done, so the cards hung off the side of the screen (#396). Zoom is
+// left enabled for a reader who wants it (index.html); this only stops the
+// browser deciding to.
+@media (max-width: nav.$phone-max-width) and (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+@media (max-width: nav.$phone-max-width) {
+  html.touch-device {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
   }
 }
 
@@ -211,6 +235,22 @@ input {
     line-height: 15px;
     color: var(--text-muted);
   }
+
+  @media (max-width: 600px) {
+    border: 1px solid var(--border-rule);
+    border-radius: 10px;
+    padding: 6px 0;
+
+    button {
+      height: 44px;
+      flex: 0 0 44px;
+      font-size: 14px;
+
+      &.off {
+        min-height: 44px;
+      }
+    }
+  }
 }
 
 // The phone's drawer of view switches. Global, because it is drawn in a CDK
@@ -228,15 +268,6 @@ input {
   border-radius: 12px;
   background: var(--surface);
   box-shadow: var(--menu-shadow);
-
-  .viewSheetGrip {
-    display: block;
-    width: 32px;
-    height: 4px;
-    margin: 2px auto 8px;
-    border-radius: 2px;
-    background: rgba(0, 0, 0, 0.16);
-  }
 
   .viewSheetTitle {
     padding: 0 16px 6px;
@@ -313,35 +344,56 @@ input {
     color: var(--text-secondary);
   }
 
-  // The app's switch, at the size the rows want.
+  // Match PMKS's Material slide toggle (pill track, inset thumb, indigo checkmark when on).
   .viewRowSwitch {
     position: relative;
-    width: 36px;
-    height: 14px;
+    width: 38px;
+    height: 22px;
     flex: 0 0 auto;
-    border-radius: 7px;
-    background: rgba(0, 0, 0, 0.38);
+    border-radius: 11px;
+    background: var(--switch-track-off);
     transition: background 120ms ease-out;
 
     &::after {
       content: '';
       position: absolute;
-      top: -3px;
-      left: 0;
-      width: 20px;
-      height: 20px;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
-      background: var(--surface-subtle);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      background: var(--surface);
+      box-shadow: var(--switch-thumb-shadow);
       transition: transform 120ms ease-out;
     }
 
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: 6px;
+      left: 24px;
+      width: 4px;
+      height: 7px;
+      border-right: 1.8px solid var(--brand);
+      border-bottom: 1.8px solid var(--brand);
+      transform: rotate(45deg) scale(0);
+      opacity: 0;
+      transition:
+        opacity 120ms ease-out,
+        transform 120ms ease-out;
+    }
+
     &.on {
-      background: rgba(63, 81, 181, 0.54);
+      background: var(--brand);
 
       &::after {
-        background: var(--brand);
         transform: translateX(16px);
+      }
+
+      &::before {
+        opacity: 1;
+        transform: rotate(45deg) scale(1);
       }
     }
   }
@@ -354,6 +406,11 @@ input {
     line-height: 20px;
     color: var(--text-muted);
   }
+}
+
+button,
+[role='button'] {
+  touch-action: manipulation;
 }
 
 // Slide switches: remove Material's off-state dash/X icon so OFF reads cleanly

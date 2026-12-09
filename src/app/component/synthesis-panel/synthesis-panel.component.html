@@ -13,7 +13,12 @@
       <div class="chooser__body">
         <div class="chooser__prompt">What are you synthesizing?</div>
 
-        <button type="button" class="kindCard kindCard--on" (click)="startMotionSynthesis()">
+        <button
+          type="button"
+          class="kindCard kindCard--on"
+          data-sheet-primary
+          (click)="startMotionSynthesis()"
+        >
           <span class="kindCard__icon">
             <mat-icon svgIcon="synthesis"></mat-icon>
           </span>
@@ -73,6 +78,7 @@
                 appStandardField
                 type="text"
                 inputmode="decimal"
+                data-unsigned
                 formControlName="length"
                 #lengthField
                 spellcheck="false"
@@ -96,7 +102,12 @@
         </collapsible-subsection>
 
         <!-- The three positions ------------------------------------------ -->
-        <collapsible-subsection class="sect" titleLabel="Positions" [expanded]="true">
+        <collapsible-subsection
+          class="sect"
+          titleLabel="Positions"
+          data-sheet-primary
+          [expanded]="true"
+        >
           <!-- Beside the heading rather than under it: they were a row of their
                own, which cost a band of vertical space in a panel that has
                little to spare, and left a gap once all three were placed and
@@ -294,6 +305,7 @@
                         appStandardField
                         type="text"
                         inputmode="decimal"
+                        data-unsigned
                         formControlName="rw"
                         #rwField
                         aria-label="Region width"
@@ -304,6 +316,7 @@
                         appStandardField
                         type="text"
                         inputmode="decimal"
+                        data-unsigned
                         formControlName="rh"
                         #rhField
                         aria-label="Region height"
@@ -611,6 +624,9 @@
             <mat-icon>delete_outline</mat-icon>Delete All Positions
           </button>
         </div>
+        @if (primaryDisabled && !solution.generating && primaryDisabledReason) {
+          <div class="foot__hint">{{ primaryDisabledReason }}</div>
+        }
         @if (solution.inserted) {
           <app-panel-notice class="note" tone="success" icon="check_circle">
             {{ insertedNote() }}

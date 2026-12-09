@@ -28,6 +28,7 @@ import { MatIcon } from '@angular/material/icon';
       state(
         'closed',
         style({
+          visibility: 'hidden',
           opacity: '0',
           height: '0px',
           // Top and bottom only. Taking the sides to zero as well made the
@@ -38,7 +39,8 @@ import { MatIcon } from '@angular/material/icon';
         })
       ),
       transition(':enter', []),
-      transition('* => *', [animate('0.15s ease-in-out')]),
+      transition('open => closed', [animate('70ms ease-in')]),
+      transition('closed => open', [animate('130ms ease-out')]),
     ]),
   ],
   templateUrl: './collapsible-subsection.component.html',
@@ -58,17 +60,23 @@ export class CollapsibleSubsectionComponent implements OnChanges {
    */
   protected settled = true;
   private settling?: ReturnType<typeof setTimeout>;
+  private lastExpanded?: boolean;
 
   private unsettle(): void {
+    this.lastExpanded = this.expanded;
     this.settled = false;
     clearTimeout(this.settling);
-    this.settling = setTimeout(() => (this.settled = true), 200);
+    this.settling = setTimeout(() => (this.settled = true), this.expanded ? 140 : 80);
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     // The first value is drawn, not moved to: at rest from the start, so a
     // closed section is closed on its first frame.
-    if (changes['expanded']?.firstChange) return;
+    if (changes['expanded']?.firstChange) {
+      this.lastExpanded = this.expanded;
+      return;
+    }
+    if (changes['expanded'] && this.expanded === this.lastExpanded) return;
     this.unsettle();
   }
   readonly titleLabel = input<string>('');

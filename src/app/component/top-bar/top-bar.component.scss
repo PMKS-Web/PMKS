@@ -232,7 +232,8 @@
   }
 
   // The short spelling only appears once the long one has gone.
-  .tabButton .tabLabel.short {
+  .tabButton .tabLabel.short,
+  .tabButton .tabLabel.phoneShort {
     display: none;
   }
 
@@ -255,8 +256,8 @@
     position: absolute;
     top: 4px;
     right: 4px;
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     border: 1.5px solid var(--card-surface);
     box-sizing: border-box;
@@ -280,6 +281,24 @@
 
     &--neutral {
       background: var(--text-secondary);
+    }
+
+    &.hasCount {
+      width: auto;
+      min-width: 14px;
+      height: 14px;
+      padding: 0 3px;
+      border-radius: 7px;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 11px;
+      text-align: center;
+      color: var(--surface);
+      font-variant-numeric: tabular-nums;
+    }
+
+    &.hasCount.tabStatusDot--warning {
+      background: var(--warning-text);
     }
   }
 
@@ -361,6 +380,8 @@
     }
 
     .tabCard {
+      flex: 1 1 auto;
+      justify-content: center;
       padding: 0 4px;
     }
 
@@ -555,6 +576,10 @@
     position: fixed;
     inset: 0;
     z-index: var(--layer-menu-scrim);
+
+    html.touch-device & {
+      background: var(--scrim-menu);
+    }
   }
 
   // Anchored cleanly 6px beneath the brand card that opened it, covering the
@@ -570,6 +595,26 @@
     border-radius: 8px;
     z-index: var(--layer-menu);
     box-shadow: var(--menu-shadow);
+
+    @media (min-width: #{nav.$phone-max-width + 1px}) {
+      width: 278px;
+
+      html.touch-device & {
+        width: 296px;
+      }
+    }
+  }
+
+  .menuBrand {
+    display: flex;
+    align-items: center;
+    padding: 6px 14px 4px;
+  }
+
+  .menuLogo {
+    display: block;
+    height: 22px;
+    width: auto;
   }
 
   .menuItemTipWrap {
@@ -583,6 +628,10 @@
     gap: 10px;
     width: 100%;
     height: 34px;
+
+    html.touch-device & {
+      height: 42px;
+    }
     // Shown rather than hidden behind a hover: the row is wide enough to hold
     // the key, and a shortcut nobody can see is a shortcut nobody learns. The
     // same cap the Help panel and the tooltips use, in the ink a white menu
@@ -664,14 +713,158 @@
     margin: 6px 14px;
   }
 
-  // The last resort, and only that: if even the smallest state does not fit,
-  // the tab card scrolls rather than putting a mode off the edge of the window.
+  @media (max-width: nav.$phone-max-width) {
+    // Show crisp stacked icon + short label (Synth / Edit / Kin / Force) on all
+    // four mode tabs so every destination is self-describing at both 390px and
+    // 360px without shifting width when switching modes.
+    .topStrip.fit0 {
+      gap: 4px;
+
+      .tabCard {
+        padding-inline: 3px;
+      }
+
+      .tabStrip {
+        width: 100%;
+        gap: 0;
+      }
+
+      .activeTabPill {
+        top: 4px;
+        height: 40px;
+      }
+
+      .tabButton {
+        flex: 1 1 0;
+        flex-direction: column;
+        justify-content: center;
+        gap: 1px;
+        height: 40px;
+        min-width: 0;
+        padding: 2px 3px;
+
+        > mat-icon {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 17px;
+          height: 17px;
+          font-size: 17px;
+          line-height: 17px;
+        }
+
+        .tabLabel:not(.phoneShort),
+        .tabLabel.short {
+          display: none;
+        }
+
+        .tabLabel.phoneShort {
+          display: block;
+          font-size: 10.5px;
+          line-height: 11px;
+          font-weight: 500;
+          letter-spacing: 0.005em;
+        }
+
+        &.active {
+          padding: 2px 3px;
+
+          > mat-icon {
+            display: flex;
+          }
+
+          .tabLabel:not(.phoneShort),
+          .tabLabel.short {
+            display: none;
+          }
+
+          .tabLabel.phoneShort {
+            font-weight: 600;
+          }
+
+          &:has(.tabStatusDot) {
+            padding-right: 3px;
+          }
+        }
+      }
+
+      .tabStatusDot {
+        top: 2px;
+        right: 4px;
+
+        &.hasCount {
+          top: 1px;
+          right: 2px;
+        }
+      }
+
+      // Suppress the vertical divider when it touches the active pill border so
+      // it never reads as a stray bar glued to the selected mode.
+      .tabButton.active + .modeDivider,
+      .modeDivider:has(+ .tabButton.active) {
+        opacity: 0;
+      }
+    }
+  }
+
+  // On 360px phones keep all four labeled mode targets inside the card with
+  // zero overlap or clipping.
   @media (max-width: nav.$narrow-phone) {
-    .topStrip .tabCard {
-      flex: 1 1 auto;
-      overflow-x: auto;
-      overflow-y: hidden;
-      scrollbar-width: none;
+    .topStrip.fit0 {
+      gap: 4px;
+
+      .brandCard {
+        padding: 0 2px;
+
+        .iconButton {
+          width: 32px;
+        }
+      }
+
+      .historyCard {
+        padding: 0 2px;
+
+        .historyButton {
+          padding: 0 3px;
+        }
+      }
+
+      .tabCard {
+        flex: 1 1 auto;
+        overflow: hidden;
+        padding-inline: 2px;
+      }
+
+      .tabButton {
+        padding: 2px 2px;
+
+        .tabLabel.phoneShort {
+          font-size: 10px;
+          line-height: 11px;
+        }
+
+        &.active {
+          padding: 2px 2px;
+
+          &:has(.tabStatusDot) {
+            padding-right: 2px;
+          }
+        }
+      }
+
+      .tabStatusDot {
+        top: 2px;
+        right: 3px;
+
+        &.hasCount {
+          top: 1px;
+          right: 1px;
+        }
+      }
+
+      .modeDivider {
+        margin: 0 1px;
+      }
     }
 
     .topStrip .tabCard::-webkit-scrollbar {
@@ -744,6 +937,10 @@
     gap: 8px;
   }
 
+  .inviteBtnPhone {
+    display: none;
+  }
+
   .inviteLater,
   .inviteGo {
     height: 36px;
@@ -773,6 +970,73 @@
 
     &:hover {
       background: mat.m2-get-color-from-palette($primary-palette, 700);
+    }
+  }
+
+  // On phones collapse the first-run invitation into a sleek single-row banner
+  // docked just above the bottom sheet so the moving mechanism stays visible.
+  @media (max-width: nav.$phone-max-width) {
+    .analysisInvite {
+      top: auto !important;
+      left: 12px !important;
+      right: 12px;
+      bottom: calc(var(--sheet-height, 0px) + #{nav.$sheet-foot} + 8px);
+      width: auto;
+    }
+
+    .inviteArrow,
+    .inviteWhy,
+    .inviteBtnFull {
+      display: none;
+    }
+
+    .inviteBtnPhone {
+      display: inline;
+    }
+
+    .inviteBody {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px 6px 12px;
+      border: 1px solid var(--border-divider);
+      border-radius: 10px;
+    }
+
+    .inviteText {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .inviteTitle {
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 17px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .inviteButtons {
+      flex: 0 0 auto;
+      gap: 4px;
+    }
+
+    .inviteLater,
+    .inviteGo {
+      height: 32px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+
+    .inviteLater {
+      padding: 0 8px;
+    }
+
+    .inviteGo {
+      padding: 0 12px;
     }
   }
 }

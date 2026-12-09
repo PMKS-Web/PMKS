@@ -3,7 +3,11 @@
     <div class="color-picker__labelGroup">
       <span class="label"><ng-content></ng-content></span>
       @if (tooltip()) {
-        <mat-icon [matTooltip]="tooltip()!" [matTooltipShowDelay]="600" class="label-help"
+        <mat-icon
+          [matTooltip]="tooltip()!"
+          [matTooltipDisabled]="viewport.isTouch()"
+          [matTooltipShowDelay]="600"
+          class="label-help"
           >help_outline</mat-icon
         >
       }
@@ -19,7 +23,7 @@
           [attr.aria-label]="nameOf(i) || 'Color ' + (i + 1)"
           [style.backgroundColor]="painted(color)"
           [matTooltip]="nameOf(i)"
-          [matTooltipDisabled]="!nameOf(i)"
+          [matTooltipDisabled]="!nameOf(i) || viewport.isTouch()"
           [matTooltipShowDelay]="400"
           (click)="selectColor(i)"
         ></button>

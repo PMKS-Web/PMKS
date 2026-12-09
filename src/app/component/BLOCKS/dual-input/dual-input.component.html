@@ -51,11 +51,14 @@
           spellcheck="false"
           matInput
           type="text"
+          inputmode="decimal"
+          enterkeyhint="done"
           #field1
           (keyup.enter)="field1.blur()"
           [formControlName]="this.formControl1()"
           [placeholder]="placeholder1()"
           [attr.data-field]="dataField1()"
+          [attr.data-unsigned]="unsigned1() ? '' : null"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field1'"
         />
         @if (locked1()) {
@@ -87,11 +90,14 @@
           spellcheck="false"
           matInput
           type="text"
+          inputmode="decimal"
+          enterkeyhint="done"
           #field2
           (keyup.enter)="field2.blur()"
           [formControlName]="this.formControl2()"
           [placeholder]="placeholder2()"
           [attr.data-field]="dataField2()"
+          [attr.data-unsigned]="unsigned2() ? '' : null"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field2'"
         />
         @if (locked2()) {
@@ -128,11 +134,14 @@
           spellcheck="false"
           matInput
           type="text"
+          inputmode="decimal"
+          enterkeyhint="done"
           #field1
           (keyup.enter)="field1.blur()"
           [formControlName]="this.formControl1()"
           [placeholder]="placeholder1()"
           [attr.data-field]="dataField1()"
+          [attr.data-unsigned]="unsigned1() ? '' : null"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field1'"
         />
         @if (locked1()) {
@@ -163,11 +172,14 @@
           spellcheck="false"
           matInput
           type="text"
+          inputmode="decimal"
+          enterkeyhint="done"
           #field2
           (keyup.enter)="field2.blur()"
           [formControlName]="this.formControl2()"
           [placeholder]="placeholder2()"
           [attr.data-field]="dataField2()"
+          [attr.data-unsigned]="unsigned2() ? '' : null"
           [attr.aria-labelledby]="labelId + ' ' + labelId + '-field2'"
         />
         @if (locked2()) {

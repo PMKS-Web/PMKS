@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '../left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -38,7 +39,8 @@
     form {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 6px;
+      padding-bottom: 16px;
     }
 
     // A checkbox is drawn as an 18px box inside a 40px touch target, so three
@@ -53,7 +55,7 @@
     .fieldGroup {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
 
     .fieldLabel {
@@ -66,7 +68,7 @@
     .fieldInput {
       width: 100%;
       box-sizing: border-box;
-      padding: 8px 10px;
+      padding: 6px 10px;
       border: 1px solid var(--border-control);
       border-radius: 6px;
       background: var(--surface);
@@ -77,6 +79,10 @@
       transition:
         border-color 0.12s ease,
         box-shadow 0.12s ease;
+
+      html.touch-device & {
+        min-height: 36px;
+      }
 
       &::placeholder {
         color: var(--text-muted);
@@ -100,15 +106,48 @@
 
     .fieldError {
       font-size: 12px;
+      font-weight: 500;
       line-height: 16px;
       color: var(--danger);
     }
 
-    // Room for a message at the size one is written, without dragging the
-    // corner first.
+    // Room for a message at the size one is written, without pushing email
+    // validation and the Send Message CTA below the fold on mobile/tablet.
     .feedbackMessage {
       resize: vertical;
-      min-height: 76px;
+      min-height: 46px;
+
+      html.touch-device & {
+        height: 48px;
+      }
+    }
+
+    @media (max-width: nav.$phone-max-width) {
+      .sectionNote {
+        font-size: 12px;
+        line-height: 16px;
+      }
+
+      form {
+        gap: 4px;
+      }
+
+      mat-checkbox {
+        --mat-checkbox-state-layer-size: 24px;
+      }
+
+      .fieldInput {
+        padding: 4px 8px;
+
+        html.touch-device & {
+          min-height: 32px;
+        }
+      }
+
+      .feedbackMessage {
+        height: 40px;
+        min-height: 40px;
+      }
     }
 
     // The list of keys: a name on the left, the key on the right, and the

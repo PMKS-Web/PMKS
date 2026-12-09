@@ -13,6 +13,7 @@ import { SvgGridService } from '../../services/svg-grid.service';
 import { ViewButtonComponent } from '../BLOCKS/view-button/view-button.component';
 import { RealLink } from '../../model/link';
 import { MatIcon } from '@angular/material/icon';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import { ViewportService } from '../../services/viewport.service';
 import { KeyboardShortcutsService, ShortcutId } from '../../services/keyboard-shortcuts.service';
@@ -29,7 +30,7 @@ const CARD_GAP = 12;
   templateUrl: './view-controls.component.html',
   styleUrls: ['./view-controls.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [ViewButtonComponent, MatIcon, CdkOverlayOrigin, CdkConnectedOverlay],
+  imports: [ViewButtonComponent, MatIcon, CdkOverlayOrigin, CdkConnectedOverlay, CdkTrapFocus],
 })
 export class ViewControlsComponent implements AfterViewInit, OnDestroy {
   svgGrid = inject(SvgGridService);
@@ -52,9 +53,20 @@ export class ViewControlsComponent implements AfterViewInit, OnDestroy {
   ];
 
   toggleSheet(button: HTMLElement): void {
-    if (!this.sheetOpen)
-      this.sheetPosition = [{ ...this.sheetPosition[0], offsetY: -this.liftOver(button) }];
+    if (!this.sheetOpen) {
+      // In the top strip (#396) the drawer drops below the button; on the
+      // transport line it rises above the card.
+      this.sheetPosition = button.closest('app-top-bar')
+        ? [{ originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 10 }]
+        : [{ ...this.sheetPosition[0], offsetY: -this.liftOver(button) }];
+    }
     this.sheetOpen = !this.sheetOpen;
+  }
+
+  onSheetKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    this.sheetOpen = false;
   }
 
   /** How far above the button the card's own top edge is, plus the usual gap. */

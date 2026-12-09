@@ -12,4 +12,4 @@ import { Subject } from 'rxjs';
  * Not needed for the panel beside the canvas, whose mode the canvas already
  * follows, nor for the window, which has an event of its own.
  */
-export const CHROME_MOVED = new Subject<void>();
+export const CHROME_MOVED = new Subject<boolean | void>();

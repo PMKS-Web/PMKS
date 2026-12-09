@@ -87,6 +87,34 @@
       font-weight: 600;
     }
 
+    .statusCancel {
+      flex: 0 0 auto;
+      height: 24px;
+      padding: 0 10px;
+      border: 1px solid var(--brand-pale);
+      border-radius: 999px;
+      background: var(--brand-tint);
+      color: var(--brand-dark);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 22px;
+      cursor: pointer;
+      pointer-events: auto;
+      position: relative;
+
+      // Expand touch target vertically without inflating the status strip.
+      &::before {
+        content: '';
+        position: absolute;
+        inset: -8px -4px;
+      }
+
+      &:active {
+        background: var(--selection-hover);
+      }
+    }
+
     .spacer {
       flex: 1 1 auto;
     }

@@ -59,16 +59,27 @@ $plot-height: 128px;
 
   // Keep clean air below Time (s) so it never crowds the MAX/MIN row.
   .apexcharts-canvas {
-    margin-bottom: -2px;
+    margin-bottom: 0;
+  }
+
+  // Enforce high-contrast axis ticks and Time (s) label across WebKit and Chromium.
+  .apexcharts-xaxis-label,
+  .apexcharts-yaxis-label {
+    fill: var(--text-primary) !important;
+  }
+
+  .apexcharts-xaxis-title-text {
+    fill: var(--text-secondary) !important;
+    font-weight: 600;
   }
 
   @media (max-width: nav.$phone-max-width) {
     app-analysis-apex-chart {
-      min-height: 118px;
+      min-height: 88px;
     }
 
     .graphPlaceholder {
-      min-height: 112px;
+      min-height: 84px;
     }
   }
 
@@ -223,13 +234,14 @@ $plot-height: 128px;
 
 .chartHeaderBar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
   // Flush with the card's text edge, where the widest tick label also starts,
   // so the unit reads as the axis's own heading.
-  margin: 0 0 -8px;
-  min-height: 16px;
+  margin: 0 0 -6px;
+  min-height: 18px;
 }
 
 .chartYUnit {
@@ -237,6 +249,32 @@ $plot-height: 128px;
   font-weight: 500;
   line-height: 15px;
   color: var(--text-secondary);
+}
+
+.peakRangePill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--warning-text) 28%, transparent);
+  border-radius: 999px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    filter: brightness(0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
 }
 
 .compareLegend {
@@ -275,7 +313,7 @@ $plot-height: 128px;
   flex-direction: column;
   gap: 3px;
   margin: 0;
-  padding: 5px 0 4px;
+  padding: 5px 0 10px;
   border-top: 1px solid var(--border-rule);
   font-variant-numeric: tabular-nums;
 }
@@ -285,6 +323,7 @@ $plot-height: 128px;
   align-items: baseline;
   gap: 6px;
   min-width: 0;
+  white-space: nowrap;
 }
 
 .statsInlineLabel {
@@ -303,13 +342,13 @@ $plot-height: 128px;
 .statsRow,
 .statsInlineRow {
   display: grid;
-  grid-template-columns: 94px 1fr 1fr;
+  grid-template-columns: minmax(94px, max-content) 1fr 1fr;
   gap: 2px 10px;
   align-items: baseline;
 }
 
 .statsTable.singleSeries {
-  padding: 6px 0 4px;
+  padding: 6px 0 10px;
 }
 
 .statsHead span {
@@ -318,6 +357,7 @@ $plot-height: 128px;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--text-tertiary);
+  white-space: nowrap;
 }
 
 .statsName,
@@ -354,6 +394,7 @@ $plot-height: 128px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-strong);
+  white-space: nowrap;
 
   .statsUnit {
     font-size: 11.5px;
@@ -366,6 +407,7 @@ $plot-height: 128px;
 .statsBefore {
   font-size: 12px;
   color: var(--text-secondary);
+  white-space: nowrap;
 
   .statsUnit {
     font-size: 11px;
@@ -376,4 +418,66 @@ $plot-height: 128px;
     display: block;
     flex: 0 0 auto;
   }
+}
+
+@media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 900px) {
+  .statsHead,
+  .statsRow,
+  .statsInlineRow {
+    grid-template-columns: minmax(72px, max-content) 1fr 1fr;
+    gap: 2px 8px;
+  }
+
+  .statsValue {
+    font-size: 12px;
+
+    .statsUnit {
+      font-size: 10.5px;
+    }
+  }
+
+  .statsBeforeName,
+  .statsBefore {
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: nav.$phone-max-width) {
+  .statsTable {
+    margin-top: 2px;
+    gap: 1px;
+    padding: 3px 0 10px;
+  }
+
+  .statsHead,
+  .statsRow,
+  .statsInlineRow {
+    grid-template-columns: minmax(72px, max-content) 1fr 1fr;
+    gap: 1px 8px;
+  }
+
+  .statsHead span {
+    font-size: 10.5px;
+  }
+
+  .statsName {
+    font-size: 12px;
+  }
+
+  .statsValue {
+    font-size: 12px;
+
+    .statsUnit {
+      font-size: 10.5px;
+    }
+  }
+
+  .statsTable.singleSeries {
+    padding: 4px 0 12px;
+  }
+}
+
+html.touch-device .apexcharts-xaxis-texts-g text,
+html.touch-device .apexcharts-yaxis-texts-g text {
+  font-size: 11px;
 }

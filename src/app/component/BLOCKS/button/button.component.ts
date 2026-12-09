@@ -58,6 +58,8 @@ export class ButtonComponent {
    * `filled` off.
    */
   readonly filled = input<boolean, unknown>(false, { transform: booleanAttribute });
+  /** Destructive action styling (crimson border, text, and icon). */
+  readonly warn = input<boolean, unknown>(false, { transform: booleanAttribute });
   /**
    * The button's accessible name, for one whose content is an icon alone.
    *

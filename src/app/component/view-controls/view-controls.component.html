@@ -27,9 +27,15 @@
     cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
     (backdropClick)="sheetOpen = false"
     (detach)="sheetOpen = false"
+    (overlayKeydown)="onSheetKeydown($event)"
   >
-    <div class="viewSheet" role="menu">
-      <span class="viewSheetGrip" aria-hidden="true"></span>
+    <div
+      class="viewSheet"
+      role="group"
+      aria-label="Display Options"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+    >
       <div class="viewSheetTitle">Display Options</div>
 
       <button class="viewRow" [disabled]="noMassiveLink()" (click)="showCenterOfMass()">
@@ -82,12 +88,10 @@
       <button class="viewRow" (click)="onReframePressed(); sheetOpen = false">
         <mat-icon svgIcon="fit_linkage"></mat-icon>
         <span class="viewRowName">Fit to View</span>
-        <mat-icon class="viewRowGo">chevron_right</mat-icon>
       </button>
       <button class="viewRow" (click)="onFitFullMotionPressed(); sheetOpen = false">
         <mat-icon svgIcon="fit_motion"></mat-icon>
         <span class="viewRowName">Fit Full Motion</span>
-        <mat-icon class="viewRowGo">chevron_right</mat-icon>
       </button>
     </div>
   </ng-template>

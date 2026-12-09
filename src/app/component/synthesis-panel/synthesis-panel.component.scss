@@ -1,6 +1,7 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
 @use '../BLOCKS/blocks.common.scss' as blocks;
+@use '../left-tabs/left-tabs.vars' as nav;
 
 /* The panel is the app's indigo throughout; these are the same values
    mytheme.scss resolves to, written out so a rule can be read on its own. */
@@ -151,8 +152,9 @@ $red: var(--danger);
 
       &__row {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
+        gap: 4px 8px;
       }
 
       &__name {
@@ -475,6 +477,20 @@ $red: var(--danger);
       flex: 0 0 214px;
     }
 
+    @media (max-width: nav.$phone-max-width) {
+      .field--wide,
+      .seg {
+        width: auto;
+        flex: 1 1 140px;
+        max-width: 214px;
+        min-width: 0;
+      }
+
+      .row__label {
+        flex: 0 1 auto;
+      }
+    }
+
     /* --- positions ----------------------------------------------------------- */
 
     .poseRow {
@@ -599,6 +615,90 @@ $red: var(--danger);
         &--off {
           color: var(--text-faint);
           cursor: default;
+        }
+      }
+    }
+
+    @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 900px) {
+      .field--wide {
+        width: auto;
+        flex: 0 1 148px;
+        min-width: 112px;
+      }
+
+      .row:has(.seg) {
+        flex-wrap: wrap;
+        row-gap: 4px;
+
+        .row__spacer {
+          display: none;
+        }
+
+        .seg {
+          width: 100%;
+          flex: 1 1 100%;
+          min-width: 0;
+        }
+      }
+
+      .poseRow {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.15fr);
+        align-items: center;
+        column-gap: 4px;
+        row-gap: 6px;
+        padding: 6px 8px;
+
+        .poseRow__n {
+          grid-column: 1 / 3;
+          grid-row: 1;
+          justify-self: start;
+          width: 24px;
+          height: 24px;
+          border-radius: 12px;
+          font-size: 12.5px;
+        }
+
+        .poseRow__status {
+          grid-column: 5;
+          grid-row: 1;
+          justify-self: end;
+        }
+
+        .poseRow__remove {
+          grid-column: 6;
+          grid-row: 1;
+          justify-self: end;
+          width: 30px;
+          height: 30px;
+        }
+
+        .poseRow__axis,
+        .field {
+          grid-row: 2;
+        }
+
+        .field {
+          height: 34px;
+          padding: 0 6px;
+
+          input {
+            font-size: 13px;
+          }
+        }
+      }
+
+      .foot__buttons {
+        flex-direction: column;
+        gap: 6px;
+
+        button {
+          width: 100%;
+          white-space: nowrap;
+        }
+
+        .cta {
+          padding: 0 12px;
         }
       }
     }
@@ -907,6 +1007,7 @@ $red: var(--danger);
         background: var(--surface-subtle);
         border: 1px solid var(--border-rule);
         border-radius: 4px;
+        height: 74px;
       }
 
       &__reach {
@@ -929,6 +1030,21 @@ $red: var(--danger);
            linkage is a machine or an ornament. */
         &--binds {
           color: $amber-ink;
+        }
+      }
+
+      html.touch-device & {
+        gap: 5px;
+        padding: 6px 7px;
+
+        .card__kind,
+        .card__metric {
+          font-size: 11.5px;
+          line-height: 15px;
+        }
+
+        .card__reach {
+          font-size: 12px;
         }
       }
     }
@@ -977,6 +1093,30 @@ $red: var(--danger);
           font-size: 18px;
           line-height: 18px;
           color: var(--text-secondary);
+        }
+
+        html.touch-device & {
+          min-height: 40px;
+        }
+
+        @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 900px) {
+          flex-wrap: wrap;
+          row-gap: 3px;
+
+          .dims__title {
+            order: 1;
+          }
+
+          mat-icon {
+            order: 2;
+          }
+
+          .dims__summary {
+            order: 3;
+            flex: 1 0 100%;
+            text-align: left;
+            white-space: normal;
+          }
         }
       }
 
@@ -1218,6 +1358,13 @@ $red: var(--danger);
       display: flex;
       gap: 8px;
       padding: 0 4px 2px;
+    }
+
+    .foot__hint {
+      padding: 0 6px 2px;
+      font-size: 11.5px;
+      line-height: 15px;
+      color: var(--text-tertiary);
     }
 
     .danger {
