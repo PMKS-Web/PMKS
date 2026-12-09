@@ -81,14 +81,25 @@ export class DragStateService {
     );
   }
 
+  /** True while placing the second end of a link or cylinder. */
+  get isCreatingPart(): boolean {
+    return this.isCreatingLink || this._grid === gridStates.createCylinder;
+  }
+
+  /** True while aiming either end of a new link or cylinder on the canvas. */
+  get isAligningCreation(): boolean {
+    return (
+      this.isCreatingPart ||
+      this._grid === gridStates.pickLinkStart ||
+      this._grid === gridStates.pickCylinderStart
+    );
+  }
+
   /** True while any click-to-place or pick-a-target canvas tool is armed. */
   get isPlacingTool(): boolean {
     return (
-      this.isCreatingLink ||
-      this._grid === gridStates.pickLinkStart ||
-      this._grid === gridStates.pickCylinderStart ||
+      this.isAligningCreation ||
       this._grid === gridStates.placeInSlot ||
-      this._grid === gridStates.createCylinder ||
       this._grid === gridStates.createForce
     );
   }

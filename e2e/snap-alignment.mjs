@@ -224,11 +224,92 @@ record(
 const ramLoose = await squareTheRam({ holdOption: true });
 record('unless Option is held', ramLoose.guides === 0 && ramLoose.outOfLevel > 1e-4, ramLoose);
 
+// --- creating a link off a joint squares up with neighbors (#404) -----------
+const attachLevelFrom = async (jointId, { holdOption, alreadyLoaded } = {}) => {
+  if (!alreadyLoaded) await load(payloads['4-Bar']);
+  const before = await joints();
+  const box = await page.locator(`#joint_${jointId}`).boundingBox();
+  const startX = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.click(startX, startY, { button: 'right' });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const item = [...document.querySelectorAll('#contextMenu .cm-row')].find(
+      (node) => node.querySelector('.cm-row__label')?.textContent?.trim() === 'Link'
+    );
+    item?.click();
+  });
+  await page.waitForTimeout(300);
+
+  if (holdOption) await page.keyboard.down('Alt');
+  // 160 px right of the joint and 3 px off level — inside the 8 px axis snap.
+  const aimX = startX + 160;
+  const aimY = startY + 3;
+  await page.mouse.move(aimX, aimY, { steps: 10 });
+  await page.waitForTimeout(200);
+  const during = await page.evaluate(() => {
+    const grid = ng.getComponent(document.querySelector('app-new-grid'));
+    return {
+      guides: grid.axisSnapGuides.length,
+      domGuides: document.querySelectorAll('.axisSnapGuide').length,
+      previewY: grid.linkPreview?.to.y,
+    };
+  });
+  await page.mouse.click(aimX, aimY);
+  if (holdOption) await page.keyboard.up('Alt');
+  await page.waitForTimeout(400);
+  const after = await page.evaluate(() => {
+    const grid = ng.getComponent(document.querySelector('app-new-grid'));
+    return {
+      guidesAfter: grid.axisSnapGuides.length,
+      joints: Object.fromEntries(
+        grid.mechanismSrv.joints.map((joint) => [joint.id, { x: joint.x, y: joint.y }])
+      ),
+    };
+  });
+  const addedId = Object.keys(after.joints).find((id) => !(id in before));
+  const added = addedId ? after.joints[addedId] : undefined;
+  return {
+    ...during,
+    guidesAfter: after.guidesAfter,
+    outOfLevel: added ? Math.abs(added.y - before[jointId].y) : Infinity,
+    previewOutOfLevel:
+      during.previewY !== undefined ? Math.abs(during.previewY - before[jointId].y) : Infinity,
+  };
+};
+
+const created = await attachLevelFrom('B');
+record(
+  'creating a link off a joint draws alignment guides and snaps level',
+  created.guides > 0 &&
+    created.domGuides > 0 &&
+    created.previewOutOfLevel < 1e-4 &&
+    created.outOfLevel < 1e-4 &&
+    created.guidesAfter === 0,
+  created
+);
+
+const createdLoose = await attachLevelFrom('B', { holdOption: true });
+record(
+  'Option suspends creation alignment guides',
+  createdLoose.guides === 0 && createdLoose.domGuides === 0 && createdLoose.guidesAfter === 0,
+  createdLoose
+);
+
 // --- turned off entirely -----------------------------------------------------
 await load(payloads['Cylinder_Boom']);
 await setOption('snapToAlignment', false);
 const off = await squareTheRam({ alreadyLoaded: true });
 record('and the toggle turns it off entirely', off.guides === 0 && off.outOfLevel > 1e-4, off);
+await load(payloads['4-Bar']);
+const createdOff = await attachLevelFrom('B', { alreadyLoaded: true });
+record(
+  'and turns off creation alignment guides too',
+  createdOff.guides === 0 && createdOff.outOfLevel > 1e-4,
+  createdOff
+);
 record(
   'which is remembered on this machine',
   (await page.evaluate(() => localStorage.getItem('snapToAlignment'))) === 'false'
