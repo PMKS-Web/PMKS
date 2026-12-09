@@ -1,5 +1,6 @@
 import { AnalyticsService } from './analytics.service';
 import { Injectable, inject } from '@angular/core';
+import { Subject } from 'rxjs';
 import { Joint, RealJoint } from '../model/joint';
 import { Link } from '../model/link';
 import { Coord } from '../model/coord';
@@ -101,6 +102,13 @@ export class TutorialService {
   exited = false;
   done = false;
   reading: TutorialReading | undefined;
+
+  /**
+   * Fires whenever the user explicitly asks to open, resume, or restart the
+   * tutorial, so the right drawer can dismiss an open utility page (e.g.
+   * Settings) that would otherwise hide the tutorial card.
+   */
+  readonly requested = new Subject<void>();
 
   /**
    * Whether this drawing has been run at all.
@@ -430,11 +438,10 @@ export class TutorialService {
   }
 
   /**
-   * Whether the tutorial's own card is on screen. Set by the card itself.
-   *
-   * The panel knows this and the service cannot: the drawer shows one page at
-   * a time, so opening Settings or Export puts the tutorial away without
-   * anything here being told.
+   * Whether the tutorial session is active in the right drawer (including when
+   * temporarily tucked behind Settings or another drawer page). Set by the
+   * right panel so the Edit panel's Resume line only appears after the
+   * tutorial has actually been closed or stepped aside.
    */
   onScreen = false;
 
@@ -501,6 +508,7 @@ export class TutorialService {
     // student to a right-click that does not have the item it names.
     if (this.knownStep < 5) this.tabs.setTab(TabID.EDIT);
     this.showLetters();
+    this.requested.next();
   }
 
   /**
@@ -551,6 +559,7 @@ export class TutorialService {
     this.landOn(1);
     this.tabs.setTab(TabID.EDIT);
     this.showLetters();
+    this.requested.next();
   }
 
   /**

@@ -1,113 +1,98 @@
 <div>
   <div
-    [@openClose]="
-      frameOpen()
-        ? getOpenTab() === 1 ||
-          getOpenTab() === 3 ||
-          getOpenTab() === 5 ||
-          getOpenTab() === 6 ||
-          getOpenTab() === 7
-          ? 'open'
-          : 'openWide'
-        : 'closed'
-    "
+    [@openClose]="frameOpen() ? (drawerWidthClass() === 'wide' ? 'openWide' : 'open') : 'closed'"
     id="rightPanel"
     data-canvas-inset="right"
     [class.insisting]="attention"
     [class.wide]="drawerWidthClass() === 'wide'"
   >
-    <!-- Pinned above whatever else the drawer is showing, rather than taking
-         the drawer to itself. A student is meant to be able to open Settings or
-         Export *while* following a step, and the drawer showing one page at a
-         time meant doing either put the tutorial away. -->
-    @if (tutorialShowing()) {
-      <!-- Leaves the same way the page below it does: held open by an open page,
-           it has to fade on its own; alone in the frame, it travels with the
-           frame and only has to stay in the document long enough to do it. -->
-      <div class="tutorialSlot" [@drawerCard]="getIsOpen() ? 'held' : 'sole'">
-        <app-tutorial-panel></app-tutorial-panel>
-      </div>
-    }
-    <!-- One box for whichever page is open, so the close button can be
-         positioned against *it* rather than against the frame. With the
-         tutorial pinned above, a button anchored to the frame landed on the
-         tutorial's own corner. -->
-    @if (getIsOpen()) {
-      <div
-        class="drawerPage"
-        [@drawerCard]="tutorialShowing() ? 'held' : 'sole'"
-        [class.page4]="getOpenTab() === 4"
-      >
-        @if (getOpenTab() === 5) {
-          <app-analysis-setup mode="kinematic"></app-analysis-setup>
-        }
-        @if (getOpenTab() === 6) {
-          <app-analysis-setup mode="force"></app-analysis-setup>
-        }
-        @if (getOpenTab() === 7) {
-          <app-export-panel></app-export-panel>
-        }
-        @if (getOpenTab() === 1) {
-          <app-settings-panel></app-settings-panel>
-        }
-        @if (getOpenTab() === 2) {
-          <app-equation-panel></app-equation-panel>
-        }
-        @if (getOpenTab() === 3) {
-          <app-help-panel></app-help-panel>
-        }
-        @if (getOpenTab() === 4) {
-          <div id="debugWrapper">
-            <panel-section>
-              <button-block icon="terminal" [click]="printActiveObject.bind(this)"
-                >Console Log Active Object</button-block
-              >
-              <button-block icon="terminal" [click]="printMechanism.bind(this)"
-                >Console Log Mechanism</button-block
-              >
-              <button-block icon="draw" [click]="redrawAllLinks.bind(this)">Redraw</button-block>
-              <button-block icon="quiz" [click]="runGeometryUnitTests.bind(this)"
-                >Run Intersection Unit Tests
-              </button-block>
-              <button-block icon="report" [click]="turnOnDebugger.bind(this)"
-                >Turn on Grid Debug Information</button-block
-              >
-              <app-linkage-table></app-linkage-table>
-              <li>GridState: {{ debugGetGridState() }}</li>
-              <li>LinkState: {{ debugGetLinkState() }}</li>
-              <li>JointState: {{ debugGetJointState() }}</li>
-              <li>ForceState: {{ debugGetForceState() }}</li>
-              <li>
-                AOS.objType: <b>{{ activeObjService.objType }}</b>
-              </li>
-              <li>
-                AOS.selectedJoint.id: <b>{{ activeObjService.selectedJoint?.id }}</b>
-              </li>
-              <li>
-                AOS.selectedLink.id: <b>{{ activeObjService.selectedLink?.id }}</b>
-              </li>
-              <li>
-                AOS.selectedForce.id: <b>{{ activeObjService.selectedForce?.id }}</b>
-              </li>
-              <li>
-                AOS.prevSelectedJoint.id: <b>{{ activeObjService.prevSelectedJoint?.id }}</b>
-              </li>
-              <li>
-                AOS.selectedForce.isStartSelected:
-                {{ activeObjService.selectedForce?.isStartSelected }}
-              </li>
-              <li>
-                AOS.selectedForce.isEndSelected: {{ activeObjService.selectedForce?.isEndSelected }}
-              </li>
-              <div style="height: 50px"></div>
-            </panel-section>
+    @if (frameOpen()) {
+      <!-- One wrapper for whichever card is up, kept for the frame's slide-out
+           animation when the whole drawer closes. Switching between the
+           tutorial and a drawer page keeps the frame open and swaps directly
+           inside it, so the two never stack. -->
+      <div class="drawerContent" [@drawerCard]>
+        @if (getIsOpen()) {
+          <div class="drawerPage" [class.page4]="getOpenTab() === 4">
+            @if (getOpenTab() === 5) {
+              <app-analysis-setup mode="kinematic"></app-analysis-setup>
+            }
+            @if (getOpenTab() === 6) {
+              <app-analysis-setup mode="force"></app-analysis-setup>
+            }
+            @if (getOpenTab() === 7) {
+              <app-export-panel></app-export-panel>
+            }
+            @if (getOpenTab() === 1) {
+              <app-settings-panel></app-settings-panel>
+            }
+            @if (getOpenTab() === 2) {
+              <app-equation-panel></app-equation-panel>
+            }
+            @if (getOpenTab() === 3) {
+              <app-help-panel></app-help-panel>
+            }
+            @if (getOpenTab() === 4) {
+              <div id="debugWrapper">
+                <panel-section>
+                  <button-block icon="terminal" [click]="printActiveObject.bind(this)"
+                    >Console Log Active Object</button-block
+                  >
+                  <button-block icon="terminal" [click]="printMechanism.bind(this)"
+                    >Console Log Mechanism</button-block
+                  >
+                  <button-block icon="draw" [click]="redrawAllLinks.bind(this)"
+                    >Redraw</button-block
+                  >
+                  <button-block icon="quiz" [click]="runGeometryUnitTests.bind(this)"
+                    >Run Intersection Unit Tests
+                  </button-block>
+                  <button-block icon="report" [click]="turnOnDebugger.bind(this)"
+                    >Turn on Grid Debug Information</button-block
+                  >
+                  <app-linkage-table></app-linkage-table>
+                  <li>GridState: {{ debugGetGridState() }}</li>
+                  <li>LinkState: {{ debugGetLinkState() }}</li>
+                  <li>JointState: {{ debugGetJointState() }}</li>
+                  <li>ForceState: {{ debugGetForceState() }}</li>
+                  <li>
+                    AOS.objType: <b>{{ activeObjService.objType }}</b>
+                  </li>
+                  <li>
+                    AOS.selectedJoint.id: <b>{{ activeObjService.selectedJoint?.id }}</b>
+                  </li>
+                  <li>
+                    AOS.selectedLink.id: <b>{{ activeObjService.selectedLink?.id }}</b>
+                  </li>
+                  <li>
+                    AOS.selectedForce.id: <b>{{ activeObjService.selectedForce?.id }}</b>
+                  </li>
+                  <li>
+                    AOS.prevSelectedJoint.id: <b>{{ activeObjService.prevSelectedJoint?.id }}</b>
+                  </li>
+                  <li>
+                    AOS.selectedForce.isStartSelected:
+                    {{ activeObjService.selectedForce?.isStartSelected }}
+                  </li>
+                  <li>
+                    AOS.selectedForce.isEndSelected:
+                    {{ activeObjService.selectedForce?.isEndSelected }}
+                  </li>
+                  <div style="height: 50px"></div>
+                </panel-section>
+              </div>
+            }
+
+            <!-- Every drawer closes the same way, from the same corner. Last in the
+                 page so it paints over the panel it sits on: it shares a line with
+                 the title, and a title row drawn after it covered it up. -->
+            <close-button class="closeDrawer" tooltip="Close" (pressed)="close()"></close-button>
+          </div>
+        } @else if (tutorialShowing()) {
+          <div class="tutorialSlot">
+            <app-tutorial-panel></app-tutorial-panel>
           </div>
         }
-
-        <!-- Every drawer closes the same way, from the same corner. Last in the
-             page so it paints over the panel it sits on: it shares a line with
-             the title, and a title row drawn after it covered it up. -->
-        <close-button class="closeDrawer" tooltip="Close" (pressed)="close()"></close-button>
       </div>
     }
   </div>

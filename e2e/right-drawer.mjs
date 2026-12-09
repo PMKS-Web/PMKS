@@ -123,36 +123,64 @@ for (const [name, tab] of [
   );
 }
 
-// --- The export page with the tutorial pinned above it ------------------------
+// --- Settings and Export hide an active tutorial and restore it on close ------
 await load(950);
 await openTutorial();
+await openTab(1);
+{
+  const { cards, controls } = await geometry();
+  const [settingsCard] = cards;
+  record(
+    'opening Settings while the tutorial is active shows only Settings',
+    cards.length === 1 &&
+      settingsCard?.tag === 'app-settings-panel' &&
+      sameColumn(settingsCard.box, controls),
+    { cards, controls }
+  );
+  record(
+    'and does not flash a Resume Tutorial card while Settings is open',
+    (await page.locator('.resumeCard').count()) === 0
+  );
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  const afterClose = await geometry();
+  const [restoredTutorial] = afterClose.cards;
+  const lead = await page
+    .locator('.cardLead')
+    .innerText()
+    .catch(() => '');
+  record(
+    'closing Settings restores the tutorial at the same step',
+    afterClose.cards.length === 1 &&
+      restoredTutorial?.tag === 'app-tutorial-panel' &&
+      sameColumn(restoredTutorial.box, afterClose.controls) &&
+      /Step 5 of 5/.test(lead),
+    { cards: afterClose.cards, lead }
+  );
+}
+
 await openTab(7);
 {
   const { cards, controls } = await geometry();
-  const [tutorial, exportCard] = cards;
+  const [exportCard] = cards;
   record(
-    'with the tutorial pinned, the export card still shares the controls’ column',
-    cards.length === 2 &&
-      sameColumn(tutorial.box, controls) &&
+    'opening Export while the tutorial is active shows only Export in the controls’ column',
+    cards.length === 1 &&
+      exportCard?.tag === 'app-export-panel' &&
       sameColumn(exportCard.box, controls),
     { cards, controls }
   );
   record(
     'and its bottom stops one gap above the view controls',
-    exportCard.box.bottom === controls.top - GAP,
+    exportCard.box.bottom <= controls.top - GAP,
     { bottom: exportCard.box.bottom, controlsTop: controls.top }
   );
-  record('one gap between the two cards', exportCard.box.top - tutorial.box.bottom === GAP, {
-    tutorialBottom: tutorial.box.bottom,
-    exportTop: exportCard.box.top,
-  });
   record(
-    'the export card scrolls inside itself rather than the drawer scrolling',
-    exportCard.scrolls &&
-      (await page.evaluate(() => {
-        const frame = document.querySelector('#rightPanel');
-        return getComputedStyle(frame).overflowY !== 'auto' && frame.scrollTop === 0;
-      })),
+    'the drawer frame never scrolls',
+    await page.evaluate(() => {
+      const frame = document.querySelector('#rightPanel');
+      return getComputedStyle(frame).overflowY !== 'auto' && frame.scrollTop === 0;
+    }),
     exportCard
   );
   record(
@@ -163,24 +191,29 @@ await openTab(7);
   );
 }
 
-// --- A short window: both cards give way, neither past its floor ---------------
-await load(700);
+// --- A short window: Export stops one gap above controls and scrolls inside ----
+await load(560);
 await openTutorial();
 await openTab(7);
 {
   const { cards, controls } = await geometry();
-  const [tutorial, exportCard] = cards;
+  const [exportCard] = cards;
   record(
-    'on a short window the export card still stops one gap above the controls',
-    exportCard.box.bottom === controls.top - GAP,
-    { bottom: exportCard.box.bottom, controlsTop: controls.top }
+    'on a short window Export replaces the tutorial and stops one gap above the controls',
+    cards.length === 1 &&
+      exportCard?.tag === 'app-export-panel' &&
+      exportCard.box.bottom === controls.top - GAP,
+    { cards, controls }
   );
+  record('the export card scrolls inside itself', exportCard.scrolls, exportCard);
+  await page.locator('#rightPanel .closeDrawer').click();
+  await page.waitForTimeout(500);
+  const afterClose = await geometry();
   record(
-    'the tutorial keeps at least 200px and the page at least 260px',
-    tutorial.box.height >= 200 && exportCard.box.height >= 260,
-    { tutorial: tutorial.box.height, page: exportCard.box.height }
+    'closing Export on a short window restores the tutorial',
+    afterClose.cards.length === 1 && afterClose.cards[0]?.tag === 'app-tutorial-panel',
+    afterClose.cards
   );
-  record('both scroll inside themselves', tutorial.scrolls && exportCard.scrolls, cards);
 }
 
 // --- Help opens without its sections jumping ---------------------------------

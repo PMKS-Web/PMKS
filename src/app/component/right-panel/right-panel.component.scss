@@ -166,18 +166,28 @@
     }
   }
 
-  // One inset and one gap for every drawer page. The two setup drawers had
+  // Transparent wrapper that holds whichever single card is active so the
+  // frame's slide-out animation can keep it in the DOM until it clears the
+  // viewport.
+  #rightPanel > .drawerContent {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+  }
+
+  // One inset and one gap for every drawer card. The two setup drawers had
   // neither, so their card came out 20px wider than the Settings card and sat
   // 10px closer to the window edge -- the drawer visibly changed shape when you
   // switched between them.
-  // The inset lives on the page rather than on the drawer around it: a closed
-  // drawer has no page, and padding on the drawer itself gives the closed one a
-  // box of exactly that width, which its parked transform then carries off the
-  // right of the window.
-  // The page fills the frame, which is what decides the width; it used to be
+  // The inset lives on the card slot rather than on the drawer around it: a
+  // closed drawer has no slot, and padding on the drawer itself gives the
+  // closed one a box of exactly that width, which its parked transform then
+  // carries off the right of the window.
+  // The slot fills the frame, which is what decides the width; it used to be
   // the other way round, and a page and a frame that each named a width came
   // out 28px apart -- a drawer that says 300 holding a card of 272.
-  #rightPanel > div {
+  #rightPanel > .drawerContent > div {
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -189,58 +199,20 @@
   }
 
   // The page box is what the close button is measured against.
-  #rightPanel > .drawerPage {
+  #rightPanel .drawerPage {
     position: relative;
   }
 
-  // The tutorial keeps its own height and the page below gives way when the two
-  // together are taller than the drawer.
-  //
-  // Between them, one $card-inset -- the same gap the drawer keeps from the top
-  // strip above it and from the view controls below it, so the column reads as
-  // evenly spaced rather than as two cards that happen to be near each other.
-  // Both need the id, or `#rightPanel > div` outweighs them and each card keeps
-  // a full $shadow-room, which is more than twice the gap.
-  // Both cards give way, each scrolling inside itself, rather than the frame
-  // scrolling the pair: the drawer's bottom edge is the card line, and a card
-  // that runs past it runs under the view controls. The page keeps enough to
-  // work in and the tutorial keeps enough to read; on a window shorter than
-  // both floors together the frame clips, which is the one case left.
-  #rightPanel > .tutorialSlot {
+  #rightPanel .tutorialSlot {
     display: flex;
     flex-direction: column;
     flex: 0 1 auto;
-    // The floor is the card's, so the slot adds the shadow room it pads the
-    // card with. A bare 200px let the card itself shrink to 168px under a long
-    // export page.
-    min-height: 200px + nav.$shadow-room * 2;
   }
 
-  #rightPanel > .tutorialSlot > app-tutorial-panel {
+  #rightPanel .tutorialSlot > app-tutorial-panel {
     display: flex;
     flex-direction: column;
     min-height: 0;
-  }
-
-  #rightPanel > .tutorialSlot + div {
-    // Both cards keep the shadow room every card in this frame gets, and the
-    // overlap is taken back here, so what shows between them is one
-    // $card-inset -- the gap the drawer already keeps from the strip above and
-    // the view controls below.
-    //
-    // A margin rather than less padding. Taking the room away instead leaves
-    // the tutorial's bottom shadow nowhere to fall, and when the tutorial is
-    // the only card in the drawer its bottom edge lands exactly on the frame's,
-    // which scrolls -- so the shadow is clipped off square.
-    margin-top: nav.$card-inset - nav.$shadow-room * 2;
-
-    // Whatever is left over, down to a floor. As a plain shrinking item it
-    // gave way to the tutorial above it until there was nothing left: on a
-    // short window the export page collapsed to its title and its first line,
-    // with the parts list and Next unreachable. The floor keeps it a page,
-    // and the tutorial is what shrinks past that.
-    flex: 1 1 auto;
-    min-height: 260px;
   }
 
   // Hand the drawer's height down to the card, which is what scrolls -- the
@@ -268,7 +240,7 @@
   // inset over from the page around it: an overflow box drawn at the cards'
   // own edge would clip their shadows, and an inset outside the scrolling box
   // is an inset that scrolls away.
-  #rightPanel > .page4 {
+  #rightPanel > .drawerContent > .page4 {
     padding: 0;
     overflow: hidden;
   }
