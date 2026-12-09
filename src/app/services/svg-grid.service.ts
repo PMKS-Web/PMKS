@@ -19,6 +19,7 @@ import {
   fitsInside,
   freeCanvasRect,
   measureDrawingBox,
+  minorDivisionsFor,
   sameRect,
   screenBoxOf,
 } from './view-framing';
@@ -29,54 +30,16 @@ import { ActiveObjService } from './active-obj.service';
 import {
   applyPhoneTopInset,
   chromeTargetView,
+  clippedMotionZoom,
   fitZoomFor,
+  fullMotionBounds,
   isPhoneKeyboardActive,
+  isPointInFreeRect,
   phoneRevealDelta,
+  windowGrowth,
 } from './phone-framing';
 
-/**
- * Minor lines to a major cell, decided by the major cell.
- *
- * The rule is that the minor step has to be a round number too. The major
- * steps climb the one-two-five ladder, and dividing every one of them by five
- * only lands on a round number for the fives:
- *
- *   major 1  ->  0.2   no half, no whole anything
- *   major 2  ->  0.4   0.4, 0.8, 1.2, 1.6 -- the reader never sees 1
- *   major 5  ->  1     1, 2, 3, 4, the one that always worked
- *   major 10 ->  2     2, 4, 6, 8 -- never sees 5
- *
- * A reader zoomed to a major of 2 is looking at a line labeled 2 with four
- * lines under it and no way to find 1, which is the number they are actually
- * trying to place something on.
- *
- * So the count comes from the major's own mantissa, chosen so that the minor
- * step is itself a one, a two or a five:
- *
- *   major 1  -> 10 divisions -> 0.1   0.5 is a line, and so is every tenth
- *   major 2  ->  4 divisions -> 0.5   0.5, 1, 1.5
- *   major 5  ->  5 divisions -> 1     1, 2, 3, 4
- *   major 10 -> 10 divisions -> 1     1..9, with 5 halfway
- *
- * Exported because it is the whole rule, and a rule stated in one place is one
- * the snapping and the drawing cannot disagree about.
- */
-export function minorDivisionsFor(majorModelUnits: number): number {
-  const units = majorModelUnits / MODEL_SCALE;
-  if (!(units > 0) || !Number.isFinite(units)) return 5;
-  // The ladder only ever produces 1, 2 and 5, so the mantissa is snapped to
-  // one of them rather than trusted: `cellSizeFor` multiplies its way there
-  // through a power of ten, and 0.30000000000000004 is what that arithmetic
-  // hands back at some decades.
-  const decade = 10 ** Math.floor(Math.log10(units) + 1e-9);
-  const mantissa = units / decade;
-  const step = [1, 2, 5, 10].reduce((best, candidate) =>
-    Math.abs(candidate - mantissa) < Math.abs(best - mantissa) ? candidate : best
-  );
-  // 10 is 1 of the next decade up; both are a round decade and subdivide the
-  // same way.
-  return step === 2 ? 4 : step === 5 ? 5 : 10;
-}
+export { minorDivisionsFor };
 import { LengthUnit } from '../model/unit-enums';
 
 /** One of each unit, in centimeters. The only ratio this file needs. */
@@ -844,18 +807,13 @@ export class SvgGridService {
    */
   scaleToFitLinkage(animate = true) {
     this.settingsService.tempGridDisable = true;
-    // Rendered first, then fitted a task later. Fitting changes the zoom, and
-    // the zoom is read by bindings that the render being waited on has already
-    // checked — done inside it, Angular rightly calls that a value that changed
-    // after it was checked. A zero-delay timer is a fresh change-detection
-    // cycle, which is all that was ever wanted from the old one-second wait.
-    this.afterRenderInZone(() => this.fitToLinkage(animate));
+    this.afterRenderInZone(() => this.fitTo('drawing', animate));
   }
 
   /** Frame every solved pose, including paths that leave the start-pose view. */
   scaleToFitFullMotion(animate = true): void {
     this.settingsService.tempGridDisable = true;
-    this.afterRenderInZone(() => this.fitToFullMotion(animate));
+    this.afterRenderInZone(() => this.fitTo('motion', animate));
   }
 
   /**
@@ -872,18 +830,8 @@ export class SvgGridService {
     afterNextRender(() => setTimeout(run, 0), { injector: this.injector });
   }
 
-  /**
-   * Wait out whatever the canvas is already doing, then frame it.
-   *
-   * Anything that measures the drawing has to let a glide finish first: mid
-   * transition the transform attribute already reads as the destination while
-   * the picture is still on its way there, and a measurement taken between the
-   * two lands the drawing where neither of them meant.
-   */
-  private fitToLinkage(animate: boolean) {
-    // Nothing to fit if the canvas has gone. Left unguarded this throws where
-    // nothing is waiting to catch it, and the flag below stays stuck on — which
-    // disables the grid for the rest of the session.
+  /** Wait out whatever the canvas is already doing, then frame either the drawing or full motion. */
+  private fitTo(target: 'drawing' | 'motion', animate: boolean): void {
     const canvas = canvasHandle();
     if (!this.panZoomObject || !canvas) {
       this.settingsService.tempGridDisable = false;
@@ -891,45 +839,36 @@ export class SvgGridService {
     }
     this.settingsService.tempGridDisable = false;
     if (this.settle.pending) {
-      // Framed against a panel that is still sliding, this would land in the
-      // wrong place and be corrected a moment later. On the very first boot
-      // frame, still resolve the initial frame immediately so the splash lifts
-      // promptly while keeping the queued fit for final settled alignment.
-      this.queuedFit = { animate, target: 'drawing' };
-      if (!this.firstFramedDone && !animate) this.frameDrawing(false);
+      this.queuedFit = { animate, target };
+      if (target === 'drawing' && !this.firstFramedDone && !animate) this.frameDrawing(false);
       return;
     }
-    canvas.afterGlide(() => this.frameDrawing(animate));
+    canvas.afterGlide(() =>
+      target === 'motion' ? this.frameFullMotion(animate) : this.frameDrawing(animate)
+    );
   }
 
-  private fitToFullMotion(animate: boolean): void {
-    const canvas = canvasHandle();
-    if (!this.panZoomObject || !canvas) {
-      this.settingsService.tempGridDisable = false;
-      return;
-    }
-    this.settingsService.tempGridDisable = false;
-    if (this.settle.pending) {
-      this.queuedFit = { animate, target: 'motion' };
-      return;
-    }
-    canvas.afterGlide(() => this.frameFullMotion(animate));
+  /** Apply a centered fit for `drawn` inside `free` and update fit state flags. */
+  private applyFit(
+    drawn: Rect,
+    free: Rect,
+    target: number,
+    animate: boolean,
+    motion = false
+  ): void {
+    this.settledFree = free;
+    this.moveViewTo(drawn, centerOf(free), target, animate);
+    this.viewIsFitted = true;
+    this.viewIsFittedToMotion = motion;
+    this.chosenView = null;
   }
 
-  /**
-   * Put the drawing in the middle of the free canvas at the size that fills it.
-   *
-   * Nothing happens when there is nothing drawn, which is not a failure -- an
-   * empty grid has no frame to find, and the view it already has is as good as
-   * any other.
-   */
+  /** Put the drawing in the middle of the free canvas at the size that fills it. */
   private frameDrawing(animate: boolean): void {
     const free = this.freeRect();
     const drawn = measureDrawingBox();
     if (!free) return;
     if (!drawn || !(drawn.width > 0) || !(drawn.height > 0)) {
-      // Nothing drawn is still a view worth resetting: somebody who has panned
-      // an empty grid off into the corner pressed this to come back.
       this.moveViewTo(
         { x: 0, y: 0, width: 0, height: 0 },
         centerOf(free),
@@ -942,63 +881,35 @@ export class SvgGridService {
       this.framed();
       return;
     }
-    this.settledFree = free;
-    const target = this.clampZoom(fitZoomFor(drawn, free, this.isPhone(), FIT_FILL));
-    this.moveViewTo(drawn, centerOf(free), target, animate);
-    this.viewIsFitted = true;
-    this.viewIsFittedToMotion = false;
-    // A fit supersedes whatever the reader had driven to: they have just asked
-    // for something else. Holding the old view would let a later squeeze hand
-    // it back as though it were still theirs. `rescueFrame` puts it back where
-    // the fit was the app's idea rather than a request.
-    this.chosenView = null;
+    this.applyFit(
+      drawn,
+      free,
+      this.clampZoom(fitZoomFor(drawn, free, this.isPhone(), FIT_FILL)),
+      animate
+    );
     this.framed();
   }
 
   /** The box swept by every joint over every valid solved cycle. */
   private fullMotionBox(): Rect | null {
-    const mechanism = this.injector.get(MechanismService);
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const solved of mechanism.mechanisms) {
-      if (!solved.isMechanismValid()) continue;
-      for (const frame of solved.joints) {
-        for (const point of frame) {
-          minX = Math.min(minX, point.x);
-          maxX = Math.max(maxX, point.x);
-          // Drawing layers wear modelFrame, so their coordinates are y-up
-          // inside a y-down viewport. Framing uses the viewport's space.
-          minY = Math.min(minY, -point.y);
-          maxY = Math.max(maxY, -point.y);
-        }
-      }
-    }
-    if (!Number.isFinite(minX)) return null;
-    const pad = Math.max(this.settingsService.objectScale * 0.65, 1);
-    return {
-      x: minX - pad,
-      y: minY - pad,
-      width: Math.max(maxX - minX + 2 * pad, 2 * pad),
-      height: Math.max(maxY - minY + 2 * pad, 2 * pad),
-    };
+    return fullMotionBounds(
+      this.injector.get(MechanismService).mechanisms,
+      this.settingsService.objectScale
+    );
   }
 
   /** Put the complete solved motion in the visible canvas. */
   private frameFullMotion(animate: boolean): void {
     const free = this.freeRect();
     const drawn = this.fullMotionBox();
-    if (!free || !drawn) {
-      this.frameDrawing(animate);
-      return;
-    }
-    this.settledFree = free;
-    const target = this.clampZoom(fitZoomFor(drawn, free, this.isPhone(), FIT_FILL));
-    this.moveViewTo(drawn, centerOf(free), target, animate);
-    this.viewIsFitted = true;
-    this.viewIsFittedToMotion = true;
-    this.chosenView = null;
+    if (!free || !drawn) return this.frameDrawing(animate);
+    this.applyFit(
+      drawn,
+      free,
+      this.clampZoom(fitZoomFor(drawn, free, this.isPhone(), FIT_FILL)),
+      animate,
+      true
+    );
     this.framed();
   }
 
@@ -1095,8 +1006,36 @@ export class SvgGridService {
    * fitted, which is what makes a drawer opening and closing symmetrical.
    */
   /**
+   * On phones, fit the full motion sweep when Play starts only if the view is
+   * still auto-fitted and the motion actually leaves the visible canvas band.
+   * Preserves manual zoom and avoids shrinking the drawing permanently on later
+   * sheet transitions.
+   */
+  fitMotionIfClipped(animate = true): void {
+    if (!this.viewIsFitted) return;
+    this.afterRenderInZone(() => {
+      if (!this.panZoomObject || !canvasHandle() || !this.viewIsFitted) return;
+      const free = this.freeRect();
+      const motion = this.fullMotionBox();
+      if (!free || !motion) return;
+      const target = clippedMotionZoom(
+        motion,
+        screenBoxOf(motion),
+        free,
+        this.getZoom(),
+        this.isPhone(),
+        FIT_FILL,
+        (z) => this.clampZoom(z)
+      );
+      if (target === null) return;
+      this.applyFit(motion, free, target, animate, false);
+    });
+  }
+
+  /**
    * Release automatic whole-drawing framing — used after interactive creation
-   * on the canvas so building consecutive links never zooms the view in.
+   * or deletion on the canvas so building consecutive links never zooms the
+   * view unexpectedly.
    */
   disengageFit(): void {
     this.viewIsFitted = false;
@@ -1150,7 +1089,12 @@ export class SvgGridService {
     const before = this.settledFree ?? previous;
     let wasFramed = !!(shown && before && fitsInside(shown, before, OVERHANG_SLACK));
     let stayFramed = this.viewIsFitted;
-    const holdSteadyOnPhone = this.isPhone() && !stayFramed && !alreadyMoved;
+    // Once a phone user manually pans/zooms or starts editing parts
+    // (`!stayFramed`), routine sheet height changes (`growth === 1`) must hold
+    // their zoom steady instead of snapping or rescuing back to fit.
+    const holdSteadyOnPhone = this.isPhone() && !stayFramed && growth === 1;
+    const smoothPhoneSettle = this.isPhone() && alreadyMoved && growth === 1;
+    let animatedMove = false;
     if (!stayFramed && !this.chosenView && matrix && offset) {
       this.chosenView = { zoom: matrix.a, offset };
     }
@@ -1183,7 +1127,8 @@ export class SvgGridService {
         const heldView = stayFramed ? null : this.chosenView;
         const fit = this.clampZoom(fitZoomFor(drawn, now, this.isPhone(), FIT_FILL));
         const t = chromeTargetView(drawn, now, heldView, wasFramed, OVERHANG_SLACK, fit);
-        this.moveViewTo(drawn, t.center, t.zoom, false);
+        this.moveViewTo(drawn, t.center, t.zoom, smoothPhoneSettle);
+        if (smoothPhoneSettle) animatedMove = true;
       }
       previous = now;
       const waited = performance.now() - this.settle.startedAt;
@@ -1194,7 +1139,7 @@ export class SvgGridService {
       if (done || waited > SETTLE_MAX_MS) {
         this.settle.pending = false;
         this.settledFree = now;
-        this.finishSettle({ free: now, drawn, wasFramed, holdSteadyOnPhone });
+        this.finishSettle({ free: now, drawn, wasFramed, holdSteadyOnPhone, animatedMove });
         return;
       }
       requestAnimationFrame(step);
@@ -1229,6 +1174,7 @@ export class SvgGridService {
     drawn: Rect | null;
     wasFramed: boolean;
     holdSteadyOnPhone?: boolean;
+    animatedMove?: boolean;
   }): void {
     const fit = this.queuedFit;
     this.queuedFit = null;
@@ -1239,6 +1185,10 @@ export class SvgGridService {
     }
     const { free, drawn } = settle;
     if (!free || !drawn) return;
+    // A smooth phone settle already started one eased glide to the target view;
+    // measuring `screenBoxOf` mid-glide would read an intermediate transform and
+    // fire a competing second move.
+    if (settle.animatedMove) return;
     if (this.isPhone() && free.height < 120) {
       if (free.height >= 56) this.keepSelectedInView();
       return;
@@ -1286,8 +1236,19 @@ export class SvgGridService {
    */
   private rescueFrame(): void {
     const held = this.chosenView;
-    if (this.viewIsFittedToMotion) this.frameFullMotion(true);
-    else this.frameDrawing(true);
+    const free = this.freeRect();
+    const drawn = (this.viewIsFittedToMotion ? this.fullMotionBox() : null) ?? measureDrawingBox();
+    if (held && free && drawn) {
+      // Rescuing a user-chosen view should never zoom *in* dramatically (e.g.
+      // blowing up a newly drawn small link); only pan or zoom out as needed.
+      const fit = this.clampZoom(fitZoomFor(drawn, free, this.isPhone(), FIT_FILL));
+      this.settledFree = free;
+      this.moveViewTo(drawn, centerOf(free), Math.min(held.zoom, fit), true);
+    } else if (this.viewIsFittedToMotion) {
+      this.frameFullMotion(true);
+    } else {
+      this.frameDrawing(true);
+    }
     if (held) {
       this.viewIsFitted = false;
       this.viewIsFittedToMotion = false;
@@ -1310,17 +1271,9 @@ export class SvgGridService {
     const canvas = canvasBounds();
     const matrix = drawnMatrix();
     if (!free || !canvas || !matrix) return;
-    // The same flip `modelToScreen` carries, done here against the matrix the
-    // canvas is drawn under right now rather than against the one the library
-    // last announced: this runs while a view is still settling.
-    const x = canvas.x + matrix.a * at.x + matrix.e;
-    const y = canvas.y + matrix.d * -at.y + matrix.f;
-    const inView =
-      x >= free.x + REVEAL_MARGIN &&
-      x <= free.x + free.width - REVEAL_MARGIN &&
-      y >= free.y + REVEAL_MARGIN &&
-      y <= free.y + free.height - REVEAL_MARGIN;
-    if (!inView) this.scaleToFitLinkage(true);
+    if (!isPointInFreeRect(at, canvas, matrix, free, REVEAL_MARGIN)) {
+      this.scaleToFitLinkage(true);
+    }
   }
 
   /** Follow the chrome that moves on its own: the window, and the mode. */
@@ -1351,13 +1304,7 @@ export class SvgGridService {
       // the reader's own zoom back when the window grows again.
       const was = this.lastWindowSize;
       this.lastWindowSize = { width: window.innerWidth, height: window.innerHeight };
-      const growth =
-        was.width > 0 && was.height > 0
-          ? Math.sqrt(
-              (this.lastWindowSize.width / was.width) * (this.lastWindowSize.height / was.height)
-            )
-          : 1;
-      this.notifyChromeChanged(true, growth);
+      this.notifyChromeChanged(true, windowGrowth(was, this.lastWindowSize));
     };
     window.addEventListener('resize', onResize);
     // Late, and through the injector: the tab service reaches the mechanism,

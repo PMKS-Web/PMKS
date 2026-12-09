@@ -9,6 +9,8 @@
  * share.
  */
 
+import { MODEL_SCALE } from '../model/render-scale';
+
 export interface Rect {
   x: number;
   y: number;
@@ -309,4 +311,22 @@ export function measureDrawingBox(doc: Document = document): Rect | null {
     width: box.width / drawnUnder.a,
     height: box.height / drawnUnder.d,
   };
+}
+
+/**
+ * Minor lines to a major cell, decided by the major cell.
+ *
+ * The rule is that the minor step has to be a round number too (1, 2, or 5 of a
+ * decade), so major 1 -> 10 divisions, major 2 -> 4 divisions, major 5 -> 5
+ * divisions, and major 10 -> 10 divisions.
+ */
+export function minorDivisionsFor(majorModelUnits: number): number {
+  const units = majorModelUnits / MODEL_SCALE;
+  if (!(units > 0) || !Number.isFinite(units)) return 5;
+  const decade = 10 ** Math.floor(Math.log10(units) + 1e-9);
+  const mantissa = units / decade;
+  const step = [1, 2, 5, 10].reduce((best, candidate) =>
+    Math.abs(candidate - mantissa) < Math.abs(best - mantissa) ? candidate : best
+  );
+  return step === 2 ? 4 : step === 5 ? 5 : 10;
 }
