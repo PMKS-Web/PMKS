@@ -875,10 +875,15 @@ try {
         (await summary(guided).isEnabled()) &&
         !(await guided.locator('.doneCard').isVisible())
     );
+    const reverse = page.getByRole('button', { name: /^Reverse M1\b/ });
     if (!captureSteps) {
+      check(title + ' disables Reverse on the final tutorial step', await reverse.isDisabled());
+      if (id === 'four-bar') {
+        await page.locator('.playbackRow').screenshot({ path: out + '/guided-playback.png' });
+      }
       await page.getByRole('button', { name: 'Play', exact: true }).click();
       await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
-      await page.getByRole('button', { name: 'Return to start pose', exact: true }).click();
+      await page.locator('.stopButton').click();
       await page.waitForFunction(() =>
         ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.isAtStartPose()
       );
@@ -889,6 +894,9 @@ try {
     }
     await nextStep(guided).click();
     await guided.locator('.doneCard').waitFor();
+    if (!captureSteps) {
+      check(title + ' restores Reverse on Summary', await reverse.isEnabled());
+    }
     check(
       title + ' keeps the final numbered step marked complete on Summary',
       (

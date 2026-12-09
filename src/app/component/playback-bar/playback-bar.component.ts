@@ -1442,6 +1442,10 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     this.mechanism.animationSpeedMultiplier = rates[next % rates.length];
   }
 
+  protected get directionLocked(): boolean {
+    return !!this.tutorial.editorGuide();
+  }
+
   /**
    * Turn this machine round.
    *
@@ -1454,7 +1458,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * handle holds its place; the time is what jumps.
    */
   flipDirection(row: PlaybackRow): void {
-    if (this.tutorial.editorGuide()) return;
+    if (this.directionLocked) return;
     // Any transport action is the reader moving on from the news that the
     // start moved, so the row stops carrying it.
     this.mechanism.clearStartMoved();

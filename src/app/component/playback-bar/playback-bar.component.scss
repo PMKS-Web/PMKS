@@ -592,7 +592,7 @@
     cursor: pointer;
     padding: 0;
 
-    &:hover {
+    &:hover:not(:disabled) {
       background: var(--press-wash);
     }
   }
@@ -612,6 +612,11 @@
 
   .dirButton {
     color: var(--text-secondary);
+
+    &:disabled {
+      color: var(--text-disabled);
+      cursor: default;
+    }
 
     mat-icon {
       width: 15px;
