@@ -107,8 +107,11 @@ export class EditPermissionService {
   }
 
   /** The panel and menu quote the same body and pose requirements. */
-  linkAttachmentRefusal(link: RealLink): { short: string; long: string } | undefined {
-    return compoundAttachmentRefusal(link) ?? this.menuRefusal('annotation') ?? undefined;
+  linkAttachmentRefusal(
+    link: RealLink,
+    policy: 'annotation' | 'create' = 'annotation'
+  ): { short: string; long: string } | undefined {
+    return compoundAttachmentRefusal(link) ?? this.menuRefusal(policy) ?? undefined;
   }
 
   /**

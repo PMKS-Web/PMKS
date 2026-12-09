@@ -83,7 +83,7 @@ describe('the Edit panel and the context menu agree', () => {
     const force = new Force('F1', crank, new Coord(0, S), new Coord(S, S));
     mechanism.forces = [force];
     wireGraph(mechanism);
-    return { o, a, t, crank, coupler, force };
+    return { o, a, t, crank, coupler, rocker, force };
   }
 
   function rows(model: ContextMenuModel): MenuRow[] {
@@ -151,13 +151,31 @@ describe('the Edit panel and the context menu agree', () => {
         expect(menuRow(menu, 'Delete Joint').disabled).toBe(!state.atStart);
       });
 
-      it('agrees about adding a tracer point or a force to a link', () => {
+      it('agrees about attaching a link, a tracer point, or a force to a link', () => {
         const menu = select(parts.crank);
+        expect(panelButton('Attach Link').disabled).toBe(menuRow(menu, 'Link').disabled);
+        expect(menuRow(menu, 'Link').disabled).toBe(!state.atStart);
         expect(panelButton('Add Tracer Point').disabled).toBe(
           menuRow(menu, 'Tracer Point').disabled
         );
         expect(panelButton('Add Force').disabled).toBe(menuRow(menu, 'Force').disabled);
         expect(menuRow(menu, 'Force').disabled).toBe(!state.atStart);
+      });
+
+      it('agrees about attaching a link to a welded compound link', () => {
+        parts.coupler.subset = [parts.crank, parts.rocker];
+        parts.coupler.lastSelectedSublink = null;
+        const refusedMenu = select(parts.coupler);
+        expect(panelButton('Attach Link').disabled).toBe(true);
+        expect(panelButton('Attach Link').disabled).toBe(menuRow(refusedMenu, 'Link').disabled);
+        expect(fixture.componentInstance.linkAttachLinkTooltip()).toBe(
+          menuRow(refusedMenu, 'Link').refusal?.long
+        );
+
+        parts.coupler.lastSelectedSublink = parts.crank;
+        const pickedMenu = select(parts.coupler);
+        expect(panelButton('Attach Link').disabled).toBe(menuRow(pickedMenu, 'Link').disabled);
+        expect(panelButton('Attach Link').disabled).toBe(!state.atStart);
       });
 
       it('agrees about a force', () => {
@@ -169,4 +187,17 @@ describe('the Edit panel and the context menu agree', () => {
       });
     });
   }
+
+  it('agrees about attaching a link while playing', () => {
+    vi.spyOn(TestBed.inject(EditPermissionService), 'state').mockReturnValue({
+      ...STATES['at the start'],
+      playing: true,
+    });
+    const menu = select(parts.crank);
+    expect(panelButton('Attach Link').disabled).toBe(true);
+    expect(panelButton('Attach Link').disabled).toBe(menuRow(menu, 'Link').disabled);
+    expect(fixture.componentInstance.linkAttachLinkTooltip()).toBe(
+      menuRow(menu, 'Link').refusal?.long
+    );
+  });
 });

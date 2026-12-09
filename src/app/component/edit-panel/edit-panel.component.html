@@ -543,7 +543,16 @@
           <div class="panelBand">
             <div class="bandOverline">Attach</div>
             <div class="bandBody">
-              <div class="compactAttachStrip">
+              <div class="compactAttachStrip compactAttachStrip--three">
+                <button-block
+                  customIcon="new_link"
+                  ariaLabel="Attach Link"
+                  [filled]="isArmedTool('attachLink')"
+                  [disabled]="linkAttachLinkDisabled()"
+                  [tooltip]="linkAttachLinkTooltip()"
+                  (pressed)="toggleAttachLinkFromLink()"
+                  >Link</button-block
+                >
                 <button-block
                   customIcon="add_tracer"
                   ariaLabel="Add Tracer Point"
