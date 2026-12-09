@@ -8,7 +8,7 @@ import { DragStateService } from '../../services/drag-state.service';
 import { GridUtilsService } from '../../services/grid-utils.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { VectorTraceService } from '../../services/vector-trace.service';
-import { linkStates } from '../../model/utils';
+import { gridStates, linkStates } from '../../model/utils';
 import { SettingsService } from '../../services/settings.service';
 import { SvgGridService } from '../../services/svg-grid.service';
 import { NewGridComponent } from './new-grid.component';
@@ -1649,5 +1649,77 @@ describe('NewGridComponent center of mass drag at a paused pose', () => {
     expect(commit.mock.invocationCallOrder[0]).toBeLessThan(lock.mock.invocationCallOrder[0]);
     expect(component.draggingCoMLink).toBeUndefined();
     expect(mechanism.isLockedTarget(link)).toBe(true);
+  });
+});
+
+describe('NewGridComponent Attach Link from a selected link (#406)', () => {
+  beforeEach(configureGridTestBed);
+
+  function setUpBar() {
+    const mechanism = TestBed.inject(MechanismService);
+    const a = new RevJoint('A', 0, 0, false, true);
+    const b = new RevJoint('B', 4 * MODEL_SCALE, 0);
+    const ab = new RealLink('AB', [a, b], 1, 1);
+    a.links.push(ab);
+    b.links.push(ab);
+    a.connectedJoints.push(b);
+    b.connectedJoints.push(a);
+    mechanism.joints = [a, b];
+    mechanism.links = [ab];
+    mechanism.updateMechanism();
+    const fixture = TestBed.createComponent(NewGridComponent);
+    fixture.detectChanges();
+    TestBed.inject(ActiveObjService).updateSelectedObj(ab);
+    return { mechanism, a, b, ab, component: fixture.componentInstance };
+  }
+
+  it('arms attachLink at the link CoM, commits a new attached link, and cancels when toggled off', () => {
+    const { mechanism, ab, component } = setUpBar();
+    const svg = TestBed.inject(SvgGridService);
+    vi.spyOn(svg, 'screenToModelFromXY').mockReturnValue(
+      new Coord(2 * MODEL_SCALE, 3 * MODEL_SCALE)
+    );
+    vi.spyOn(svg, 'snapToGrid').mockImplementation((coord) => coord);
+
+    component.beginAttachLink(ab);
+    expect(component.armedCanvasTool()).toBe('attachLink');
+    expect(TestBed.inject(DragStateService).grid).toBe(gridStates.createJointFromLink);
+    expect(component['linkCreateStart']?.x).toBeCloseTo(2 * MODEL_SCALE, 6);
+    expect(component['linkCreateStart']?.y).toBeCloseTo(0, 6);
+
+    // Cancelling disarms cleanly without modifying the mechanism.
+    component.cancelCanvasTool();
+    expect(component.armedCanvasTool()).toBeUndefined();
+    expect(mechanism.links.length).toBe(1);
+
+    // Re-arm and commit a click on empty grid to attach a new link from AB's midpoint.
+    component.beginAttachLink(ab);
+    component.setLastLeftClick('grid', new MouseEvent('pointerdown', { button: 0 }));
+    component.mouseDown(new MouseEvent('mousedown', { button: 0 }));
+
+    expect(component.armedCanvasTool()).toBeUndefined();
+    expect(mechanism.links.length).toBe(2);
+    expect(mechanism.joints.length).toBe(4);
+    expect(ab.joints.length).toBe(3);
+    const addedOnAb = ab.joints[2];
+    expect(addedOnAb.x).toBeCloseTo(2 * MODEL_SCALE, 6);
+    expect(addedOnAb.y).toBeCloseTo(0, 6);
+    const newLink = mechanism.links[1] as RealLink;
+    expect(newLink.joints.map((j) => j.id)).toContain(addedOnAb.id);
+  });
+
+  it('refuses to arm attachLink on a welded compound link without a picked sublink', () => {
+    const { a, b, ab, component } = setUpBar();
+    ab.subset = [new RealLink('AB_sub', [a, b], 1, 1)];
+    ab.lastSelectedSublink = null;
+    const refusal = vi.spyOn(TestBed.inject(NotificationService), 'refusal');
+
+    component.beginAttachLink(ab);
+
+    expect(component.armedCanvasTool()).toBeUndefined();
+    expect(refusal).toHaveBeenCalledWith(
+      'link.attach',
+      'This is a welded compound link. Click one of its individual links to choose where to attach.'
+    );
   });
 });

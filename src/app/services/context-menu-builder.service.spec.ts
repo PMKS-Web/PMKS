@@ -778,7 +778,12 @@ describe('the right-click menu', () => {
         for (const playing of [false, true]) {
           harness.mechanism.isPlaying = playing;
           const panel = harness.permission.linkAttachmentRefusal(parts.coupler);
+          const createPanel = harness.permission.linkAttachmentRefusal(parts.coupler, 'create');
           const menu = harness.builder.build(parts.coupler, noHandlers);
+          for (const label of ['Link', 'Cylinder']) {
+            expect(row(menu, label)!.refusal?.long).toBe(createPanel?.long);
+            expect(row(menu, label)!.disabled).toBe(!!createPanel);
+          }
           for (const label of ['Tracer Point', 'Force']) {
             expect(row(menu, label)!.refusal?.long).toBe(panel?.long);
             expect(row(menu, label)!.disabled).toBe(!!panel);

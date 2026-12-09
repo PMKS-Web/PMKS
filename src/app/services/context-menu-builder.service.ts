@@ -1,5 +1,4 @@
 import { refuseForceOnJoint } from '../model/force-on-joint';
-import { compoundAttachmentRefusal } from '../model/link-attachment';
 import { LinkTraceService } from './link-trace.service';
 import { selectionCount } from '../model/selection-count';
 import { Injectable, inject } from '@angular/core';
@@ -1022,7 +1021,7 @@ export class ContextMenuBuilderService {
   private linkAttachRows(link: RealLink, handlers: MenuHandlers): MenuRow[] {
     // A welded compound is several links; clicking its fillet rather than one
     // of them says which body the new member should join.
-    const fillet = compoundAttachmentRefusal(link);
+    const createRefusal = this.permission.linkAttachmentRefusal(link, 'create');
     // A lock holds the link where it is, and attaching a new part to it moves
     // nothing that is held -- the new link, block, tracer or force is built
     // onto the link as it stands. So the lock refuses none of these.
@@ -1032,14 +1031,14 @@ export class ContextMenuBuilderService {
         icon: 'new_link',
         posePolicy: 'create',
         action: () => handlers.attachLink(),
-        refusal: fillet,
+        refusal: createRefusal,
       }),
       new MenuRow({
         label: 'Cylinder',
         icon: 'add_cylinder',
         posePolicy: 'create',
         action: () => handlers.attachCylinder(),
-        refusal: fillet,
+        refusal: createRefusal,
       }),
       new MenuRow({
         label: 'Tracer Point',

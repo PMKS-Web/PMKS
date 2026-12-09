@@ -362,6 +362,30 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     else canvasHandle()?.beginAttachLink(joint);
   };
 
+  toggleAttachLinkFromLink = (): void => {
+    const link = this.activeSrv.selectedLink;
+    if (!link) return;
+    if (this.isArmedTool('attachLink')) canvasHandle()?.cancelCanvasTool();
+    else if (!this.permission.linkAttachmentRefusal(link, 'create')) {
+      canvasHandle()?.beginAttachLink(link);
+    }
+  };
+
+  linkAttachLinkDisabled(): boolean {
+    const link = this.activeSrv.selectedLink;
+    return !link || !!this.permission.linkAttachmentRefusal(link, 'create');
+  }
+
+  linkAttachLinkTooltip(): string {
+    const link = this.activeSrv.selectedLink;
+    const refused = link ? this.permission.linkAttachmentRefusal(link, 'create')?.long : undefined;
+    if (refused) return refused;
+    if (this.isArmedTool('attachLink')) {
+      return 'Click where the far end goes, or press again to cancel.';
+    }
+    return 'Draw a new link starting at this link’s center of mass.';
+  }
+
   toggleAttachCylinder = (): void => {
     const joint = this.activeSrv.selectedJoint;
     if (!joint) return;

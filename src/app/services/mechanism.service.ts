@@ -3705,7 +3705,7 @@ export class MechanismService {
    * undo entry, and grafting is one step of building it rather than an edit of
    * its own.
    */
-  private graftJointOnto(joint: RealJoint, link: RealLink): void {
+  graftJointOnto(joint: RealJoint, link: RealLink): void {
     graftJoint(joint, link, (this.rootLinkOwning(link) as RealLink) ?? link);
   }
 
