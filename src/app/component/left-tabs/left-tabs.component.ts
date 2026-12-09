@@ -44,10 +44,10 @@ import {
 /**
  * How long after the sheet stops changing size the canvas is re-framed.
  *
- * Longer than the longest slide below, so one open is one reframe rather than
- * a reframe a frame.
+ * Short enough that the camera glide feels immediate once a slide or drag
+ * finishes, while still coalescing back-to-back layout ticks into one move.
  */
-const SETTLE_MS = 120;
+const SETTLE_MS = 40;
 
 /**
  * How long the card takes to move between two heights: this much, plus a
@@ -215,7 +215,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     const wasPlaying = this.transport.playing;
     this.transport.togglePlay();
     if (!wasPlaying && this.transport.playing && this.viewport.isPhone()) {
-      this.svgGrid?.scaleToFitFullMotion(true);
+      this.svgGrid?.fitMotionIfClipped(true);
     }
   }
 
@@ -326,7 +326,11 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     }
     const from = panel.style.height ? now : target;
     panel.style.height = `${target}px`;
-    if (this.animateNext && from !== target) this.slide(panel, from, target);
+    const runningSlide = panel.getAnimations().some((a) => a.playState === 'running');
+    const smoothContentResize = !this.typing && Math.abs(target - from) >= 6 && !runningSlide;
+    if ((this.animateNext || smoothContentResize) && from !== target) {
+      this.slide(panel, from, target);
+    }
     this.animateNext = false;
   }
 
@@ -430,7 +434,15 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
         graphBottom !== null
           ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 14)))
           : Math.min(maxHalf, Math.round(window.innerHeight * 0.56 - transport));
-      analysisOverrides = { drawingShare, halfPx, minGap };
+      analysisOverrides = {
+        drawingShare,
+        halfPx,
+        minGap,
+        // Keep Full pinned to the same height across Position, Velocity,
+        // Acceleration, Magnitude, and X & Y tabs instead of bouncing whenever
+        // a tab has one stats row fewer or more.
+        natural: Math.max(natural, fullCap),
+      };
     } else if (transport > 150) {
       // Unsynced multi-mechanism rows make the transport tall; relax drawingShare
       // slightly so All Mechanisms still has room to expand and keeps its grabber.
@@ -792,6 +804,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
         // Even when it lands where it began, the card goes back to that
         // height rather than staying wherever the finger let go.
         this.scheduleMeasure();
+        this.publishHeight(panel);
       },
     });
     this.listenForBodyDrag(panel);
@@ -890,6 +903,8 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     // the drawing against sixty different rects on the way is wasted work and
     // a linkage that crawls while the card moves.
     clearTimeout(this.settle);
+    const sliding = panel.getAnimations().some((a) => a.playState === 'running');
+    if (this.drag?.dragging || sliding) return;
     this.settle = setTimeout(() => {
       this.write(panel);
       // Not while the keyboard is up or a placement tool is armed: reframing
@@ -914,8 +929,12 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       easing: SLIDE_EASING,
       fill: 'none',
     });
-    // Nothing could be measured under the slide; now it can.
-    slide.onfinish = () => this.scheduleMeasure();
+    // Nothing could be measured under the slide; now it can, and the canvas
+    // can glide to clear the settled sheet without waiting for another tick.
+    slide.onfinish = () => {
+      this.scheduleMeasure();
+      this.publishHeight(panel);
+    };
   }
 
   /** The band standing on the card now, in px; 0 without a tutorial. */

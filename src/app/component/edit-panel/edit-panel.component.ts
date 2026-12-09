@@ -55,6 +55,7 @@ import { MechanismService } from '../../services/mechanism.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { EditRefusal } from '../../model/edit-permission';
 import { GridUtilsService } from '../../services/grid-utils.service';
+import { SvgGridService } from '../../services/svg-grid.service';
 import { Link, RealLink } from '../../model/link';
 import { canvasHandle } from '../../services/canvas-handle';
 import { refusePlaceInSlot } from '../../model/drop-target';
@@ -185,6 +186,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   };
 
   gridUtils = inject(GridUtilsService);
+  private svgGrid = inject(SvgGridService, { optional: true });
   bgImage = inject(BackgroundImageService);
   private notify = inject(NotificationService);
   private jointTypes = inject(JointTypeService);
@@ -2724,18 +2726,21 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
 
   deleteJoint() {
     if (this.jointDeleteRefused()) return;
+    this.svgGrid?.disengageFit();
     this.activeSrv.updateSelectedObj(undefined);
     this.mechanismService.deleteJoint();
   }
 
   deleteLink() {
     if (this.structureRefused()) return;
+    this.svgGrid?.disengageFit();
     this.activeSrv.updateSelectedObj(undefined);
     this.mechanismService.deleteLink();
   }
 
   deleteForce() {
     if (this.forceDeleteRefused()) return;
+    this.svgGrid?.disengageFit();
     this.activeSrv.updateSelectedObj(undefined);
     this.mechanismService.deleteForce();
   }

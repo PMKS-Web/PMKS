@@ -109,4 +109,24 @@ describe('AnalysisSetupComponent masses', () => {
     });
     fixture.destroy();
   });
+
+  it('explains why masses are read-only while playing and lets the reader pause in place', async () => {
+    const { fixture, harness } = await createMasses(TEMPLATE_LINKAGES['Slider_Crank']);
+    expect(all(fixture, '.massPlayNotice')).toHaveLength(0);
+
+    harness.service.setAllPlaying(true);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.massEditable()).toBe(false);
+    const notices = all(fixture, '.massPlayNotice');
+    expect(notices).toHaveLength(1);
+    expect(notices[0].textContent).toContain('Mechanism is running. Pause to edit masses.');
+
+    const pauseBtn = notices[0].querySelector('button') as HTMLButtonElement;
+    pauseBtn.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.massEditable()).toBe(true);
+    expect(all(fixture, '.massPlayNotice')).toHaveLength(0);
+    fixture.destroy();
+  });
 });

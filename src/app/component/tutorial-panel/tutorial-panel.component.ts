@@ -16,6 +16,7 @@ import { RightPanelComponent } from '../right-panel/right-panel.component';
 import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.component';
 import { ViewportService } from '../../services/viewport.service';
 import { SelectedTabService } from '../../selected-tab.service';
+import { DragStateService } from '../../services/drag-state.service';
 
 /**
  * The tutorial, as a drawer page.
@@ -54,14 +55,21 @@ export class TutorialPanelComponent implements DoCheck {
   private dialog = inject(MatDialog);
   private entry = inject(TutorialEntryService);
   private tabs = inject(SelectedTabService);
+  private dragState = inject(DragStateService, { optional: true });
   readonly viewport = inject(ViewportService);
 
   /** User-toggled compact step row on phones so instructions stay out of the way on demand. */
   readonly phoneFolded = signal(false);
+  /** Remember when the reader deliberately folded the card, so minor state changes don't fight them. */
+  private userFolded = false;
+  private lastInAnalysis = this.tabs.isAnalysisMode();
   private lastViewedStep = this.tutorial.viewedStep;
 
   get isPhoneFolded(): boolean {
-    return this.viewport.isPhone() && (this.phoneFolded() || this.tabs.sheetHeight() !== 'small');
+    return (
+      this.viewport.isPhone() &&
+      (this.phoneFolded() || this.tabs.sheetHeight() !== 'small' || !!this.dragState?.isPlacingTool)
+    );
   }
 
   togglePhoneFold(): void {
@@ -69,9 +77,12 @@ export class TutorialPanelComponent implements DoCheck {
     if (this.tabs.sheetHeight() !== 'small') {
       this.tabs.sheetHeight.set('small');
       this.phoneFolded.set(false);
+      this.userFolded = false;
       return;
     }
-    this.phoneFolded.update((v) => !v);
+    const next = !this.phoneFolded();
+    this.phoneFolded.set(next);
+    this.userFolded = next;
   }
 
   /**
@@ -84,9 +95,21 @@ export class TutorialPanelComponent implements DoCheck {
    */
   ngDoCheck(): void {
     this.tutorial.noticeStep();
+    const inAnalysis = this.tabs.isAnalysisMode();
+    if (inAnalysis !== this.lastInAnalysis) {
+      this.lastInAnalysis = inAnalysis;
+      // Entering an analysis mode on a phone puts a chart in the bottom sheet:
+      // fold the tutorial to its one-line bar once so the chart and canvas aren't
+      // squeezed behind a full instruction card. Tapping the bar still opens it.
+      if (inAnalysis && this.viewport.isPhone()) {
+        this.phoneFolded.set(true);
+      }
+    }
     if (this.tutorial.viewedStep !== this.lastViewedStep) {
       this.lastViewedStep = this.tutorial.viewedStep;
-      this.phoneFolded.set(false);
+      if (!this.userFolded && !inAnalysis) {
+        this.phoneFolded.set(false);
+      }
     }
   }
 
@@ -149,11 +172,14 @@ export class TutorialPanelComponent implements DoCheck {
    * question the reader has to dismiss before they can act.
    */
   close(): void {
+    const wasDone = this.tutorial.done;
     this.tutorial.exit();
-    this.notify.success(
-      'tutorial.closed',
-      'Tutorial closed. Reopen it anytime from the top-left project menu.'
-    );
+    if (!wasDone) {
+      this.notify.success(
+        'tutorial.closed',
+        'Tutorial closed. Reopen it anytime from the top-left project menu.'
+      );
+    }
   }
 
   /**

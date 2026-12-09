@@ -23,7 +23,7 @@
     (@openClose.done)="onDrawerDone($event.toState)"
     [class.drawerOpen]="frameOpen()"
     [class.parked]="parked"
-    [attr.data-canvas-inset]="viewport.isPhone() ? 'bottom' : 'right'"
+    [attr.data-canvas-inset]="viewport.isPhone() ? (getIsOpen() ? null : 'bottom') : 'right'"
     [class.soleTutorial]="tutorialShowing() && !getIsOpen()"
     [class.insisting]="attention"
     [class.wide]="drawerWidthClass() === 'wide'"

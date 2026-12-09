@@ -249,8 +249,19 @@ export class RightPanelComponent implements DoCheck {
    * already true, so the first check announces nothing.
    */
   private shownShape = this.drawerShape();
+  private lastPhoneSoleTutorial = this.isPhoneSoleTutorial();
+
+  private isPhoneSoleTutorial(): boolean {
+    return this.viewport.isPhone() && this.tutorialShowing() && !RightPanelComponent.isOpen;
+  }
 
   private drawerShape(): string {
+    // On phones, utility/setup drawers sit behind a full-screen scrim as modal
+    // overlays and should never bounce the dimmed canvas underneath. Only the
+    // docked soleTutorial band shares the live viewport with the canvas.
+    if (this.viewport.isPhone()) {
+      return `phoneSoleTutorial:${this.isPhoneSoleTutorial()}`;
+    }
     // `frameOpen`, not `isOpen`: the tutorial card opens the frame on its own,
     // so starting or ending it with no page open changes the drawer's shape
     // without any page changing. And the width class rather than one of the
@@ -279,6 +290,11 @@ export class RightPanelComponent implements DoCheck {
 
   onDrawerDone(toState: string): void {
     this.parked = toState === 'phoneClosed';
+    if (this.viewport.isPhone()) {
+      const sole = this.isPhoneSoleTutorial();
+      if (sole === this.lastPhoneSoleTutorial) return;
+      this.lastPhoneSoleTutorial = sole;
+    }
     CHROME_MOVED.next(true);
   }
 
