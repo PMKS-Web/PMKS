@@ -117,6 +117,37 @@ try {
   assert.deepEqual(errors, []);
   console.log('PASS  bending the chain after adding input also lets the build finish');
   await page.screenshot({ path: 'artifacts/tutorial-fourbar-recovery/complete.png' });
+
+  await context.close();
+  await openTutorial();
+  await menu(470, 330, 'Link');
+  await place(470, 430);
+  await next();
+  await menu(470, 330, 'Link');
+  await place(680, 230);
+  await menu(680, 230, 'Link');
+  await place(755, 430);
+  await next();
+  assert.deepEqual(
+    await page
+      .locator('.tutorialRing')
+      .evaluateAll((rings) => rings.map((ring) => ring.dataset.tutorialJoint).sort()),
+    ['B', 'D']
+  );
+  for (let step = 3; step <= 4; step++) {
+    await guided.locator('.doItButton').click();
+    await next();
+  }
+  assert.match(await guided.locator('.stepText').innerText(), /joint A/);
+  await guided.locator('.doItButton').click();
+  await page
+    .locator('app-analysis-panel')
+    .getByText('Kinematics of Joint A', { exact: true })
+    .waitFor();
+  await next();
+  assert.ok(await guided.locator('.doneCard').isVisible());
+  assert.deepEqual(errors, []);
+  console.log('PASS  the graph exercise selects moving A when the learner grounds B');
 } finally {
   await browser.close();
 }

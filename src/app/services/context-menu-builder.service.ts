@@ -195,7 +195,7 @@ export class ContextMenuBuilderService {
         if (canUnlock(live())) action();
       };
     }
-    if (model.header?.crossing && guide.action !== 'observe') {
+    if (model.header?.crossing && !this.tabs.isAnalysisMode() && guide.action !== 'observe') {
       model.header.crossing.refusal ??= refusal;
     }
   }

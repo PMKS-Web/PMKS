@@ -259,14 +259,35 @@ function illustrationIsBesideText(image) {
   return box.right < description.left && Math.abs(box.top - description.top) < 1;
 }
 
+async function checkCrankTurn(page, build) {
+  const turn = await page.evaluate(() => {
+    const model = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+    const drive = model.joints.find(({ id }) => id === 'A');
+    const frames = model.mechanismContaining(drive).joints;
+    const angles = frames.map((frame) => {
+      const a = frame.find(({ id }) => id === 'A');
+      const b = frame.find(({ id }) => id === 'B');
+      return Math.atan2(b.y - a.y, b.x - a.x);
+    });
+    return angles.slice(1).reduce((total, angle, index) => {
+      const delta = angle - angles[index];
+      return total + Math.atan2(Math.sin(delta), Math.cos(delta));
+    }, 0);
+  });
+  const degrees = Math.abs((turn * 180) / Math.PI);
+  check(
+    `the assisted ${build} crank turns a full 360 degrees (measured ${degrees.toFixed(1)})`,
+    Math.abs(degrees - 360) <= 3
+  );
+}
+
 async function playSaw(page) {
   const motion = await page.evaluate(() => {
     const model = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
     const pivot = model.joints.find(({ id }) => id === 'C');
     const blade = model.joints.find(({ id }) => id === 'E');
-    const samples = model
-      .mechanismContaining(blade)
-      .joints.map((frame) => frame.find(({ id }) => id === 'E'));
+    const frames = model.mechanismContaining(blade).joints;
+    const samples = frames.map((frame) => frame.find(({ id }) => id === 'E'));
     const range = (axis) =>
       Math.max(...samples.map((joint) => joint[axis])) -
       Math.min(...samples.map((joint) => joint[axis]));
@@ -276,6 +297,7 @@ async function playSaw(page) {
     'the saw blade stays horizontal and slides through a full cycle',
     motion.x > 0.4 && motion.y < 1e-6 && motion.bladeSlope < 1e-6
   );
+  await checkCrankTurn(page, 'saw');
   const blade = page.locator('#joint_E').first();
   const before = await blade.boundingBox();
   const film = filmstrip(page, out + '/saw-playback');
@@ -484,10 +506,12 @@ try {
         await guided.locator('.doItButton').click();
         if (n < count) await nextStep(guided).click();
         else await nextStep(guided).waitFor();
-        const query = await guided.evaluate((node) =>
-          ng.getComponent(node).urlGeneration.generateUrlQuery()
-        );
-        stepExamples.set(`${id}-${n}`, query);
+        if (hasIllustration) {
+          const query = await guided.evaluate((node) =>
+            ng.getComponent(node).urlGeneration.generateUrlQuery()
+          );
+          stepExamples.set(`${id}-${n}`, query);
+        }
         continue;
       }
       if (id === 'slider' && n === 2) {
@@ -653,13 +677,22 @@ try {
         continue;
       }
       const finalInput = id !== 'four-bar' && n === count;
+      const [targetSpeed, alternateSpeed] = {
+        crosshead: [1, 1.25],
+        cylinder: [1, 1.25],
+        slot: [15, 20],
+      }[id] ?? [20, 25];
       const inputCard = guided.locator('.stepTitle > span, .stepText, .hint > span, .stepHint');
       const beforeInput = finalInput ? await inputCard.allTextContents() : undefined;
       if (finalInput) {
         check(
           title + ' gives the speed up front and explains the fallback and Enter',
-          (await guided.locator('.stepText').innerText()).includes('Input Speed to 20') &&
-            (await guided.locator('.stepHint').innerText()).includes('25 if it already shows 20') &&
+          (await guided.locator('.stepText').innerText()).includes(
+            `Input Speed to ${targetSpeed}`
+          ) &&
+            (await guided.locator('.stepHint').innerText()).includes(
+              `${alternateSpeed} if it already shows ${targetSpeed}`
+            ) &&
             (await guided.locator('.stepHint').innerText()).includes('press Enter')
         );
       }
@@ -697,11 +730,15 @@ try {
           'keeping the original speed leaves Next Step disabled',
           await nextStep(guided).isDisabled()
         );
-        await speed.fill('25');
+        await speed.fill('-20');
         await speed.press('Enter');
         check(
-          'entering a different speed completes the input step',
-          await nextStep(guided).isEnabled()
+          'reversing direction at the same speed completes the input step',
+          (await nextStep(guided).isEnabled()) &&
+            (await page.evaluate(() => {
+              const { mechanismSrv } = ng.getComponent(document.querySelector('app-new-grid'));
+              return mechanismSrv.driveSpeedOf(mechanismSrv.joints.find((joint) => joint.input));
+            })) === -20
         );
         await page.getByRole('button', { name: 'Undo', exact: true }).click();
         check('Undo restores the speed prompt', await nextStep(guided).isDisabled());
@@ -764,7 +801,7 @@ try {
         check(
           title + ' names the cylinder joint that receives the input',
           (await guided.locator('.stepText').innerText()) ===
-            `Add input to joint ${driveName} and set Input Speed to 20.`
+            `Add input to joint ${driveName} and set Input Speed to ${targetSpeed}.`
         );
 
         if (id === 'cylinder' && !captureSteps) {
@@ -778,12 +815,15 @@ try {
               (await nextStep(guided).isDisabled()) &&
               JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput)
           );
-          const requested = Number(await speed.inputValue()) === 20 ? '25' : '20';
+          const requested = String(
+            Number(await speed.inputValue()) === targetSpeed ? alternateSpeed : targetSpeed
+          );
           await speed.fill(requested);
           await speed.press('Enter');
           check(
-            'the requested linear speed finishes the cylinder step with the same instructions',
-            (await nextStep(guided).isEnabled()) &&
+            'the cylinder saves the requested linear speed and keeps the same instructions',
+            Math.abs(await cylinderInputSpeed(page)) === Number(requested) &&
+              (await nextStep(guided).isEnabled()) &&
               JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput)
           );
           check(
@@ -799,12 +839,14 @@ try {
         assert.deepEqual(await inputCard.allTextContents(), beforeInput);
         check(
           title + ' applies an example Input Speed with Do This Step For Me',
-          await page.evaluate(() => {
-            const { mechanismSrv } = ng.getComponent(document.querySelector('app-new-grid'));
-            return [20, 25].includes(
-              Math.abs(mechanismSrv.driveSpeedOf(mechanismSrv.joints.find((joint) => joint.input)))
-            );
-          })
+          (id === 'slot' ? [15] : [targetSpeed, alternateSpeed]).includes(
+            await page.evaluate(() => {
+              const { mechanismSrv } = ng.getComponent(document.querySelector('app-new-grid'));
+              return Math.abs(
+                mechanismSrv.driveSpeedOf(mechanismSrv.joints.find((joint) => joint.input))
+              );
+            })
+          )
         );
       }
       if (id === 'four-bar' && n === 1) {
@@ -833,6 +875,18 @@ try {
         (await summary(guided).isEnabled()) &&
         !(await guided.locator('.doneCard').isVisible())
     );
+    if (!captureSteps) {
+      await page.getByRole('button', { name: 'Play', exact: true }).click();
+      await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Return to start pose', exact: true }).click();
+      await page.waitForFunction(() =>
+        ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.isAtStartPose()
+      );
+      check(
+        title + ' can play and return to its start on the final tutorial step',
+        await guided.locator('.cardLead').isVisible()
+      );
+    }
     await nextStep(guided).click();
     await guided.locator('.doneCard').waitFor();
     check(
@@ -899,6 +953,20 @@ try {
         nearDrawing(await drawing(), firstStepDrawing)
       );
       await summary(guided).click();
+    }
+    if (id === 'slot') {
+      await checkCrankTurn(page, 'link with a slot');
+      const film = filmstrip(page, out + '/slot-playback');
+      await film.during(330, 13, 'play', async () => {
+        await page.getByRole('button', { name: 'Play', exact: true }).click();
+        await page.waitForFunction(() => {
+          const model = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+          const drive = model.joints.find(({ id }) => id === 'A');
+          const index = model.indexOfMechanismContaining(drive);
+          return model.secondsOf(index) > 0.9 * model.mechanisms[index].cyclePeriod;
+        });
+        await page.getByRole('button', { name: 'Pause', exact: true }).click();
+      });
     }
     if (id === 'saw') {
       await page.getByRole('button', { name: 'Undo', exact: true }).click();

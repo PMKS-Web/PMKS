@@ -1,4 +1,4 @@
-import { GUIDED_INPUT_SPEED } from '../tutorial-hints';
+import { GUIDED_INPUT_SPEEDS } from '../tutorial-hints';
 import { TUTORIAL_STEP_COUNT } from '../tutorial-steps';
 
 export type BuildId = 'four-bar' | 'crosshead' | 'slider' | 'cylinder' | 'slot' | 'saw';
@@ -27,6 +27,7 @@ export interface BuildStep {
   hints?: readonly string[];
   groundTogether?: string;
   horizontalSlot?: string;
+  inputSpeeds?: readonly [number, number];
 }
 
 export interface TutorialCatalogCard {
@@ -85,12 +86,16 @@ function ground(at: string, groundTogether: string, horizontalSlot?: string): Bu
   };
 }
 
-function input(at: string): BuildStep {
+function input(
+  at: string,
+  inputSpeeds: readonly [number, number] = GUIDED_INPUT_SPEEDS
+): BuildStep {
   return {
     action: 'input',
     at,
     title: 'Add Input',
-    instruction: `Add input to joint {${at}} and set Input Speed to ${GUIDED_INPUT_SPEED}.`,
+    instruction: `Add input to joint {${at}} and set Input Speed to ${inputSpeeds[0]}.`,
+    inputSpeeds,
   };
 }
 
@@ -144,7 +149,7 @@ export const BUILDS = {
         instruction: 'Set Joint Type to Welded for joint {D}.',
       },
       ground('D', 'F'),
-      input('drive'),
+      input('drive', [1, 1.25]),
     ]
   ),
   slider: build(
@@ -182,14 +187,15 @@ export const BUILDS = {
         hints: cylinderHints,
       },
       ground('A', 'C'),
-      input('drive'),
+      input('drive', [1, 1.25]),
     ]
   ),
   slot: build(
     'slot',
     'Build a Link with a Slot',
     'Slide a joint along a second link to swing it back and forth.',
-    { A: [-2, 0], B: [-2, 1], C: [2, 0], D: [-3, 1.9] },
+    // Leave room at both slot ends for the entire sweep of the turning link.
+    { A: [-1.5, 0], B: [-1.5, 1], C: [1.5, 0], D: [-3.3, 1.6] },
     [
       first,
       {
@@ -207,14 +213,14 @@ export const BUILDS = {
         hints: ['Drop between the two end joints to give the joint room to slide.'],
       },
       ground('A', 'C'),
-      input('A'),
+      input('A', [15, 20]),
     ]
   ),
   saw: build(
     'saw',
     'Build a Reciprocating Saw',
     'Turn a short link to move a saw blade back and forth in a straight line.',
-    { A: [-2, 0], B: [-0.8, 0], C: [-0.55, -1.7], D: [-0.55, 1.7], E: [2.8, -1.7] },
+    { A: [-2.4, 0], B: [-1.15, 0], C: [-0.9, -2.3], D: [-0.9, 2.3], E: [3.5, -2.3] },
     [
       {
         ...first,

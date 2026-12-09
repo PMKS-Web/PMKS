@@ -1378,6 +1378,27 @@ describe('NewGridComponent keyboard shortcuts', () => {
 describe('NewGridComponent drag cancellation', () => {
   beforeEach(configureGridTestBed);
 
+  it('keeps a committed joint move when the next image drag is cancelled', () => {
+    const mechanism = TestBed.inject(MechanismService);
+    const drag = TestBed.inject(DragStateService);
+    const { b } = twoBars(mechanism);
+    const component = TestBed.createComponent(NewGridComponent).componentInstance;
+    drag.press();
+    drag.beginDraggingJoint();
+    component['rememberBeforeDrag']();
+    b.x += 3;
+    drag.noteMechanismModified();
+    component['finishMechanismDragNow'](new MouseEvent('mouseup'));
+    const committed = b.x;
+
+    drag.press();
+    drag.beginDraggingBackgroundImage();
+    component.abandonGesture();
+
+    expect(committed).toBeCloseTo(8);
+    expect(b.x).toBeCloseTo(committed);
+  });
+
   it('restores the slot removed by the drag even when the joint has not moved', () => {
     const mechanism = TestBed.inject(MechanismService);
     const drag = TestBed.inject(DragStateService);

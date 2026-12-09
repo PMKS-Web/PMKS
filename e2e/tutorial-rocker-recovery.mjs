@@ -182,7 +182,7 @@ try {
         .evaluate((host) => ng.getComponent(host).mechanismSrv.sealedStructures()[0].seal.name);
       assert.equal(
         await guide(page).locator('.stepText').innerText(),
-        'Add input to joint ' + drive + ' and set Input Speed to 20.'
+        'Add input to joint ' + drive + ' and set Input Speed to 1.'
       );
     }
   );

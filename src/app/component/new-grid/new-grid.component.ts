@@ -3705,6 +3705,7 @@ export class NewGridComponent implements OnDestroy {
       this.mechanismSrv.save();
     }
     this.posedEditSaved = false;
+    this.beforeDrag = undefined;
   }
 
   /** Whether closing a posed edit has already written this gesture's entry. */

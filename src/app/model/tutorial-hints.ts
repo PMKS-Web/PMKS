@@ -1,7 +1,6 @@
-import type { BuildAction } from './tutorial-lessons/builds';
+import type { BuildStep } from './tutorial-lessons/builds';
 
-export const GUIDED_INPUT_SPEED = 20;
-export const ALTERNATE_GUIDED_INPUT_SPEED = 25;
+export const GUIDED_INPUT_SPEEDS = [20, 25] as const;
 
 export interface TutorialHint {
   text: string;
@@ -75,11 +74,10 @@ export function jointControlHints(
 }
 
 export function buildActionHints(
-  action: BuildAction,
+  { action, fromBar, inputSpeeds = GUIDED_INPUT_SPEEDS }: BuildStep,
   chrome: TutorialChrome,
   label: string,
-  icon: string,
-  fromBar?: boolean
+  icon: string
 ): TutorialHint[] {
   const touch = chrome.touch ?? false;
   switch (action) {
@@ -92,7 +90,7 @@ export function buildActionHints(
       return [
         ...jointControlHints(touch, 'the joint', 'turn on Driven Input', icon, 'Driven Input'),
         {
-          text: `In the Edit panel, enter ${GUIDED_INPUT_SPEED} for Input Speed (${ALTERNATE_GUIDED_INPUT_SPEED} if it already shows ${GUIDED_INPUT_SPEED}), then press Enter.`,
+          text: `In the Edit panel, enter ${inputSpeeds[0]} for Input Speed (${inputSpeeds[1]} if it already shows ${inputSpeeds[0]}), then press Enter.`,
           glyph: 'speed',
         },
       ];

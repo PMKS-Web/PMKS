@@ -1855,7 +1855,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
           if (
             this.tutorial.build &&
             this.tutorialSpeedActive() &&
-            Math.abs(typed) === this.displayedInputSpeed()
+            typed === this.displayedInputSpeed()
           ) {
             this.notify.refusal(
               'tutorial.speed-unchanged',

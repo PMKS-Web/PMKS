@@ -694,6 +694,21 @@ describe('the right-click menu', () => {
       }
     });
 
+    it('offers Edit as a recovery route during guided construction', () => {
+      const { a } = fourBar(harness.mechanism);
+      const handlers = {
+        ...noHandlers,
+        tutorialGuide: () => ({ action: 'input' as const, joints: [a] }),
+      };
+      harness.tabs.setTab(TabID.ANALYZE);
+      const back = harness.builder.build(a, handlers).header?.crossing;
+      expect(back?.label).toBe('Edit');
+      expect(back?.refusal).toBeUndefined();
+      back?.action();
+      expect(harness.tabs.getCurrentTab()).toBe(TabID.EDIT);
+      expect(harness.builder.build(a, handlers).header?.crossing?.refusal).toBeDefined();
+    });
+
     it('offers nothing but the positions in Synthesis', () => {
       fourBar(harness.mechanism);
       harness.tabs.setTab(TabID.SYNTHESIZE);

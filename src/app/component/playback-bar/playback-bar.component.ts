@@ -246,9 +246,6 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   private permission = inject(EditPermissionService);
   private tutorial = inject(TutorialService);
 
-  protected get tutorialPlaybackLocked(): boolean {
-    return this.tutorial.editorGuide()?.action === 'review';
-  }
   private loading = inject(LoadingService);
   private history = inject(SaveHistoryService);
   private analytics = inject(AnalyticsService);
@@ -409,7 +406,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // which was the same thing while the transport lived only there; now that
     // it is chrome, the question is whether the control the key stands for is
     // on screen and usable.
-    if (this.inSynthesis || this.tutorialPlaybackLocked) return;
+    if (this.inSynthesis) return;
     this.keyed[id]?.();
   });
 
@@ -440,10 +437,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // out, but pressing Play is exactly the request that works it out -- and a
     // greyed play button on a drawing that would run perfectly well says the
     // opposite of what is true.
-    return (
-      !this.tutorialPlaybackLocked &&
-      (this.mechanism.oneValidMechanismExists() || this.mechanism.solvingIsDeferred)
-    );
+    return this.mechanism.oneValidMechanismExists() || this.mechanism.solvingIsDeferred;
   }
 
   /**
@@ -580,7 +574,6 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * it back.
    */
   undoStartMove(): void {
-    if (this.tutorialPlaybackLocked) return;
     this.mechanism.clearStartMoved();
     this.history.undo();
   }

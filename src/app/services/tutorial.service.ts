@@ -28,12 +28,7 @@ import {
   stepOf,
   tutorialAttachEnds,
 } from '../model/tutorial-steps';
-import {
-  ALTERNATE_GUIDED_INPUT_SPEED,
-  GUIDED_INPUT_SPEED,
-  buildActionHints,
-  jointControlHints,
-} from '../model/tutorial-hints';
+import { GUIDED_INPUT_SPEEDS, buildActionHints, jointControlHints } from '../model/tutorial-hints';
 import { MechanismService } from './mechanism.service';
 import { ActiveObjService } from './active-obj.service';
 import { PanelFoldStateService } from './panel-fold-state.service';
@@ -480,9 +475,9 @@ export class TutorialService {
             AngularVelocityUnit.RPM,
             this.settings.inputSpeedUnit.value
           );
-    return Number(shown.toFixed(2)) === GUIDED_INPUT_SPEED
-      ? ALTERNATE_GUIDED_INPUT_SPEED
-      : GUIDED_INPUT_SPEED;
+    const [target, alternate] =
+      this.build.steps[this.inputStep() - 1].inputSpeeds ?? GUIDED_INPUT_SPEEDS;
+    return Number(shown.toFixed(2)) === target ? alternate : target;
   }
 
   private setTutorialInputSpeed(input: RealJoint): void {
@@ -553,7 +548,7 @@ export class TutorialService {
         title,
         body: buildCopy(step.instruction, label),
         hints: [
-          ...buildActionHints(step.action, chrome, control.label, control.icon, step.fromBar),
+          ...buildActionHints(step, chrome, control.label, control.icon),
           ...(groupHint ? [{ text: groupHint, svgIcon: control.icon, iconLabel: 'Grounded' }] : []),
           ...(step.hints ?? []).map((hint) => ({ text: buildCopy(hint, label) })),
         ],
@@ -692,10 +687,8 @@ export class TutorialService {
   }
 
   private analysisJoint(): RealJoint | undefined {
-    const named = (this.chain() ?? [])
-      .flatMap((link) => link.joints)
-      .find((joint): joint is RealJoint => joint instanceof RealJoint && joint.name === 'B');
-    return named ?? this.chainMovers()[0];
+    const movers = this.chainMovers();
+    return movers.find((joint) => joint.name === 'B') ?? movers[0];
   }
 
   private hasViewedGraph(): boolean {
