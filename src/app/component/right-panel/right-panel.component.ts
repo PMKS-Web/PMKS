@@ -65,21 +65,18 @@ import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.compon
       transition('openWide => open', [animate('0.1s ease-in-out')]),
       transition('* => *', [animate('0.3s ease-in-out')]),
     ]),
-    // The page inside the frame, kept for as long as the frame takes to leave.
+    // The card inside the frame, kept for as long as the frame takes to leave.
     //
-    // The frame has always animated both ways, but the page was torn down the
+    // The frame has always animated both ways, but the card was torn down the
     // instant the drawer closed -- so what slid away was an empty box. The
     // drawer appeared to vanish rather than leave, and the canvas, which frames
     // itself around the cards standing on it by measuring them, saw a drawer of
     // no height in the first frame and re-framed in one jump instead of
     // following the drawer out the way it follows it in.
     trigger('drawerCard', [
-      // Nothing for the page itself to do: the frame moves and it goes along,
+      // Nothing for the card itself to do: the frame moves and it goes along,
       // on the frame's own timing.
-      transition('sole => void', [animate('0.3s ease-in-out', style({ opacity: 1 }))]),
-      // Unless the tutorial's card is holding the frame open, in which case
-      // nothing is traveling and the page has to leave on its own.
-      transition('held => void', [animate('0.2s ease-in-out', style({ opacity: 0 }))]),
+      transition(':leave', [animate('0.3s ease-in-out', style({ opacity: 1 }))]),
     ]),
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -110,21 +107,25 @@ export class RightPanelComponent implements DoCheck {
    */
   private tutorial = inject(TutorialService);
 
-  /**
-   * Whether the tutorial's card is showing above whatever page is open.
-   *
-   * It is pinned rather than paged: a student following a step has to be able
-   * to open Settings or Export without the thing they are following being put
-   * away, so it is not one of the numbered pages and does not take the drawer
-   * from one.
-   */
-  tutorialShowing(): boolean {
+  /** Whether a tutorial session is active (even while temporarily tucked behind a drawer page). */
+  tutorialActive(): boolean {
     return this.tutorial.started && !this.tutorial.exited;
   }
 
-  /** The frame stands open for a page, for the tutorial, or for both. */
+  /**
+   * Whether the tutorial's card is currently visible in the drawer.
+   *
+   * Hidden whenever Settings, Help, Export, or an analysis setup page is open
+   * so the two never stack; closing that page reveals the tutorial again with
+   * its progress untouched.
+   */
+  tutorialShowing(): boolean {
+    return this.tutorialActive() && !this.getIsOpen();
+  }
+
+  /** The frame stands open for a drawer page or for an active tutorial. */
   frameOpen(): boolean {
-    return RightPanelComponent.isOpen || this.tutorialShowing();
+    return RightPanelComponent.isOpen || this.tutorialActive();
   }
 
   constructor() {
@@ -132,8 +133,13 @@ export class RightPanelComponent implements DoCheck {
     // mode does. The tab service announces the change; the drawer reacts here
     // rather than being called from the service, which would make a service
     // import a component (mode-change-hooks.ts).
+    const destroyRef = inject(DestroyRef);
     const stop = whenModeChanges((tab) => RightPanelComponent.closeSetupUnlessFor(tab));
-    inject(DestroyRef).onDestroy(stop);
+    destroyRef.onDestroy(stop);
+    // Starting or resuming the tutorial while Settings (or another page) is
+    // open dismisses that page so the tutorial card is immediately visible.
+    const sub = this.tutorial.requested.subscribe(() => RightPanelComponent.dismiss());
+    destroyRef.onDestroy(() => sub.unsubscribe());
   }
 
   static openTab = 0; //Default open tab to "Edit" /
@@ -229,11 +235,10 @@ export class RightPanelComponent implements DoCheck {
       this.shownShape = shape;
       CHROME_MOVED.next();
     }
-    // The Edit panel's resume line is offered only when the card is not up, and
-    // a closed drawer still *renders* the page it was last showing -- it parks
-    // off the edge rather than being torn down -- so the card cannot answer
-    // this from its own lifecycle.
-    this.tutorial.onScreen = this.tutorialShowing();
+    // Keep `onScreen` true while the tutorial is active even if temporarily
+    // tucked behind Settings or another drawer page, so the Edit panel's
+    // "Resume Tutorial" line only appears once the tutorial is actually exited.
+    this.tutorial.onScreen = this.tutorialActive();
     if (RightPanelComponent.attentionCount !== this.shownAttention && !this.attention) {
       this.shownAttention = RightPanelComponent.attentionCount;
       this.attention = true;
@@ -321,7 +326,7 @@ export class RightPanelComponent implements DoCheck {
    * controls under it. The note wraps now instead.
    */
   drawerWidthClass(): 'wide' | 'base' {
-    return this.getOpenTab() === 4 ? 'wide' : 'base';
+    return this.getIsOpen() && this.getOpenTab() === 4 ? 'wide' : 'base';
   }
 
   getIsOpen() {

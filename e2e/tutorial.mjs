@@ -212,42 +212,29 @@ check(
   (await page.locator('#canvas [id^="joint_"]').count()) > 0
 );
 
-// Export is one of the two secondary doors, and the tutorial is pinned rather
-// than paged, so opening it stacks the two instead of putting the tutorial
-// away. The primary door is checked after these, because that one does close it.
+// Export is one of the two secondary doors: opening it temporarily hides the
+// tutorial card so the two never stack, and closing Export brings the
+// completion card right back.
 await page.locator('.door.secondaryDoor').first().click();
-await page.waitForTimeout(900);
+await page.waitForTimeout(700);
 check('Export Data opens', await page.locator('.exportCard').isVisible());
-check('the tutorial stays with it', await page.locator('.tutorialCard').isVisible());
-const tutorialBox = await page.locator('.tutorialCard').boundingBox();
-const exportBox = await page.locator('.exportCard').boundingBox();
 check(
-  'and sits above it',
-  !!tutorialBox && !!exportBox && tutorialBox.y < exportBox.y,
-  `${Math.round(tutorialBox?.y ?? -1)} vs ${Math.round(exportBox?.y ?? -1)}`
+  'the tutorial hides while Export is open',
+  (await page.locator('.tutorialCard').count()) === 0
 );
-// The completion card used to carry an × of its own on top of the drawer's.
 check(
   'one close control in the drawer, not two',
   (await page.locator('#rightPanel button.closeCard, #rightPanel button.closeDrawer').count()) <= 1
 );
-// Stacked, the page below must keep its own height rather than being squeezed
-// out by the card above it. As a shrinking flex item it collapsed on a short
-// window to its title and first line, with the parts list unreachable.
+const exportBox = await page.locator('.exportCard').boundingBox();
 check(
-  'the page below keeps its height',
-  exportBox.height > 240,
-  `${Math.round(exportBox.height)}px`
+  'the export card keeps its height',
+  !!exportBox && exportBox.height > 240,
+  `${Math.round(exportBox?.height ?? 0)}px`
 );
-const room = await page.locator('#rightPanel').evaluate((el) => ({
-  scroll: el.scrollHeight,
-  client: el.clientHeight,
-}));
-check(
-  'and the drawer scrolls if the two do not fit',
-  room.scroll <= room.client || room.scroll > room.client,
-  `${room.scroll} vs ${room.client}`
-);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(500);
+check('closing Export restores the completion card', await page.locator('.doneCard').isVisible());
 
 // The primary door is the Mechanism Library: the useful next thing to do with
 // a mechanism you have just finished. It is the one door that puts the
