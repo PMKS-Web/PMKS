@@ -1,13 +1,19 @@
 import { Injectable, inject } from '@angular/core';
+import { snapToAxes } from '../model/axis-snap';
 import { Coord } from '../model/coord';
-import { Joint, RealJoint } from '../model/joint';
+import { Cylinder, cylinderJoints } from '../model/cylinder';
+import { Joint, PrisJoint, RealJoint } from '../model/joint';
 import { Link } from '../model/link';
+import { CreationPlacement, resolveCreationPlacement } from '../model/placement-snap';
 import { MechanismService } from './mechanism.service';
 import { SettingsService } from './settings.service';
+import { SvgGridService } from './svg-grid.service';
 
 @Injectable({ providedIn: 'root' })
 export class PlacementTargetService {
   private readonly mechanism = inject(MechanismService);
+  private readonly settings = inject(SettingsService);
+  private readonly svgGrid = inject(SvgGridService);
 
   target(point: Coord, source?: Joint | Link): RealJoint | undefined {
     const reach = 0.3 * SettingsService.objectScale;
@@ -23,5 +29,63 @@ export class PlacementTargetService {
       .map((joint) => ({ joint, distance: Math.hypot(joint.x - point.x, joint.y - point.y) }))
       .filter(({ distance }) => distance <= reach)
       .sort((a, b) => a.distance - b.distance)[0]?.joint;
+  }
+
+  /**
+   * Resolve where a creation gesture's next point lands (picking a start point
+   * or placing the far end) and the alignment guides that explain it.
+   */
+  resolveCreation(opts: {
+    cursor: Coord;
+    start?: Coord;
+    source?: Joint | Link;
+    placingEnd: boolean;
+    snapSuspended: boolean;
+  }): CreationPlacement {
+    const mergeTarget = opts.placingEnd ? this.target(opts.cursor, opts.source) : undefined;
+    const references = this.mechanism
+      .visibleJoints()
+      .filter((other) => !(other instanceof PrisJoint));
+    return resolveCreationPlacement({
+      start: opts.placingEnd ? opts.start : undefined,
+      wanted: this.svgGrid.snapToGrid(opts.cursor, opts.snapSuspended),
+      mergeTarget,
+      references,
+      tolerance: this.svgGrid.scaleWithZoom(8),
+      alignAllowed: this.settings.isSnapToAlignment.value && !opts.snapSuspended,
+      snapSuspended: opts.snapSuspended,
+    });
+  }
+
+  /** Pull a free joint drag onto a neighbor's axis when nearly aligned. */
+  snapJoint(joint: Joint, wanted: Coord, snapSuspended: boolean): CreationPlacement {
+    if (!this.settings.isSnapToAlignment.value || snapSuspended) {
+      return { point: wanted, guides: [] };
+    }
+    const others = this.mechanism
+      .getJoints()
+      .filter((other) => other.id !== joint.id && !(other instanceof PrisJoint));
+    const snapped = snapToAxes(wanted, others, this.svgGrid.scaleWithZoom(8));
+    return { point: new Coord(snapped.point.x, snapped.point.y), guides: snapped.guides };
+  }
+
+  /** Axis snapping for a cylinder mount drag, excluding moving cylinder members. */
+  snapMount(
+    sealed: Cylinder,
+    dragged: Joint | undefined,
+    wanted: Coord,
+    snapSuspended: boolean
+  ): CreationPlacement {
+    if (!this.settings.isSnapToAlignment.value || snapSuspended) {
+      return { point: wanted, guides: [] };
+    }
+    const memberIds = new Set(cylinderJoints(sealed).map((joint) => joint.id));
+    const opposite = dragged?.id === sealed.mountA.id ? sealed.mountB : sealed.mountA;
+    memberIds.delete(opposite.id);
+    const others = this.mechanism
+      .getJoints()
+      .filter((other) => !memberIds.has(other.id) && !(other instanceof PrisJoint));
+    const snapped = snapToAxes(wanted, others, this.svgGrid.scaleWithZoom(8));
+    return { point: new Coord(snapped.point.x, snapped.point.y), guides: snapped.guides };
   }
 }

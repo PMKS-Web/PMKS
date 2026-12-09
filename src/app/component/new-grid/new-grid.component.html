@@ -1357,6 +1357,33 @@
       </g>
     }
   </g>
+  <!-- The bar being drawn. Same capsule, same half-width as the link it will
+       become, so the preview is the part rather than a line suggesting one.
+       Placed below #jointHolder so existing joints and alignment guides draw
+       clearly over the translucent bar, matching cylinderPreview. -->
+  @if (linkPreview; as preview) {
+    <g modelFrame class="link-preview" style="pointer-events: none" opacity="0.72">
+      <path
+        [attr.d]="preview.bar"
+        [attr.fill]="preview.fill"
+        [attr.fill-opacity]="0.7"
+        [attr.stroke]="preview.fill"
+        [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
+      ></path>
+      <circle
+        class="preview-pin"
+        [attr.cx]="preview.from.x"
+        [attr.cy]="preview.from.y"
+        [attr.r]="0.12 * settings.drawingScale"
+      ></circle>
+      <circle
+        class="preview-pin"
+        [attr.cx]="preview.to.x"
+        [attr.cy]="preview.to.y"
+        [attr.r]="0.12 * settings.drawingScale"
+      ></circle>
+    </g>
+  }
   <g id="motorArrowHolder" modelFrame pointer-events="none">
     @for (motor of drivenPinMotors; track motor.id) {
       <!-- Placed exactly as the grounded glyph is placed, because it is the
@@ -2740,31 +2767,6 @@
       }
     }
   </g>
-  <!-- The bar being drawn. Same capsule, same half-width as the link it will
-       become, so the preview is the part rather than a line suggesting one. -->
-  @if (linkPreview; as preview) {
-    <g modelFrame class="link-preview" style="pointer-events: none" opacity="0.72">
-      <path
-        [attr.d]="preview.bar"
-        [attr.fill]="preview.fill"
-        [attr.fill-opacity]="0.7"
-        [attr.stroke]="preview.fill"
-        [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
-      ></path>
-      <circle
-        class="preview-pin"
-        [attr.cx]="preview.from.x"
-        [attr.cy]="preview.from.y"
-        [attr.r]="0.12 * settings.drawingScale"
-      ></circle>
-      <circle
-        class="preview-pin"
-        [attr.cx]="preview.to.x"
-        [attr.cy]="preview.to.y"
-        [attr.r]="0.12 * settings.drawingScale"
-      ></circle>
-    </g>
-  }
   <!-- The force being drawn. Same two paths the finished arrow is made of, so
        what is previewed is exactly what the next click will create. -->
   @if (forceGhost; as ghost) {

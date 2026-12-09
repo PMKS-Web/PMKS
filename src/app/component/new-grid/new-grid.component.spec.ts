@@ -1651,3 +1651,169 @@ describe('NewGridComponent center of mass drag at a paused pose', () => {
     expect(mechanism.isLockedTarget(link)).toBe(true);
   });
 });
+
+describe('NewGridComponent creation alignment guides (#404)', () => {
+  beforeEach(configureGridTestBed);
+
+  function twoJointBar() {
+    if (!ColorService.instance) new ColorService();
+    const mechanism = TestBed.inject(MechanismService);
+    const settings = TestBed.inject(SettingsService);
+    settings.isSnapToAlignment.next(true);
+    settings.isSnapToGrid.next(false);
+    const bar = mechanism.addBar(new Coord(0, 0), new Coord(0, 2 * MODEL_SCALE))!;
+    const [jointA, jointB] = bar.joints as RevJoint[];
+    const fixture = TestBed.createComponent(NewGridComponent);
+    fixture.detectChanges();
+    return {
+      mechanism,
+      settings,
+      bar,
+      jointA,
+      jointB,
+      fixture,
+      component: fixture.componentInstance,
+    };
+  }
+
+  function moveTo(component: NewGridComponent, x: number, y: number, altKey = false): void {
+    component.mouseMove(new MouseEvent('pointermove', { clientX: x, clientY: y, altKey }));
+  }
+
+  function clickGrid(component: NewGridComponent, x: number, y: number, button = 0): void {
+    component.setLastLeftClick('Grid');
+    component.mouseDown(new MouseEvent('pointerdown', { clientX: x, clientY: y, button }));
+  }
+
+  it('snaps horizontally to existing joints with alignment guides when attaching a link, without CD errors', () => {
+    const { jointB, fixture, component, mechanism } = twoJointBar();
+
+    component.beginAttachLink(jointB);
+    expect(component.axisSnapGuides).toEqual([]);
+
+    // 4 units off level with Joint B (within 8-unit tolerance at zoom 1).
+    moveTo(component, 3 * MODEL_SCALE, jointB.y + 4);
+    expect(component.axisSnapGuides).toHaveLength(1);
+    expect(component.axisSnapGuides[0]).toEqual({
+      x1: 3 * MODEL_SCALE,
+      y1: jointB.y,
+      x2: jointB.x,
+      y2: jointB.y,
+    });
+    expect(component.linkPreview?.to.y).toBe(jointB.y);
+
+    // Calling detectChanges multiple times must never throw ExpressionChangedAfterItHasBeenCheckedError.
+    expect(() => {
+      fixture.detectChanges();
+      fixture.detectChanges();
+    }).not.toThrow();
+    expect(fixture.nativeElement.querySelectorAll('.axisSnapGuide').length).toBe(1);
+
+    // Committing places the new joint on the exact aligned Y and clears the guides.
+    clickGrid(component, 3 * MODEL_SCALE, jointB.y + 4);
+    fixture.detectChanges();
+    const created = mechanism.joints[mechanism.joints.length - 1];
+    expect(created.x).toBe(3 * MODEL_SCALE);
+    expect(created.y).toBe(jointB.y);
+    expect(component.axisSnapGuides).toEqual([]);
+  });
+
+  it('aligns both the first point and the far end when adding a link from bare grid', () => {
+    const { jointA, fixture, component } = twoJointBar();
+
+    component.beginAddLink();
+    // Aim first point near horizontal with Joint A.
+    moveTo(component, 4 * MODEL_SCALE, jointA.y + 3);
+    expect(component.axisSnapGuides).toHaveLength(1);
+    expect(component.axisSnapGuides[0].y2).toBe(jointA.y);
+
+    // First click places the start joint on Joint A's horizontal axis and clears guides.
+    clickGrid(component, 4 * MODEL_SCALE, jointA.y + 3);
+    expect(component.axisSnapGuides).toEqual([]);
+
+    // Second point aligns vertically to its own unplaced start point.
+    moveTo(component, 4 * MODEL_SCALE + 3, 3 * MODEL_SCALE);
+    fixture.detectChanges();
+    expect(component.linkPreview?.from.x).toBe(4 * MODEL_SCALE);
+    expect(component.linkPreview?.from.y).toBe(jointA.y);
+    expect(component.linkPreview?.to.x).toBe(4 * MODEL_SCALE);
+    expect(component.axisSnapGuides).toEqual([
+      { x1: 4 * MODEL_SCALE, y1: 3 * MODEL_SCALE, x2: 4 * MODEL_SCALE, y2: jointA.y },
+    ]);
+  });
+
+  it('aligns cylinder creation and clears guides on commit', () => {
+    const { jointB, fixture, component, mechanism } = twoJointBar();
+
+    component.beginAttachCylinder(jointB);
+    moveTo(component, 4 * MODEL_SCALE, jointB.y - 3);
+    fixture.detectChanges();
+    expect(component.axisSnapGuides).toHaveLength(1);
+    expect(component.cylinderPreview).toBeDefined();
+
+    clickGrid(component, 4 * MODEL_SCALE, jointB.y - 3);
+    fixture.detectChanges();
+    const cylinder = mechanism.sealedStructures()[0];
+    expect(cylinder.mountB.y).toBe(jointB.y);
+    expect(component.axisSnapGuides).toEqual([]);
+  });
+
+  it('respects Snap to Alignment off and immediate Option/Alt toggle', () => {
+    const { jointB, settings, fixture, component } = twoJointBar();
+
+    component.beginAttachLink(jointB);
+    moveTo(component, 3 * MODEL_SCALE, jointB.y + 4);
+    expect(component.axisSnapGuides).toHaveLength(1);
+
+    // Pressing Alt immediately clears guides without needing another mouse move.
+    component.onKeyPress(new KeyboardEvent('keydown', { key: 'Alt' }));
+    fixture.detectChanges();
+    expect(component.axisSnapGuides).toEqual([]);
+
+    // Releasing Alt immediately restores the alignment guide.
+    component.onAltReleased(new KeyboardEvent('keyup', { key: 'Alt' }));
+    fixture.detectChanges();
+    expect(component.axisSnapGuides).toHaveLength(1);
+
+    // Turning off the Snap to Alignment setting disables alignment snap and guides.
+    settings.isSnapToAlignment.next(false);
+    moveTo(component, 3 * MODEL_SCALE, jointB.y + 4);
+    expect(component.axisSnapGuides).toEqual([]);
+    expect(component.linkPreview?.to.y).toBe(jointB.y + 4);
+  });
+
+  it('clears alignment guides on merge target hover, Escape, and right-click cancel', () => {
+    const { jointB, mechanism, fixture, component } = twoJointBar();
+    // Third joint on a separate link so it is a legal merge target from Joint B.
+    const other = mechanism.addBar(
+      new Coord(4 * MODEL_SCALE, jointB.y),
+      new Coord(4 * MODEL_SCALE, 0)
+    )!;
+    const target = other.joints[0] as RevJoint;
+
+    component.beginAttachLink(jointB);
+    // Hovering near horizontal away from target shows a guide.
+    moveTo(component, 2 * MODEL_SCALE, jointB.y + 3);
+    expect(component.axisSnapGuides).toHaveLength(1);
+
+    // Moving onto the merge target snaps to it and clears alignment guides.
+    moveTo(component, target.x + 2, target.y + 2);
+    expect(component.creationMergeTarget).toBe(target);
+    expect(component.axisSnapGuides).toEqual([]);
+
+    // Back to aligned open space, then cancel via Escape.
+    moveTo(component, 2 * MODEL_SCALE, jointB.y + 3);
+    expect(component.axisSnapGuides).toHaveLength(1);
+    component.onKeyPress(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(component.axisSnapGuides).toEqual([]);
+
+    // Re-arm and cancel via right-click.
+    component.beginAttachLink(jointB);
+    moveTo(component, 2 * MODEL_SCALE, jointB.y + 3);
+    expect(component.axisSnapGuides).toHaveLength(1);
+    clickGrid(component, 2 * MODEL_SCALE, jointB.y + 3, 2);
+    fixture.detectChanges();
+    expect(component.axisSnapGuides).toEqual([]);
+  });
+});

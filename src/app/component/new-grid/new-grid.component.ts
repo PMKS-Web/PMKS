@@ -151,10 +151,10 @@ import { GhostBody } from '../../model/mechanism/anchor';
 import { ghostInkOf } from '../../model/ghost-paint';
 import { ghostArtwork } from '../../model/ghost-artwork';
 import { CylinderPreview, cylinderPreviewOf } from '../../model/cylinder-preview';
-import { Cylinder, cylinderJoints } from '../../model/cylinder';
+import { Cylinder } from '../../model/cylinder';
 import { accentOutlineClass, CylinderRole, hiddenByCylinder } from '../../model/cylinder-skin';
 import { memberIsFused, PaintStep } from '../../model/cylinder-paint-order';
-import { SnapGuide, SnapPoint, snapToAxes } from '../../model/axis-snap';
+import { SnapGuide, SnapPoint } from '../../model/axis-snap';
 import { SnapLine, snapToLines } from '../../model/line-snap';
 import { placementLines, tracerSnapTargets } from '../../model/tracer-lines';
 import { labelGapRegion, labelGapTransform, GapRegion } from './label-gap';
@@ -997,6 +997,7 @@ export class NewGridComponent implements OnDestroy {
           this.svgGrid.screenToModel(this.lastRightClickCoord),
           this.snapSuspendedAtRightClick
         );
+    this.axisSnapGuides = [];
     this.dragState.beginCreatingCylinder();
   }
 
@@ -1039,6 +1040,7 @@ export class NewGridComponent implements OnDestroy {
     this.cylinderCreateOn = undefined;
     this.cylinderCreateAt = undefined;
     this.panelArmedTool = undefined;
+    this.axisSnapGuides = [];
     this.dragState.finishCreating();
     if (!start) return;
     const count = this.mechanismSrv.links.length;
@@ -1827,22 +1829,29 @@ export class NewGridComponent implements OnDestroy {
    * Option bypasses the grid and requests a fifteen-degree bearing instead.
    */
   get creationMergeTarget(): RealJoint | undefined {
-    if (!this.dragState.isCreatingLink && this.dragState.grid !== gridStates.createCylinder)
-      return undefined;
+    if (!this.dragState.isCreatingPart) return undefined;
     return this.placementTargets.target(
       this.mouseLocation,
       this.cylinderCreateAt ?? this.linkCreateFrom
     );
   }
 
+  private creationPlacement(cursor = this.mouseLocation, suspended = this.snapSuspended) {
+    return this.placementTargets.resolveCreation({
+      cursor,
+      start: this.linkCreateStart ?? this.cylinderCreateStart,
+      source: this.cylinderCreateAt ?? this.linkCreateFrom,
+      placingEnd: this.dragState.isCreatingPart,
+      snapSuspended: suspended,
+    });
+  }
+
   private creationLanding(): Coord {
-    const target = this.creationMergeTarget;
-    if (target) return new Coord(target.x, target.y);
-    return placementBearing(
-      this.linkCreateStart ?? this.cylinderCreateStart,
-      this.svgGrid.snapToGrid(this.mouseLocation, this.snapSuspended),
-      this.snapSuspended
-    );
+    return this.creationPlacement().point;
+  }
+
+  private syncCreationGuides(): void {
+    this.axisSnapGuides = this.dragState.isAligningCreation ? this.creationPlacement().guides : [];
   }
 
   /**
@@ -2036,6 +2045,7 @@ export class NewGridComponent implements OnDestroy {
       this.lastRightClick instanceof Joint || this.lastRightClick instanceof Link
         ? this.lastRightClick
         : undefined;
+    this.axisSnapGuides = [];
   }
 
   /** The part the current Attach Link gesture started from, if it started on one. */
@@ -2047,6 +2057,7 @@ export class NewGridComponent implements OnDestroy {
     this.linkCreateStart = undefined;
     this.linkCreateFrom = undefined;
     this.panelArmedTool = undefined;
+    this.axisSnapGuides = [];
   }
 
   mouseMove($event: MouseEvent) {
@@ -2075,6 +2086,7 @@ export class NewGridComponent implements OnDestroy {
     this.svgGrid.cursorAt = mousePosInSvg;
 
     this.dragState.notePointerMoved();
+    if (this.dragState.isAligningCreation) this.syncCreationGuides();
 
     if (this.dragState.grid === gridStates.placeInSlot && this.placeInSlotSource) {
       this.slotCandidate = resolveSlotDropTarget(
@@ -3103,16 +3115,9 @@ export class NewGridComponent implements OnDestroy {
    * where the joint goes.
    */
   private withAxisSnap(joint: Joint, wanted: Coord): Coord {
-    if (!this.alignmentAllowed()) {
-      this.axisSnapGuides = [];
-      return wanted;
-    }
-    const others = this.mechanismSrv
-      .getJoints()
-      .filter((other) => other.id !== joint.id && !(other instanceof PrisJoint));
-    const snapped = snapToAxes(wanted, others, this.svgGrid.scaleWithZoom(8));
+    const snapped = this.placementTargets.snapJoint(joint, wanted, this.snapSuspended);
     this.axisSnapGuides = snapped.guides;
-    return new Coord(snapped.point.x, snapped.point.y);
+    return snapped.point;
   }
 
   /**
@@ -3121,25 +3126,9 @@ export class NewGridComponent implements OnDestroy {
    * drag chasing its own tail. Every other joint's H/V guides still work.
    */
   private mountAxisSnap(sealed: Cylinder, dragged: Joint | undefined, wanted: Coord): Coord {
-    if (!this.alignmentAllowed()) {
-      this.axisSnapGuides = [];
-      return wanted;
-    }
-    const memberIds = new Set(cylinderJoints(sealed).map((joint) => joint.id));
-    // All but the mount at the other end. That one does not move when this one
-    // is dragged, so it is exactly the thing to square up against -- and
-    // squaring a ram against its own far mount is what stands it at 0, 90 or
-    // 180, which is what a bar has always been able to do against its own far
-    // joint. The rest of the assembly travels with the drag, and squaring
-    // against those is the drag chasing its own tail.
-    const opposite = dragged?.id === sealed.mountA.id ? sealed.mountB : sealed.mountA;
-    memberIds.delete(opposite.id);
-    const others = this.mechanismSrv
-      .getJoints()
-      .filter((other) => !memberIds.has(other.id) && !(other instanceof PrisJoint));
-    const snapped = snapToAxes(wanted, others, this.svgGrid.scaleWithZoom(8));
+    const snapped = this.placementTargets.snapMount(sealed, dragged, wanted, this.snapSuspended);
     this.axisSnapGuides = snapped.guides;
-    return new Coord(snapped.point.x, snapped.point.y);
+    return snapped.point;
   }
 
   /**
@@ -3373,7 +3362,6 @@ export class NewGridComponent implements OnDestroy {
     this.forceCreateOn = undefined;
     this.restoreSelectionAfterDrag(this.dragState.travelled);
     this.beforeDrag = undefined;
-    this.linkCreateFrom = undefined;
     // Which clears it: every way out of the gesture runs through its `up`.
     this.endComDrag?.(revert);
     this.dragState.cancel();
@@ -3393,6 +3381,7 @@ export class NewGridComponent implements OnDestroy {
     this.placeInSlotSource = undefined;
     this.panelArmedTool = undefined;
     this.slotCandidate = undefined;
+    this.axisSnapGuides = [];
     if (this.showSynthesis()) this.synthCanvas.release();
   }
 
@@ -4114,10 +4103,7 @@ export class NewGridComponent implements OnDestroy {
     // Wrapped here rather than at each of the six commits inside, because they
     // are branches of one gesture and it is the gesture that captures a pose.
     // Force attachments map directly back through the existing body's transform.
-    if (
-      (this.dragState.isCreatingLink || this.dragState.grid === gridStates.createCylinder) &&
-      !this.mechanismSrv.isAtStartPose()
-    ) {
+    if (this.dragState.isCreatingPart && !this.mechanismSrv.isAtStartPose()) {
       // A link drawn between two machines fuses them, and mid-cycle the two
       // halves are at different places in their own cycles -- so the body it
       // makes is half one and half the other, exactly what the merge and
@@ -4129,6 +4115,7 @@ export class NewGridComponent implements OnDestroy {
         this.linkCreateStart = undefined;
         this.linkCreateFrom = undefined;
         this.panelArmedTool = undefined;
+        this.axisSnapGuides = [];
         return;
       }
       this.mechanismSrv.capturingPose(this.creationAnchorPart(), () => this.mouseDownNow($event));
@@ -4274,6 +4261,7 @@ export class NewGridComponent implements OnDestroy {
               slotDropRadius: () => this.slotDropRadius(),
               isCylinderMemberLink: (link) => this.isCylinderMemberLink(link),
               snapToGrid: (pos, bypass) => this.svgGrid.snapToGrid(pos, bypass),
+              snapStartPoint: (pos, bypass) => this.creationPlacement(pos, bypass).point,
               attachRefusal: (joint) => this.mechanismSrv.attachRefusal(joint),
               refuse: (code, msg) => this.notify.refusal(code, msg),
               selectObj: (obj) => this.activeObjService.updateSelectedObj(obj),
@@ -4320,6 +4308,7 @@ export class NewGridComponent implements OnDestroy {
             $event.altKey
           )
         ) {
+          this.axisSnapGuides = [];
           break;
         }
         // The second click of the two-point cylinder gesture commits wherever
@@ -4608,6 +4597,7 @@ export class NewGridComponent implements OnDestroy {
               this.dragState.cancel();
               this.linkCreateStart = undefined;
               this.linkCreateFrom = undefined;
+              this.axisSnapGuides = [];
               break;
             }
             if (this.dragState.link === linkStates.waiting) {
@@ -6098,7 +6088,13 @@ export class NewGridComponent implements OnDestroy {
   }
 
   private reconsiderDrop($event: KeyboardEvent, held: boolean) {
-    if ($event.key !== 'Alt' || this.dragState.joint !== jointStates.dragging) return;
+    if ($event.key !== 'Alt') return;
+    if (this.dragState.isAligningCreation) {
+      this.snapSuspended = held;
+      this.syncCreationGuides();
+      return;
+    }
+    if (this.dragState.joint !== jointStates.dragging) return;
 
     // A move still waiting for its frame carries the old Alt, and would put
     // it back when it landed: let it land first, then apply the key.
