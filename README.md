@@ -294,7 +294,7 @@ To share the mechanism library directly rather than a single linkage, link to
 
 ## Mechanism Library
 
-The built-in library includes **48 mechanisms** across eight categories, all covered by the
+The built-in library includes **50 mechanisms** across eight categories, all covered by the
 automated verification suite. You can filter by category or search by name. Opening a template on a
 blank grid loads it immediately; opening one over an existing drawing prompts to open in a new
 tab, replace the current drawing (undoable), or cancel.
@@ -365,7 +365,7 @@ tab, replace the current drawing (undoable), or cancel.
 | **Swing, Lift, and Grip** | Windshield Wiper · Oscillating Fan · Parallel Gripper · Scissor Lift · Bracketed Hatch |
 | **Drawing a Path** | Chebyshev Straight-Line · Watt’s Straight-Line · Peaucellier-Lipkin · Elliptical Trammel · Pantograph · Jansen Leg |
 | **Forces** | Punch Press · Toggle Clamp (in inches) · Crane with Two Loads · Offset Load Rocker · Reciprocating Saw · Slotted Tool Drive |
-| **Six-Bars and Beyond** | Bell Crank · Six-Bar with a Dwell · Watt I · Watt II · Stephenson III · Elliptical Crank · Double Butterfly · Running Horse |
+| **Six-Bars and Beyond** | Bell Crank · Six-Bar with a Dwell · Watt I · Watt II · Stephenson I · Stephenson II · Stephenson III · Elliptical Crank · Double Butterfly · Running Horse |
 | **Multiple Mechanisms** | Walking Pair · Pumping Field · Approximate and Exact · Four-Bar Inversions · Slider-Crank Inversions |
 
 </details>

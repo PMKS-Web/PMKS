@@ -305,6 +305,70 @@ export function dwellSixBarFixture(): MechanismFixture {
   };
 }
 
+/**
+ * Stephenson I: the Stephenson chain grounded on a binary link of its
+ * four-bar loop.
+ *
+ * The two triangles, ABE and CDF, each turn about one of the two ground pins,
+ * and BC joins them directly, so A-B-C-D is a four-bar whose crank and rocker
+ * are the triangles. Their third corners, E and F, are joined through G by two
+ * links in a row. The crank ABE turns right round; across the whole turn both
+ * transmission angles stay between 54 and 135 degrees.
+ */
+export function stephensonIFixture(): MechanismFixture {
+  return {
+    joints: [
+      { id: 'A', x: 0, y: 0, ground: true, input: true },
+      { id: 'B', x: 0.6, y: 1.2 },
+      { id: 'C', x: 4.2, y: 2.8 },
+      { id: 'D', x: 5, y: 0, ground: true },
+      { id: 'E', x: -1, y: 1.2 },
+      { id: 'F', x: 6.2, y: 2.2 },
+      { id: 'G', x: 2.2, y: 4.4 },
+    ],
+    links: [
+      { joints: 'ABE' },
+      { joints: 'BC' },
+      { joints: 'CDF' },
+      { joints: 'EG' },
+      { joints: 'FG' },
+    ],
+    inputAngVel: INPUT_SPEED,
+  };
+}
+
+/**
+ * Stephenson II: the Stephenson chain grounded on one of the two binary links
+ * that sit in a row between its triangles.
+ *
+ * The crank AB carries the floating triangle BCE, and the other triangle, DFG,
+ * turns about the second ground pin. CD and EF join the triangles directly,
+ * so neither triangle is a four-bar's coupler and the two loops have to be
+ * solved together. The crank turns right round and the linkage stays well
+ * clear of a locked pose all the way.
+ */
+export function stephensonIIFixture(): MechanismFixture {
+  return {
+    joints: [
+      { id: 'A', x: 0, y: 0, ground: true, input: true },
+      { id: 'B', x: -0.4, y: 1.2 },
+      { id: 'C', x: 0.8, y: 3.4 },
+      { id: 'D', x: 5.6, y: 3 },
+      { id: 'E', x: 2.2, y: 0.8 },
+      { id: 'F', x: 3.6, y: 2 },
+      { id: 'G', x: 6, y: 0, ground: true },
+    ],
+    links: [
+      { joints: 'AB' },
+      { joints: 'BCE' },
+      { joints: 'CD' },
+      { joints: 'DFG' },
+      { joints: 'EF' },
+    ],
+    inputAngVel: INPUT_SPEED,
+  };
+}
+
 type Point = { x: number; y: number };
 
 /**

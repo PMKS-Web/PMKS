@@ -14,6 +14,8 @@ import {
   parallelogramFixture,
   scotchYokeOnRodFixture,
   steamLocomotiveFixture,
+  stephensonIFixture,
+  stephensonIIFixture,
   toggleClampInInchesFixture,
   wattStraightLineFixture,
 } from './library-card-fixtures';
@@ -95,6 +97,22 @@ export const LIBRARY_CARD_GALLERY: GalleryEntry[] = [
     floatingSlot: false,
     speed: { rpm: LIBRARY_RPM },
     fixture: dwellSixBarFixture(),
+  },
+  {
+    name: 'Stephenson I six-bar',
+    purpose: 'The Stephenson chain grounded on a bar of its four-bar loop',
+    spec: 'library-cards.spec.ts',
+    floatingSlot: false,
+    speed: { rpm: LIBRARY_RPM },
+    fixture: stephensonIFixture(),
+  },
+  {
+    name: 'Stephenson II six-bar',
+    purpose: 'The Stephenson chain grounded on one of the two bars in a row between its triangles',
+    spec: 'library-cards.spec.ts',
+    floatingSlot: false,
+    speed: { rpm: LIBRARY_RPM },
+    fixture: stephensonIIFixture(),
   },
   {
     name: 'Toggle clamp, in inches',
