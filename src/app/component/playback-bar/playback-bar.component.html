@@ -349,6 +349,7 @@
     <button
       class="playButton"
       [class.live]="canPlay"
+      [class.tutorialPlay]="tutorial.playbackPrompt() && !playing"
       (click)="play()"
       [disabled]="!canPlay"
       [attr.aria-label]="playing ? 'Pause' : 'Play'"

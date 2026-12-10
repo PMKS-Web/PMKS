@@ -36,7 +36,7 @@ const openTutorial = async (page) => {
   const tutorial = page.locator('app-tutorial-panel');
   await catalog.or(tutorial).waitFor({ state: 'visible' });
   if (await catalog.isVisible()) {
-    await catalog.getByRole('button', { name: /^(Build a|Resume Guided) Four-Bar/i }).click();
+    await catalog.getByRole('button', { name: /^Four-Bar/i }).click();
   }
   await tutorial.waitFor({ state: 'visible' });
 };

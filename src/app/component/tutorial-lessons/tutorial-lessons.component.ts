@@ -38,12 +38,6 @@ export class TutorialLessonsComponent {
     this.entry.open(build.id);
   }
 
-  protected label(build: TutorialCatalogCard): string {
-    if (!this.guided.canResume() || (this.guided.build?.id ?? 'four-bar') !== build.id)
-      return build.title;
-    return build.title.replace(/^Build (?:a|an) /, this.guided.done ? 'Review ' : 'Resume Guided ');
-  }
-
   constructor() {
     afterRenderEffect({ write: () => this.focusHeading() });
   }

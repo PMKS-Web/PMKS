@@ -418,7 +418,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   };
 
   private keySub = this.shortcuts.pressed.subscribe((id) => {
-    if (!this.tutorial.replaying || id.startsWith('mode.')) this.keyed[id]?.();
+    this.keyed[id]?.();
   });
 
   ngOnDestroy(): void {
@@ -731,11 +731,10 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    * not serve.
    */
   canExport(): boolean {
-    return !this.tutorial.replaying && this.mechanism.oneValidMechanismExists();
+    return this.mechanism.oneValidMechanismExists();
   }
 
   exportTooltip(): string {
-    if (this.tutorial.replaying) return 'Return to the tutorial summary to export the build.';
     return this.canExport()
       ? 'Choose objects, quantities, and a file format.'
       : 'No mechanism has been solved yet, so there is no data to export.';

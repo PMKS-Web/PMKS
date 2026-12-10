@@ -69,7 +69,7 @@ async function menuTutorial(page) {
   await page.locator('#tutorialButton').click();
   await page
     .locator('app-tutorial-lessons')
-    .getByRole('button', { name: /^(Build a|Resume Guided|Review) Four-Bar/i })
+    .getByRole('button', { name: /^Four-Bar/i })
     .click();
   await page.waitForTimeout(700);
 }
@@ -146,15 +146,15 @@ const EXTEND = `
   check('which resumes without asking', (await dialogText(page)) === '');
   check('at step 1', (await stepOn(page)) === 1);
 
-  // ---- 3. a template opened during tutorial replay ----
+  // ---- 3. a template opened during tutorial review ----
   await page.locator('.doItButton').click();
   await nextStep(page).click();
   await page.locator('.doItButton').click();
   await nextStep(page).click();
   const projectJoints = await jointCount(page);
   await page.getByRole('button', { name: 'Step 2', exact: true }).click();
-  check('the template is opened from the earlier practice drawing', (await jointCount(page)) === 2);
-  // Exercise the library's saved replacement path directly while the replay menu is disabled.
+  check('the earlier card keeps the live drawing', (await jointCount(page)) === projectJoints);
+  // Exercise the library's saved replacement path.
   await poke(page, 'tutorial.urlProcessor.updateFromURL(value, true, true, true);', SIX_BAR);
   check('a template closes the tutorial', !(await cardShowing(page)));
   check(
@@ -163,7 +163,7 @@ const EXTEND = `
   );
   const templateJoints = await jointCount(page);
   check(
-    'the template actually replaced the replay drawing',
+    'the template actually replaced the guided drawing',
     templateJoints > 0 && templateJoints !== projectJoints
   );
   await page.screenshot({ path: `${OUT}/04-template.png` });
@@ -216,7 +216,7 @@ const EXTEND = `
   );
   check(
     'a ground in the middle names the control that undoes it',
-    /Turn off Grounded for joint/.test(
+    /Turn off Grounded for Joint/.test(
       await page
         .locator('.warnHint')
         .innerText()
@@ -261,8 +261,7 @@ const EXTEND = `
     (await jointCount(page)) === 0 && (await stepOn(page)) === 1
   );
 
-  // A chain of four, grounded at its ends and driven: it passes every step and
-  // cannot run.
+  // A chain of four can be grounded at its ends, but cannot move on to analysis.
   await poke(page, ADD_BAR, [-3, 0, -3, 1]);
   const ids = await poke(page, 'return srv.joints.map((j) => j.id);');
   await poke(page, EXTEND, [ids[1], -1, 2]);
@@ -292,19 +291,9 @@ const EXTEND = `
   );
   const stuck = await page.locator('.warnHint').allInnerTexts();
   check(
-    'and says it cannot run yet',
-    stuck.some((t) => /can['’]t run yet/.test(t)),
+    'the input card still identifies the extra link and how to fix the chain',
+    stuck.some((text) => /Delete the extra links/.test(text)),
     stuck.join(' | ')
-  );
-  check(
-    'the button offers the list instead of a play that reads nothing',
-    /Show What’s Missing/.test(await page.locator('.doItButton').innerText())
-  );
-  await page.locator('.doItButton').click();
-  await page.waitForTimeout(800);
-  check(
-    'which opens the setup under the card',
-    await page.locator('#rightPanel app-analysis-setup').isVisible()
   );
   await page.screenshot({ path: `${OUT}/09-stuck.png` });
   await page.context().close();
@@ -351,12 +340,14 @@ const EXTEND = `
   await page.waitForTimeout(600);
   await menuTutorial(page);
   check(
-    'reopening a finished four-bar shows the summary',
-    await page.locator('.doneCard').isVisible()
+    'reselecting a finished four-bar asks before starting a fresh run',
+    /Start the tutorial again/.test(await dialogText(page))
   );
+  await page.getByRole('button', { name: 'Clear and Start', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   check(
-    'Summary has no Start Over action',
-    (await page.getByRole('button', { name: 'Start Over', exact: true }).count()) === 0
+    'the selection starts at step one on a clear grid',
+    (await stepOn(page)) === 1 && (await jointCount(page)) === 0
   );
   await page.context().close();
 }
@@ -481,6 +472,7 @@ const startFresh = async (page) => {
   await page.waitForTimeout(900);
   await doIt(page, 5);
   check('it finishes on a cleared grid', await page.locator('.doneCard').isVisible());
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
   for (let i = 0; i < 20 && (await jointCount(page)) !== before; i++) {
     await page.getByRole('button', { name: 'Undo' }).click();
     await page.waitForTimeout(500);

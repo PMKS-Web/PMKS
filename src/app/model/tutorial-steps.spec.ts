@@ -1,5 +1,6 @@
 import { RevJoint } from './joint';
 import { Coord } from './coord';
+import { BUILDS, buildTasksFor } from './tutorial-lessons/builds';
 import { RealLink } from './link';
 import { TutorialStepId, copyFor, endJoints, linksAreChained, progressFor } from './tutorial-steps';
 
@@ -58,7 +59,8 @@ describe('which step the drawing is on', () => {
     const progress = progressFor([a, b], [bar(a, b)]);
     expect(progress.step).toBe(2);
     expect(progress.achieved).toBe('First bar drawn');
-    expect(copyFor(progress).hints?.[0].text).toContain('joint A or B');
+    expect(copyFor(progress).tasks.map(({ kind }) => kind)).toEqual(['second-link', 'third-link']);
+    expect(copyFor(progress).tasks[1].text).toBe('Attach the third link to either free end.');
   });
 
   it('names the remaining open ends after another link is attached', () => {
@@ -67,7 +69,7 @@ describe('which step the drawing is on', () => {
     const c = new RevJoint('C', 1, 2);
     const progress = progressFor([a, b, c], [bar(a, b), bar(b, c)]);
     expect(progress.attachEnds?.map((joint) => joint.id)).toEqual(['A', 'C']);
-    expect(copyFor(progress).hints?.[0].text).toContain('joint A or C');
+    expect(copyFor(progress).tasks[1].text).toBe('Attach the third link to either free end.');
   });
 
   /**
@@ -96,7 +98,7 @@ describe('which step the drawing is on', () => {
     expect(endJoints(joints).map((j) => j.id)).toEqual(['A', 'D']);
     const progress = progressFor(joints, links);
     expect([a, d]).toContain(progress.target);
-    expect(copyFor(progress).body).toContain('joints A and D');
+    expect(copyFor(progress).tasks.map(({ joint }) => joint)).toEqual([a, d]);
   });
 
   /**
@@ -110,7 +112,7 @@ describe('which step the drawing is on', () => {
     expect(progress.step).toBe(3);
     expect(progress.target).toBe(d);
     expect(progress.alsoTarget).toBeUndefined();
-    expect(copyFor(progress).body).not.toContain('at the other end');
+    expect(copyFor(progress).tasks.map(({ joint }) => joint)).toEqual([a, d]);
   });
 
   it('asks for an input once both ends are grounded', () => {
@@ -121,7 +123,7 @@ describe('which step the drawing is on', () => {
     expect(progress.step).toBe(4);
     expect(progress.achieved).toBe('Joints A and D grounded');
     expect(progress.target).toBe(a);
-    expect(copyFor(progress).body).toContain('Add input to joint A');
+    expect(copyFor(progress).tasks[0].text).toContain('Driven Input for Joint A');
   });
 
   it('records completed construction once a joint drives it', () => {
@@ -181,15 +183,15 @@ describe('what the card says', () => {
    */
   it('puts both placement routes below the step goal', () => {
     const first = copyFor({ step: 1 });
-    expect(first.body).toBe('Add a link on the grid.');
-    expect(first.hints?.map(({ text }) => text)).toEqual([
-      'Right-click the grid and choose Link under Add, then left-click to place the other end.',
+    expect(first.tasks[0].text).toBe('Place both ends of the link on the grid.');
+    expect(first.tasks[0].directions?.map(({ text }) => text)).toEqual([
       'In the Edit panel, choose Link under Add, then click two points on the grid.',
+      'Right-click the grid and choose Link under Add, then left-click to place the other end.',
     ]);
-    expect(first.hints?.[1].svgIcon).toBe('new_link');
-    expect(copyFor({ step: 2 }).hints?.every(({ text }) => text.includes('under Attach'))).toBe(
-      true
-    );
+    expect(first.tasks[0].directions?.[0].svgIcon).toBe('new_link');
+    expect(
+      copyFor({ step: 2 }).tasks[0].directions?.every(({ text }) => text.includes('under Attach'))
+    ).toBe(true);
   });
 
   it('names the same switches in the context menu and Edit panel routes', () => {
@@ -197,23 +199,55 @@ describe('what the card says', () => {
       [3, 'Grounded'],
       [4, 'Driven Input'],
     ] as const) {
-      expect(copyFor({ step }).hints?.filter(({ text }) => text.includes(label))).toHaveLength(2);
+      expect(
+        copyFor({ step }).tasks[0].directions?.filter(({ text }) => text.includes(label))
+      ).toHaveLength(2);
     }
+  });
+
+  it('gives the actual speed and units without an alternate instruction', () => {
+    const speed = copyFor({ step: 4 }).tasks[1];
+    expect(speed).toEqual({
+      kind: 'speed',
+      text: 'In the Edit panel, enter 20 RPM for Input Speed, then press Enter.',
+    });
+    expect(
+      copyFor({ step: 4 }, { inputSpeed: { value: 120, unit: 'deg/s' } }).tasks[1].text
+    ).toContain('120 deg/s');
+  });
+
+  it('checks the two sliding-link supports without a slot angle task', () => {
+    const at = new RevJoint('A', 0, 0);
+    const slot = new RevJoint('C', 3, 0);
+    const step = BUILDS.slider.steps.find(({ action }) => action === 'ground')!;
+    const tasks = buildTasksFor(step, {}, (role) => role, { A: at, C: slot }, 'RPM');
+    expect(tasks.map(({ kind }) => kind)).toEqual(['ground', 'ground']);
+    expect(tasks.map(({ joint }) => joint)).toEqual([at, slot]);
+  });
+
+  it('includes a speed task only for the input step', () => {
+    const { steps } = BUILDS.slot;
+    const taskKinds = (index: number) =>
+      buildTasksFor(steps[index], {}, (role) => role, {}, 'RPM', 15).map(({ kind }) => kind);
+    expect(taskKinds(0)).toEqual(['action']);
+    expect(taskKinds(steps.length - 1)).toEqual(['input', 'speed']);
   });
 
   it('uses touch gestures and names the bottom sheet when appropriate', () => {
     const copy = copyFor({ step: 1 }, { touch: true, sheetPanel: true });
-    expect(copy.hints?.[0].text).toContain('Press and hold the grid');
-    expect(copy.hints?.[0].text).toContain('tap to place');
-    expect(copy.hints?.[1].text).toContain('the Edit panel at the bottom');
-    expect(copyFor({ step: 1 }, { touch: true }).hints?.[1].text).not.toContain('at the bottom');
+    expect(copy.tasks[0].directions?.[1].text).toContain('Press and hold the grid');
+    expect(copy.tasks[0].directions?.[1].text).toContain('tap to place');
+    expect(copy.tasks[0].directions?.[0].text).toContain('the Edit panel at the bottom');
+    expect(copyFor({ step: 1 }, { touch: true }).tasks[0].directions?.[0].text).not.toContain(
+      'at the bottom'
+    );
   });
 
   it('leaves no step telling a phone to click', () => {
     for (const step of [1, 2, 3, 4] as TutorialStepId[]) {
       const copy = copyFor({ step, target: { id: 'A' } as never }, { touch: true });
       expect(
-        `${copy.title} ${copy.body} ${copy.hints?.map(({ text }) => text).join(' ') ?? ''}`
+        `${copy.title} ${copy.tasks.flatMap(({ text, directions }) => [text, ...(directions ?? []).map((line) => line.text)]).join(' ')}`
       ).not.toMatch(/click/i);
     }
   });
@@ -265,7 +299,7 @@ describe('off the script', () => {
     const spokes = ['B', 'C', 'D'].map((id, i) => new RevJoint(id, Math.cos(i), Math.sin(i)));
     const links = spokes.map((spoke) => bar(hub, spoke));
     const progress = progressFor([hub, ...spokes], links);
-    expect(progress.offScript).toContain('branches at joint A');
+    expect(progress.offScript).toContain('branches at Joint A');
   });
 
   it('explains a ground in the middle of the chain with the control that undoes it', () => {
@@ -273,7 +307,7 @@ describe('off the script', () => {
     b.ground = true;
     const progress = progressFor(joints, links);
     expect(progress.step).toBe(3);
-    expect(progress.offScript).toContain('Turn off Grounded for joint B');
+    expect(progress.offScript).toContain('Turn off Grounded for Joint B');
   });
 });
 

@@ -108,9 +108,9 @@ export class ContextMenuBuilderService {
   private splitJoints = inject(SplitJointService);
 
   build(target: MenuTarget, handlers: MenuHandlers): ContextMenuModel {
-    const model = this.buildFor(target, handlers);
+    const model = this.freezeWhileRunning(this.buildFor(target, handlers));
     this.restrictToTutorial(model, target, handlers.tutorialGuide);
-    return this.freezeWhileRunning(model);
+    return model;
   }
 
   private restrictToTutorial(
@@ -195,8 +195,11 @@ export class ContextMenuBuilderService {
         if (canUnlock(live())) action();
       };
     }
-    if (model.header?.crossing && !this.tabs.isAnalysisMode() && guide.action !== 'observe') {
-      model.header.crossing.refusal ??= refusal;
+    const crossing = model.header?.crossing;
+    if (crossing) {
+      const inAnalysis = this.tabs.isAnalysisMode();
+      const mayChangeMode = guide.action === 'observe' ? !inAnalysis : inAnalysis;
+      if (guide.action === 'review' || !mayChangeMode) crossing.refusal ??= refusal;
     }
   }
 

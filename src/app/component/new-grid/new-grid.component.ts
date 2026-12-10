@@ -70,6 +70,7 @@ import {
   guidedCreation,
   guidedDrag,
   guidedShortcut,
+  guidedSlotRide,
   tutorialDropRefusal,
   tutorialPlacement,
 } from '../../model/tutorial-editor-guide';
@@ -2924,7 +2925,10 @@ export class NewGridComponent implements OnDestroy {
     // was only passing, made a running linkage unsolvable with no way to see
     // it coming. Read as Alt held: no target, no slot, the joint goes where
     // the hand is.
-    const structural = altHeld || this.tabService.isAnalysisMode();
+    const structural =
+      altHeld ||
+      this.tabService.isAnalysisMode() ||
+      guidedSlotRide(this.tutorial.editorGuide(), this.activeObjService.selectedJoint);
     const candidate = structural
       ? undefined
       : resolveDropCandidate(
@@ -3004,8 +3008,8 @@ export class NewGridComponent implements OnDestroy {
     const loose = free ?? ((at: Coord) => this.withAxisSnap(joint, at));
     const slider = this.mechanismSrv.sliderFor(joint);
     if (!slider?.isFloating || !slider.isSlotWellFormed) return loose(wanted);
-    const r = 0.15 * this.settings.objectScale;
-    const ride = rideAlongSlot(slider, wanted, r, this.slotReleaseDistance());
+    const limit = this.tutorial.editorGuide() ? Infinity : this.slotReleaseDistance();
+    const ride = rideAlongSlot(slider, wanted, 0.15 * this.settings.objectScale, limit);
     if (!ride) return wanted;
     // Pulled clear of the bar. What is left behind is the dangling block: a
     // slider with nowhere to slide, drawn red until it is dropped on a link
@@ -3101,12 +3105,14 @@ export class NewGridComponent implements OnDestroy {
     this.axisSnapGuides = [];
     const captured = this.snapTargetJoint ?? this.slotCandidate;
     if (captured) return new Coord(captured.x, captured.y);
+    const trackingSlot = guidedSlotRide(this.tutorial.editorGuide(), joint);
+    const gridPoint = this.svgGrid.snapToGrid(wanted, altKey);
     return (
       this.tracerLineSnap(joint, wanted) ??
       // Last, and only here: a capture is a target the reader picked, and a
       // joint on a slot has a line to stay on. The grid gets the position
       // nothing else has a claim on.
-      this.alongItsSlot(joint, this.svgGrid.snapToGrid(wanted, altKey))
+      this.alongItsSlot(joint, trackingSlot ? wanted : gridPoint)
     );
   }
 

@@ -8,7 +8,6 @@
   width="100%"
   height="100%"
   [cdkContextMenuTriggerFor]="context_menu"
-  [cdkContextMenuDisabled]="tutorial.editorGuide()?.action === 'review'"
   (contextmenu)="onContextMenu($event)"
   appLongPress
   (longPress)="onLongPress($event)"

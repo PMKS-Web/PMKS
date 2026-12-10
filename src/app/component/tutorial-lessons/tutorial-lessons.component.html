@@ -12,12 +12,13 @@
       <action-card
         class="buildChoice"
         [thumbnail]="build.thumbnail"
-        [label]="label(build)"
+        [animation]="build.animation"
+        [label]="build.title"
         [description]="build.description"
         (pressed)="openBuild(build)"
       >
         <span class="buildDetails">
-          {{ build.stepCount }} steps
+          About {{ build.estimatedMinutes }} min
           @if (build.id === 'four-bar') {
             <span>· Start Here</span>
           }

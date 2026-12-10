@@ -56,7 +56,7 @@ const openTutorial = async () => {
     .click();
   await page
     .locator('app-tutorial-lessons')
-    .getByRole('button', { name: /^(Build a|Resume Guided) Four-Bar/i })
+    .getByRole('button', { name: /^Four-Bar/i })
     .click();
   await page.getByRole('button', { name: 'Clear and Start', exact: true }).click();
   const tutorial = page.locator('app-tutorial-panel');

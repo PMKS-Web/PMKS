@@ -23,20 +23,25 @@ const crankEnd = { x: 619, y: 285 };
 const armBase = { x: 920, y: 480 };
 const armEnd = { x: 500, y: 225 };
 const cylinderBase = { x: 846, y: 455 };
-const cylinderRocker = /^Build a Cylinder-Powered Link/;
-const slotRocker = /^Build a Link with a Slot/;
+const cylinderRocker = /^Cylinder-Powered Link/;
+const slotRocker = /^Link with a Slot/;
 const results = [];
 const pageErrors = [];
 
 const guide = (page) => page.locator('app-tutorial-panel');
 const assist = (page) => guide(page).getByRole('button', { name: 'Do This Step For Me' });
+async function completeAssist(page) {
+  await assist(page).click();
+  await guide(page).locator('.tutorialCard.assisting').waitFor({ state: 'hidden' });
+}
+
 const warning = (page) => guide(page).locator('.warnHint').first();
 const step = (page, n) => guide(page).getByRole('button', { name: 'Step ' + n, exact: true });
 const undo = (page) => page.getByRole('button', { name: 'Undo', exact: true });
 const currentStep = (page, n) => step(page, n).and(guide(page).locator('[aria-current="step"]'));
 
 async function next(page, n) {
-  await guide(page).locator('.nextButton').click();
+  await guide(page).getByRole('button', { name: 'Next Step', exact: true }).click();
   await currentStep(page, n).waitFor();
 }
 
@@ -151,7 +156,7 @@ try {
       assert.equal((await state(page)).cylinders, 0);
       assert.match(
         await guide(page).locator('.stepText').innerText(),
-        /Attach a cylinder to joint B/
+        /Attach a cylinder to Joint B/
       );
 
       // A drawing already in progress can have a free cylinder from the earlier tutorial.
@@ -175,15 +180,20 @@ try {
       await place(page, await joint(page, 'B'), cylinderBase, 'Cylinder');
       await next(page, 3);
       assert.equal((await state(page)).cylinders, 1);
-      await assist(page).click();
+      await completeAssist(page);
       await next(page, 4);
       const drive = await page
         .locator('app-new-grid')
         .evaluate((host) => ng.getComponent(host).mechanismSrv.sealedStructures()[0].seal.name);
       assert.equal(
-        await guide(page).locator('.stepText').innerText(),
-        'Add input to joint ' + drive + ' and set Input Speed to 1.'
+        await guide(page).locator('[data-task-kind="input"] .stepText').innerText(),
+        'Turn on Driven Input for Joint ' + drive + '.'
       );
+      await completeAssist(page);
+      const nextButton = guide(page).getByRole('button', { name: 'Next Step', exact: true });
+      await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+      await nextButton.click();
+      await guide(page).getByRole('heading', { name: 'Tutorial Complete' }).waitFor();
     }
   );
 
@@ -225,8 +235,59 @@ try {
       const after = await joint(page, 'B');
       assert.ok(Math.hypot(after.x - before.x, after.y - before.y) > 20);
       assert.ok(await currentStep(page, 2).isVisible());
-      await assist(page).click();
+      await completeAssist(page);
       assert.equal((await state(page)).cylinders, 1);
+    }
+  );
+
+  await check(
+    'Completed steps keep the menu visible and allow physical link drags',
+    cylinderRocker,
+    async (page) => {
+      await place(page, crankBase, crankEnd);
+      const menu = await canvasMenu(page, cylinderBase);
+      assert.ok(await menuTool(menu, 'Link').isDisabled());
+      assert.ok(await menuTool(menu, 'Cylinder').isDisabled());
+      await page.keyboard.press('Escape');
+      await next(page, 2);
+      const a = await joint(page, 'A');
+      const b = await joint(page, 'B');
+      const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const frames = filmstrip(page, out + '/link-drag');
+      await frames.during(55, 10, 'move-link', () =>
+        drag(page, middle, { x: middle.x + 75, y: middle.y + 45 })
+      );
+      const movedA = await joint(page, 'A');
+      const movedB = await joint(page, 'B');
+      assert.ok(movedA.x - a.x > 35 && movedB.x - b.x > 35);
+      assert.ok(await currentStep(page, 2).isVisible());
+      assert.equal((await state(page)).links, 1);
+    }
+  );
+
+  await check(
+    'A guided Pin-in-slot slides without detaching from its carrier',
+    slotRocker,
+    async (page) => {
+      await drawSlotArms(page);
+      await completeAssist(page);
+      await next(page, 4);
+      const a = await joint(page, 'C');
+      const b = await joint(page, 'D');
+      const pin = await joint(page, 'B');
+      const target = { x: a.x + 0.35 * (b.x - a.x), y: a.y + 0.35 * (b.y - a.y) };
+      const frames = filmstrip(page, out + '/guided-slot');
+      await frames.during(55, 10, 'slide', () =>
+        drag(page, pin, { x: target.x + 30, y: target.y - 70 })
+      );
+      const moved = await joint(page, 'B');
+      const distance =
+        Math.abs((moved.x - a.x) * (b.y - a.y) - (moved.y - a.y) * (b.x - a.x)) /
+        Math.hypot(b.x - a.x, b.y - a.y);
+      assert.ok(Math.hypot(moved.x - pin.x, moved.y - pin.y) > 20);
+      assert.ok(distance < 2);
+      assert.deepEqual((await state(page)).pin, { rotates: true, carrier: 'CD' });
+      assert.ok(await currentStep(page, 4).isVisible());
     }
   );
 
@@ -303,7 +364,7 @@ try {
       });
       await frames.during(65, 10, 'drop', () => drag(page, from, to));
       assert.deepEqual((await state(page)).pin, { rotates: false, carrier: 'CD' });
-      await assist(page).click();
+      await completeAssist(page);
       await next(page, 4);
       assert.deepEqual((await state(page)).pin, { rotates: true, carrier: 'CD' });
 

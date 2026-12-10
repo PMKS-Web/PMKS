@@ -48,8 +48,7 @@ import { PrisJoint, RealJoint } from '../../model/joint';
 import { inputSetFor, NO_INPUT_SET } from '../../model/mechanism/readiness';
 import { StartMoveRefusal } from '../../model/start-move-refusal';
 import { snapsToStart } from '../../model/scrub-snap';
-import { Mechanism } from '../../model/mechanism/mechanism';
-import { PlaybackPoint, playbackPointsOf } from '../../model/playback-points';
+import { cachedPlaybackPointsOf, PlaybackPoint } from '../../model/playback-points';
 import {
   DEFAULT_RAIL_WIDTH_PX,
   PlaybackRailMarker,
@@ -244,7 +243,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   shortcuts = inject(KeyboardShortcutsService);
   readonly viewport = inject(ViewportService);
   private permission = inject(EditPermissionService);
-  private tutorial = inject(TutorialService);
+  protected readonly tutorial = inject(TutorialService);
 
   private loading = inject(LoadingService);
   private history = inject(SaveHistoryService);
@@ -526,25 +525,6 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     return { percent: row.anchorAt / 10, covered: apart < 60 };
   }
 
-  /**
-   * Cached points of interest per solved `Mechanism` instance.
-   *
-   * `Mechanism` is immutable once solved, so keying by mechanism keeps `rows`
-   * free during 60fps playback while automatically refreshing after any edit.
-   */
-  private readonly pointCache = new WeakMap<Mechanism, PlaybackPoint[]>();
-
-  private pointsFor(index: number): PlaybackPoint[] {
-    const mechanism = this.mechanism.mechanisms[index];
-    if (!mechanism?.isMechanismValid()) return [];
-    let cached = this.pointCache.get(mechanism);
-    if (!cached) {
-      cached = playbackPointsOf(mechanism, this.mechanism.driveProfileOf(index));
-      this.pointCache.set(mechanism, cached);
-    }
-    return cached;
-  }
-
   /** Project a row's points of interest into positioned, tooltip-ready rail markers. */
   markersFor(row: PlaybackRow): PlaybackRailMarker[] {
     return projectPlaybackMarkers(
@@ -758,7 +738,10 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       // on a machine's own row: the combined row stands for several cycles, and
       // "142 degrees from start" is a fact about one input.
       displaced: combined ? undefined : this.displacementOf(index),
-      points: combined || this.mechanism.solvingIsDeferred ? [] : this.pointsFor(index),
+      points:
+        combined || this.mechanism.solvingIsDeferred
+          ? []
+          : cachedPlaybackPointsOf(mechanism, this.mechanism.driveProfileOf(index)),
     };
   }
 
@@ -1188,6 +1171,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // A row's own Play is Play too, when the machines are unsynced.
     if (!this.mechanism.isMechanismPlaying(row.index)) this.analytics.trackOnce('playback_start');
     this.mechanism.toggleMechanismPlaying(row.index);
+    if (this.mechanism.isMechanismPlaying(row.index)) this.tutorial.recordPlayback();
   }
 
   /**
@@ -1403,6 +1387,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // and a master button that left them alone showed a pause icon over a
     // drawing standing still.
     this.mechanism.setAllPlaying(!this.mechanism.isPlaying);
+    if (this.mechanism.isPlaying) this.tutorial.recordPlayback();
     this.publishMotion();
   }
 

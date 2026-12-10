@@ -100,7 +100,7 @@ export class TutorialConstructionService {
     const progress = this.progress(build);
     if (progress.correction) return;
     const joint = progress.joints[step.at];
-    if (joint) this.selection.updateSelectedObj(joint);
+    if (joint && step.action !== 'ground') this.selection.updateSelectedObj(joint);
     switch (step.action) {
       case 'bar':
         if (!this.mechanism.links.length) this.grid.updateObjectScale();
@@ -302,7 +302,8 @@ export class TutorialConstructionService {
 
     const gap = 16;
     const leftPanel = onScreen('app-left-tabs .panel');
-    const drawer = onScreen('#rightPanel');
+    const phone = this.viewport.isPhone();
+    const drawer = onScreen(phone ? '#rightPanel .tutorialCard' : '#rightPanel');
     const strip = onScreen('.topStrip');
     const underneath = [
       onScreen('#bottomBar'),
@@ -312,7 +313,9 @@ export class TutorialConstructionService {
 
     const ceiling = strip ? Math.max(box.top, strip.bottom + gap) : box.top;
     const floor = underneath.reduce((low, one) => Math.min(low, one.top - gap), box.bottom);
-    const rightWall = drawer ? Math.min(box.right, drawer.left - gap) : box.right;
+    // The panel frames already include space around their cards.
+    const sideGap = 8;
+    const rightWall = drawer ? Math.min(box.right, drawer.left - sideGap) : box.right;
 
     // Beside the left panel, never below it. The panel's right edge is fixed —
     // it is a column of known width — but its height is not: it is a short help
@@ -321,7 +324,7 @@ export class TutorialConstructionService {
     // Room measured below it is room the panel takes back a moment later, and
     // the joint the tutorial rings ends up underneath after all.
     const beside = {
-      left: leftPanel ? Math.max(box.left, leftPanel.right + gap) : box.left,
+      left: leftPanel ? Math.max(box.left, leftPanel.right + sideGap) : box.left,
       right: rightWall,
       top: ceiling,
       bottom: floor,
@@ -331,11 +334,12 @@ export class TutorialConstructionService {
     // hit separately. Below this the window is narrower than the app's own
     // chrome and there is no honest answer -- the canvas at least keeps the
     // mechanism where the view is looking.
-    const MIN_CLEAR = 90;
+    const MIN_HEIGHT = 90;
+    const MIN_WIDTH = 60;
     const fits = (
       room: { left: number; right: number; top: number; bottom: number },
-      tall = MIN_CLEAR
-    ) => room.right - room.left >= MIN_CLEAR && room.bottom - room.top >= tall;
+      tall = MIN_HEIGHT
+    ) => room.right - room.left >= MIN_WIDTH && room.bottom - room.top >= tall;
 
     // On a phone the drawer is a card across the whole width, so there is no
     // room beside it -- and falling back to the whole canvas built the
@@ -344,17 +348,21 @@ export class TutorialConstructionService {
     // the side strip: a four-bar is wider than it is tall.
     const below = drawer
       ? {
-          left: leftPanel && !this.viewport.isPhone() ? beside.left : box.left,
+          left: leftPanel && !phone ? beside.left : box.left,
           right: box.right,
           top: Math.max(ceiling, drawer.bottom + gap),
           bottom: floor,
         }
       : undefined;
-    const best = fits(beside)
-      ? beside
-      : below && fits(below, this.viewport.isPhone() ? 40 : MIN_CLEAR / 1.5)
+    const belowFits = below && fits(below, phone ? 40 : MIN_HEIGHT / 1.5);
+    const best =
+      phone && belowFits
         ? below
-        : { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+        : fits(beside)
+          ? beside
+          : belowFits
+            ? below
+            : { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
 
     const from = this.grid.screenToModelFromXY(best.left, best.top);
     const to = this.grid.screenToModelFromXY(best.right, best.bottom);
@@ -399,13 +407,8 @@ export class TutorialConstructionService {
     if (!from || !to) return;
     const map = similarity(a, b, coordOf(from), coordOf(to));
 
-    // Until the step is *done*, not one bar per press: the button offers to
-    // make the move the card is asking for, and the card is asking for a chain
-    // of three.
     if (piece.links.length === 1) {
-      const middle = this.mechanism.addBarFrom(to, map(c));
-      const newest = middle ? real(middle.joints).find((joint) => joint !== to) : undefined;
-      if (newest) this.mechanism.addBarFrom(newest, map(d));
+      this.mechanism.addBarFrom(to, map(c));
       return;
     }
     // Two bars already joined: one more, from whichever free end is not the

@@ -40,7 +40,6 @@
     @if (getIsOpen()) {
       <div
         class="drawerPage"
-        [attr.inert]="lessons.replaying() ? '' : null"
         [@drawerCard]="tutorialShowing() ? 'held' : 'sole'"
         [class.page4]="getOpenTab() === 4"
       >

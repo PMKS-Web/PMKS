@@ -34,7 +34,7 @@ async function openBuild() {
   await waitForReady(page);
   await page.getByRole('button', { name: 'Project menu', exact: true }).click();
   await page.locator('#tutorialButton').click();
-  await page.getByRole('button', { name: /^Build a Sliding Link/ }).click();
+  await page.getByRole('button', { name: /^Sliding Link/ }).click();
   const guide = page.locator('app-tutorial-panel');
   await guide.waitFor();
   const step = (n) => guide.getByRole('button', { name: 'Step ' + n, exact: true });
@@ -75,8 +75,10 @@ async function openBuild() {
     await edit.locator('segmented-block button', { hasText: name }).click();
   };
   const angle = () => edit.locator('input-block', { hasText: 'Slider Angle' }).locator('input');
-  const assist = () =>
-    guide.getByRole('button', { name: 'Do This Step For Me', exact: true }).click();
+  const assist = async () => {
+    await guide.getByRole('button', { name: 'Do This Step For Me', exact: true }).click();
+    await guide.locator('.tutorialCard.assisting').waitFor({ state: 'hidden' });
+  };
   const showSummary = () =>
     guide.locator('.cardActions').getByRole('button', { name: 'Next Step', exact: true }).click();
   return {
@@ -137,26 +139,27 @@ try {
     );
     check(
       'Pin-in-slot is still requested on C before the grouped grounding step',
-      /joint C/i.test(await guide.locator('.stepTitle').last().innerText())
+      /Joint C/i.test(await guide.locator('.stepTitle').last().innerText())
     );
     await assist();
     await step(4).click();
+    const groundedA = guide.getByRole('checkbox', { name: 'Turn on Grounded for Joint A.' });
+    const groundedC = guide.getByRole('checkbox', { name: 'Turn on Grounded for Joint C.' });
     check(
-      'the grounding step names both outer joints',
-      /joints A and C/.test(await guide.locator('.stepText').last().innerText())
+      'the two support checkboxes separately track an already-grounded joint',
+      !(await groundedA.isChecked()) && (await groundedC.isChecked())
     );
     await assist();
     await step(5).click();
     check(
       'the short crank still drives at A',
-      /joint A/i.test(await guide.locator('.stepTitle').last().innerText())
+      await guide.getByRole('checkbox', { name: 'Turn on Driven Input for Joint A.' }).isVisible()
     );
     await assist();
-    await showSummary();
-    await guide.locator('.doneCard').waitFor();
     check(
-      'adding the input completes the sliding build in Edit',
-      await page.locator('.tabButton.active[aria-label="Edit"]').isVisible()
+      'final assistance leaves the sliding build playing in Edit',
+      (await page.locator('.tabButton.active[aria-label="Edit"]').isVisible()) &&
+        (await page.getByRole('button', { name: 'Pause', exact: true }).isVisible())
     );
     const film = filmstrip(page, out + '/early-ground-finish');
     const start = await page
@@ -164,7 +167,6 @@ try {
       .first()
       .evaluate((joint) => joint.getBoundingClientRect().x);
     await film.during(45, 12, 'play', async () => {
-      await page.getByRole('button', { name: 'Play', exact: true }).click();
       await page.waitForFunction((position) => {
         const joint = document.querySelector('#joint_C');
         const elapsed = parseFloat(document.getElementById('playbackTime')?.textContent ?? '0');
@@ -172,8 +174,10 @@ try {
       }, start);
       await page.getByRole('button', { name: 'Pause', exact: true }).click();
     });
+    await showSummary();
+    await guide.locator('.doneCard').waitFor();
     check(
-      'the completed build can be played from Edit',
+      'playing the build from Edit unlocks Summary',
       (await guide.locator('.doneCard').isVisible()) &&
         (await page.locator('.tabButton.active[aria-label="Edit"]').isVisible())
     );
@@ -185,7 +189,7 @@ try {
   {
     const { context, page, guide, step, ground, assist, showSummary } = await openBuild();
     await legacyJoint(page, 'B', true);
-    const warning = guide.locator('.warnHint').filter({ hasText: /(?=.*ground)(?=.*joint B)/i });
+    const warning = guide.locator('.warnHint').filter({ hasText: /(?=.*ground)(?=.*Joint B)/i });
     check('wrong ground gives a targeted recovery at the shared hinge', await warning.isVisible());
     check(
       'the guide does not offer assistance while the shared hinge is grounded',
@@ -199,6 +203,7 @@ try {
     await assist();
     await step(5).click();
     await assist();
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
     await showSummary();
     await guide.locator('.doneCard').waitFor();
     check(
@@ -219,19 +224,20 @@ try {
       !(await step(5).isEnabled())
     );
     await step(3).click();
-    const warning = guide.locator('.warnHint').filter({ hasText: /(?=.*revolute)(?=.*joint A)/i });
+    const warning = guide.locator('.warnHint').filter({ hasText: /(?=.*revolute)(?=.*Joint A)/i });
     check('the guide names the Revolute fix at the crank pivot', await warning.isVisible());
     await page.screenshot({ path: out + '/wrong-slot.png' });
     await type('A', 'Revolute');
     await step(3).click();
     check(
       'after fixing A the card names C for the slot',
-      /joint C/i.test(await guide.locator('.stepTitle').last().innerText())
+      /Joint C/i.test(await guide.locator('.stepTitle').last().innerText())
     );
     await assist();
     await step(4).click();
     await step(5).click();
     await assist();
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
     await showSummary();
     await guide.locator('.doneCard').waitFor();
     check(
@@ -250,18 +256,8 @@ try {
     await legacyJoint(page, 'C', 25);
     const sliderAngle = angle();
     check(
-      'the Edit panel highlights Slider Angle during grounding',
-      await sliderAngle.evaluate((control) => !!control.closest('.tutorial-next'))
-    );
-    await sliderAngle.fill('50 deg');
-    await sliderAngle.press('Enter');
-    const beforeAssist = await page.evaluate(() => {
-      const grid = ng.getComponent(document.querySelector('app-new-grid'));
-      return grid.mechanismSrv.joints.find(({ id }) => id === 'C').angle_rad;
-    });
-    check(
-      'the guide blocks an off-script slot angle',
-      Math.abs(beforeAssist - (25 * Math.PI) / 180) < 1e-6
+      'the Edit panel leaves Slider Angle unhighlighted during grounding',
+      await sliderAngle.evaluate((control) => !control.closest('.tutorial-next'))
     );
     const film = filmstrip(page, out + '/correct-slot');
     await film.during(45, 8, 'assist', assist);

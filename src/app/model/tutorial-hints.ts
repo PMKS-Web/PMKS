@@ -1,11 +1,10 @@
 import type { BuildStep } from './tutorial-lessons/builds';
 
-export const GUIDED_INPUT_SPEEDS = [20, 25] as const;
+export const GUIDED_INPUT_SPEED = 20;
 
 export interface TutorialHint {
   text: string;
   svgIcon?: string;
-  glyph?: string;
   iconLabel?: string;
 }
 
@@ -13,6 +12,7 @@ export interface TutorialChrome {
   touch?: boolean;
   sheetPanel?: boolean;
   multiSelect?: string;
+  inputSpeed?: { value: number; unit: string };
 }
 
 export function openMenu(touch = false): string {
@@ -22,11 +22,10 @@ export function openMenu(touch = false): string {
 export function menuHint(touch: boolean, target: string, action: string): TutorialHint {
   return {
     text: `${openMenu(touch)} ${target} and ${action}.`,
-    glyph: touch ? 'touch_app' : 'mouse',
   };
 }
 
-export function linkPlacementHints(
+export function linkPlacementDirections(
   { touch = false, sheetPanel = false }: TutorialChrome,
   joint?: string
 ): TutorialHint[] {
@@ -35,12 +34,12 @@ export function linkPlacementHints(
   if (joint) {
     return [
       {
-        ...menuHint(touch, joint, `choose Link under Attach, then ${place} to place the new end`),
+        text: `Select ${joint}, choose Link under Attach in ${edit}, then place the new end.`,
         svgIcon: 'new_link',
         iconLabel: 'Link',
       },
       {
-        text: `Select ${joint}, choose Link under Attach in ${edit}, then place the new end.`,
+        ...menuHint(touch, joint, `choose Link under Attach, then ${place} to place the new end`),
         svgIcon: 'new_link',
         iconLabel: 'Link',
       },
@@ -48,19 +47,19 @@ export function linkPlacementHints(
   }
   return [
     {
-      ...menuHint(touch, 'the grid', `choose Link under Add, then ${place} to place the other end`),
+      text: `In ${edit}, choose Link under Add, then ${touch ? 'tap' : 'click'} two points on the grid.`,
       svgIcon: 'new_link',
       iconLabel: 'Link',
     },
     {
-      text: `In ${edit}, choose Link under Add, then ${touch ? 'tap' : 'click'} two points on the grid.`,
+      ...menuHint(touch, 'the grid', `choose Link under Add, then ${place} to place the other end`),
       svgIcon: 'new_link',
       iconLabel: 'Link',
     },
   ];
 }
 
-export function jointControlHints(
+export function jointControlDirections(
   touch: boolean,
   target: string,
   action: string,
@@ -68,13 +67,13 @@ export function jointControlHints(
   iconLabel: string
 ): TutorialHint[] {
   return [
-    { ...menuHint(touch, target, action), svgIcon, iconLabel },
     { text: `Select ${target}, then ${action} in the Edit panel.`, svgIcon, iconLabel },
+    { ...menuHint(touch, target, action), svgIcon, iconLabel },
   ];
 }
 
-export function buildActionHints(
-  { action, fromBar, inputSpeeds = GUIDED_INPUT_SPEEDS }: BuildStep,
+export function buildActionDirections(
+  { action, fromBar }: BuildStep,
   chrome: TutorialChrome,
   label: string,
   icon: string
@@ -83,23 +82,23 @@ export function buildActionHints(
   switch (action) {
     case 'bar':
     case 'attach':
-      return linkPlacementHints(chrome, action === 'attach' ? 'the joint' : undefined);
+      return linkPlacementDirections(chrome, action === 'attach' ? 'the joint' : undefined);
     case 'ground':
-      return jointControlHints(touch, 'each joint', 'turn on Grounded', icon, 'Grounded');
+      return [];
     case 'input':
-      return [
-        ...jointControlHints(touch, 'the joint', 'turn on Driven Input', icon, 'Driven Input'),
-        {
-          text: `In the Edit panel, enter ${inputSpeeds[0]} for Input Speed (${inputSpeeds[1]} if it already shows ${inputSpeeds[0]}), then press Enter.`,
-          glyph: 'speed',
-        },
-      ];
+      return jointControlDirections(
+        touch,
+        'the joint',
+        'turn on Driven Input',
+        icon,
+        'Driven Input'
+      );
     case 'weld':
     case 'slider':
     case 'prismatic':
-      return jointControlHints(touch, 'the joint', `set Joint Type to ${label}`, icon, label);
+      return jointControlDirections(touch, 'the joint', `set Joint Type to ${label}`, icon, label);
     case 'slot':
-      return [{ text: 'Drag the joint onto the link between its ends.', glyph: 'open_with' }];
+      return [];
     case 'cylinder': {
       const command = 'choose Cylinder under Attach';
       const place = touch ? 'tap' : 'left-click';
@@ -115,12 +114,12 @@ export function buildActionHints(
       return fromBar
         ? [menu]
         : [
-            menu,
             {
               text: 'Select the joint, choose Cylinder under Attach in the Edit panel, then place the barrel end.',
               svgIcon: icon,
               iconLabel: 'Cylinder',
             },
+            menu,
           ];
     }
   }

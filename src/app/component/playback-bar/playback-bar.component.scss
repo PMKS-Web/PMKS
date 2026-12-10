@@ -178,6 +178,11 @@
       background: var(--brand-mid);
     }
 
+    &.live.tutorialPlay {
+      background: var(--accent);
+      color: var(--text-strong);
+    }
+
     &:disabled {
       cursor: default;
       pointer-events: none;

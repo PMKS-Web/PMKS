@@ -1,5 +1,17 @@
-import { GUIDED_INPUT_SPEEDS } from '../tutorial-hints';
-import { TUTORIAL_STEP_COUNT } from '../tutorial-steps';
+import {
+  GUIDED_INPUT_SPEED,
+  buildActionDirections,
+  type TutorialChrome,
+  type TutorialHint,
+} from '../tutorial-hints';
+import {
+  TUTORIAL_STEP_COUNT,
+  groundTask,
+  speedTask,
+  type TutorialCopy,
+  type TutorialTask,
+} from '../tutorial-steps';
+import type { RealJoint } from '../joint';
 
 export type BuildId = 'four-bar' | 'crosshead' | 'slider' | 'cylinder' | 'slot' | 'saw';
 export type BuildAction =
@@ -27,7 +39,7 @@ export interface BuildStep {
   hints?: readonly string[];
   groundTogether?: string;
   horizontalSlot?: string;
-  inputSpeeds?: readonly [number, number];
+  inputSpeed?: number;
 }
 
 export interface TutorialCatalogCard {
@@ -35,7 +47,9 @@ export interface TutorialCatalogCard {
   title: string;
   description: string;
   thumbnail: string;
+  animation: string;
   stepCount: number;
+  estimatedMinutes: number;
 }
 
 export interface TutorialBuild extends TutorialCatalogCard {
@@ -45,6 +59,64 @@ export interface TutorialBuild extends TutorialCatalogCard {
 
 export function buildCopy(copy: string, label: (role: string) => string): string {
   return copy.replace(/\{(\w+)\}/g, (_, role: string) => label(role));
+}
+
+export function buildTasksFor(
+  step: BuildStep,
+  chrome: TutorialChrome,
+  label: (role: string) => string,
+  joints: Readonly<Record<string, RealJoint | undefined>>,
+  speedUnit: string,
+  speedValue = step.inputSpeed
+): TutorialTask[] {
+  if (step.action === 'ground' && step.groundTogether) {
+    const tasks = [step.at, step.groundTogether].map((role) =>
+      groundTask(chrome, `Joint ${label(role)}`, joints[role])
+    );
+    return tasks;
+  }
+
+  const control = BUILD_CONTROLS[step.action];
+  const task: TutorialTask = {
+    kind: step.action === 'input' ? 'input' : 'action',
+    text: buildCopy(step.instruction, label),
+    directions: buildActionDirections(step, chrome, control.label, control.icon),
+  };
+  if (step.action !== 'input' || speedValue === undefined) return [task];
+  return [task, speedTask(speedValue, speedUnit)];
+}
+
+export function buildStepCopy(
+  original: BuildStep,
+  chrome: TutorialChrome,
+  label: (role: string) => string,
+  joints: Readonly<Record<string, RealJoint | undefined>>,
+  existingSlotNeedsType: boolean
+): TutorialCopy {
+  const step: BuildStep = existingSlotNeedsType
+    ? {
+        ...original,
+        action: 'slider',
+        title: 'Set Joint Type to Pin-in-slot',
+        instruction: `Set Joint Type to Pin-in-slot for Joint {${original.at}}.`,
+      }
+    : original;
+  const hints: TutorialHint[] = (step.hints ?? []).map((hint) => ({
+    text: buildCopy(hint, label),
+  }));
+  if (step.groundTogether && !chrome.touch && chrome.multiSelect) {
+    hints.push({
+      text: `To fix both joints at once, select Joint ${label(step.at)}, use ${chrome.multiSelect} on Joint ${label(step.groundTogether)}, then turn on Grounded.`,
+      svgIcon: 'add_ground',
+      iconLabel: 'Grounded',
+    });
+  }
+  const speed = chrome.inputSpeed;
+  return {
+    title: buildCopy(step.title, label),
+    tasks: buildTasksFor(step, chrome, label, joints, speed?.unit ?? 'RPM', speed?.value),
+    hints,
+  };
 }
 
 const first: BuildStep = {
@@ -66,7 +138,7 @@ function attach(at: string, to: string, direction: string): BuildStep {
     at,
     to,
     title: 'Attach a Link',
-    instruction: `Attach a link at joint {${at}}, extending ${direction}.`,
+    instruction: `Attach a link at Joint {${at}}, extending ${direction}.`,
   };
 }
 
@@ -77,25 +149,17 @@ function ground(at: string, groundTogether: string, horizontalSlot?: string): Bu
     groundTogether,
     horizontalSlot,
     title: 'Ground Joints',
-    instruction: horizontalSlot
-      ? `Ground joints {${at}} and {${groundTogether}}, then set Slider Angle to 0° at joint {${horizontalSlot}}.`
-      : `Ground joints {${at}} and {${groundTogether}}.`,
-    hints: horizontalSlot
-      ? ['Slider Angle becomes available after you ground the slot.']
-      : undefined,
+    instruction: `Ground Joint {${at}} and Joint {${groundTogether}}.`,
   };
 }
 
-function input(
-  at: string,
-  inputSpeeds: readonly [number, number] = GUIDED_INPUT_SPEEDS
-): BuildStep {
+function input(at: string, inputSpeed = GUIDED_INPUT_SPEED): BuildStep {
   return {
     action: 'input',
     at,
     title: 'Add Input',
-    instruction: `Add input to joint {${at}} and set Input Speed to ${inputSpeeds[0]}.`,
-    inputSpeeds,
+    instruction: `Turn on Driven Input for Joint {${at}}.`,
+    inputSpeed,
   };
 }
 
@@ -104,7 +168,8 @@ function build(
   title: string,
   description: string,
   points: TutorialBuild['points'],
-  steps: readonly BuildStep[]
+  steps: readonly BuildStep[],
+  estimatedMinutes: number
 ): TutorialBuild {
   return {
     id,
@@ -113,15 +178,17 @@ function build(
     points,
     steps,
     stepCount: steps.length,
+    estimatedMinutes,
     thumbnail: `assets/tutorial/${id}.png`,
+    animation: `assets/tutorial/${id}.webp`,
   };
 }
 
 export const BUILDS = {
   crosshead: build(
     'crosshead',
-    'Build a Small Press',
-    'Use a cylinder to move a straight link back and forth.',
+    'Small Press',
+    'A cylinder moves a link in a straight line.',
     { A: [1.8, -0.2], B: [1.8, 2.2], C: [1.8, 1], D: [-2.2, 1], F: [-2.2, -0.33] },
     [
       { ...first, title: 'Add the Moving Link' },
@@ -131,14 +198,14 @@ export const BUILDS = {
         to: 'D',
         fromBar: true,
         title: 'Attach the Cylinder to the Middle',
-        instruction: 'Attach a cylinder to the middle of link {AB} from the left side.',
+        instruction: 'Attach a cylinder to the middle of Link {AB} from the left side.',
         hints: cylinderHints,
       },
       {
         action: 'weld',
         at: 'C',
         title: 'Join the Link and Cylinder',
-        instruction: 'Set Joint Type to Welded for joint {C}.',
+        instruction: 'Set Joint Type to Welded for Joint {C}.',
         hints: ['A welded joint holds the parts at the same angle so they move together.'],
       },
       attach('D', 'F', 'a short distance down'),
@@ -146,35 +213,37 @@ export const BUILDS = {
         action: 'weld',
         at: 'D',
         title: 'Join the Cylinder to Its Support',
-        instruction: 'Set Joint Type to Welded for joint {D}.',
+        instruction: 'Set Joint Type to Welded for Joint {D}.',
       },
       ground('D', 'F'),
-      input('drive', [1, 1.25]),
-    ]
+      input('drive', 1),
+    ],
+    5
   ),
   slider: build(
     'slider',
-    'Build a Sliding Link',
-    'Turn one link to make the end of another slide in a straight line.',
+    'Sliding Link',
+    'A turning link drives a straight slide.',
     { A: [-2, 0], B: [-2, 1], C: [2, 0] },
     [
       first,
-      attach('B', 'C', 'well to the right, level with joint {A}'),
+      attach('B', 'C', 'well to the right, level with Joint {A}'),
       {
         action: 'slider',
         at: 'C',
-        title: 'Set Joint {C} to Pin-in-slot',
-        instruction: 'Set Joint Type to Pin-in-slot for joint {C}.',
+        title: 'Let Joint {C} Slide and Turn',
+        instruction: 'Set Joint Type to Pin-in-slot for Joint {C}.',
         hints: ['The slot gives the joint a straight path while the attached link can still turn.'],
       },
       ground('A', 'C', 'C'),
       input('A'),
-    ]
+    ],
+    4
   ),
   cylinder: build(
     'cylinder',
-    'Build a Cylinder-Powered Link',
-    'Open and close a cylinder to swing a link back and forth.',
+    'Cylinder-Powered Link',
+    'A cylinder swings a link back and forth.',
     { A: [-2, 0], B: [-1, 2], C: [2, 0] },
     [
       first,
@@ -183,19 +252,20 @@ export const BUILDS = {
         at: 'B',
         to: 'C',
         title: 'Attach the Cylinder to Joint {B}',
-        instruction: 'Attach a cylinder to joint {B}, extending down and to the right.',
+        instruction: 'Attach a cylinder to Joint {B}, extending down and to the right.',
         hints: cylinderHints,
       },
       ground('A', 'C'),
-      input('drive', [1, 1.25]),
-    ]
+      input('drive', 1),
+    ],
+    3
   ),
   slot: build(
     'slot',
-    'Build a Link with a Slot',
-    'Slide a joint along a second link to swing it back and forth.',
+    'Link with a Slot',
+    'A sliding joint makes a link swing.',
     // Leave room at both slot ends for the entire sweep of the turning link.
-    { A: [-1.5, 0], B: [-1.5, 1], C: [1.5, 0], D: [-3.3, 1.6] },
+    { A: [-1.5, 0], B: [-1.5, 1], C: [1.5, 0.42], D: [-3.3, 2.02] },
     [
       first,
       {
@@ -203,23 +273,24 @@ export const BUILDS = {
         at: 'C',
         to: 'D',
         title: 'Add a Separate Link',
-        instruction: 'Add a separate link that passes near joint {B}.',
+        instruction: 'Add a separate link near Joint {B}, leaving a gap between the links.',
       },
       {
         action: 'slot',
         at: 'B',
         title: 'Place Joint {B} in a Slot',
-        instruction: 'Place joint {B} in a slot on link {CD}.',
+        instruction: 'Drag Joint {B} onto Link {CD}, between its end joints.',
         hints: ['Drop between the two end joints to give the joint room to slide.'],
       },
       ground('A', 'C'),
-      input('A', [15, 20]),
-    ]
+      input('A', 15),
+    ],
+    4
   ),
   saw: build(
     'saw',
-    'Build a Reciprocating Saw',
-    'Turn a short link to move a saw blade back and forth in a straight line.',
+    'Reciprocating Saw',
+    'A turning link drives a back-and-forth stroke.',
     { A: [-2.4, 0], B: [-1.15, 0], C: [-0.9, -2.3], D: [-0.9, 2.3], E: [3.5, -2.3] },
     [
       {
@@ -232,42 +303,45 @@ export const BUILDS = {
         at: 'C',
         to: 'D',
         title: 'Add the Upright Link',
-        instruction: 'Add a separate upright link just to the right of joint {B}.',
+        instruction: 'Add a separate upright link just to the right of Joint {B}.',
         hints: [
-          'Leave at least the length of the short link above and below joint {B} so the joint has room to slide.',
+          'Leave at least the length of the short link above and below Joint {B} so the joint has room to slide.',
         ],
       },
       {
         action: 'slot',
         at: 'B',
         title: 'Place Joint {B} in a Slot',
-        instruction: 'Place joint {B} in a slot on link {CD}.',
+        instruction: 'Drag Joint {B} onto Link {CD}, between its end joints.',
       },
       {
-        ...attach('C', 'E', 'to the right, level with joint {C}'),
-        title: 'Attach the Saw Blade',
-        instruction: 'Attach a horizontal link to the right of joint {C}.',
+        ...attach('C', 'E', 'to the right, level with Joint {C}'),
+        title: 'Attach Link {CE}',
+        instruction: 'Start at Joint {C} and place the other end to the right at the same height.',
       },
       {
         action: 'prismatic',
         at: 'C',
-        title: 'Set the Saw Blade Joint to Prismatic',
-        instruction: 'Set Joint Type to Prismatic for joint {C}.',
+        title: 'Change How Joint {C} Moves',
+        instruction: 'Set Joint Type to Prismatic for Joint {C} on Link {CE}.',
         hints: ['A prismatic joint lets the two links slide together without turning.'],
       },
       ground('A', 'C', 'C'),
       input('A'),
-    ]
+    ],
+    6
   ),
 };
 
 export const BUILD_ORDER: readonly TutorialCatalogCard[] = [
   {
     id: 'four-bar',
-    title: 'Build a Four-Bar',
-    description: 'Join three links and turn one to see how the others move.',
+    title: 'Four-Bar',
+    description: 'One turning link moves the rest.',
     thumbnail: 'assets/tutorial/four-bar.png',
+    animation: 'assets/tutorial/four-bar.webp',
     stepCount: TUTORIAL_STEP_COUNT,
+    estimatedMinutes: 3,
   },
   ...Object.values(BUILDS),
 ];

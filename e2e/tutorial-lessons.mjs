@@ -38,13 +38,20 @@ async function openCatalog(page) {
 
 async function jointCenter(page, id) {
   const box = await page.locator(`#joint_${id}`).boundingBox();
-  assert.ok(box, `joint ${id} is visible`);
+  assert.ok(box, `Joint ${id} is visible`);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 const nextStep = (guided) =>
   guided.locator('.cardActions').getByRole('button', { name: 'Next Step', exact: true });
+async function completeAssist(guided) {
+  await guided.locator('.doItButton button').click();
+  await guided.locator('.tutorialCard.assisting').waitFor({ state: 'hidden' });
+}
+
 const summary = (guided) => guided.getByRole('button', { name: 'Summary', exact: true });
+const task = (guided, kind) => guided.locator(`[data-task-kind="${kind}"]`);
+const taskCheck = (guided, kind) => task(guided, kind).getByRole('checkbox');
 
 async function crossheadGuidance(page, step) {
   if (step === 2) {
@@ -137,57 +144,23 @@ function cylinderInputSpeed(page) {
   });
 }
 
-async function replayBuild(page, guided, drawing, previousDrawing, title, line, film) {
+async function reviewBuild(guided, drawing, title, line, film) {
   const completed = await drawing();
   const first = guided.getByRole('button', { name: 'Step 1', exact: true });
-  if (film) await film.during(55, 7, 'replay-step-one', () => first.click());
+  if (film) await film.during(55, 7, 'review-step-one', () => first.click());
   else await first.click();
-  check(title + ' returns to the empty grid to redo step one', (await drawing()).length === 0);
+  const tasks = guided.locator('.stepChecklist input[type="checkbox"]');
   check(
-    title + ' shows fresh practice progress while keeping Summary available',
-    (await guided.locator('.stepBar.done:not(.summaryBar)').count()) === 0 &&
+    title + ' keeps the completed linkage and checklist on step one',
+    nearDrawing(await drawing(), completed) &&
+      (await tasks.count()) > 0 &&
+      (await tasks.evaluateAll((inputs) => inputs.every((input) => input.checked))) &&
+      !(await guided.locator('.doItButton').isVisible()) &&
       (await summary(guided).isEnabled())
   );
-  if (film) {
-    await film.during(65, 8, 'manual-replay', async () => {
-      await page.mouse.click(560, 420, { button: 'right' });
-      await page
-        .locator('#contextMenu .cm-tutorial-next')
-        .getByText('Link', { exact: true })
-        .click();
-      await page.mouse.move(770, 470, { steps: 6 });
-      await page.mouse.click(770, 470);
-    });
-    await nextStep(guided).waitFor();
-    const replayed = await drawing();
-    check(
-      'manually redrawing the first link creates a different shape in the replay',
-      replayed.length === 2 && !nearDrawing(replayed, previousDrawing)
-    );
-    await page.getByRole('button', { name: 'Undo', exact: true }).click();
-    check(
-      'Undo in replay removes only the practice link and disables Next Step',
-      (await drawing()).length === 0 && (await nextStep(guided).isDisabled())
-    );
-    await page.getByRole('button', { name: 'Redo', exact: true }).click();
-    await nextStep(guided).click();
-    check(
-      'the replay advances to step two with the new link still on the grid',
-      (await guided.locator('.stepBar.here').getAttribute('aria-label')) === 'Step 2' &&
-        nearDrawing(await drawing(), replayed)
-    );
-  } else {
-    await guided.getByRole('button', { name: 'Do This Step For Me', exact: true }).click();
-    // Assistance places a fresh link in the space available beside the current card.
-    const replayed = await drawing();
-    check(
-      title + ' recreates the first link in the replay',
-      replayed.length === previousDrawing.length && (await nextStep(guided).isEnabled())
-    );
-  }
   await summary(guided).click();
   check(
-    title + ' restores the completed drawing and summary after replay',
+    title + ' keeps the same linkage and summary after review',
     nearDrawing(await drawing(), completed) &&
       (await guided.locator('.doneLine').innerText()) === line
   );
@@ -195,7 +168,7 @@ async function replayBuild(page, guided, drawing, previousDrawing, title, line, 
 
 async function captureBuild(context, guided, id) {
   const query = await guided.evaluate((node) =>
-    ng.getComponent(node).urlGeneration.generateUrlQuery()
+    ng.getComponent(node).tutorial.history.urlGenerationService.generateUrlQuery()
   );
   const picture = await context.newPage();
   await picture.setViewportSize({ width: 960, height: 720 });
@@ -251,12 +224,12 @@ async function captureStepExamples(context, examples) {
   }
 }
 
-function illustrationIsBesideText(image) {
+function illustrationIsAboveSteps(image) {
   const text = image.nextElementSibling;
-  if (!text?.classList.contains('stepText')) return false;
+  if (!text?.classList.contains('stepChecklist')) return false;
   const box = image.getBoundingClientRect();
   const description = text.getBoundingClientRect();
-  return box.right < description.left && Math.abs(box.top - description.top) < 1;
+  return box.bottom <= description.top;
 }
 
 async function checkCrankTurn(page, build) {
@@ -341,9 +314,9 @@ try {
     JSON.stringify(await drawing()) === JSON.stringify(before)
   );
   check(
-    'the catalog shows six builds and their step counts',
+    'the catalog shows six builds and their estimated durations',
     (await panel.locator('.buildChoice').count()) === 6 &&
-      (await panel.getByText(/\d+ steps/).count()) === 6 &&
+      (await panel.getByText(/About \d+ min/).count()) === 6 &&
       (await panel.getByText('Start Here').count()) === 1
   );
   check(
@@ -353,8 +326,46 @@ try {
       .evaluate((node) => node === document.activeElement)
   );
   await page.screenshot({ path: `${out}/catalog-desktop.png` });
+  if (!captureSteps) {
+    const cards = panel.locator('.buildChoice');
+    const previews = cards.locator('img.animated');
+    check(
+      'all six cards use mechanism names and have animated previews',
+      (await previews.count()) === 6 &&
+        (await cards.locator('.title').allTextContents()).every(
+          (label) => !label.startsWith('Build ')
+        )
+    );
+    const first = cards.first().getByRole('button');
+    const preview = previews.first();
+    await preview.evaluate((image) => image.decode());
+    const hover = filmstrip(page, out + '/catalog-hover', await panel.boundingBox());
+    const opacity = () => preview.evaluate((image) => getComputedStyle(image).opacity);
+    const surface = () =>
+      first.evaluate((button) => {
+        const style = getComputedStyle(button);
+        return { color: style.backgroundColor, shadow: style.boxShadow };
+      });
+    const rest = await surface();
+    check('the card uses the still at rest', (await opacity()) === '0');
+    await hover.shot('idle');
+    await hover.during(55, 10, 'hover', () => first.hover());
+    check(
+      'hover lifts the card and reveals the loop without changing the card surface',
+      (await opacity()) === '1' &&
+        (await surface()).color === rest.color &&
+        (await surface()).shadow !== rest.shadow
+    );
+    await hover.during(55, 9, 'leave', () => page.mouse.move(15, 500));
+    check('leaving the card brings back the still', (await opacity()) === '0');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await first.hover();
+    check('reduced motion keeps the still on hover', !(await preview.isVisible()));
+    await page.emulateMedia({ reducedMotion: null });
+    await page.mouse.move(15, 500);
+  }
 
-  await choose('Build a Four-Bar');
+  await choose('Four-Bar');
   await clear.waitFor();
   await page.screenshot({ path: `${out}/clear-dialog.png`, animations: 'disabled' });
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -363,7 +374,7 @@ try {
     'Cancel leaves the catalog and the drawing in place',
     (await panel.isVisible()) && JSON.stringify(await drawing()) === JSON.stringify(before)
   );
-  await choose('Build a Four-Bar');
+  await choose('Four-Bar');
   await clear.click();
   await guided.waitFor();
   check(
@@ -380,15 +391,15 @@ try {
 
   // The returning reader chooses the same four-bar from the catalog.
   await openCatalog(page);
-  await choose('Build a Four-Bar');
+  await choose('Four-Bar');
   await clear.click();
   await guided.waitFor();
 
   for (const [id, title, stepIcons] of [
-    ['four-bar', 'Build a Four-Bar', ['new_link', 'new_link', 'add_ground', 'add_input', null]],
+    ['four-bar', 'Four-Bar', ['new_link', 'new_link', 'add_ground', 'add_input', null]],
     [
       'crosshead',
-      'Build a Small Press',
+      'Small Press',
       [
         'new_link',
         'add_cylinder',
@@ -401,22 +412,18 @@ try {
     ],
     [
       'slider',
-      'Build a Sliding Link',
+      'Sliding Link',
       ['new_link', 'new_link', 'joint_pin_in_slot', 'add_ground', 'add_input'],
     ],
-    [
-      'cylinder',
-      'Build a Cylinder-Powered Link',
-      ['new_link', 'add_cylinder', 'add_ground', 'add_input'],
-    ],
+    ['cylinder', 'Cylinder-Powered Link', ['new_link', 'add_cylinder', 'add_ground', 'add_input']],
     [
       'slot',
-      'Build a Link with a Slot',
+      'Link with a Slot',
       ['new_link', 'new_link', 'joint_pin_in_slot', 'add_ground', 'add_input'],
     ],
     [
       'saw',
-      'Build a Reciprocating Saw',
+      'Reciprocating Saw',
       [
         'new_link',
         'new_link',
@@ -440,46 +447,39 @@ try {
       title + ' keeps Summary disabled before the build is complete',
       await summary(guided).isDisabled()
     );
-    let firstStepDrawing;
     for (let n = 1; n <= count; n++) {
       assert.equal(await guided.locator('.stepBar.here').getAttribute('aria-label'), 'Step ' + n);
-      if (n === 2) firstStepDrawing = await drawing();
       if (id === 'crosshead' && n === 3 && !captureSteps) {
         const currentDrawing = await drawing();
         await guided.getByRole('button', { name: 'Previous Step', exact: true }).click();
         check(
-          'replaying the cylinder attachment before completion starts with the bar alone',
-          nearDrawing(await drawing(), firstStepDrawing) &&
-            (await guided.locator('.doItButton').isVisible())
-        );
-        await guided.getByRole('button', { name: 'Return to Current Step', exact: true }).click();
-        check(
-          'returning from in-progress review restores the cylinder and weld step',
+          'reviewing the cylinder attachment keeps the cylinder on the grid',
           nearDrawing(await drawing(), currentDrawing) &&
+            !(await guided.locator('.doItButton').isVisible())
+        );
+        await nextStep(guided).click();
+        check(
+          'moving forward after review opens the active weld step',
+          nearDrawing(await drawing(), currentDrawing) &&
+            (await guided.locator('.doItButton').isVisible()) &&
             (await guided.locator('.stepBar.here').getAttribute('aria-label')) === 'Step 3'
         );
       }
-      const tip = guided.locator('.hint:not(.warnHint):not(.chipHint)');
       const illustration = guided.locator('.stepIllustration');
-      const hasIllustration = id !== 'four-bar' || n !== 5;
-      assert.equal(await illustration.count(), hasIllustration ? 1 : 0);
-      if (!captureSteps && hasIllustration) {
+      assert.equal(await illustration.count(), 1);
+      if (!captureSteps) {
         await illustration.evaluate((img) => img.decode());
         assert.ok(
-          await illustration.evaluate(illustrationIsBesideText),
-          'the example illustration sits to the left of its description'
+          await illustration.evaluate(illustrationIsAboveSteps),
+          'the example illustration sits above the checklist'
         );
       }
       const expectedIcon = stepIcons[n - 1];
-      assert.equal(await tip.count(), expectedIcon ? 1 : 0, `${title} step ${n} callout count`);
       if (expectedIcon) {
-        const icon = tip.locator('mat-icon');
-        await icon.locator('svg').waitFor();
-        assert.equal(await icon.getAttribute('data-mat-icon-name'), expectedIcon);
         const dragToSlot = (id === 'slot' || id === 'saw') && n === 3;
         if (!dragToSlot) {
           const inline = guided.locator(
-            `.stepHint li > span > mat-icon[data-mat-icon-name="${expectedIcon}"]`
+            `.stepChecklist li > span > mat-icon[data-mat-icon-name="${expectedIcon}"]`
           );
           const routes = id === 'crosshead' && n === 2 ? 1 : 2;
           assert.ok(
@@ -503,12 +503,12 @@ try {
         }
       }
       if (captureSteps === '1' || captureSteps === id) {
-        await guided.locator('.doItButton').click();
+        await completeAssist(guided);
         if (n < count) await nextStep(guided).click();
         else await nextStep(guided).waitFor();
-        if (hasIllustration) {
+        if (id !== 'four-bar' || n !== 5) {
           const query = await guided.evaluate((node) =>
-            ng.getComponent(node).urlGeneration.generateUrlQuery()
+            ng.getComponent(node).tutorial.history.urlGenerationService.generateUrlQuery()
           );
           stepExamples.set(`${id}-${n}`, query);
         }
@@ -517,17 +517,12 @@ try {
       if (id === 'slider' && n === 2) {
         check(
           'the attach-link step shows the menu and Edit routes',
-          (await tip.locator('span').innerText()) === 'Attach → Link'
+          (await guided.locator('.stepChecklist .instructionLines li').count()) === 2
         );
         await guided.screenshot({ path: out + '/attach-link-control.png' });
       }
       if ((id === 'crosshead' || id === 'cylinder') && n === 2) {
         const placementHint = guided.locator('.stepHint');
-        check(
-          'the shaded row shows only the cylinder action',
-          (await tip.innerText()).trim() ===
-            (id === 'crosshead' ? 'Attach Cylinder to Link' : 'Attach Cylinder to Joint')
-        );
         check(
           'the cylinder hint has a bold label and separate barrel and rod bullets',
           (await placementHint.locator('strong').innerText()) === 'Hint' &&
@@ -542,7 +537,7 @@ try {
       if (id === 'crosshead' && n === 2) {
         check(
           'press instructions attach a cylinder directly to the bar without a joint ring',
-          /middle of link AB from the left side/i.test(
+          /middle of Link AB from the left side/.test(
             await guided.locator('.stepText').innerText()
           ) && (await page.locator('.tutorialRing').count()) === 0
         );
@@ -653,6 +648,21 @@ try {
         continue;
       }
       if (id === 'slider' && n === 4) {
+        const pin = await jointCenter(page, 'C');
+        await page.mouse.click(pin.x, pin.y);
+        const notice = page
+          .locator('app-edit-panel .panelNotice')
+          .filter({ hasText: 'Nowhere to slide' });
+        check(
+          'the guided pin-in-slot message uses muted text without an error or bold lead',
+          await notice.evaluate(
+            (node) =>
+              node.classList.contains('panelNotice--info') &&
+              !node.querySelector('.panelNotice__lead') &&
+              getComputedStyle(node).color ===
+                getComputedStyle(node.querySelector('.panelNotice__icon')).color
+          )
+        );
         check(
           'the slot is set before either end is grounded',
           await page.evaluate(() => {
@@ -677,23 +687,16 @@ try {
         continue;
       }
       const finalInput = id !== 'four-bar' && n === count;
-      const [targetSpeed, alternateSpeed] = {
-        crosshead: [1, 1.25],
-        cylinder: [1, 1.25],
-        slot: [15, 20],
-      }[id] ?? [20, 25];
-      const inputCard = guided.locator('.stepTitle > span, .stepText, .hint > span, .stepHint');
+      const targetSpeed = { crosshead: 1, cylinder: 1, slot: 15 }[id] ?? 20;
+      const inputCard = guided.locator('.stepTitle, .checklistCopy');
       const beforeInput = finalInput ? await inputCard.allTextContents() : undefined;
       if (finalInput) {
+        const unit = id === 'crosshead' || id === 'cylinder' ? 'cm/s' : 'RPM';
         check(
-          title + ' gives the speed up front and explains the fallback and Enter',
-          (await guided.locator('.stepText').innerText()).includes(
-            `Input Speed to ${targetSpeed}`
-          ) &&
-            (await guided.locator('.stepHint').innerText()).includes(
-              `${alternateSpeed} if it already shows ${targetSpeed}`
-            ) &&
-            (await guided.locator('.stepHint').innerText()).includes('press Enter')
+          title + ' gives the speed with its unit and Enter instruction',
+          (await task(guided, 'speed').innerText()).includes(
+            `enter ${targetSpeed} ${unit} for Input Speed, then press Enter`
+          )
         );
       }
       if (id === 'saw' && n === count) {
@@ -727,25 +730,31 @@ try {
         await speed.fill('20.0');
         await speed.press('Enter');
         check(
-          'keeping the original speed leaves Next Step disabled',
-          await nextStep(guided).isDisabled()
+          'explicit re-entry checks off the existing speed without checking off Play',
+          (await taskCheck(guided, 'speed').isChecked()) &&
+            !(await taskCheck(guided, 'play').isChecked()) &&
+            (await nextStep(guided).isDisabled())
         );
+        await page.getByRole('button', { name: 'Undo', exact: true }).click();
+        check('Undo clears the speed checkbox', !(await taskCheck(guided, 'speed').isChecked()));
+        const restoredInput = await jointCenter(page, 'A');
+        await page.mouse.click(restoredInput.x, restoredInput.y);
         await speed.fill('-20');
         await speed.press('Enter');
         check(
-          'reversing direction at the same speed completes the input step',
-          (await nextStep(guided).isEnabled()) &&
+          'reversing direction at the same speed checks off the speed task',
+          (await taskCheck(guided, 'speed').isChecked()) &&
             (await page.evaluate(() => {
               const { mechanismSrv } = ng.getComponent(document.querySelector('app-new-grid'));
               return mechanismSrv.driveSpeedOf(mechanismSrv.joints.find((joint) => joint.input));
             })) === -20
         );
         await page.getByRole('button', { name: 'Undo', exact: true }).click();
-        check('Undo restores the speed prompt', await nextStep(guided).isDisabled());
+        check('Undo restores the speed prompt', !(await taskCheck(guided, 'speed').isChecked()));
         await page.getByRole('button', { name: 'Redo', exact: true }).click();
         check(
           'Redo restores the entered input speed with the same instructions',
-          (await nextStep(guided).isEnabled()) &&
+          (await taskCheck(guided, 'speed').isChecked()) &&
             JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput)
         );
         continue;
@@ -773,7 +782,7 @@ try {
           (await guided
             .locator('.stepHint')
             .getByText(/a welded joint holds/i)
-            .isVisible()) && (await tip.innerText()).trim() === 'Welded'
+            .isVisible()) && (await guided.locator('.stepText').innerText()).includes('Welded')
         );
       }
       if (id === 'crosshead' && n === 6) {
@@ -790,7 +799,7 @@ try {
         check(
           'the second press weld names the actual barrel-mount joint',
           (await guided.locator('.stepText').innerText()) ===
-            `Set Joint Type to Welded for joint ${barrelMountName}.`
+            `Set Joint Type to Welded for Joint ${barrelMountName}.`
         );
       }
       if ((id === 'crosshead' || id === 'cylinder') && n === count) {
@@ -800,8 +809,8 @@ try {
         });
         check(
           title + ' names the cylinder joint that receives the input',
-          (await guided.locator('.stepText').innerText()) ===
-            `Add input to joint ${driveName} and set Input Speed to ${targetSpeed}.`
+          (await task(guided, 'input').locator('.stepText').innerText()) ===
+            `Turn on Driven Input for Joint ${driveName}.`
         );
 
         if (id === 'cylinder' && !captureSteps) {
@@ -815,38 +824,35 @@ try {
               (await nextStep(guided).isDisabled()) &&
               JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput)
           );
-          const requested = String(
-            Number(await speed.inputValue()) === targetSpeed ? alternateSpeed : targetSpeed
-          );
+          const requested = String(targetSpeed);
           await speed.fill(requested);
           await speed.press('Enter');
           check(
             'the cylinder saves the requested linear speed and keeps the same instructions',
             Math.abs(await cylinderInputSpeed(page)) === Number(requested) &&
-              (await nextStep(guided).isEnabled()) &&
+              (await taskCheck(guided, 'speed').isChecked()) &&
               JSON.stringify(await inputCard.allTextContents()) === JSON.stringify(beforeInput)
           );
           check(
-            'the completed input stays visible with speed editing paused',
-            (await page.locator('.inputSettings[inert] input').isVisible()) &&
-              (await page.locator('.inputSettings .tutorial-next').count()) === 0
+            'the completed input stays visible while the checklist waits for Play',
+            (await page.locator('.inputSettings input').first().isVisible()) &&
+              (await nextStep(guided).isDisabled())
           );
           continue;
         }
       }
-      await guided.locator('.doItButton').click();
+      await completeAssist(guided);
       if (finalInput) {
         assert.deepEqual(await inputCard.allTextContents(), beforeInput);
         check(
           title + ' applies an example Input Speed with Do This Step For Me',
-          (id === 'slot' ? [15] : [targetSpeed, alternateSpeed]).includes(
-            await page.evaluate(() => {
+          targetSpeed ===
+            (await page.evaluate(() => {
               const { mechanismSrv } = ng.getComponent(document.querySelector('app-new-grid'));
               return Math.abs(
                 mechanismSrv.driveSpeedOf(mechanismSrv.joints.find((joint) => joint.input))
               );
-            })
-          )
+            }))
         );
       }
       if (id === 'four-bar' && n === 1) {
@@ -869,29 +875,37 @@ try {
       }
     }
     await nextStep(guided).waitFor();
+    const markerCount = await page.locator('app-playback-bar .poiMarker').count();
     check(
-      title + ' stays on its final step until the learner opens Summary',
-      (await guided.locator('.stepBar.here').getAttribute('aria-label')) === 'Step ' + count &&
-        (await summary(guided).isEnabled()) &&
-        !(await guided.locator('.doneCard').isVisible())
+      title + ' shows the yellow-dot hint only when its animation bar has markers',
+      (await guided
+        .locator('.stepHint')
+        .getByText(/yellow dot/i)
+        .count()) === Number(markerCount > 0),
+      String(markerCount)
     );
     const reverse = page.getByRole('button', { name: /^Reverse M1\b/ });
     if (!captureSteps) {
       check(title + ' disables Reverse on the final tutorial step', await reverse.isDisabled());
-      if (id === 'four-bar') {
-        await page.locator('.playbackRow').screenshot({ path: out + '/guided-playback.png' });
-      }
-      await page.getByRole('button', { name: 'Play', exact: true }).click();
-      await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
-      await page.locator('.stopButton').click();
-      await page.waitForFunction(() =>
-        ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.isAtStartPose()
-      );
-      check(
-        title + ' can play and return to its start on the final tutorial step',
-        await guided.locator('.cardLead').isVisible()
-      );
     }
+    if (!captureSteps && (id === 'cylinder' || id === 'saw')) {
+      check(
+        title + ' waits for Play after manual speed entry',
+        (await summary(guided).isDisabled()) && !(await taskCheck(guided, 'play').isChecked())
+      );
+      await page.getByRole('button', { name: 'Play', exact: true }).click();
+    } else {
+      check(title + ' assistance checks off Play', await taskCheck(guided, 'play').isChecked());
+    }
+    await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+    await page.locator('.stopButton').click();
+    await page.waitForFunction(() =>
+      ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.isAtStartPose()
+    );
+    check(
+      title + ' checks off Play and can return to its start on the final tutorial step',
+      (await taskCheck(guided, 'play').isChecked()) && (await nextStep(guided).isEnabled())
+    );
     await nextStep(guided).click();
     await guided.locator('.doneCard').waitFor();
     if (!captureSteps) {
@@ -917,7 +931,7 @@ try {
         )
         .isVisible()) &&
         (await page.getByRole('button', { name: 'Play', exact: true }).isEnabled()) &&
-        /Press Play when/.test(await guided.locator('.doneLine').innerText())
+        /You built/.test(await guided.locator('.doneLine').innerText())
     );
     check(
       title + ' offers no Start Over action',
@@ -929,11 +943,9 @@ try {
     const cylinderSpeed =
       id === 'cylinder' && !captureSteps ? await cylinderInputSpeed(page) : undefined;
     if (!captureSteps) {
-      await replayBuild(
-        page,
+      await reviewBuild(
         guided,
         drawing,
-        firstStepDrawing,
         title,
         await guided.locator('.doneLine').innerText(),
         id === 'four-bar' ? film : undefined
@@ -941,24 +953,26 @@ try {
     }
     if (id === 'cylinder' && !captureSteps) {
       check(
-        'returning from replay preserves the entered cylinder speed',
+        'returning from review preserves the entered cylinder speed',
         cylinderSpeed !== undefined && (await cylinderInputSpeed(page)) === cylinderSpeed
       );
       const completeDrawing = await drawing();
       await guided.getByRole('button', { name: 'Step 1', exact: true }).click();
       await page.reload({ waitUntil: 'domcontentloaded' });
       await waitForReady(page);
-      await guided.locator('.doneCard').waitFor();
+      await guided.getByRole('button', { name: 'Step 1', exact: true }).waitFor();
       check(
-        'reloading while replaying restores the completed build and cylinder speed',
-        nearDrawing(await drawing(), completeDrawing) &&
+        'reloading keeps the step being reviewed, the drawing, and cylinder speed',
+        (await guided.locator('.stepBar.here').getAttribute('aria-label')) === 'Step 1' &&
+          nearDrawing(await drawing(), completeDrawing) &&
           cylinderSpeed !== undefined &&
           (await cylinderInputSpeed(page)) === cylinderSpeed
       );
       await guided.getByRole('button', { name: 'Step 2', exact: true }).click();
       check(
-        'a reload keeps the actual earlier tutorial snapshots',
-        nearDrawing(await drawing(), firstStepDrawing)
+        'review after reload still shows the completed linkage',
+        nearDrawing(await drawing(), completeDrawing) &&
+          !(await guided.locator('.doItButton').isVisible())
       );
       await summary(guided).click();
     }
@@ -1008,7 +1022,7 @@ try {
         'the final Small Press card explains which extra ground must be removed',
         /Step 7 of 7/.test(await guided.locator('.cardLead').innerText()) &&
           (await guided.locator('.warnHint').innerText()).includes(
-            'Grounded for joint ' + groundedEnd
+            'Grounded for Joint ' + groundedEnd
           )
       );
       await page.getByRole('switch', { name: 'Grounded', exact: true }).click();
@@ -1036,18 +1050,28 @@ try {
       });
     }
     await guided.getByRole('button', { name: 'Back to Tutorials', exact: true }).click();
-    const reviewLabel = title.replace(/^Build (?:a|an) /, 'Review ');
     const completedBuild = panel.getByRole('button', {
-      name: new RegExp(`^${reviewLabel}.*Completed`, 'i'),
+      name: new RegExp(`^${title}.*Completed`, 'i'),
     });
-    check(title + ' is marked Completed and offers review', await completedBuild.isVisible());
+    check(title + ' keeps its Completed badge', await completedBuild.isVisible());
     if (id === 'four-bar') {
       await completedBuild.click();
-      await guided.locator('.doneCard').waitFor();
+      await clear.click();
+      await page.getByRole('dialog').waitFor({ state: 'hidden' });
       check(
-        'the catalog reopens the completed four-bar without clearing it',
-        (await drawing()).length === 4
+        'choosing the completed Four-Bar starts step one on a clear grid',
+        (await drawing()).length === 0 &&
+          (await guided.locator('.stepBar.here').getAttribute('aria-label')) === 'Step 1'
       );
+      await guided.getByRole('button', { name: 'Back to Tutorials', exact: true }).click();
+      check(
+        'the completed badge survives starting a new run and the catalog has no Restart button',
+        (await completedBuild.isVisible()) &&
+          (await panel.getByRole('button', { name: 'Restart Tutorial', exact: true }).count()) === 0
+      );
+      // The next catalog choice expects an existing drawing to confirm clearing.
+      await completedBuild.click();
+      await completeAssist(guided);
       await guided.getByRole('button', { name: 'Back to Tutorials', exact: true }).click();
     }
   }
@@ -1056,7 +1080,7 @@ try {
 
   await panel.getByRole('button', { name: 'Close Tutorials' }).click();
   await openCatalog(page);
-  await choose('Build a Sliding Link');
+  await choose('Sliding Link');
   await clear.click();
   await guided.waitFor();
   const setup = await page.evaluate(() => {
@@ -1083,7 +1107,7 @@ try {
     'a slider build follows the connected crank even when another bar was drawn first',
     (await guided.locator('.stepTitle').innerText()).includes(`Joint ${setup.slider}`)
   );
-  await guided.locator('.doItButton').click();
+  await completeAssist(guided);
   await nextStep(guided).click();
   check(
     'assistance changes a grounded Prismatic joint to Pin-in-slot',
@@ -1107,9 +1131,9 @@ try {
   );
 
   await openCatalog(page);
-  await choose('Build a Cylinder-Powered Link');
+  await choose('Cylinder-Powered Link');
   await clear.click();
-  await guided.locator('.doItButton').click();
+  await completeAssist(guided);
   await guided.locator('.nextButton').click();
   const freeEnd = await page.evaluate(() => {
     const grid = ng.getComponent(document.querySelector('app-new-grid'));
@@ -1128,7 +1152,13 @@ try {
   await guided.locator('.stepTitle').getByText('Ground Joints', { exact: true }).waitFor();
   check(
     'the cylinder build includes the free rod joint in its shared grounding step',
-    new RegExp(`joints A and ${freeEnd}\\.`).test(await guided.locator('.stepText').innerText())
+    (await task(guided, 'ground').count()) === 2 &&
+      (await task(guided, 'ground')
+        .filter({ hasText: /Joint A/ })
+        .count()) === 1 &&
+      (await task(guided, 'ground')
+        .filter({ hasText: `Joint ${freeEnd}` })
+        .count()) === 1
   );
 
   const firstVisit = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1149,10 +1179,9 @@ try {
   );
 
   const firstGuide = fresh.locator('app-tutorial-panel');
-  const firstAssist = firstGuide.getByRole('button', { name: 'Do This Step For Me' });
   const firstNext = nextStep(firstGuide);
   for (let n = 0; n < 3; n++) {
-    await firstAssist.click();
+    await completeAssist(firstGuide);
     await firstNext.click();
   }
   await fresh.locator('.tutorialRing').first().waitFor();
@@ -1179,9 +1208,14 @@ try {
     'closing the library without loading leaves the current tutorial open',
     await firstGuide.isVisible()
   );
-  await firstAssist.click();
+  await completeAssist(firstGuide);
   await firstNext.click();
-  await firstAssist.click();
+  await completeAssist(firstGuide);
+  await fresh.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+  await fresh.locator('.stopButton').click();
+  await fresh.waitForFunction(() =>
+    ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.isAtStartPose()
+  );
   await firstNext.click();
   await firstGuide.locator('.doneCard').waitFor();
   const undoFilm = filmstrip(fresh, `${out}/completion-undo`, {
@@ -1200,12 +1234,36 @@ try {
   );
   await fresh.getByRole('button', { name: 'Redo', exact: true }).click();
   await firstNext.click();
-  await firstAssist.click();
+  await completeAssist(firstGuide);
   await firstNext.click();
   check(
     'Redo restores the input and the learner can redo the graph exercise',
     await firstGuide.locator('.doneCard').isVisible()
   );
+
+  const tablet = await browser.newContext({
+    viewport: { width: 900, height: 1100 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await startQuiet(tablet);
+  const tabletPage = await tablet.newPage();
+  watch(tabletPage);
+  await tabletPage.goto(base, { waitUntil: 'domcontentloaded' });
+  await waitForReady(tabletPage);
+  await openCatalog(tabletPage);
+  await tabletPage.getByRole('button', { name: /^Four-Bar/ }).click();
+  const tabletRoutes = tabletPage.locator('.stepChecklist .instructionLines li');
+  await tabletRoutes.first().waitFor();
+  const tabletDirections = await tabletRoutes.allTextContents();
+  check(
+    'tablet instructions put the side Edit panel first and use touch language',
+    /Edit panel/.test(tabletDirections[0]) &&
+      !/at the bottom/.test(tabletDirections[0]) &&
+      /Press and hold/.test(tabletDirections[1]) &&
+      tabletDirections.every((line) => !/click/i.test(line))
+  );
+  await tablet.close();
 
   const phone = await browser.newContext({
     viewport: { width: 390, height: 650 },
@@ -1220,20 +1278,33 @@ try {
   await openCatalog(mobile);
   await mobile.waitForFunction(() => document.activeElement?.id === 'lesson-panel-title');
   await mobile.screenshot({ path: `${out}/catalog-mobile.png`, animations: 'disabled' });
-  await mobile.getByRole('button', { name: /^Build a Four-Bar/ }).click();
+  await mobile.getByRole('button', { name: /^Four-Bar/ }).click();
   const phoneIntro = mobile.locator('app-tutorial-panel .tutorialCard');
   await phoneIntro.waitFor();
+  const phoneRoutes = await phoneIntro.locator('.instructionLines li').allTextContents();
   check(
-    'the first four-bar card fits on a phone with the hint and action visible',
+    'phone instructions put the bottom Edit panel first and use touch language',
+    /Edit panel at the bottom/.test(phoneRoutes[0]) &&
+      /Press and hold/.test(phoneRoutes[1]) &&
+      phoneRoutes.every((line) => !/click/i.test(line))
+  );
+  await mobile.screenshot({ path: `${out}/checklist-mobile.png`, animations: 'disabled' });
+  const phoneHint = phoneIntro.getByText('The first point you choose is one end of the link.');
+  await phoneHint.scrollIntoViewIfNeeded();
+  check(
+    'the first four-bar hint can be reached while the phone keeps its action visible',
     await phoneIntro.evaluate((card) => {
-      const body = card.querySelector('.stepBody');
-      const action = card.querySelector('.doItButton');
+      const body = card.querySelector('.stepBody').getBoundingClientRect();
+      const hint = card.querySelector('.stepHint strong').getBoundingClientRect();
+      const action = card.querySelector('.doItButton button').getBoundingClientRect();
       return (
-        body.scrollHeight <= body.clientHeight + 1 &&
-        action.getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom
+        hint.top >= body.top &&
+        hint.bottom <= body.bottom &&
+        action.bottom <= card.getBoundingClientRect().bottom
       );
     })
   );
+  await phoneIntro.locator('.stepBody').evaluate((body) => (body.scrollTop = 0));
   const mobileEdit = mobile.getByRole('button', { name: 'Expand Edit panel', exact: true });
   const sheetFilm = filmstrip(mobile, out + '/phone-edit-sheet');
   await sheetFilm.during(55, 8, 'open', () => mobileEdit.click());
@@ -1253,31 +1324,24 @@ try {
     mobile.getByRole('button', { name: 'Collapse the panel' }).click()
   );
   await openCatalog(mobile);
-  await mobile.getByRole('button', { name: /^Build a Sliding Link/ }).click();
+  await mobile.getByRole('button', { name: /^Sliding Link/ }).click();
   check(
-    'touch placement hints say Press and hold',
-    /Press and hold/.test(await mobile.locator('.stepHint').innerText())
+    'touch placement directions say Press and hold',
+    /Press and hold/.test(await mobile.locator('.stepChecklist').innerText())
   );
   const touchGuide = mobile.locator('app-tutorial-panel');
   check(
-    'the example remains to the left of the instructions on a phone',
-    await touchGuide.locator('.stepIllustration').evaluate(illustrationIsBesideText)
+    'the example stays above the checklist on a phone',
+    await touchGuide.locator('.stepIllustration').evaluate(illustrationIsAboveSteps)
   );
   for (let step = 1; step <= 3; step++) {
-    await touchGuide.locator('.doItButton').click();
+    await completeAssist(touchGuide);
     await touchGuide.locator('.nextButton').click();
   }
-  const touchHint = touchGuide.getByText(
-    'Slider Angle becomes available after you ground the slot.'
-  );
-  await touchHint.scrollIntoViewIfNeeded();
   check(
-    'touch learners can read the slider-angle hint while the step action stays in view',
-    (await touchHint.isVisible()) &&
-      (await touchGuide.locator('.doItButton').evaluate((button) => {
-        const box = button.getBoundingClientRect();
-        return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === button;
-      }))
+    'the phone grounding checklist has only the two joints',
+    (await taskCheck(touchGuide, 'ground').count()) === 2 &&
+      (await touchGuide.getByText(/Slider Angle/).count()) === 0
   );
   check('the builds reported no browser errors', errors.length === 0);
 } finally {

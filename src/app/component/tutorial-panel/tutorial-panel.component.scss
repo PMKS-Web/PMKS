@@ -1,13 +1,7 @@
 @use 'tutorial-card' as card;
-@use 'sass:map';
-@use '@angular/material' as mat;
 @use 'src/app/component/left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
-  $color-config: mat.m2-get-color-config($theme);
-  $primary-palette: map.get($color-config, 'primary');
-  $indigo: mat.m2-get-color-from-palette($primary-palette, 500);
-
   // One card, like every other drawer page. It shrinks to its content rather
   // than filling the drawer: the tutorial is a paragraph and two buttons, and
   // a card stretched to the window height reads as a page that failed to load.
@@ -48,31 +42,9 @@
         margin-block: 3px;
       }
 
-      .illustratedInstruction {
-        margin-top: 4px;
-
-        .stepIllustration {
-          width: auto;
-          max-width: 100%;
-          max-height: 68px;
-        }
-      }
-
-      .hint {
-        margin-top: 6px;
-        padding-block: 7px;
-      }
-
-      .repeatedControl {
-        display: none;
-      }
-
-      .stepHint {
-        margin-top: 4px;
-
-        ul {
-          margin-top: 2px;
-        }
+      .stepIllustration {
+        max-height: 56px;
+        margin-block: 4px 8px;
       }
 
       .cardRule {
@@ -186,11 +158,11 @@
     }
 
     &.done::after {
-      background: var(--brand-pale);
+      background: var(--accent-pale);
     }
 
     &.here::after {
-      background: $indigo;
+      background: var(--accent);
     }
 
     &:disabled {
@@ -198,7 +170,7 @@
     }
 
     &:hover:not(:disabled):not(.here)::after {
-      background: var(--brand-light);
+      background: var(--accent);
     }
   }
 
@@ -222,7 +194,7 @@
 
     &.here {
       font-weight: 600;
-      color: $indigo;
+      color: var(--text-strong);
     }
   }
 
@@ -248,169 +220,106 @@
     }
   }
 
-  // A row rather than an inline run, so the tick sits on the title's own center
-  // line whatever the two are sized at. Baseline-aligning a 16px glyph against
-  // 14px text put it a third of a line high.
-  .stepTitle {
+  .stepNavigation {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 20px;
-    color: var(--text-strong);
+    gap: 8px;
+    margin-inline-start: auto;
+  }
 
-    &.finished {
-      color: var(--success-text);
+  .stepTitle {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 21px;
+    color: var(--text-strong);
+  }
+
+  .stepIllustration {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: clamp(80px, calc(100dvh - 650px), 155px);
+    object-fit: contain;
+    margin-block: 8px 12px;
+    border: 1px solid var(--border-rule);
+    border-radius: 4px;
+  }
+
+  .stepChecklist {
+    h4 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 20px;
+      color: var(--text-strong);
     }
+  }
+
+  .checklistRows {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+
+    > li {
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr);
+      align-items: start;
+      gap: 6px;
+    }
+
+    > li + li {
+      margin-block-start: 8px;
+    }
+
+    mat-checkbox {
+      --mat-checkbox-state-layer-size: 24px;
+      --mat-checkbox-touch-target-display: none;
+      --mat-checkbox-disabled-selected-icon-color: var(--success-text);
+      --mat-checkbox-disabled-selected-checkmark-color: var(--text-on-accent);
+      --mat-checkbox-disabled-unselected-icon-color: var(--text-secondary);
+      pointer-events: none;
+    }
+  }
+
+  .checklistCopy {
+    padding-top: 2px;
   }
 
   .stepText {
-    margin: 4px 0 0;
+    margin: 0;
     font-size: 13px;
-    line-height: 19px;
-    color: var(--text-secondary);
+    font-weight: 500;
+    line-height: 20px;
+    color: var(--text-strong);
     text-wrap: pretty;
   }
 
-  .illustratedInstruction {
-    display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
-    align-items: start;
-    gap: 10px;
-    margin-top: 6px;
-
-    .stepIllustration {
-      display: block;
-      width: 100%;
-      height: auto;
-      border: 1px solid var(--border-rule);
-      border-radius: 4px;
-    }
-
-    .stepText {
-      margin: 0;
-    }
-  }
-
-  @media (max-height: 550px) {
-    .tutorialCard:not(.doneCard) .illustratedInstruction .stepIllustration {
-      max-height: 52px;
-    }
-  }
-
   .stepHint {
-    margin: 10px 0 0;
+    margin-block-start: 10px;
+  }
+
+  .instructionLines {
+    margin: 3px 0 0;
+    padding-inline-start: 15px;
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 17px;
 
-    strong {
-      color: var(--text-strong);
-      font-weight: 700;
-    }
-
-    ul {
-      margin: 4px 0 0;
-      padding-inline-start: 16px;
-    }
-
     li + li {
       margin-block-start: 3px;
     }
-
-    .inlineHintIcon {
-      display: inline-block;
-      vertical-align: -3px;
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
-      line-height: 16px;
-      margin-inline: 2px;
-    }
   }
 
-  .stepTick {
-    flex: 0 0 auto;
-    font-size: 16px;
+  .inlineHintIcon {
+    display: inline-block;
+    vertical-align: -3px;
     width: 16px;
     height: 16px;
+    font-size: 16px;
     line-height: 16px;
-    color: var(--success-text);
-  }
-
-  .doneNote {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--success-text);
-  }
-
-  .nextButton {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    margin-inline-start: auto;
-    padding: 0 2px;
-    border: none;
-    background: transparent;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    color: $indigo;
-    cursor: pointer;
-
-    &:disabled {
-      color: var(--text-tertiary);
-      cursor: default;
-    }
-
-    mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      line-height: 18px;
-    }
-  }
-
-  .quietButton {
-    padding: 0 2px;
-    border: none;
-    background: transparent;
-    font-family: inherit;
-    font-size: 13px;
-    color: var(--text-tertiary);
-    cursor: pointer;
-  }
-
-  .replayNote {
-    margin: 0 0 8px;
-    color: var(--text-secondary);
-    font-size: 12px;
-  }
-
-  .hint {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 12px;
-    padding: 9px 11px;
-    border-radius: 4px;
-    background: var(--surface-sunken);
-
-    mat-icon {
-      flex: 0 0 auto;
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      line-height: 18px;
-      color: var(--text-secondary);
-    }
-
-    span {
-      font-size: 12px;
-      line-height: 17px;
-      color: var(--text-secondary);
-    }
+    margin-inline: 2px;
   }
 
   // A word about the drawing rather than about the step: the panels' own
@@ -434,22 +343,15 @@
     justify-content: space-between;
   }
 
-  .doItButton {
-    padding: 0 2px;
-    border: none;
-    background: transparent;
-    font-family: inherit;
-    font-size: 13px;
-    cursor: pointer;
-    font-weight: 500;
-    color: var(--brand-dark);
-    transition:
-      background-color 0.12s ease,
-      border-color 0.12s ease;
+  @media (prefers-reduced-motion: no-preference) {
+    body:has(.tutorialCard.assisting) :is(.tutorial-next, .guidedGround, .tutorialPlay) {
+      animation: tutorial-control-pulse 700ms ease-in-out;
+    }
 
-    &:hover {
-      background: var(--selection);
-      border-color: var(--brand-light);
+    @keyframes tutorial-control-pulse {
+      50% {
+        box-shadow: 0 0 0 4px var(--accent-pale);
+      }
     }
   }
 
@@ -482,8 +384,8 @@
     text-wrap: pretty;
   }
 
-  .doorsHeading {
-    margin-bottom: 10px;
+  .tutorialChoicesHeading {
+    margin: 0 0 10px;
     font-size: 12px;
     font-weight: 500;
     letter-spacing: 0.06em;
@@ -491,15 +393,9 @@
     color: var(--text-tertiary);
   }
 
-  .doors {
+  .tutorialChoices {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-  }
-
-  .secondaryDoors {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 }

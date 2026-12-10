@@ -196,6 +196,18 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   protected splitJoints = inject(SplitJointService);
   /** What the Joint Type choice says under a block with nowhere to slide. */
   protected readonly nowhereToSlide = NOWHERE_TO_SLIDE;
+
+  protected sawGuidePending(): boolean {
+    const guide = this.tutorial.editorGuide();
+    const pin = this.activeSrv.selectedJoint;
+    return (
+      !!guide &&
+      this.tutorial.build?.id === 'saw' &&
+      pin instanceof PrisJoint &&
+      !pin.rotates &&
+      !pin.ground
+    );
+  }
   protected readonly orphanedJoint = ORPHANED_JOINT;
   /** The CoM frame choice does two jobs, and its help mark names both. */
   protected readonly comFrameHelp =
@@ -249,7 +261,10 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   protected tutorialSpeedActive(): boolean {
     const joint = this.drivenJoint;
     return (
-      !!joint && this.tutorial.inputSpeedTarget() === joint && !this.tutorial.viewingCompleted()
+      !!joint &&
+      this.tutorial.inputSpeedTarget() === joint &&
+      !this.tutorial.viewingCompleted() &&
+      !this.tutorial.onlyPlaybackRemaining()
     );
   }
 
@@ -397,6 +412,10 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     tool: 'addLink' | 'addCylinder' | 'attachLink' | 'attachCylinder' | 'placeInSlot'
   ): boolean {
     return canvasHandle()?.armedCanvasTool() === tool;
+  }
+
+  protected tutorialAddLinkActive(): boolean {
+    return this.tutorial.editorGuide()?.action === 'bar' && this.permission.may('create');
   }
 
   protected tutorialAllowsAddLink(): boolean {
@@ -1852,18 +1871,6 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
         // A rejected value changes nothing, so it must not mint an undo entry.
         if (Number.isFinite(typed) && typed !== 0) {
           const joint = this.drivenJoint;
-          if (
-            this.tutorial.build &&
-            this.tutorialSpeedActive() &&
-            typed === this.displayedInputSpeed()
-          ) {
-            this.notify.refusal(
-              'tutorial.speed-unchanged',
-              'Enter a different Input Speed to complete this step.'
-            );
-            this.patchInputSpeedField();
-            return;
-          }
           const magnitude = this.isSliderInput
             ? Math.abs(typed)
             : this.nup.convertAngularVelocity(

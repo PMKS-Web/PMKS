@@ -19,7 +19,14 @@ try {
   let guided;
   let warning;
   const errors = [];
-  const next = () => guided.getByRole('button', { name: 'Next Step', exact: true }).click();
+  const nextButton = () => guided.getByRole('button', { name: 'Next Step', exact: true });
+  const next = () => nextButton().click();
+  const groundCheck = (id) =>
+    guided.getByRole('checkbox', { name: `Turn on Grounded for Joint ${id}.` });
+
+  async function playAndPause() {
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  }
 
   async function openTutorial() {
     context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -32,7 +39,7 @@ try {
     await waitForReady(page);
     await page.getByRole('button', { name: 'Project menu', exact: true }).click();
     await page.locator('#tutorialButton').click();
-    await page.getByRole('button', { name: /^Build a Four-Bar/ }).click();
+    await page.getByRole('button', { name: /^Four-Bar/ }).click();
     await guided.locator('.cardLead').waitFor();
   }
 
@@ -61,10 +68,15 @@ try {
     const targetIds = () =>
       targets.evaluateAll((rings) => rings.map((ring) => ring.dataset.tutorialJoint).sort());
     assert.deepEqual(await targetIds(), ['A', 'D'], 'both free ends are highlighted for grounding');
+    assert.equal(await groundCheck('A').isChecked(), false);
+    assert.equal(await groundCheck('D').isChecked(), false);
     await menu(430, 430, 'Grounded');
+    assert.equal(await groundCheck('A').isChecked(), true);
+    assert.equal(await groundCheck('D').isChecked(), false);
     await page.locator('.tutorialRing[data-tutorial-joint="A"]').waitFor({ state: 'hidden' });
     assert.deepEqual(await targetIds(), ['D'], 'only the other end remains highlighted');
     await menu(960, 430, 'Grounded');
+    assert.equal(await groundCheck('D').isChecked(), true);
     await next();
     await warning.waitFor();
   }
@@ -87,8 +99,9 @@ try {
     await speed.press('Enter');
     await next();
     await guided.locator('.doItButton').click();
+    await playAndPause();
     await next();
-    assert.match(await guided.locator('.doneLine').innerText(), /Press Play/);
+    assert.match(await guided.locator('.doneLine').innerText(), /You built/);
     assert.ok(await page.getByRole('button', { name: 'Play', exact: true }).isEnabled());
     assert.ok(
       await page.locator('.tabButton.active[aria-label^="Kinematic Analysis"]').isVisible()
@@ -138,12 +151,17 @@ try {
     await guided.locator('.doItButton').click();
     await next();
   }
-  assert.match(await guided.locator('.stepText').innerText(), /joint A/);
+  assert.ok(
+    await guided
+      .getByRole('checkbox', { name: /Select Joint A to see its Position graph/ })
+      .isVisible()
+  );
   await guided.locator('.doItButton').click();
   await page
     .locator('app-analysis-panel')
     .getByText('Kinematics of Joint A', { exact: true })
     .waitFor();
+  await playAndPause();
   await next();
   assert.ok(await guided.locator('.doneCard').isVisible());
   assert.deepEqual(errors, []);

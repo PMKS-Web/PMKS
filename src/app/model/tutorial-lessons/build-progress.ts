@@ -140,7 +140,7 @@ function buildCorrection(
       ? 'A cylinder is attached to the wrong joint.'
       : 'The cylinder is separate from the link.';
     return {
-      message: `${problem} Undo its placement or open the menu on the cylinder and choose Delete Cylinder. Then choose Cylinder under Attach on joint ${target.name}.`,
+      message: `${problem} Undo its placement or open the menu on the cylinder and choose Delete Cylinder. Then choose Cylinder under Attach on Joint ${target.name}.`,
       cylinder: attachedElsewhere ?? cylinders[0],
     };
   }
@@ -160,7 +160,7 @@ function buildCorrection(
       return {
         joint: wrongType,
         kind: 'type',
-        message: `Select joint ${wrongType.name} and set Joint Type to Revolute. The slot belongs on joint ${joints['C'].name}.`,
+        message: `Select Joint ${wrongType.name} and set Joint Type to Revolute. The slot belongs on Joint ${joints['C'].name}.`,
       };
     }
   }
@@ -181,7 +181,13 @@ function buildCorrection(
     if (anchor && pin?.ground) return removeExtraGround(pin, 'This joint needs to slide.');
     if (build.id === 'saw') {
       const groundedTip = [other, joints['E']].find((joint) => joint?.ground);
-      if (groundedTip) return removeExtraGround(groundedTip, 'This end moves with the saw blade.');
+      if (groundedTip) {
+        const link = buildLink(links, anchor, groundedTip);
+        return removeExtraGround(
+          groundedTip,
+          link ? `Link ${link.name} needs to move.` : 'This joint needs to move.'
+        );
+      }
     }
     if (anchor?.ground && other?.ground) {
       return removeExtraGround(other, 'The link with the slot needs one end free to move.');
@@ -201,7 +207,7 @@ function removeExtraGround(
   return {
     joint,
     kind: 'ground',
-    message: `${why} Turn off Grounded for joint ${joint.name}.`,
+    message: `${why} Turn off Grounded for Joint ${joint.name}.`,
   };
 }
 
@@ -309,13 +315,7 @@ function satisfied(
   switch (step.action) {
     case 'ground': {
       const other = joints[step.groundTogether!];
-      const slot = step.horizontalSlot && joints[step.horizontalSlot];
-      return (
-        !!joint?.ground &&
-        !!other?.ground &&
-        (!step.horizontalSlot ||
-          (slot instanceof PrisJoint && Math.abs(Math.sin(slot.slotAngle)) < 0.01))
-      );
+      return !!joint?.ground && !!other?.ground;
     }
     case 'input':
       return !!joint?.input;

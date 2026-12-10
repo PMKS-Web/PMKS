@@ -3539,10 +3539,12 @@ minutes with no output. The same stubs assigned one property at a time check in 
 `ng test` sits at "Building..." for minutes, run `npx tsc -p tsconfig.spec.json --noEmit` and look
 for a large object literal being inferred against a cast service.
 
-### Tutorial replay tracks edits separately from the drawing it returns to
+### Tutorial review keeps the live drawing
 
-The numbered steps use progress in the live practice drawing. Summary restores the saved
-project and its input speed, selection, mode, and pose. An input that already has an automatic
-speed still needs an explicit speed edit before construction is complete. Cancelling a drag
-restores the previous force direction or floating slot before rebuilding the mechanism. Joint
-coordinates alone cannot detect a changed force handle or a slider detached in place.
+Earlier cards show completed tasks without changing the mechanism or adding drawing history.
+Undo and Redo act on the live drawing and can reopen a task. An input that already has an
+automatic speed still needs an explicit speed edit before construction is complete.
+
+Cancelling a drag restores the previous force direction or floating slot before rebuilding
+the mechanism. Joint coordinates alone cannot detect a changed force handle or a slider
+detached in place.

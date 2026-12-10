@@ -14,18 +14,18 @@ export class TutorialEntryService {
   private confirming = false;
 
   browse(): void {
-    this.tutorial.endReview();
     this.lessons.show();
   }
 
-  open(id: BuildId = this.tutorial.build?.id ?? 'four-bar'): void {
-    const build = id === 'four-bar' ? undefined : BUILDS[id];
-    if (this.tutorial.build?.id === build?.id && this.tutorial.canResume()) {
+  open(id?: BuildId): void {
+    if (id === undefined && this.tutorial.canResume()) {
       this.lessons.hide();
       this.tutorial.start();
       return;
     }
 
+    const buildId = id ?? this.tutorial.build?.id ?? 'four-bar';
+    const build = buildId === 'four-bar' ? undefined : BUILDS[buildId];
     this.confirmThen(
       () => {
         this.tutorial.build = build;

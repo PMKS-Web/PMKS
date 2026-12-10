@@ -58,7 +58,7 @@ describe('guided build progress', () => {
     expect(progress.joints['C']).toBe(middle);
   });
 
-  it('waits for the slot type and then for both grounds and a horizontal slot', () => {
+  it('waits for the slot type and both grounds without requiring an angle', () => {
     const a = new RevJoint('A', 0, 0);
     const b = new RevJoint('B', 0, 1);
     const c = new PrisJoint('C', 4, 0);
@@ -70,8 +70,6 @@ describe('guided build progress', () => {
     expect(step()).toBe(4);
     c.groundAt(Math.PI / 4);
     a.ground = true;
-    expect(step()).toBe(4);
-    c.groundAt(0);
     expect(step()).toBe(5);
   });
 
@@ -88,6 +86,29 @@ describe('guided build progress', () => {
       expect(separate.step).toBe(3);
       expect(separate.correction).toBeUndefined();
     }
+  });
+
+  it('names the attached link when a reciprocating saw end is grounded', () => {
+    const base = new RevJoint('A', -2, 0);
+    const pin = new PrisJoint('B', -1, 0);
+    const bottom = new RevJoint('C', -1, -2);
+    const top = new RevJoint('D', -1, 2);
+    const freeEnd = new RevJoint('E', 2, -2);
+    const upright = bar(bottom, top);
+    const moving = bar(bottom, freeEnd);
+    moving.name = 'Horizontal Link';
+    freeEnd.ground = true;
+    pin.slideOn(upright, bottom, top);
+
+    const { correction } = progressOfBuild(
+      BUILDS.saw,
+      [bar(base, pin), upright, moving],
+      [],
+      identityRoot
+    );
+
+    expect(correction?.joint).toBe(freeEnd);
+    expect(correction?.message).toContain('Link Horizontal Link needs to move.');
   });
 
   it('recognizes the floating slot on a welded carrier only for the defining pair', () => {

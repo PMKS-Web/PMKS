@@ -1,5 +1,5 @@
 @let summary = tutorial.onSummary();
-<div class="tutorialCard" [class.doneCard]="summary">
+<div class="tutorialCard" [class.doneCard]="summary" [class.assisting]="assisting()">
   <back-link label="Back to Tutorials" (pressed)="entry.browse()"></back-link>
   <close-button
     class="closeCard"
@@ -13,7 +13,7 @@
       <h2 class="cardTitle">Tutorial Complete</h2>
     </div>
   } @else {
-    <h2 class="cardTitle">{{ tutorial.replaying ? 'Replay Step' : 'Tutorial' }}</h2>
+    <h2 class="cardTitle">Tutorial</h2>
     <p class="cardLead">{{ lead }}</p>
   }
 
@@ -75,13 +75,14 @@
   </nav>
 
   @if (!summary) {
-    @if (tutorial.replaying) {
-      <p class="replayNote">Practice here. Your current build is saved.</p>
-    }
-
     <!-- Keyed on the step, so moving between them is a movement rather than a
          repaint, and the direction of travel is the direction it slides. -->
-    <div class="stepBody" [@stepSwap]="tutorial.viewedStep">
+    <div
+      #stepBody
+      class="stepBody"
+      [@stepSwap]="tutorial.viewedStep"
+      (@stepSwap.start)="stepBody.scrollTop = 0"
+    >
       @let copy = tutorial.copy();
       @if (tutorial.viewedProgress().achieved; as achieved) {
         <div class="achieved">
@@ -90,67 +91,50 @@
         </div>
       }
 
-      <div class="stepTitle" [class.finished]="tutorial.viewingCompleted()">
+      <h3 class="stepTitle">
         <span>{{ copy.title }}</span>
-        @if (tutorial.viewingCompleted()) {
-          <mat-icon class="stepTick">check_circle</mat-icon>
-        }
-      </div>
+      </h3>
+      @if (copy.illustration; as illustration) {
+        <img
+          class="stepIllustration"
+          [src]="illustration.src"
+          [alt]="illustration.alt"
+          width="600"
+          height="300"
+        />
+      }
       @if (!needsCorrection) {
-        @if (copy.illustration; as illustration) {
-          <div class="illustratedInstruction">
-            <img
-              class="stepIllustration"
-              [src]="illustration.src"
-              [alt]="illustration.alt"
-              width="600"
-              height="300"
-            />
-            <p class="stepText">{{ copy.body }}</p>
-          </div>
-        } @else {
-          <p class="stepText">{{ copy.body }}</p>
-        }
-      }
-
-      @if (!needsCorrection && copy.controlLabel; as callout) {
-        <div class="hint" [class.repeatedControl]="copy.hints?.length">
-          @if (copy.hintSvgIcon; as svgIcon) {
-            <mat-icon [svgIcon]="svgIcon"></mat-icon>
-          }
-          <span>{{ callout }}</span>
-        </div>
-      }
-      @if (!needsCorrection && copy.hints?.length) {
-        <div class="stepHint">
-          <strong>Hint</strong>
-          <ul>
-            @for (hint of copy.hints; track hint.text) {
-              <li>
-                @if (hint.iconLabel && hint.svgIcon) {
-                  @let offset = hint.text.indexOf(hint.iconLabel);
-                  <span
-                    >{{ hint.text.slice(0, offset)
-                    }}<mat-icon
-                      class="inlineHintIcon"
-                      [svgIcon]="hint.svgIcon"
-                      [matTooltip]="hint.iconLabel"
-                    ></mat-icon
-                    ><span class="cdk-visually-hidden">{{ hint.iconLabel }}</span
-                    >{{ hint.text.slice(offset + hint.iconLabel.length) }}</span
-                  >
-                } @else {
-                  @if (hint.svgIcon; as icon) {
-                    <mat-icon class="inlineHintIcon" [svgIcon]="icon"></mat-icon>
-                  } @else if (hint.glyph; as glyph) {
-                    <mat-icon class="inlineHintIcon">{{ glyph }}</mat-icon>
-                  }
-                  <span>{{ hint.text }}</span>
-                }
+        @let status = tutorial.viewingCompleted() ? 'Complete' : 'In Progress';
+        <section class="stepChecklist" [attr.aria-label]="status">
+          <h4 aria-live="polite">{{ status }}</h4>
+          <ul class="checklistRows">
+            @for (task of copy.tasks; track task.text) {
+              <li [attr.data-task-kind]="task.kind">
+                <mat-checkbox
+                  [checked]="tutorial.checklistDone(task)"
+                  disabled
+                  [aria-label]="task.text"
+                />
+                <div class="checklistCopy">
+                  <p class="stepText">{{ task.text }}</p>
+                  <ng-container
+                    *ngTemplateOutlet="
+                      instructionLines;
+                      context: { $implicit: task.directions, alternatives: true }
+                    "
+                  />
+                </div>
               </li>
             }
           </ul>
-        </div>
+        </section>
+        @if (copy.hints?.length) {
+          <app-panel-notice class="stepHint" lead="Hint" icon="lightbulb_outline">
+            <ng-container
+              *ngTemplateOutlet="instructionLines; context: { $implicit: copy.hints }"
+            />
+          </app-panel-notice>
+        }
       }
 
       <!-- Off the script: the drawing still moves the steps on, but this is
@@ -174,57 +158,87 @@
 
     <div class="cardRule"></div>
     <div class="cardActions">
-      @if (tutorial.viewingCompleted()) {
-        <span class="doneNote" role="status">Done</span>
-      } @else if (!needsCorrection) {
-        <button class="doItButton" (click)="doStepForMe()">
-          {{ tutorial.stuckReason() ? 'Show What’s Missing' : 'Do This Step For Me' }}
-        </button>
+      @if (!tutorial.viewingCompleted() && !needsCorrection) {
+        <button-block class="doItButton" inline [disabled]="assisting()" (pressed)="doStepForMe()">
+          {{
+            assisting()
+              ? 'Showing Step'
+              : tutorial.stuckReason()
+                ? 'Show What’s Missing'
+                : 'Do This Step For Me'
+          }}
+        </button-block>
       }
-      @if (tutorial.replaying && !tutorial.done) {
-        <button class="quietButton" (click)="tutorial.endReview()">Return to Current Step</button>
-      }
-      <button
-        class="nextButton"
-        (click)="tutorial.goForward()"
-        [disabled]="!tutorial.canGoForward()"
-      >
-        Next Step<mat-icon aria-hidden="true">chevron_right</mat-icon>
-      </button>
+      <div class="stepNavigation">
+        <toggle-block
+          class="autoScroll"
+          [compact]="true"
+          [formGroup]="preferences"
+          _formControl="autoScroll"
+          ariaLabel="Auto-scroll"
+          tooltip="Go to the next step after a short pause when all tasks are complete."
+        >
+          Auto-scroll
+        </toggle-block>
+        <button-block
+          class="nextButton"
+          inline
+          filled
+          (pressed)="tutorial.goForward()"
+          [disabled]="!tutorial.canGoForward()"
+        >
+          Next Step
+        </button-block>
+      </div>
     </div>
   } @else {
-    <p class="doneLine">
-      You built {{ tutorial.mechanismName }}. Press Play when you’re ready to see it move.
-    </p>
+    <p class="doneLine">You built {{ tutorial.mechanismName }}.</p>
 
     <div class="cardRule"></div>
-    <div class="doorsHeading">What’s Next</div>
+    <h3 class="tutorialChoicesHeading">Other Tutorials</h3>
 
-    <!-- The library is the natural continuation of a first build, so it gets
-         the decision-sized control. Export and Share stay available as the
-         smaller utility choices they are at this point in the journey. -->
-    <div class="doors">
-      <action-card
-        label="Open the Mechanism Library"
-        description="Browse example mechanisms."
-        icon="apps"
-        [featured]="true"
-        (pressed)="openTemplates()"
-      />
-      <div class="secondaryDoors">
+    <div class="tutorialChoices">
+      @for (build of otherBuilds; track build.id) {
         <action-card
-          label="Export Data"
-          description="Save the motion for a report."
-          icon="download"
-          (pressed)="openExport()"
+          [thumbnail]="build.thumbnail"
+          [animation]="build.animation"
+          [label]="build.title"
+          [description]="build.description"
+          (pressed)="entry.open(build.id)"
         />
-        <action-card
-          label="Share Project"
-          description="Copy a project link."
-          icon="link"
-          (pressed)="shareProject()"
-        />
-      </div>
+      }
     </div>
   }
 </div>
+
+<ng-template #instructionLines let-lines let-alternatives="alternatives">
+  @if (lines?.length) {
+    <ul class="instructionLines">
+      @for (line of lines; track line.text) {
+        <li>
+          @if (alternatives && !$first) {
+            Or
+          }
+          @if (line.iconLabel && line.svgIcon && line.text.includes(line.iconLabel)) {
+            @let offset = line.text.indexOf(line.iconLabel);
+            <span
+              >{{ line.text.slice(0, offset)
+              }}<mat-icon
+                class="inlineHintIcon"
+                [svgIcon]="line.svgIcon"
+                [matTooltip]="line.iconLabel"
+              ></mat-icon
+              ><span class="cdk-visually-hidden">{{ line.iconLabel }}</span
+              >{{ line.text.slice(offset + line.iconLabel.length) }}</span
+            >
+          } @else {
+            @if (line.svgIcon; as icon) {
+              <mat-icon class="inlineHintIcon" [svgIcon]="icon"></mat-icon>
+            }
+            <span>{{ line.text }}</span>
+          }
+        </li>
+      }
+    </ul>
+  }
+</ng-template>

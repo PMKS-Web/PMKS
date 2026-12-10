@@ -31,7 +31,7 @@
   .tutorial-next {
     display: block;
     background: var(--accent-tint);
-    outline: 2px solid mat.m2-get-color-from-palette($primary-palette, 500);
+    outline: 2px solid var(--accent);
     border-radius: 6px;
   }
 

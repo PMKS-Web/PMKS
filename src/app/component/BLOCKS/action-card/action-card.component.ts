@@ -8,7 +8,12 @@ import { MatIcon } from '@angular/material/icon';
   template: `
     <button type="button" [class.featured]="featured()" (click)="pressed.emit()">
       @if (thumbnail()) {
-        <img [src]="thumbnail()" alt="" />
+        <span class="preview">
+          <img [src]="thumbnail()" alt="" />
+          @if (animation(); as motion) {
+            <img class="animated" [src]="motion" alt="" loading="lazy" />
+          }
+        </span>
       } @else if (icon()) {
         <mat-icon aria-hidden="true">{{ icon() }}</mat-icon>
       }
@@ -42,6 +47,7 @@ import { MatIcon } from '@angular/material/icon';
       font: inherit;
       text-align: left;
       cursor: pointer;
+      transition: box-shadow 120ms ease-in-out;
     }
 
     button.featured {
@@ -49,8 +55,9 @@ import { MatIcon } from '@angular/material/icon';
       background: var(--brand-wash);
     }
 
-    button:hover {
-      background: var(--surface-sunken);
+    button:hover,
+    button:focus-visible {
+      box-shadow: var(--card-shadow);
     }
 
     button:focus-visible {
@@ -58,12 +65,43 @@ import { MatIcon } from '@angular/material/icon';
       outline-offset: -2px;
     }
 
-    img {
+    .preview {
+      position: relative;
       flex: 0 0 auto;
       width: 76px;
       aspect-ratio: 4 / 3;
-      object-fit: cover;
+      overflow: hidden;
       border-radius: 4px;
+      background: var(--card-surface);
+    }
+
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .animated {
+      opacity: 0;
+      transition: opacity 300ms ease-in-out;
+    }
+
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      button:hover .animated {
+        opacity: 1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      button {
+        transition: none;
+      }
+
+      .animated {
+        display: none;
+      }
     }
 
     mat-icon {
@@ -103,6 +141,7 @@ export class ActionCardComponent {
   readonly description = input.required<string>();
   readonly icon = input('');
   readonly thumbnail = input('');
+  readonly animation = input('');
   readonly featured = input(false);
   readonly pressed = output<void>();
 }

@@ -1,4 +1,4 @@
-import { Joint } from './joint';
+import { Joint, PrisJoint } from './joint';
 import { Link } from './link';
 import { MODEL_SCALE } from './render-scale';
 import type { Cylinder } from './cylinder';
@@ -14,6 +14,7 @@ export const TUTORIAL_START_MOVE_REFUSAL = {
 /** Targets on the current drawing that a guided step can change. */
 export interface TutorialEditorGuide {
   action: BuildAction | 'observe' | 'review' | 'correction';
+  readOnly?: boolean;
   joints?: readonly Joint[];
   correction?: 'ground' | 'type';
   correctionCylinder?: Cylinder;
@@ -62,6 +63,7 @@ export function guidedCreation(
   clicked: unknown
 ): boolean {
   if (!guide) return true;
+  if (guide.action === 'review') return false;
   const target = clicked instanceof Joint || clicked instanceof Link ? clicked : undefined;
   if (kind === 'cylinder') {
     return (
@@ -105,7 +107,12 @@ export function tutorialPlacement(
 }
 
 export function guidedDrag(guide?: TutorialEditorGuide, part?: Joint | Link): boolean {
-  return !guide || part instanceof Joint || (part instanceof Link && guide.action === 'attach');
+  return !guide || (!guide.readOnly && (part instanceof Joint || part instanceof Link));
+}
+
+/** Sliding a joint already in a slot performs a geometry edit, even near another part. */
+export function guidedSlotRide(guide: TutorialEditorGuide | undefined, part: Joint): boolean {
+  return !!guide && part instanceof PrisJoint && part.isFloating && part.isSlotWellFormed;
 }
 
 export function tutorialDropRefusal(

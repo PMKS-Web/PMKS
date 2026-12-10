@@ -34,6 +34,7 @@
           <button-block
             customIcon="new_link"
             [filled]="isArmedTool('addLink')"
+            [class.tutorial-next]="tutorialAddLinkActive()"
             [disabled]="!permission.may('create') || !tutorialAllowsAddLink()"
             [tooltip]="
               createRefusal() ??
@@ -218,16 +219,26 @@
                 [disabled]="structureRefused()"
                 [disabledAt]="choice.disabledAt"
                 [reasons]="choice.reasons"
-                [invalid]="choice.invalid"
+                [invalid]="choice.invalid && !tutorialEditing()"
                 (selectedChange)="setJointType($event)"
               ></segmented-block>
               @if (jointIsOrphaned()) {
                 <app-panel-notice tone="error" icon="error_outline" [lead]="orphanedJoint.lead">
                   {{ orphanedJoint.sentence }}
                 </app-panel-notice>
+              } @else if (choice.invalid && sawGuidePending()) {
+                <app-panel-notice tone="info"
+                  >Grounding this joint gives it a path to slide along.</app-panel-notice
+                >
               } @else if (choice.invalid) {
-                <app-panel-notice tone="error" icon="error_outline" [lead]="nowhereToSlide.lead">
-                  {{ nowhereToSlide.sentence }}
+                <app-panel-notice
+                  [tone]="tutorialEditing() ? 'info' : 'error'"
+                  [icon]="tutorialEditing() ? 'info_outline' : 'error_outline'"
+                  [lead]="tutorialEditing() ? undefined : nowhereToSlide.lead"
+                >
+                  {{
+                    (tutorialEditing() ? nowhereToSlide.lead + ' ' : '') + nowhereToSlide.sentence
+                  }}
                   <button-block
                     noticeActions
                     customIcon="joint_pin_in_slot"
