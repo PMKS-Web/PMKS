@@ -54,26 +54,22 @@ const openTutorial = async () => {
     .locator('.menuItem', { hasText: /Tutorial/ })
     .first()
     .click();
-  await page
-    .locator('app-tutorial-lessons')
-    .getByRole('button', { name: /^Four-Bar/i })
-    .click();
-  await page.getByRole('button', { name: 'Clear and Start', exact: true }).click();
+  await page.locator('app-tutorial-lessons action-card[data-lesson="four-bar"] button').click();
+  const clear = page.getByRole('button', { name: 'Clear and Start', exact: true });
+  if (await clear.isVisible({ timeout: 800 }).catch(() => false)) await clear.click();
   const tutorial = page.locator('app-tutorial-panel');
-  const assist = tutorial.getByRole('button', { name: 'Do This Step For Me', exact: true });
-  const next = tutorial
-    .locator('.cardActions')
-    .getByRole('button', { name: 'Next Step', exact: true });
 
-  // Build a runnable mechanism so the export card has content. Each completed
-  // step stays open until the learner advances it, including the input step.
-  await assist.waitFor();
-  const count = await tutorial.locator('.stepBar:not(.summaryBar)').count();
-  for (let step = 0; step < count; step++) {
-    await assist.click();
-    await next.click();
+  // Build a runnable mechanism so the export card has content, with nothing
+  // but the card's own Show Me How and Next.
+  await tutorial.locator('.tutorialCard').waitFor();
+  for (let press = 0; press < 40; press++) {
+    if (await tutorial.locator('.doneCard').isVisible()) break;
+    const next = tutorial.locator('.nextButton button');
+    if (await next.isVisible()) await next.click();
+    else await tutorial.locator('.showMe').click();
+    await page.waitForTimeout(300);
   }
-  await tutorial.getByRole('heading', { name: 'Tutorial Complete', exact: true }).waitFor();
+  await tutorial.locator('.doneCard').waitFor();
 };
 
 /** The cards in the drawer and the view controls, as boxes. */

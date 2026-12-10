@@ -513,21 +513,13 @@ Not suites — import them from one.
   scroll.
 - `whats-new.mjs` — which welcome a reader gets (`?library`, release notes, tutorial invitation),
   the boot splash, and the loading cover for templates and `.pmks` files.
-- `tutorial.mjs` — the guided first build from a bare grid to a working input, with the step read off
-  the drawing, and closing and resuming the guide.
-- `tutorial-lessons.mjs` — the guided-build catalog, Clear and Start and Undo, manual advancement, and step replay across all builds. It checks replay from the earlier drawing, restoration of the finished mechanism, reload recovery during replay, highlighted or disabled edits in the press and saw lessons, and horizontal motion of the saw blade.
-  Set `PMKS_CAPTURE_TUTORIAL_STILLS=1` to capture all completed builds or set it to a build ID to capture just that build. The PNGs in `artifacts/tutorial-lessons/` can then replace their counterparts in `src/assets/tutorial/`.
-  Set `PMKS_CAPTURE_TUTORIAL_STEPS=1` to capture the result of **Do This Step For Me** on every illustrated step in `artifacts/tutorial-step-capture/steps/`, or set it to a build ID to capture that build. Copy those PNGs to `src/assets/tutorial/steps/` to update the illustrations.
-- `tutorial-edge-cases.mjs` — undo back to the original drawing, reload recovery, a template opened
-  mid-way, loose bars, a chain of four, a ground in the middle, a mechanism that cannot run, the
-  wrong mode, reopening a finished tutorial, a tracer point, two templates and one undo,
-  a separate machine's input, a lone cylinder, and a 390 x 650 phone.
-- `tutorial-fourbar-recovery.mjs` — a straight four-bar assembled with the canvas menus, the
-  guide's recovery hint, and completion in Edit after bending the chain.
-- `tutorial-rocker-recovery.mjs` — blocked cylinder placement and endpoint merges, assistance during
-  a pending placement, and recovery of slot and cylinder states saved by older tutorials.
-- `tutorial-slider-recovery.mjs` — blocked early grounding and off-script slot angles, repairs of
-  previously saved joint states, and playback in Edit after completing the build.
+- `tutorial.mjs` — the Four-Bar tutorial by hand, and the rules every tutorial keeps: the step is
+  read off the drawing (Undo and Delete take the card back), Undo, Delete and dragging are never
+  refused, a refused control gives its reason on hover, Move On Automatically can be turned off,
+  Show Me How keeps what it places in view, Resume, Synthesis's reason, and a phone.
+- `tutorial-lessons.mjs` — every tutorial from the catalog to its summary with nothing but Show Me
+  How and Next, a screenshot of every step in `artifacts/tutorial-lessons/`. Set
+  `PMKS_TUTORIAL_LESSON=<id>` to walk one lesson.
 - `background-image.mjs` — placing, moving, resizing, fading and deleting a background image, which
   cannot be clicked or dragged and follows the grid's zoom.
 - `brand.mjs` — the logo, favicons and icons as a browser receives them: every icon the page head
