@@ -290,7 +290,15 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    */
   private watchInvitation(): void {
     if (this.isActive(TabID.ANALYZE)) {
-      if (!this.inviteDone) this.finishInvite();
+      // Closed after this check, as it is opened: closing it during the check
+      // changes the binding the check has just read.
+      if (!this.inviteDone) {
+        this.inviteDone = true;
+        queueMicrotask(() => {
+          this.finishInvite();
+          this.changes.markForCheck();
+        });
+      }
       this.wasPlaying = this.mechanism.isPlaying;
       return;
     }
