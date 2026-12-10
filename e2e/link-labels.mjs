@@ -387,7 +387,7 @@ const measure = () =>
       ),
       com: g.objectDisplay.comRadius() * zoom,
       comStroke:
-        Number(document.querySelector('#comTagHolder path').getAttribute('stroke-width')) * zoom,
+        Number(document.querySelector('[data-com-mark] path').getAttribute('stroke-width')) * zoom,
       forceDisc: Number(document.querySelector('.forceDisc').getAttribute('r')) * zoom,
       anchors: g.mechanismSrv.links.map((l) => g.linkLabelStyle(l)),
       data: JSON.stringify({
