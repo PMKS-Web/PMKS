@@ -1,79 +1,107 @@
-import { Joint, PrisJoint } from './joint';
+import { Joint } from './joint';
 import { Link } from './link';
 import { MODEL_SCALE } from './render-scale';
-import type { Cylinder } from './cylinder';
-import type { ShortcutId } from '../services/keyboard-shortcuts.service';
 import type { JointType } from './joint-type';
-import type { BuildAction } from './tutorial-lessons/builds';
 
 export const TUTORIAL_START_MOVE_REFUSAL = {
   short: 'close the tutorial',
   long: 'Finish the tutorial or close it to change the start pose.',
 };
 
-/** Targets on the current drawing that a guided step can change. */
+/**
+ * What a tutorial step steers: the one thing it asks the learner to create or
+ * switch on, and the joints it is about.
+ *
+ * Deliberately narrow. Undo, Delete, dragging, typed numbers and turning a
+ * switch *off* are never refused here, because the app never refuses them and
+ * a tutorial that does teaches the wrong habit. What it refuses is a new part
+ * or a switch the step did not ask for, and every refusal says why
+ * (`tutorialRefusal`), so a grayed control is never a mystery.
+ */
 export interface TutorialEditorGuide {
-  action: BuildAction | 'observe' | 'review' | 'correction';
-  readOnly?: boolean;
+  action:
+    | 'bar'
+    | 'attach'
+    | 'ground'
+    | 'input'
+    | 'joint-type'
+    | 'slot'
+    | 'cylinder'
+    | 'tracer'
+    | 'force'
+    | 'observe'
+    | 'review'
+    | 'correction';
+  jointType?: JointType;
   joints?: readonly Joint[];
-  correction?: 'ground' | 'type';
-  correctionCylinder?: Cylinder;
   link?: Link;
-  angleJoint?: Joint;
   slotJoint?: Joint;
   slotLink?: Link;
-  mergeJoint?: Joint;
-  closeFrom?: Joint;
-  dragJoints?: readonly Joint[];
+}
+
+/** Why a control the step did not ask for is grayed: the hover reason every one of them gives. */
+export function tutorialRefusal(guide: TutorialEditorGuide): { short: string; long: string } {
+  if (guide.action === 'review') {
+    return { short: 'step complete', long: 'This step is complete. Choose Next to continue.' };
+  }
+  if (guide.action === 'correction') {
+    return {
+      short: 'fix the drawing',
+      long: 'Fix the problem the tutorial card describes first.',
+    };
+  }
+  return {
+    short: 'not this step',
+    long: 'Not part of this tutorial step. Follow the card, or close the tutorial to use it.',
+  };
 }
 
 export function guidedJointType(guide: TutorialEditorGuide): JointType | undefined {
-  switch (guide.action) {
-    case 'correction':
-      return guide.correction === 'type' ? 'revolute' : undefined;
-    case 'weld':
-      return 'welded';
-    case 'slider':
-      return 'pin-in-slot';
-    case 'prismatic':
-      return 'prismatic';
-    default:
-      return undefined;
-  }
+  return guide.action === 'joint-type' ? guide.jointType : undefined;
 }
 
+/**
+ * Whether Grounded may be switched for this selection. Off always may: it is
+ * how a learner takes back a ground, and refusing it left Undo as the only way.
+ */
 export function guidedGrounding(
   guide: TutorialEditorGuide,
   grounded: boolean,
   selection: readonly unknown[]
 ): boolean {
-  const expected = grounded
-    ? guide.action === 'correction' && guide.correction === 'ground'
-    : guide.action === 'ground';
+  if (grounded) return true;
   return (
-    expected &&
+    guide.action === 'ground' &&
     selection.length > 0 &&
     selection.every((part) => guide.joints?.some((joint) => joint === part))
   );
 }
 
+/** Whether Driven Input may be switched on this joint; off always may. */
+export function guidedInput(guide: TutorialEditorGuide, joint: unknown, on: boolean): boolean {
+  if (on) return true;
+  return guide.action === 'input' && guide.joints?.some((one) => one === joint) === true;
+}
+
 export function guidedCreation(
   guide: TutorialEditorGuide | undefined,
-  kind: 'bar' | 'cylinder',
+  kind: 'bar' | 'cylinder' | 'tracer' | 'force' | 'slot',
   clicked: unknown
 ): boolean {
   if (!guide) return true;
-  if (guide.action === 'review') return false;
   const target = clicked instanceof Joint || clicked instanceof Link ? clicked : undefined;
-  if (kind === 'cylinder') {
-    return (
-      guide.action === 'cylinder' &&
-      !!target &&
-      (guide.link === target || guide.joints?.some((joint) => joint === target) === true)
-    );
+  switch (kind) {
+    case 'cylinder':
+      return guide.action === 'cylinder' && guide.joints?.some((one) => one === target) === true;
+    case 'tracer':
+    case 'force':
+      return guide.action === kind && (!guide.link || guide.link === target);
+    case 'slot':
+      return guide.action === 'slot' && guide.slotJoint === target;
+    case 'bar':
+      if (guide.action === 'bar') return target === undefined;
+      return guide.action === 'attach' && guide.joints?.some((one) => one === target) === true;
   }
-  if (guide.action === 'bar') return target === undefined;
-  return guide.action === 'attach' && guide.joints?.some((joint) => joint === target) === true;
 }
 
 type EditorPoint = { x: number; y: number };
@@ -87,50 +115,24 @@ export interface CreationAttempt {
   end: EditorPoint;
 }
 
+/**
+ * A new link's far end landing on an existing part merges into it, which is
+ * how a four-bar closes into a triangle by accident. During a step that adds
+ * a link, the far end goes on the grid; a click on a part asks again.
+ */
 export function tutorialPlacement(
   guide: TutorialEditorGuide | undefined,
   { kind, source, target, grid, start, end }: CreationAttempt
 ): 'cancel' | 'retry' | undefined {
   if (!guide) return undefined;
   if (!guidedCreation(guide, kind, source)) return 'cancel';
-  const joining =
-    target && guide.mergeJoint === target && (!guide.closeFrom || guide.closeFrom === source);
   if (
-    (!grid && !joining) ||
-    (target && !joining) ||
+    !grid ||
+    target ||
     !start ||
     Math.hypot(start.x - end.x, start.y - end.y) < 0.01 * MODEL_SCALE
   ) {
     return 'retry';
   }
   return undefined;
-}
-
-export function guidedDrag(guide?: TutorialEditorGuide, part?: Joint | Link): boolean {
-  return !guide || (!guide.readOnly && (part instanceof Joint || part instanceof Link));
-}
-
-/** Sliding a joint already in a slot performs a geometry edit, even near another part. */
-export function guidedSlotRide(guide: TutorialEditorGuide | undefined, part: Joint): boolean {
-  return !!guide && part instanceof PrisJoint && part.isFloating && part.isSlotWellFormed;
-}
-
-export function tutorialDropRefusal(
-  guide: TutorialEditorGuide | undefined,
-  joint: Joint,
-  target: Joint | undefined,
-  slotLink: Link | undefined,
-  noSnap: boolean
-): string | undefined {
-  if (!guide || (!target && !slotLink)) return undefined;
-  if (guide.slotJoint === joint) {
-    return !noSnap && slotLink && slotLink === guide.slotLink
-      ? undefined
-      : 'Drop the joint along the indicated link, away from its end joints.';
-  }
-  return 'Drop the joint on the grid to move it without connecting it to another part.';
-}
-
-export function guidedShortcut(guide: TutorialEditorGuide | undefined, id: ShortcutId): boolean {
-  return !guide || id === 'edit.deselect' || id === 'history.undo' || id === 'history.redo';
 }

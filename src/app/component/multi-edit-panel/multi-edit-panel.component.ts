@@ -14,7 +14,11 @@ import { skip } from 'rxjs';
 import { Force } from '../../model/force';
 import { RealJoint } from '../../model/joint';
 import { HeldValue, holdsValue, RealLink } from '../../model/link';
-import { guidedGrounding, TutorialEditorGuide } from '../../model/tutorial-editor-guide';
+import {
+  guidedGrounding,
+  tutorialRefusal,
+  TutorialEditorGuide,
+} from '../../model/tutorial-editor-guide';
 import { MODEL_SCALE } from '../../model/render-scale';
 import { CommonValue, aggregateCommonValue } from '../../model/selection';
 import { AngleUnit } from '../../model/utils';
@@ -73,7 +77,7 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
   private notify = inject(NotificationService);
   private svgGrid = inject(SvgGridService);
   private destroyRef = inject(DestroyRef);
-  private permission = inject(EditPermissionService);
+  protected readonly permission = inject(EditPermissionService);
 
   panelIsFrozen(): boolean {
     return this.permission.menuRefusal('safe') !== null;
@@ -400,6 +404,23 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
     );
   }
 
+  /** The tutorial is asking for exactly this: ground every selected joint. */
+  guidedGroundHighlight(): boolean {
+    return (
+      this.tutorialGuide()?.action === 'ground' &&
+      !this.groundChecked() &&
+      this.guidedGroundingActive()
+    );
+  }
+
+  /** What Grounded says on hover, including why the tutorial has it grayed. */
+  groundTooltip(): string {
+    const guide = this.tutorialGuide();
+    if (guide && !this.guidedGroundingActive() && this.permission.menuRefusal('design') === null)
+      return tutorialRefusal(guide).long;
+    return 'Fixes every selected joint to the frame, so nothing can move them.';
+  }
+
   groundChecked(): boolean {
     return this.checked(this.groundState());
   }
@@ -533,9 +554,8 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
   }
 
   get structureFreezeReason(): string | undefined {
-    return this.tutorialGuide()
-      ? 'Follow the instruction on the tutorial card.'
-      : this.permission.menuRefusal('design')?.long;
+    const guide = this.tutorialGuide();
+    return guide ? tutorialRefusal(guide).long : this.permission.menuRefusal('design')?.long;
   }
 
   get duplicateTooltip(): string {

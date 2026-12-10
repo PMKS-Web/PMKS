@@ -545,6 +545,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     }
     this.mechanism.seekMechanism(row.index, point.timeSeconds);
     this.publishMotion();
+    this.tutorial.record('marker');
   }
 
   /**
@@ -615,6 +616,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * land on the same page.
    */
   openSetup(): void {
+    this.tutorial.record('setup-open');
     RightPanelComponent.tabClicked(
       this.tabs.getCurrentTab() === TabID.FORCE
         ? RightPanelComponent.FORCE_SETUP_TAB
@@ -1186,6 +1188,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // start moved, so the row stops carrying it.
     this.mechanism.clearStartMoved();
     const along = Number((event.target as HTMLInputElement).value) / 1000;
+    this.tutorial.record('scrub');
     if (row.index === -1) {
       // The combined row stands for all of them, so all of them go -- led by
       // the longest cycle, which is the one whose frames the handle spans.
@@ -1427,10 +1430,6 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     this.mechanism.animationSpeedMultiplier = rates[next % rates.length];
   }
 
-  protected get directionLocked(): boolean {
-    return !!this.tutorial.editorGuide();
-  }
-
   /**
    * Turn this machine round.
    *
@@ -1443,7 +1442,6 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * handle holds its place; the time is what jumps.
    */
   flipDirection(row: PlaybackRow): void {
-    if (this.directionLocked) return;
     // Any transport action is the reader moving on from the news that the
     // start moved, so the row stops carrying it.
     this.mechanism.clearStartMoved();
@@ -1487,6 +1485,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   onScrub(event: Event): void {
     const value = Number((event.target as HTMLInputElement).value);
+    this.tutorial.record('scrub');
     this.mechanism.animate(value, this.mechanism.isPlaying);
     this.publishMotion();
   }

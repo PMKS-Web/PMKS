@@ -74,7 +74,9 @@
       <button
         class="tabButton"
         [class.active]="isActive(TabID.ANALYZE)"
-        [class.tutorial-mode-next]="tutorial.kinematicStep() && !isActive(TabID.ANALYZE)"
+        [class.tutorial-mode-next]="
+          tutorial.modeAsked() === TabID.ANALYZE && !isActive(TabID.ANALYZE)
+        "
         [class.notReady]="!canAnalyze(TabID.ANALYZE)"
         #kinematicTab
         (click)="select(TabID.ANALYZE)"
@@ -102,6 +104,7 @@
       <button
         class="tabButton"
         [class.active]="isActive(TabID.FORCE)"
+        [class.tutorial-mode-next]="tutorial.modeAsked() === TabID.FORCE && !isActive(TabID.FORCE)"
         [class.notReady]="!canAnalyze(TabID.FORCE)"
         [class.locked]="locked(TabID.FORCE)"
         [attr.aria-disabled]="locked(TabID.FORCE) || null"

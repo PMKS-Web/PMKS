@@ -309,6 +309,8 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
       started &&
       !this.inviteDone &&
       !this.inviteOpen &&
+      // A running tutorial says where to go next itself; two voices would compete.
+      !this.tutorial.isRunning() &&
       this.isActive(TabID.EDIT) &&
       this.canAnalyze(TabID.ANALYZE)
     ) {
@@ -543,15 +545,15 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     this.openOrRefuse(tab, setup);
   }
 
+  /** Synthesis replaces the drawing a lesson is read off, so it waits for the tutorial to close. */
   protected guidedModeLocked(tab: TabID): boolean {
-    const guide = this.tutorial.editorGuide();
-    if (!guide) return false;
-    return tab === TabID.SYNTHESIZE || tab === TabID.FORCE;
+    return tab === TabID.SYNTHESIZE && !!this.tutorial.editorGuide();
   }
 
   /** What pressing a mode does once its answer is known to exist. */
   private openOrRefuse(tab: TabID, setup: number): void {
     if (!this.canAnalyze(tab, true)) {
+      this.tutorial.record('setup-open');
       RightPanelComponent.insistOn(setup);
     } else if (this.isActive(tab)) {
       RightPanelComponent.tabClicked(setup);

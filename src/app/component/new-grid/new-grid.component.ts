@@ -66,14 +66,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { fromEvent } from 'rxjs';
 import { MechanismService } from '../../services/mechanism.service';
 import { TutorialService } from '../../services/tutorial.service';
-import {
-  guidedCreation,
-  guidedDrag,
-  guidedShortcut,
-  guidedSlotRide,
-  tutorialDropRefusal,
-  tutorialPlacement,
-} from '../../model/tutorial-editor-guide';
+import { guidedCreation, tutorialPlacement } from '../../model/tutorial-editor-guide';
 import { WhatsNewService } from '../../services/whats-new.service';
 import { UrlProcessorService } from '../../services/url-processor.service';
 import { GridUtilsService } from '../../services/grid-utils.service';
@@ -1917,7 +1910,6 @@ export class NewGridComponent implements OnDestroy {
   readonly forceRefusal = new ForceRefusalNotice(this.notify);
 
   beginDraggingForceBody(force: Force, event: PointerEvent): void {
-    if (this.tutorial.editorGuide()) return;
     // The arrow itself was grabbed, so neither handle is: a press on the
     // base or the head leaves that end selected, and a body grab that kept
     // it dragged that one end to the pointer instead of the whole arrow.
@@ -2691,7 +2683,7 @@ export class NewGridComponent implements OnDestroy {
     // did not agree: three read the *shared* clock, so with the machines
     // unsynced and one row scrubbed mid-cycle the canvas allowed a drag
     // against a displaced pose while undo refused. See `EditPermissionService`.
-    return guidedDrag(this.tutorial.editorGuide(), part) && this.permission.may('drag');
+    return this.permission.may('drag');
   }
 
   /**
@@ -2925,10 +2917,10 @@ export class NewGridComponent implements OnDestroy {
     // was only passing, made a running linkage unsolvable with no way to see
     // it coming. Read as Alt held: no target, no slot, the joint goes where
     // the hand is.
-    const structural =
-      altHeld ||
-      this.tabService.isAnalysisMode() ||
-      guidedSlotRide(this.tutorial.editorGuide(), this.activeObjService.selectedJoint);
+    // During a tutorial a drop never merges or cuts a slot either: the lessons
+    // teach Place in Slot for that, and a merge nobody asked for closes a chain
+    // into a triangle. The drag itself still goes wherever the hand takes it.
+    const structural = altHeld || this.tabService.isAnalysisMode() || !!this.tutorial.editorGuide();
     const candidate = structural
       ? undefined
       : resolveDropCandidate(
@@ -3008,7 +3000,7 @@ export class NewGridComponent implements OnDestroy {
     const loose = free ?? ((at: Coord) => this.withAxisSnap(joint, at));
     const slider = this.mechanismSrv.sliderFor(joint);
     if (!slider?.isFloating || !slider.isSlotWellFormed) return loose(wanted);
-    const limit = this.tutorial.editorGuide() ? Infinity : this.slotReleaseDistance();
+    const limit = this.slotReleaseDistance();
     const ride = rideAlongSlot(slider, wanted, 0.15 * this.settings.objectScale, limit);
     if (!ride) return wanted;
     // Pulled clear of the bar. What is left behind is the dangling block: a
@@ -3105,14 +3097,13 @@ export class NewGridComponent implements OnDestroy {
     this.axisSnapGuides = [];
     const captured = this.snapTargetJoint ?? this.slotCandidate;
     if (captured) return new Coord(captured.x, captured.y);
-    const trackingSlot = guidedSlotRide(this.tutorial.editorGuide(), joint);
     const gridPoint = this.svgGrid.snapToGrid(wanted, altKey);
     return (
       this.tracerLineSnap(joint, wanted) ??
       // Last, and only here: a capture is a target the reader picked, and a
       // joint on a slot has a line to stay on. The grid gets the position
       // nothing else has a claim on.
-      this.alongItsSlot(joint, trackingSlot ? wanted : gridPoint)
+      this.alongItsSlot(joint, gridPoint)
     );
   }
 
@@ -3655,23 +3646,7 @@ export class NewGridComponent implements OnDestroy {
   }
 
   private finishMechanismDragNow($event: MouseEvent): void {
-    const refusal =
-      this.dragState.joint === jointStates.dragging &&
-      this.dragState.travelled &&
-      tutorialDropRefusal(
-        this.tutorial.editorGuide(),
-        this.activeObjService.selectedJoint,
-        this.snapTargetJoint,
-        this.slotCandidate?.carrier,
-        $event.altKey
-      );
-    if (refusal) {
-      this.abandonGesture();
-      this.setDropCandidate(undefined);
-      this.slotCandidate = undefined;
-      this.notify.refusal('tutorial.drop-target', refusal);
-      return;
-    }
+    if (this.dragState.travelled) this.tutorial.record('drag');
     // Resolve the drop before releasing: the snap target is only meaningful
     // while the drag it belongs to is still in flight.
     const merged = this.completePendingJointMerge($event);
@@ -4005,7 +3980,11 @@ export class NewGridComponent implements OnDestroy {
   }
 
   beginPlaceInSlot(joint: RealJoint): void {
-    if (this.tutorial.editorGuide() || !this.permission.may('structure')) return;
+    if (
+      !guidedCreation(this.tutorial.editorGuide(), 'slot', joint) ||
+      !this.permission.may('structure')
+    )
+      return;
     const refusal = refusePlaceInSlot(
       joint,
       this.mechanismSrv.links,
@@ -5042,7 +5021,6 @@ export class NewGridComponent implements OnDestroy {
   draggingCoMLink?: RealLink;
 
   startComDrag(link: RealLink, event: PointerEvent): void {
-    if (this.tutorial.editorGuide()) return;
     event.stopPropagation();
     event.preventDefault();
     if (!this.permission.may('drag')) return;
@@ -6116,7 +6094,6 @@ export class NewGridComponent implements OnDestroy {
   // The keystroke is optional because only the nudges read it: every other
   // shortcut is the same action whatever was held down with it.
   private onShortcut(id: ShortcutId, event?: KeyboardEvent): void {
-    if (!guidedShortcut(this.tutorial.editorGuide(), id)) return;
     switch (id) {
       case 'edit.nudgeLeft':
         this.nudgeSelection(-1, 0, event?.altKey === true);

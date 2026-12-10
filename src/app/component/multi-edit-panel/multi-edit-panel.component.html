@@ -8,15 +8,14 @@
     [displayName]="selectionLabel"
     [lockState]="lockDisplay()"
     [toggleLockAction]="toggleLock.bind(this)"
-    [lockDisabled]="!!tutorialGuide()"
     [deleteAction]="delete.bind(this)"
-    [deleteDisabled]="structureIsFrozen()"
-    [deleteReason]="structureFreezeReason"
+    [deleteDisabled]="permission.menuRefusal('design') !== null"
+    [deleteReason]="permission.menuRefusal('design')?.long"
   ></editable-title-block>
   <app-edit-banner panelAttached />
 
   @if (homogeneousJoints) {
-    <div class="panelBand" [attr.inert]="tutorialGuide() ? '' : null">
+    <div class="panelBand">
       <div class="bandOverline">Geometry</div>
       <div class="bandBody">
         <dual-input-block
@@ -66,16 +65,16 @@
           [disabled]="form.controls.ground.disabled"
           dataAction="ground"
           ariaLabel="Grounded"
-          [class.guidedGround]="guidedGroundingActive()"
+          [class.guidedGround]="guidedGroundHighlight()"
           [mixed]="groundState().kind === 'mixed'"
-          tooltip="Fixes every selected joint to the frame, so nothing can move them."
+          [tooltip]="groundTooltip()"
         >
           Grounded
         </toggle-block>
       </div>
     </div>
 
-    <div class="panelBand" [attr.inert]="tutorialGuide() ? '' : null">
+    <div class="panelBand">
       <div class="bandOverline">Appearance</div>
       <div class="bandBody">
         <color-picker type="joint" [parts]="joints" tooltip="The color of every selected joint."
@@ -84,7 +83,7 @@
       </div>
     </div>
 
-    <div class="panelBand" [attr.inert]="tutorialGuide() ? '' : null">
+    <div class="panelBand">
       <div class="bandOverline">Show on Drawing</div>
       <div class="bandBody">
         <app-drawing-switches [parts]="joints" [showHeading]="false" />
@@ -93,7 +92,7 @@
   }
 
   @if (homogeneousLinks) {
-    <div class="panelBand" [attr.inert]="tutorialGuide() ? '' : null">
+    <div class="panelBand">
       <div class="bandOverline">Geometry</div>
       <div class="bandBody">
         @if (ordinaryBinaryLinks) {
@@ -144,7 +143,7 @@
       </div>
     </div>
 
-    <div class="panelBand" [attr.inert]="tutorialGuide() ? '' : null">
+    <div class="panelBand">
       <div class="bandOverline">Mass</div>
       <div class="bandBody">
         <input-block
@@ -159,7 +158,7 @@
       </div>
     </div>
 
-    <div class="panelBand" [attr.inert]="tutorialGuide() ? '' : null">
+    <div class="panelBand">
       <div class="bandOverline">Appearance</div>
       <div class="bandBody">
         <color-picker type="link" [parts]="links" tooltip="The color of every selected link."
@@ -168,7 +167,7 @@
       </div>
     </div>
 
-    <div class="panelBand" [attr.inert]="tutorialGuide() ? '' : null">
+    <div class="panelBand">
       <div class="bandOverline">Show on Drawing</div>
       <div class="bandBody">
         <app-drawing-switches [parts]="links" [omit]="['force']" [showHeading]="false" />
@@ -177,7 +176,7 @@
   }
 
   @if (homogeneousForces) {
-    <div class="panelBand" [attr.inert]="tutorialGuide() ? '' : null">
+    <div class="panelBand">
       <div class="bandOverline">Load &amp; Direction</div>
       <div class="bandBody">
         <!-- The three a set of forces has in common. Not where they are: a force
@@ -214,7 +213,7 @@
       </div>
     </div>
 
-    <div class="panelBand" [attr.inert]="tutorialGuide() ? '' : null">
+    <div class="panelBand">
       <div class="bandOverline">Appearance</div>
       <div class="bandBody">
         <color-picker type="force" [parts]="forces" tooltip="The color of every selected force."
@@ -225,7 +224,7 @@
   }
 
   @if (!homogeneousJoints && !homogeneousLinks && !homogeneousForces) {
-    <div class="panelBand" [attr.inert]="tutorialGuide() ? '' : null">
+    <div class="panelBand">
       <div class="bandOverline">Selected Objects</div>
       <div class="bandBody">
         <!-- Three separate facts, so three lines a reader can scan rather than

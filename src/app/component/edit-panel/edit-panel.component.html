@@ -1,5 +1,5 @@
 <div id="editWrapper">
-  <div class="editBody" [class.frozen]="panelIsFrozen() || tutorialEditing()">
+  <div class="editBody" [class.frozen]="panelIsFrozen()">
     @if (this.activeSrv.objType == 'MultiSelection') {
       <app-multi-edit-panel [tutorialGuide]="tutorial.editorGuide()" />
     }
@@ -12,8 +12,8 @@
       @if (mechanismService.partitions.length > 0) {
         <app-mechanism-panel
           [editable]="true"
-          [frozen]="panelIsFrozen() || tutorialEditing()"
-          [structureFrozen]="structureRefused() || tutorialEditing()"
+          [frozen]="panelIsFrozen()"
+          [structureFrozen]="structureRefused()"
           [extraFrozen]="panelIsFrozen()"
         >
           <ng-container *ngTemplateOutlet="buildHints" />
@@ -36,12 +36,7 @@
             [filled]="isArmedTool('addLink')"
             [class.tutorial-next]="tutorialAddLinkActive()"
             [disabled]="!permission.may('create') || !tutorialAllowsAddLink()"
-            [tooltip]="
-              createRefusal() ??
-              (isArmedTool('addLink')
-                ? 'Click two points on the grid to draw a link, or press again to cancel.'
-                : 'Click two points on the grid to draw a link.')
-            "
+            [tooltip]="addTooltip('link')"
             ariaLabel="Add Link"
             [click]="toggleAddLink"
           >
@@ -50,13 +45,8 @@
           <button-block
             customIcon="add_cylinder"
             [filled]="isArmedTool('addCylinder')"
-            [disabled]="!permission.may('create') || tutorialEditing()"
-            [tooltip]="
-              createRefusal() ??
-              (isArmedTool('addCylinder')
-                ? 'Click two points on the grid to place a cylinder, or press again to cancel.'
-                : 'Click two points on the grid to place a cylinder.')
-            "
+            [disabled]="!permission.may('create') || !!tutorial.editorGuide()"
+            [tooltip]="addTooltip('cylinder')"
             ariaLabel="Add Cylinder"
             [click]="toggleAddCylinder"
           >
@@ -109,7 +99,7 @@
          ================================================================ -->
     @if (this.activeSrv.objType == 'BackgroundImage') {
       @if (bgImage.image(); as bg) {
-        <panel-section [frozen]="panelIsFrozen() || tutorialEditing()">
+        <panel-section [frozen]="panelIsFrozen()">
           <!-- The compact header every part's panel wears, with nothing to
                rename and nothing to lock: the trash sits where it does on a
                joint, a link or a force. -->
@@ -183,8 +173,7 @@
         <editable-title-block
           headerMode="compact"
           [deleteAction]="deleteJoint.bind(this)"
-          [deleteDisabled]="jointDeleteRefused() || tutorialEditing()"
-          [attr.inert]="tutorialEditing() || null"
+          [deleteDisabled]="jointDeleteRefused()"
           [deleteReason]="jointDeleteReason()"
           >Joint</editable-title-block
         >
@@ -202,7 +191,6 @@
               [locked1]="jointLockedInPlace()"
               [locked2]="jointLockedInPlace()"
               tooltip="Where this joint sits on the grid."
-              [attr.inert]="tutorialEditing() || null"
             >
               Joint Position
             </dual-input-block>
@@ -219,26 +207,16 @@
                 [disabled]="structureRefused()"
                 [disabledAt]="choice.disabledAt"
                 [reasons]="choice.reasons"
-                [invalid]="choice.invalid && !tutorialEditing()"
+                [invalid]="choice.invalid"
                 (selectedChange)="setJointType($event)"
               ></segmented-block>
               @if (jointIsOrphaned()) {
                 <app-panel-notice tone="error" icon="error_outline" [lead]="orphanedJoint.lead">
                   {{ orphanedJoint.sentence }}
                 </app-panel-notice>
-              } @else if (choice.invalid && sawGuidePending()) {
-                <app-panel-notice tone="info"
-                  >Grounding this joint gives it a path to slide along.</app-panel-notice
-                >
               } @else if (choice.invalid) {
-                <app-panel-notice
-                  [tone]="tutorialEditing() ? 'info' : 'error'"
-                  [icon]="tutorialEditing() ? 'info_outline' : 'error_outline'"
-                  [lead]="tutorialEditing() ? undefined : nowhereToSlide.lead"
-                >
-                  {{
-                    (tutorialEditing() ? nowhereToSlide.lead + ' ' : '') + nowhereToSlide.sentence
-                  }}
+                <app-panel-notice tone="error" icon="error_outline" [lead]="nowhereToSlide.lead">
+                  {{ nowhereToSlide.sentence }}
                   <button-block
                     noticeActions
                     customIcon="joint_pin_in_slot"
@@ -256,8 +234,6 @@
               <input-block
                 [formGroup]="jointForm"
                 _formControl="prisAngle"
-                [attr.inert]="(tutorialEditing() && !tutorialAngleActive()) || null"
-                [class.tutorial-next]="tutorialAngleActive()"
                 dataField="sliderAngle"
                 [emitterOutputID]="-1"
                 (fieldEntry)="setSlotAngleOverlay($event !== -2)"
@@ -272,7 +248,6 @@
               <input-block
                 [formGroup]="jointForm"
                 _formControl="cylinderStart"
-                [attr.inert]="tutorialEditing() || null"
                 unit="%"
                 dataField="cylinderStart"
                 [emitterOutputID]="-1"
@@ -293,16 +268,16 @@
             @if (!groundRefused) {
               <div
                 class="stateItem"
-                [attr.tabindex]="structureRefused() ? 0 : null"
-                [matTooltip]="structureReason() ?? ''"
-                [matTooltipDisabled]="!structureRefused()"
+                [attr.tabindex]="structureRefused() || groundLockedByTutorial() ? 0 : null"
+                [matTooltip]="structureReason() ?? tutorialReason() ?? ''"
+                [matTooltipDisabled]="!structureRefused() && !groundLockedByTutorial()"
                 [matTooltipShowDelay]="400"
               >
                 <toggle-block
                   [formGroup]="jointForm"
                   _formControl="ground"
                   ariaLabel="Grounded"
-                  [disabled]="tutorialEditing() && !tutorialGroundActive()"
+                  [disabled]="groundLockedByTutorial()"
                   [class.tutorial-next]="tutorialGroundActive()"
                   tooltip="Fixes this joint to the frame, so nothing can move it."
                 >
@@ -338,19 +313,12 @@
               </div>
             </div>
 
-            @if (
-              gridUtils.isVisuallyInput(activeSrv.selectedJoint) &&
-              (!tutorialEditing() || tutorial.inputSpeedTarget() === activeSrv.selectedJoint)
-            ) {
-              <div
-                class="driveInlineDrawer inputSettings"
-                [attr.inert]="tutorialEditing() && !tutorialSpeedActive() ? '' : null"
-              >
+            @if (gridUtils.isVisuallyInput(activeSrv.selectedJoint)) {
+              <div class="driveInlineDrawer inputSettings">
                 @if (isSliderInput) {
                   <input-block
                     [formGroup]="jointForm"
                     _formControl="inputSpeed"
-                    [class.tutorial-next]="tutorialSpeedActive()"
                     [unit]="linearSpeedUnitLabel"
                     [tooltip]="inputSpeedHelp"
                     >Input Speed
@@ -359,7 +327,6 @@
                   <input-block
                     [formGroup]="jointForm"
                     _formControl="inputSpeed"
-                    [class.tutorial-next]="tutorialSpeedActive()"
                     [unitOptions]="speedUnitOptions"
                     unitFormControl="inputSpeedUnit"
                     tooltip="How fast this joint turns. Negative reverses it."
@@ -368,7 +335,7 @@
                 }
                 <button-block
                   [icon]="inputDirectionIcon"
-                  [disabled]="tutorialEditing() || cylinderDirectionForced || driveIsFrozen()"
+                  [disabled]="cylinderDirectionForced || driveIsFrozen()"
                   [tooltip]="inputDirectionTooltip()"
                   [click]="flipInputDirection.bind(this)"
                   >{{ inputDirectionLabel }}
@@ -404,7 +371,7 @@
           </div>
         </div>
 
-        <div class="panelBand" [attr.inert]="tutorialEditing() || null">
+        <div class="panelBand">
           <div class="bandOverline">Appearance</div>
           <div class="bandBody">
             <color-picker
@@ -418,14 +385,14 @@
 
         <!-- The same block the analysis panels end in, so a joint's path and
              its vectors are switched on in one place in every mode. -->
-        <div class="panelBand" [attr.inert]="tutorialEditing() || null">
+        <div class="panelBand">
           <div class="bandOverline">Show on Drawing</div>
           <div class="bandBody">
             <app-drawing-switches [part]="activeSrv.selectedJoint" [showHeading]="false" />
           </div>
         </div>
 
-        <div class="panelBand" [attr.inert]="tutorialEditing() || null">
+        <div class="panelBand">
           <div class="bandOverline">Actions</div>
           <div class="bandBody">
             <div class="compactActionStack">
@@ -434,6 +401,7 @@
                   customIcon="joint_pin_in_slot"
                   [filled]="isArmedTool('placeInSlot')"
                   [disabled]="placeInSlotDisabled()"
+                  [class.tutorial-next]="tutorialSlotActive()"
                   [tooltip]="placeInSlotTooltip()"
                   (pressed)="togglePlaceInSlot()"
                 >
@@ -453,7 +421,7 @@
           </div>
         </div>
 
-        @if (sliderMassJoint && !tutorialEditing()) {
+        @if (sliderMassJoint) {
           <collapsible-subsection
             panelLive
             [attr.inert]="playingNow() || null"
@@ -472,7 +440,7 @@
           </collapsible-subsection>
         }
 
-        @if (listOfOtherJoints.length && !tutorialEditing()) {
+        @if (listOfOtherJoints.length) {
           <collapsible-subsection
             titleLabel="Distance to Joints"
             [expanded]="sectionExpanded['JDistToJ']"
@@ -531,7 +499,7 @@
          LINK PANEL
          ================================================================ -->
     @if (this.activeSrv.objType == 'Link') {
-      <panel-section [frozen]="panelIsFrozen() || tutorialEditing()">
+      <panel-section [frozen]="panelIsFrozen()">
         <editable-title-block
           headerMode="compact"
           [deleteAction]="deleteLink.bind(this)"
@@ -568,7 +536,6 @@
         </div>
 
         @if (!selectedCylinder) {
-          @let attachmentRefusal = permission.linkAttachmentRefusal(activeSrv.selectedLink);
           <div class="panelBand">
             <div class="bandOverline">Attach</div>
             <div class="bandBody">
@@ -576,9 +543,11 @@
                 <button-block
                   customIcon="add_tracer"
                   ariaLabel="Add Tracer Point"
-                  [disabled]="!!attachmentRefusal"
+                  [disabled]="linkAttachDisabled('tracer')"
+                  [class.tutorial-next]="tutorialLinkAttachActive('tracer')"
                   [tooltip]="
-                    attachmentRefusal?.long ?? 'Place a tracer point at this link’s center of mass.'
+                    linkAttachRefusal('tracer') ??
+                    'Place a tracer point at this link’s center of mass.'
                   "
                   (pressed)="addTracerAtCOM()"
                   >Tracer</button-block
@@ -586,9 +555,10 @@
                 <button-block
                   customIcon="add_force"
                   ariaLabel="Add Force"
-                  [disabled]="!!attachmentRefusal"
+                  [disabled]="linkAttachDisabled('force')"
+                  [class.tutorial-next]="tutorialLinkAttachActive('force')"
                   [tooltip]="
-                    attachmentRefusal?.long ??
+                    linkAttachRefusal('force') ??
                     'Attach an external force at this link’s center of mass.'
                   "
                   (pressed)="addForceAtCOM()"
@@ -643,7 +613,7 @@
 
         <collapsible-subsection
           panelLive
-          [attr.inert]="playingNow() || tutorialEditing() || null"
+          [attr.inert]="playingNow() || null"
           titleLabel="Mass Settings"
           [summary]="linkMassSummary"
           [expanded]="sectionExpanded['LMass']"
@@ -800,7 +770,7 @@
          FORCE PANEL
          ================================================================ -->
     @if (this.activeSrv.objType == 'Force') {
-      <panel-section [frozen]="panelIsFrozen() || tutorialEditing()">
+      <panel-section [frozen]="panelIsFrozen()">
         <editable-title-block
           headerMode="compact"
           [deleteAction]="deleteForce.bind(this)"

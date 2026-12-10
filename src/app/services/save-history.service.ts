@@ -107,6 +107,8 @@ export class SaveHistoryService {
 
   /** Fires after an undo or redo has put a different state on the grid. */
   readonly restored = new Subject<void>();
+  /** Fires after an Undo the reader asked for, once the earlier drawing is back. */
+  readonly undone = new Subject<void>();
 
   /*
    * Return whether there is history before current state to undo to.
@@ -171,6 +173,7 @@ export class SaveHistoryService {
 
     // Otherwise, update index to point to the new current state
     this.setMechanismToState(this.index - 1);
+    this.undone.next();
   }
 
   /*

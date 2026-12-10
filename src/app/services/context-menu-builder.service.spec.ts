@@ -1288,42 +1288,35 @@ describe('the right-click menu, on a cylinder', () => {
 });
 
 describe('tutorial menu locks', () => {
-  it('blocks group locking when one selected link is a locked guide target', () => {
+  // A lock refuses gestures and nothing else, and the tutorial never takes it
+  // away: what a learner practices during a lesson is what the app does after.
+  it('leaves group locking live during a guided step', () => {
     const { builder, mechanism, active } = createBuilderHarness();
     const { crank, coupler } = fourBar(mechanism);
-    mechanism.setLocks([coupler], true);
     active.replacePartSelection(coupler);
     active.togglePartSelection(crank);
     const lock = builder.build(coupler, {
       ...noHandlers,
       tutorialGuide: () => ({ action: 'slot', slotLink: coupler }),
     }).header!.lock!;
-    expect(lock.refusal?.short).toBe('follow the tutorial');
+    expect(lock.refusal).toBeUndefined();
     lock.action();
     expect(mechanism.isLockedTarget(coupler)).toBe(true);
-    expect(mechanism.isLockedTarget(crank)).toBe(false);
+    expect(mechanism.isLockedTarget(crank)).toBe(true);
   });
 
-  it('blocks locks in guided steps and review, and lets a learner unlock the target', () => {
+  it('locks and unlocks in guided steps and in review', () => {
     const { builder, mechanism } = createBuilderHarness();
     const { a } = fourBar(mechanism);
     let guide: TutorialEditorGuide = { action: 'ground', joints: [a] };
     const headerLock = () =>
       builder.build(a, { ...noHandlers, tutorialGuide: () => guide }).header!.lock!;
-    const lock = headerLock();
-    expect(lock.refusal?.short).toBe('follow the tutorial');
-    lock.action();
-    expect(mechanism.isLockedTarget(a)).toBe(false);
-
-    mechanism.setLocks([a], true);
-    const unlock = headerLock();
-    expect(unlock.refusal).toBeUndefined();
-    guide = { action: 'review' };
-    unlock.action();
+    expect(headerLock().refusal).toBeUndefined();
+    headerLock().action();
     expect(mechanism.isLockedTarget(a)).toBe(true);
-    expect(headerLock().refusal?.short).toBe('step complete');
 
-    guide = { action: 'ground', joints: [a] };
+    guide = { action: 'review' };
+    expect(headerLock().refusal).toBeUndefined();
     headerLock().action();
     expect(mechanism.isLockedTarget(a)).toBe(false);
   });

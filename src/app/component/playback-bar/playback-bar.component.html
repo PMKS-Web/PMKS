@@ -279,7 +279,6 @@
                    told nothing. -->
               <button
                 class="dirButton"
-                [disabled]="directionLocked"
                 (click)="flipDirection(row); $event.stopPropagation()"
                 [title]="row.heading ? 'Input direction: ' + row.heading : 'Input direction'"
                 [attr.aria-label]="

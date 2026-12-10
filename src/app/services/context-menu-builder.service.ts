@@ -44,7 +44,9 @@ import { SplitJointService } from './split-joint.service';
 import {
   guidedCreation,
   guidedGrounding,
+  guidedInput,
   guidedJointType,
+  tutorialRefusal,
   TutorialEditorGuide,
 } from '../model/tutorial-editor-guide';
 import { JOINT_TYPE_LABEL } from '../model/joint-type';
@@ -113,6 +115,17 @@ export class ContextMenuBuilderService {
     return model;
   }
 
+  /**
+   * Gray what the tutorial's step did not ask for, with the reason on every
+   * grayed row.
+   *
+   * Only creation and switching a joint on: a new link, cylinder, tracer point,
+   * force or slot, Split Joint, a joint type, and turning Grounded or Driven
+   * Input on. Delete, traces, locks, holds and turning a switch off are left
+   * exactly as the app offers them, so the tutorial teaches the habits the app
+   * rewards. The checks run again at press time, because the step can move on
+   * while the menu is open.
+   */
   private restrictToTutorial(
     model: ContextMenuModel,
     target: MenuTarget,
@@ -120,13 +133,7 @@ export class ContextMenuBuilderService {
   ): void {
     const guide = live?.();
     if (!guide || !live) return;
-    const refusal: MenuRefusal =
-      guide.action === 'review'
-        ? { short: 'step complete', long: 'Choose Next Step to continue the tutorial.' }
-        : {
-            short: 'follow the tutorial',
-            long: 'Use the highlighted control or follow the instruction on the tutorial card.',
-          };
+    const refusal: MenuRefusal = tutorialRefusal(guide);
     const part = target instanceof Joint || target instanceof Link ? target : undefined;
     const selected = this.isGroupTarget(target) ? this.activeObj.selectedParts : [target];
     const allMatch = (current: TutorialEditorGuide) =>
@@ -135,20 +142,23 @@ export class ContextMenuBuilderService {
       if (!current) return true;
       if (row.icon === 'new_link') return guidedCreation(current, 'bar', part);
       if (row.icon === 'add_cylinder') return guidedCreation(current, 'cylinder', part);
-      if (row.label === 'Delete Cylinder') {
-        return (
-          !!current.correctionCylinder &&
-          part instanceof RealLink &&
-          this.mechanism.cylinderOfBar(part) === current.correctionCylinder
-        );
+      switch (row.label) {
+        case 'Tracer Point':
+          return guidedCreation(current, 'tracer', part);
+        case 'Force':
+          return guidedCreation(current, 'force', part);
+        case 'Place in Slot':
+          return guidedCreation(current, 'slot', part);
+        case 'Split Joint':
+        case 'Duplicate Link':
+          return false;
+        case 'Grounded':
+          return guidedGrounding(current, !!row.checked, selected);
+        case 'Driven Input':
+          return !!row.checked || (allMatch(current) && guidedInput(current, part, false));
+        default:
+          return true;
       }
-      if (row.label === 'Grounded') return guidedGrounding(current, row.checked, selected);
-      return (
-        !row.checked &&
-        allMatch(current) &&
-        current.action === 'input' &&
-        row.label === 'Driven Input'
-      );
     };
     const allowedType = (label: string, current?: TutorialEditorGuide): boolean => {
       if (!current) return true;
@@ -160,14 +170,17 @@ export class ContextMenuBuilderService {
     for (const group of model.groups) {
       for (const row of group.rows) {
         if (!allowedRow(row, guide)) row.refusal ??= refusal;
-        row.tutorialNext = !row.refusal;
+        const asked = !row.refusal && this.asksFor(row, guide, part);
+        row.tutorialNext = asked;
         const action = row.action;
         row.action = () => {
           if (allowedRow(row, live())) action();
         };
       }
     }
-    for (const option of model.choice?.options ?? []) {
+    const choice = model.choice;
+    for (const [index, option] of (choice?.options ?? []).entries()) {
+      if (index === choice?.chosen) continue;
       if (!allowedType(option.label, guide)) option.refusal ??= refusal;
       option.tutorialNext = !option.refusal;
       const action = option.action;
@@ -175,31 +188,28 @@ export class ContextMenuBuilderService {
         if (allowedType(option.label, live())) action();
       };
     }
-    const lock = model.header?.lock;
-    if (lock) {
-      const canUnlock = (current?: TutorialEditorGuide) =>
-        !current ||
-        (current.action !== 'review' &&
-          selected.length === 1 &&
-          (part instanceof RealJoint || part instanceof Link) &&
-          this.mechanism.isLockedTarget(part) &&
-          (part === current.link ||
-            part === current.slotLink ||
-            (part instanceof Joint &&
-              (part === current.slotJoint ||
-                current.joints?.includes(part) ||
-                current.dragJoints?.includes(part)))));
-      if (!canUnlock(guide)) lock.refusal ??= refusal;
-      const action = lock.action;
-      lock.action = () => {
-        if (canUnlock(live())) action();
-      };
-    }
-    const crossing = model.header?.crossing;
-    if (crossing) {
-      const inAnalysis = this.tabs.isAnalysisMode();
-      const mayChangeMode = guide.action === 'observe' ? !inAnalysis : inAnalysis;
-      if (guide.action === 'review' || !mayChangeMode) crossing.refusal ??= refusal;
+  }
+
+  /** The row is the one control the step is asking for, so it wears the highlight. */
+  private asksFor(row: MenuRow, guide: TutorialEditorGuide, part: unknown): boolean {
+    switch (guide.action) {
+      case 'bar':
+      case 'attach':
+        return row.icon === 'new_link';
+      case 'cylinder':
+        return row.icon === 'add_cylinder';
+      case 'tracer':
+        return row.label === 'Tracer Point';
+      case 'force':
+        return row.label === 'Force';
+      case 'slot':
+        return row.label === 'Place in Slot';
+      case 'ground':
+        return row.label === 'Grounded' && !row.checked;
+      case 'input':
+        return row.label === 'Driven Input' && !row.checked && !!part;
+      default:
+        return false;
     }
   }
 

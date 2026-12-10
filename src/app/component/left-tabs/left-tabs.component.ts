@@ -292,7 +292,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     const tab = this.tabs.getCurrentTab();
     return (
       this.tutorial.isRunning() &&
-      (tab === TabID.EDIT || (tab === TabID.ANALYZE && this.tutorial.kinematicStep()))
+      (tab === TabID.EDIT || (this.tabs.isAnalysisMode(tab) && this.tutorial.analysisStep()))
     );
   }
 

@@ -2,10 +2,19 @@ import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { TutorialService } from './tutorial.service';
 import { TutorialLessonsService } from './tutorial-lessons.service';
-import { BUILDS, BuildId } from '../model/tutorial-lessons/builds';
+import type { LessonId } from '../model/tutorials/lesson';
+import { lessonById } from '../model/tutorials/lessons';
 // eslint-disable-next-line no-restricted-imports -- MatDialog.open needs the dialog's class
 import { TutorialClearComponent } from '../component/MODALS/tutorial-clear/tutorial-clear.component';
 
+/**
+ * Every way into a tutorial: the catalog, the project menu, the Edit panel's
+ * offer and resume line, and the summary's doors to the next lesson.
+ *
+ * Opening a lesson that is under way on its own drawing carries on with it,
+ * whichever door it came through. Starting one replaces the drawing, so a
+ * drawing with work on it is asked about first.
+ */
 @Injectable({ providedIn: 'root' })
 export class TutorialEntryService {
   private readonly tutorial = inject(TutorialService);
@@ -17,33 +26,39 @@ export class TutorialEntryService {
     this.lessons.show();
   }
 
-  open(id?: BuildId): void {
-    if (id === undefined && this.tutorial.canResume()) {
+  /** Open a lesson, the one last open when none is named. */
+  open(id: LessonId = this.tutorial.lesson.id): void {
+    if (this.tutorial.canResume(id)) {
       this.lessons.hide();
-      this.tutorial.start();
+      this.tutorial.resume();
       return;
     }
-
-    const buildId = id ?? this.tutorial.build?.id ?? 'four-bar';
-    const build = buildId === 'four-bar' ? undefined : BUILDS[buildId];
+    const lesson = lessonById(id);
+    if (!lesson) return;
     this.confirmThen(
       () => {
-        this.tutorial.build = build;
         this.lessons.hide();
-        this.tutorial.restart();
+        this.tutorial.begin(lesson);
       },
-      this.tutorial.started && this.tutorial.build?.id === build?.id
+      this.tutorial.started && this.tutorial.lesson.id === id,
+      !!lesson.start
     );
   }
 
-  private confirmThen(begin: () => void, again: boolean): void {
+  /** Start the open lesson over from its start drawing. */
+  restart(): void {
+    const lesson = this.tutorial.lesson;
+    this.confirmThen(() => this.tutorial.begin(lesson), true, !!lesson.start);
+  }
+
+  private confirmThen(begin: () => void, again: boolean, replaces: boolean): void {
     if (this.confirming) return;
     if (!this.tutorial.restartWouldDiscard()) {
       begin();
       return;
     }
     this.confirming = true;
-    TutorialClearComponent.openIn(this.dialog, again)
+    TutorialClearComponent.openIn(this.dialog, again, replaces)
       .afterClosed()
       .subscribe((clear) => {
         this.confirming = false;
