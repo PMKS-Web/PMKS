@@ -1,244 +1,195 @@
 @let summary = tutorial.onSummary();
-<div class="tutorialCard" [class.doneCard]="summary" [class.assisting]="assisting()">
-  <back-link label="Back to Tutorials" (pressed)="entry.browse()"></back-link>
+<div class="tutorialCard" [class.doneCard]="summary">
+  <back-link label="All Tutorials" (pressed)="entry.browse()"></back-link>
   <close-button
     class="closeCard"
     label="Close Tutorial"
     tooltip="Your drawing stays on the grid."
     (pressed)="close()"
   ></close-button>
-  @if (summary) {
-    <div class="doneHead">
-      <mat-icon class="doneMark">check_circle</mat-icon>
-      <h2 class="cardTitle">Tutorial Complete</h2>
-    </div>
-  } @else {
-    <h2 class="cardTitle">Tutorial</h2>
-    <p class="cardLead">{{ lead }}</p>
-  }
 
-  <nav class="stepBars" aria-label="Tutorial steps">
-    <span
-      class="stepArrowWrap"
-      [attr.tabindex]="!tutorial.canGoBack() ? 0 : null"
-      matTooltip="You are on the first step."
-      [matTooltipDisabled]="tutorial.canGoBack()"
-      matTooltipPosition="above"
-    >
-      <button
-        class="stepArrow"
-        (click)="tutorial.goBack()"
-        [disabled]="!tutorial.canGoBack()"
-        aria-label="Previous Step"
-      >
-        <mat-icon>chevron_left</mat-icon>
-      </button>
-    </span>
-    @for (bar of bars; track bar.number) {
-      <button
-        class="stepBar"
-        [class.summaryBar]="bar.summary"
-        [class.done]="bar.done"
-        [class.here]="bar.here"
-        [disabled]="!bar.reachable"
-        (click)="tutorial.goToStep(bar.number)"
-        [attr.aria-label]="bar.summary ? 'Summary' : 'Step ' + bar.number"
-        [attr.aria-current]="bar.here ? 'step' : null"
-      >
-        @if (bar.summary) {
-          <span>Summary</span>
-        }
-      </button>
-    }
-    <span
-      class="stepArrowWrap"
-      [attr.tabindex]="!tutorial.canGoForward() ? 0 : null"
-      [matTooltip]="
-        tutorial.canGoForward()
-          ? ''
-          : summary
-            ? 'You are on the last page.'
-            : 'Complete the current step to continue.'
-      "
-      [matTooltipDisabled]="tutorial.canGoForward()"
-      matTooltipPosition="above"
-    >
-      <button
-        class="stepArrow"
-        (click)="tutorial.goForward()"
-        [disabled]="!tutorial.canGoForward()"
-        aria-label="Go to Next Step"
-      >
-        <mat-icon>chevron_right</mat-icon>
-      </button>
-    </span>
-  </nav>
+  <header class="cardHead">
+    <h2 class="cardTitle">{{ lesson.title }}</h2>
+    <p class="stepCount" aria-live="polite">{{ stepLabel }}</p>
+  </header>
+  <div
+    class="progressTrack"
+    role="progressbar"
+    aria-label="Lesson progress"
+    [attr.aria-valuenow]="summary ? 100 : round(progress * 100)"
+    aria-valuemin="0"
+    aria-valuemax="100"
+  >
+    <span class="progressFill" [style.width.%]="summary ? 100 : progress * 100"></span>
+  </div>
 
   @if (!summary) {
-    <!-- Keyed on the step, so moving between them is a movement rather than a
-         repaint, and the direction of travel is the direction it slides. -->
+    @let tasks = tutorial.tasks();
     <div
       #stepBody
       class="stepBody"
       [@stepSwap]="tutorial.viewedStep"
       (@stepSwap.start)="stepBody.scrollTop = 0"
     >
-      @let copy = tutorial.copy();
-      @if (tutorial.viewedProgress().achieved; as achieved) {
-        <div class="achieved">
-          <mat-icon>check_circle</mat-icon>
-          <span>{{ achieved }}</span>
-        </div>
-      }
+      <app-tutorial-preview
+        class="stepPreview"
+        [lesson]="lesson"
+        [step]="tutorial.viewedStep"
+        [live]="true"
+        [label]="'Your drawing, with what step ' + tutorial.viewedStep + ' adds shown dashed'"
+      />
 
-      <h3 class="stepTitle">
-        <span>{{ copy.title }}</span>
-      </h3>
-      @if (copy.illustration; as illustration) {
-        <img
-          class="stepIllustration"
-          [src]="illustration.src"
-          [alt]="illustration.alt"
-          width="600"
-          height="300"
-        />
-      }
-      @if (!needsCorrection) {
-        @let status = tutorial.viewingCompleted() ? 'Complete' : 'In Progress';
-        <section class="stepChecklist" [attr.aria-label]="status">
-          <h4 aria-live="polite">{{ status }}</h4>
-          <ul class="checklistRows">
-            @for (task of copy.tasks; track task.text) {
-              <li [attr.data-task-kind]="task.kind">
-                <mat-checkbox
-                  [checked]="tutorial.checklistDone(task)"
-                  disabled
-                  [aria-label]="task.text"
-                />
-                <div class="checklistCopy">
-                  <p class="stepText">{{ task.text }}</p>
-                  <ng-container
-                    *ngTemplateOutlet="
-                      instructionLines;
-                      context: { $implicit: task.directions, alternatives: true }
-                    "
-                  />
-                </div>
-              </li>
-            }
-          </ul>
-        </section>
-        @if (copy.hints?.length) {
-          <app-panel-notice class="stepHint" lead="Hint" icon="lightbulb_outline">
-            <ng-container
-              *ngTemplateOutlet="instructionLines; context: { $implicit: copy.hints }"
-            />
-          </app-panel-notice>
-        }
-      }
+      <h3 class="stepTitle">{{ stepCopy.title }}</h3>
+      <p class="stepWhy">{{ stepCopy.why }}</p>
 
-      <!-- Off the script: the drawing still moves the steps on, but this is
-           what will stop it later, said now rather than at Play. -->
-      @if (tutorial.wrongMode()) {
-        <app-panel-notice class="warnHint" tone="warning" icon="swap_horiz">
-          Switch to Edit to complete this step.
+      @if (tutorial.correction(); as correction) {
+        <app-panel-notice class="cardNotice" tone="warning" icon="warning">
+          {{ correction.message }}
         </app-panel-notice>
+      } @else {
+        <ul class="taskList">
+          @for (task of tasks; track $index) {
+            <li [class.done]="task.done" [class.current]="current(tasks, $index)">
+              <mat-icon class="taskMark" aria-hidden="true">{{
+                task.done ? 'check_circle' : current(tasks, $index) ? 'arrow_right' : 'circle'
+              }}</mat-icon>
+              <span class="cdk-visually-hidden">{{ task.done ? 'Done: ' : 'To do: ' }}</span>
+              <span class="taskText">
+                {{ task.text }}
+                @if (task.spec.control; as control) {
+                  <span class="control">
+                    @if (control.font) {
+                      <mat-icon aria-hidden="true">{{ control.icon }}</mat-icon>
+                    } @else {
+                      <mat-icon aria-hidden="true" [svgIcon]="control.icon"></mat-icon>
+                    }
+                    {{ control.label }}
+                  </span>
+                }
+              </span>
+            </li>
+          }
+        </ul>
       }
-      @if (!tutorial.viewingCompleted() && tutorial.viewedProgress().offScript; as offScript) {
-        <app-panel-notice class="warnHint" tone="warning" icon="warning">
-          {{ offScript }}
+
+      @if (tutorial.tip(); as tip) {
+        <p class="tipLine">
+          <mat-icon aria-hidden="true">lightbulb_outline</mat-icon>
+          <span><span class="tipLead">Tip:</span> {{ tip }}</span>
+        </p>
+      }
+      @if (tutorial.strayTracer(); as tracer) {
+        <p class="tipLine">
+          <mat-icon aria-hidden="true">info_outline</mat-icon>
+          <span>
+            Joint {{ tracer.name }} is a tracer point: it rides its link and draws the path that
+            spot follows. Delete it if you did not mean to add it.
+          </span>
+        </p>
+      }
+      @if (tutorial.wrongMode()) {
+        <app-panel-notice class="cardNotice" tone="warning" icon="swap_horiz">
+          Switch to Edit to do this step.
         </app-panel-notice>
       }
       @if (tutorial.stuckReason(); as stuck) {
-        <app-panel-notice class="warnHint" tone="warning" icon="warning">
-          This mechanism can't run yet. {{ stuck }}. Choose Show What’s Missing to see what to fix.
+        <app-panel-notice class="cardNotice" tone="warning" icon="warning">
+          This mechanism can’t run yet: {{ stuck }}. Choose Show Me How to see what to fix.
         </app-panel-notice>
       }
     </div>
 
-    <div class="cardRule"></div>
     <div class="cardActions">
-      @if (!tutorial.viewingCompleted() && !needsCorrection) {
-        <button-block class="doItButton" inline [disabled]="assisting()" (pressed)="doStepForMe()">
-          {{
-            assisting()
-              ? 'Showing Step'
-              : tutorial.stuckReason()
-                ? 'Show What’s Missing'
-                : 'Do This Step For Me'
-          }}
-        </button-block>
+      @if (showHelp) {
+        <button type="button" class="showMe" (click)="showMeHow()">Show Me How</button>
       }
-      <div class="stepNavigation">
+      <span class="actionsEnd">
+        <button
+          type="button"
+          class="optionsButton"
+          [class.open]="optionsOpen()"
+          [attr.aria-expanded]="optionsOpen()"
+          aria-label="Tutorial Options"
+          matTooltip="Tutorial Options"
+          (click)="optionsOpen.set(!optionsOpen())"
+        >
+          <mat-icon>tune</mat-icon>
+        </button>
+        @if (tutorial.canGoBack()) {
+          <button-block class="backButton" inline (pressed)="tutorial.goBack()">Back</button-block>
+        }
+        @if (tutorial.canGoForward()) {
+          <button-block class="nextButton" inline filled (pressed)="tutorial.goForward()">
+            {{ tutorial.viewedStep === tutorial.stepCount() ? 'Finish' : 'Next' }}
+          </button-block>
+        }
+      </span>
+    </div>
+    @if (optionsOpen()) {
+      <div class="cardOptions">
         <toggle-block
-          class="autoScroll"
           [compact]="true"
           [formGroup]="preferences"
-          _formControl="autoScroll"
-          ariaLabel="Auto-scroll"
-          tooltip="Go to the next step after a short pause when all tasks are complete."
+          _formControl="autoAdvance"
+          ariaLabel="Move On Automatically"
+          tooltip="Go to the next step shortly after a step is done."
         >
-          Auto-scroll
+          Move On Automatically
         </toggle-block>
-        <button-block
-          class="nextButton"
-          inline
-          filled
-          (pressed)="tutorial.goForward()"
-          [disabled]="!tutorial.canGoForward()"
-        >
-          Next Step
-        </button-block>
       </div>
-    </div>
+    }
   } @else {
-    <p class="doneLine">You built {{ tutorial.mechanismName }}.</p>
+    <div class="summaryBody">
+      <p class="doneLine">
+        <mat-icon aria-hidden="true">check_circle</mat-icon>
+        <span>You finished the {{ lesson.title }} tutorial.</span>
+      </p>
+      <h3 class="sectionHeading">What You Learned</h3>
+      <ul class="learned">
+        @for (item of lesson.learned; track item) {
+          <li>{{ item }}</li>
+        }
+      </ul>
 
-    <div class="cardRule"></div>
-    <h3 class="tutorialChoicesHeading">Other Tutorials</h3>
-
-    <div class="tutorialChoices">
-      @for (build of otherBuilds; track build.id) {
+      <h3 class="sectionHeading">Keep Going</h3>
+      <div class="doors">
+        @for (door of doors; track door.id) {
+          <action-card
+            [preview]="true"
+            [label]="door.title"
+            [description]="door.blurb"
+            (pressed)="entry.open(door.id)"
+          >
+            <app-tutorial-preview actionPreview [lesson]="door" />
+            <span class="doorDetails">
+              About {{ door.minutes }} min
+              @if (catalog.completed(door.id)) {
+                · Completed
+              }
+            </span>
+          </action-card>
+        }
         <action-card
-          [thumbnail]="build.thumbnail"
-          [animation]="build.animation"
-          [label]="build.title"
-          [description]="build.description"
-          (pressed)="entry.open(build.id)"
+          icon="apps"
+          label="Open the Mechanism Library"
+          description="Explore finished mechanisms and change them."
+          (pressed)="openLibrary()"
         />
-      }
+      </div>
+
+      <p class="tipLine">
+        <mat-icon aria-hidden="true">lightbulb_outline</mat-icon>
+        <span>
+          <span class="tipLead">Tip:</span> The Project menu keeps your work: Save writes a file,
+          Open brings one back, and Share Project copies a link anyone can open.
+        </span>
+      </p>
+    </div>
+    <div class="cardActions">
+      <button-block class="backButton" inline (pressed)="tutorial.goBack()">Back</button-block>
+      <span class="actionsEnd">
+        <button-block class="nextButton" inline filled (pressed)="close(false)">Done</button-block>
+      </span>
     </div>
   }
 </div>
-
-<ng-template #instructionLines let-lines let-alternatives="alternatives">
-  @if (lines?.length) {
-    <ul class="instructionLines">
-      @for (line of lines; track line.text) {
-        <li>
-          @if (alternatives && !$first) {
-            Or
-          }
-          @if (line.iconLabel && line.svgIcon && line.text.includes(line.iconLabel)) {
-            @let offset = line.text.indexOf(line.iconLabel);
-            <span
-              >{{ line.text.slice(0, offset)
-              }}<mat-icon
-                class="inlineHintIcon"
-                [svgIcon]="line.svgIcon"
-                [matTooltip]="line.iconLabel"
-              ></mat-icon
-              ><span class="cdk-visually-hidden">{{ line.iconLabel }}</span
-              >{{ line.text.slice(offset + line.iconLabel.length) }}</span
-            >
-          } @else {
-            @if (line.svgIcon; as icon) {
-              <mat-icon class="inlineHintIcon" [svgIcon]="icon"></mat-icon>
-            }
-            <span>{{ line.text }}</span>
-          }
-        </li>
-      }
-    </ul>
-  }
-</ng-template>

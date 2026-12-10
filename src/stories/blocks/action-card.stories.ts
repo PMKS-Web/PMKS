@@ -29,17 +29,19 @@ export const Featured: Story = {
   },
 };
 
-export const Thumbnail: Story = {
+export const Preview: Story = {
   args: {
-    label: 'Build a Four-Bar',
+    label: 'Four-Bar',
     description: 'Turn a crank to swing a rocker between two fixed pivots.',
-    thumbnail: 'assets/tutorial/four-bar.png',
   },
   render: (args) => ({
     props: args,
     template: `
-      <action-card [label]="label" [description]="description" [thumbnail]="thumbnail">
-        <small>5 steps · Start Here</small>
+      <action-card [label]="label" [description]="description" [preview]="true">
+        <svg actionPreview viewBox="0 0 40 30" aria-hidden="true">
+          <rect x="6" y="12" width="28" height="6" rx="3" fill="var(--brand-pale)" />
+        </svg>
+        <small>6 steps · Start Here</small>
       </action-card>
     `,
   }),

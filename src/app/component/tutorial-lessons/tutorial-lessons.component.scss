@@ -9,6 +9,7 @@
 
 .lessonCard {
   @include card.frame;
+  overflow-y: auto;
 }
 
 .closeCard {
@@ -27,12 +28,30 @@ h2:focus-visible {
   outline-offset: 2px;
 }
 
-.buildChoices {
+.sectionHeading {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+h2 + .closeCard + .sectionHeading {
+  margin-top: 4px;
+}
+
+.lessonChoices {
   display: grid;
   gap: 6px;
 }
 
-.buildDetails {
+.badge {
+  color: var(--brand);
+  font-weight: 500;
+}
+
+.lessonDetails {
   display: block;
   margin-top: 4px;
   color: var(--text-secondary);

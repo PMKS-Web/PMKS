@@ -1,5 +1,5 @@
 <section class="lessonCard" aria-labelledby="lesson-panel-title">
-  <h2 #heading id="lesson-panel-title" tabindex="-1">Guided Builds</h2>
+  <h2 #heading id="lesson-panel-title" tabindex="-1">Tutorials</h2>
   <close-button
     class="closeCard"
     label="Close Tutorials"
@@ -7,26 +7,30 @@
     (pressed)="close()"
   />
 
-  <div class="buildChoices">
-    @for (build of builds; track build.id) {
-      <action-card
-        class="buildChoice"
-        [thumbnail]="build.thumbnail"
-        [animation]="build.animation"
-        [label]="build.title"
-        [description]="build.description"
-        (pressed)="openBuild(build)"
-      >
-        <span class="buildDetails">
-          About {{ build.estimatedMinutes }} min
-          @if (build.id === 'four-bar') {
-            <span>· Start Here</span>
-          }
-          @if (lessons.completed(build.id)) {
-            <span class="completed">· ✓ Completed</span>
-          }
-        </span>
-      </action-card>
-    }
-  </div>
+  @for (section of sections; track section.id) {
+    <h3 class="sectionHeading">{{ section.title }}</h3>
+    <div class="lessonChoices">
+      @for (lesson of section.lessons; track lesson.id) {
+        <action-card
+          class="lessonChoice"
+          [attr.data-lesson]="lesson.id"
+          [preview]="true"
+          [label]="lesson.title"
+          [description]="lesson.blurb"
+          (pressed)="openLesson(lesson)"
+        >
+          <app-tutorial-preview actionPreview [lesson]="lesson" />
+          <span class="lessonDetails">
+            {{ lesson.steps.length }} steps · About {{ lesson.minutes }} min
+            @if (lesson.badge; as badge) {
+              <span class="badge">· {{ badge }}</span>
+            }
+            @if (lessons.completed(lesson.id)) {
+              <span class="completed">· Completed</span>
+            }
+          </span>
+        </action-card>
+      }
+    </div>
+  }
 </section>

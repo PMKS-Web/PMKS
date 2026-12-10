@@ -1,0 +1,76 @@
+:host {
+  display: block;
+}
+
+.preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+// Every stroke is in screen pixels, so the picture reads the same at any size.
+path {
+  vector-effect: non-scaling-stroke;
+}
+
+.link {
+  stroke: var(--text-black);
+  stroke-width: 1px;
+  fill-rule: evenodd;
+}
+
+.pin {
+  fill: var(--surface);
+  stroke: var(--text-black);
+  stroke-width: 1.25px;
+}
+
+.ground {
+  fill: var(--text-tertiary);
+}
+
+// The rest of the build: there to give the step a context, not to be read.
+.future {
+  fill: none;
+  stroke: var(--border-divider);
+  stroke-width: 1px;
+  stroke-dasharray: 2 3;
+}
+
+// What the step adds: dashed and see-through, in the color the next link will get.
+.ghost {
+  fill-opacity: 0.35;
+  stroke: var(--brand);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 3;
+}
+
+.ghost:not([fill]) {
+  fill: var(--brand-pale);
+}
+
+// The joint the step is about, in the same yellow the panel's highlighted control wears.
+.mark {
+  fill: var(--accent-tint);
+  fill-opacity: 0.6;
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+
+.arrow {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 4 3;
+}
+
+// A load on the learner's drawing, in its own color.
+.force {
+  fill: none;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

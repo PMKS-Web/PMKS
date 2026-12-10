@@ -2,15 +2,10 @@
 @use 'src/app/component/left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
-  // One card, like every other drawer page. It shrinks to its content rather
-  // than filling the drawer: the tutorial is a paragraph and two buttons, and
-  // a card stretched to the window height reads as a page that failed to load.
+  // One card, like every other drawer page, shrinking to its content. The step
+  // body scrolls and the header and actions stay put when the drawer is short.
   .tutorialCard {
     @include card.frame;
-  }
-
-  // Keep the step controls in view when the drawer runs out of room.
-  .tutorialCard:not(.doneCard) {
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -19,7 +14,8 @@
       flex-shrink: 0;
     }
 
-    .stepBody {
+    .stepBody,
+    .summaryBody {
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
@@ -30,37 +26,17 @@
       max-height: 54dvh;
     }
 
-    // Keep the instruction text at its regular size on compact screens.
     @media (max-height: 650px), (max-width: nav.$phone-max-width) {
       padding-block: 7px 8px;
 
-      .cardTitle {
-        line-height: 26px;
-      }
-
-      .stepBars {
-        margin-block: 3px;
-      }
-
-      .stepIllustration {
-        max-height: 56px;
-        margin-block: 4px 8px;
-      }
-
-      .cardRule {
-        margin-block: 6px;
+      .stepPreview {
+        height: 64px;
       }
     }
   }
 
-  // Material sizes every icon box at 24px and hides what overflows it, from a
-  // bare `.mat-icon` -- which a bare class in here cannot outrank, whatever the
-  // source order says, because those styles are injected at runtime. So each
-  // icon below sets its font-size and got a 24px box anyway, and a 16px glyph
-  // drawn at the top of a 24px box reads as sitting high off its own line.
-  //
-  // Naming the element as well as the class is enough to take the box back, and
-  // 1em ties it to whatever size each icon was actually asked for.
+  // Material boxes every icon at 24px from a runtime stylesheet a bare class
+  // cannot outrank; naming the element takes the box back, sized by font-size.
   .tutorialCard mat-icon {
     width: 1em;
     height: 1em;
@@ -72,159 +48,57 @@
     @include card.close;
   }
 
-  .cardTitle {
-    @include card.title;
+  .cardHead {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 10px;
     padding-right: 34px;
   }
 
-  .cardLead {
+  .cardTitle {
+    @include card.title;
+  }
+
+  .stepCount {
     margin: 0;
-    font-size: 14px;
+    font-size: 13px;
     line-height: 18px;
     color: var(--text-secondary);
   }
 
-  // The measure and the way back through it on one line: an arrow at each end
-  // and a segment per step between them, ending at the summary.
-  .stepBars {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin: 10px 0 14px;
+  // Plain: how far, not a row of controls.
+  .progressTrack {
+    height: 4px;
+    margin: 6px 0 12px;
+    border-radius: 2px;
+    background: var(--border-rule);
+    overflow: hidden;
   }
 
-  .stepArrowWrap {
-    display: inline-flex;
-    flex: 0 0 auto;
-    border-radius: 50%;
+  .progressFill {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--brand);
+    transition: width 240ms cubic-bezier(0.2, 0, 0, 1);
 
-    &:focus-visible {
-      outline: 2px solid var(--brand-mid);
-      outline-offset: 2px;
-    }
-  }
-
-  .stepArrow {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: pointer;
-
-    &:hover:not(:disabled) {
-      background: rgba(0, 0, 0, 0.05);
+    .doneCard & {
+      background: var(--success-text);
     }
 
-    &:disabled {
-      color: rgba(0, 0, 0, 0.18);
-      cursor: default;
-      pointer-events: none;
-    }
-
-    mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      line-height: 18px;
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
     }
   }
 
-  // Behind, here, ahead — three weights of the one color rather than three
-  // colors, because they are one measure being read left to right. Each is
-  // also the way to that step, so the bar is a control and has the hit height
-  // to be one without the line itself getting any thicker.
-  .stepBar {
-    flex: 1 1 0;
-    height: 14px;
-    padding: 0;
-    border: none;
-    background: none;
-    cursor: pointer;
-
-    &::after {
-      content: '';
-      display: block;
-      height: 3px;
-      border-radius: 2px;
-      background: var(--border-rule);
-      transition: background 0.18s ease-in-out;
-    }
-
-    &.done::after {
-      background: var(--accent-pale);
-    }
-
-    &.here::after {
-      background: var(--accent);
-    }
-
-    &:disabled {
-      cursor: default;
-    }
-
-    &:hover:not(:disabled):not(.here)::after {
-      background: var(--accent);
-    }
-  }
-
-  .summaryBar {
-    position: relative;
-    flex: 0 0 auto;
-    min-width: 49px;
-    color: var(--text-secondary);
-    font: inherit;
-    font-size: 11px;
-    line-height: 12px;
-
-    span {
-      position: absolute;
-      inset: auto 0 calc(50% + 2px);
-    }
-
-    &:disabled {
-      color: var(--text-tertiary);
-    }
-
-    &.here {
-      font-weight: 600;
-      color: var(--text-strong);
-    }
-  }
-
-  .achieved {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    margin-bottom: 12px;
-
-    mat-icon {
-      flex: 0 0 auto;
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      line-height: 19px;
-      color: var(--success-text);
-    }
-
-    span {
-      font-size: 13px;
-      line-height: 19px;
-      color: var(--text-tertiary);
-    }
-  }
-
-  .stepNavigation {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-inline-start: auto;
+  .stepPreview {
+    height: clamp(72px, calc(100dvh - 640px), 128px);
+    margin-bottom: 10px;
+    padding: 6px;
+    border: 1px solid var(--border-rule);
+    border-radius: 4px;
+    background: var(--card-surface);
   }
 
   .stepTitle {
@@ -235,157 +109,202 @@
     color: var(--text-strong);
   }
 
-  .stepIllustration {
-    box-sizing: border-box;
-    display: block;
-    width: 100%;
-    height: auto;
-    max-height: clamp(80px, calc(100dvh - 650px), 155px);
-    object-fit: contain;
-    margin-block: 8px 12px;
-    border: 1px solid var(--border-rule);
-    border-radius: 4px;
+  .stepWhy {
+    margin: 2px 0 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+    text-wrap: pretty;
   }
 
-  .stepChecklist {
-    h4 {
-      margin: 0;
-      font-size: 13px;
-      font-weight: 700;
-      line-height: 20px;
-      color: var(--text-strong);
-    }
-  }
-
-  .checklistRows {
+  .taskList {
     list-style: none;
-    margin: 4px 0 0;
+    margin: 10px 0 0;
     padding: 0;
 
     > li {
       display: grid;
-      grid-template-columns: 24px minmax(0, 1fr);
+      grid-template-columns: 18px minmax(0, 1fr);
+      gap: 7px;
       align-items: start;
-      gap: 6px;
     }
 
     > li + li {
-      margin-block-start: 8px;
-    }
-
-    mat-checkbox {
-      --mat-checkbox-state-layer-size: 24px;
-      --mat-checkbox-touch-target-display: none;
-      --mat-checkbox-disabled-selected-icon-color: var(--success-text);
-      --mat-checkbox-disabled-selected-checkmark-color: var(--text-on-accent);
-      --mat-checkbox-disabled-unselected-icon-color: var(--text-secondary);
-      pointer-events: none;
+      margin-top: 8px;
     }
   }
 
-  .checklistCopy {
-    padding-top: 2px;
+  .taskMark {
+    font-size: 18px;
+    margin-top: 1px;
+    color: var(--text-tertiary);
+
+    .current & {
+      color: var(--brand);
+    }
+
+    .done & {
+      color: var(--success-text);
+    }
   }
 
-  .stepText {
-    margin: 0;
+  // An idle task mark is a small dot rather than an empty ring that reads as a checkbox.
+  .taskList li:not(.done):not(.current) .taskMark {
+    font-size: 8px;
+    margin: 6px 5px 0;
+  }
+
+  .taskText {
     font-size: 13px;
-    font-weight: 500;
     line-height: 20px;
     color: var(--text-strong);
     text-wrap: pretty;
-  }
 
-  .stepHint {
-    margin-block-start: 10px;
-  }
-
-  .instructionLines {
-    margin: 3px 0 0;
-    padding-inline-start: 15px;
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 17px;
-
-    li + li {
-      margin-block-start: 3px;
+    .done & {
+      color: var(--text-secondary);
     }
   }
 
-  .inlineHintIcon {
-    display: inline-block;
-    vertical-align: -3px;
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-    line-height: 16px;
-    margin-inline: 2px;
+  // The control to use, as the panel draws it: its icon and its word.
+  .control {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 6px 0 4px;
+    border-radius: 10px;
+    background: var(--brand-wash);
+    color: var(--brand);
+    font-weight: 500;
+    white-space: nowrap;
+    vertical-align: 1px;
+    line-height: 18px;
+
+    mat-icon {
+      font-size: 15px;
+    }
   }
 
-  // A word about the drawing rather than about the step: the panels' own
-  // warning notice (`app-panel-notice`), spaced like the tip above it.
-  .warnHint {
+  .tipLine {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 8px;
+    margin: 12px 0 0;
+    font-size: 12px;
+    line-height: 17px;
+    color: var(--text-secondary);
+    text-wrap: pretty;
+
+    mat-icon {
+      font-size: 16px;
+      margin-top: 1px;
+      color: var(--text-tertiary);
+    }
+  }
+
+  .tipLead {
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  .cardNotice {
     display: block;
     margin-top: 12px;
   }
 
-  .cardRule {
-    height: 1px;
-    margin: 14px 0 10px;
-    background: var(--border-rule);
-  }
-
   .cardActions {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px 8px;
     align-items: center;
-    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-rule);
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    body:has(.tutorialCard.assisting) :is(.tutorial-next, .guidedGround, .tutorialPlay) {
-      animation: tutorial-control-pulse 700ms ease-in-out;
+  .actionsEnd {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  // Quiet on purpose: help that is there when wanted, not a second call to action.
+  .showMe {
+    padding: 4px 2px;
+    border: none;
+    background: none;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--brand);
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
     }
 
-    @keyframes tutorial-control-pulse {
-      50% {
-        box-shadow: 0 0 0 4px var(--accent-pale);
-      }
+    &:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+      border-radius: 2px;
     }
   }
 
-  // ---------- the completion card ----------
+  .optionsButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: var(--text-tertiary);
+    cursor: pointer;
+
+    mat-icon {
+      font-size: 18px;
+    }
+
+    &:hover,
+    &.open {
+      background: var(--brand-wash);
+      color: var(--brand);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 1px;
+    }
+  }
+
+  .cardOptions {
+    margin-top: 8px;
+  }
+
+  // ---------- the summary ----------
 
   .doneCard {
     border-top-color: var(--success-text);
   }
 
-  .doneHead {
+  .doneLine {
     display: flex;
     align-items: center;
-    gap: 9px;
-  }
-
-  .doneMark {
-    flex: 0 0 auto;
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
     line-height: 20px;
-    color: var(--success-text);
+    color: var(--text-strong);
+
+    mat-icon {
+      font-size: 20px;
+      color: var(--success-text);
+    }
   }
 
-  .doneLine {
-    margin: 9px 0 0;
-    font-size: 13px;
-    line-height: 19px;
-    color: var(--text-secondary);
-    text-wrap: pretty;
-  }
-
-  .tutorialChoicesHeading {
-    margin: 0 0 10px;
+  .sectionHeading {
+    margin: 14px 0 6px;
     font-size: 12px;
     font-weight: 500;
     letter-spacing: 0.06em;
@@ -393,9 +312,24 @@
     color: var(--text-tertiary);
   }
 
-  .tutorialChoices {
+  .learned {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--text-strong);
+  }
+
+  .doors {
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .doorDetails {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--text-tertiary);
   }
 }
