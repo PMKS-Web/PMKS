@@ -532,6 +532,24 @@ export const TEMPLATE_CARDS: readonly TemplateCard[] = [
     animation: 'assets/gifs/stephenson-iii.gif',
   },
   {
+    id: 'Stephenson_I',
+    name: 'Stephenson I',
+    category: 'sixbar',
+    description:
+      'The Stephenson chain grounded on a bar between its two triangles, so both triangles turn about a ground pin.',
+    thumbnail: 'assets/gifs/stephenson-i.png',
+    animation: 'assets/gifs/stephenson-i.gif',
+  },
+  {
+    id: 'Stephenson_II',
+    name: 'Stephenson II',
+    category: 'sixbar',
+    description:
+      'The Stephenson chain grounded on a bar of its longer loop: one triangle floats on the crank, the other turns on the ground.',
+    thumbnail: 'assets/gifs/stephenson-ii.png',
+    animation: 'assets/gifs/stephenson-ii.gif',
+  },
+  {
     id: 'Elliptical_Crank',
     name: 'Elliptical Crank',
     category: 'sixbar',
