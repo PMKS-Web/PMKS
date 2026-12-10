@@ -1,0 +1,179 @@
+{
+ "schema": "pmks-oracle-problem/1",
+ "id": "gallery.tutorial-bell-crank-arms-not-welded.m1",
+ "title": "Tutorial: bell crank, arms not welded, M1",
+ "source": {
+  "kind": "published",
+  "case": "gallery.tutorial-bell-crank-arms-not-welded",
+  "machine": "M1"
+ },
+ "gravity": 9.80665,
+ "bodies": [
+  {
+   "id": "BC",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0,
+    0.01
+   ]
+  },
+  {
+   "id": "BD",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.012,
+    0
+   ]
+  },
+  {
+   "id": "AN",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    -0.021605132393293466,
+    -0.0016051323932934625
+   ]
+  },
+  {
+   "id": "EC",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    -0.008394867606706538,
+    0.011605132393293463
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "id": "B",
+   "kind": "pin",
+   "at": [
+    0,
+    0
+   ],
+   "bodies": [
+    "BC",
+    "BD"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "C",
+   "kind": "pin",
+   "at": [
+    0,
+    0.02
+   ],
+   "bodies": [
+    "BC",
+    "EC"
+   ],
+   "grounded": false,
+   "welded": false
+  },
+  {
+   "id": "A",
+   "kind": "pin",
+   "at": [
+    -0.03,
+    -0.01
+   ],
+   "bodies": [
+    "AN"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "E",
+   "kind": "slider",
+   "at": [
+    -0.016789735213413075,
+    0.0032102647865869245
+   ],
+   "guide": "AN",
+   "linePoint": [
+    -0.03,
+    -0.01
+   ],
+   "axis": [
+    0.7071067811865475,
+    0.7071067811865475
+   ],
+   "riders": [
+    "EC"
+   ],
+   "rotates": false,
+   "blockMass": 0,
+   "limits": [
+    0.005501949999999999,
+    0.027776321247461905
+   ]
+  }
+ ],
+ "driver": {
+  "joint": "E",
+  "kind": "translation",
+  "speed": -0.05
+ },
+ "loads": [],
+ "points": [
+  {
+   "id": "B",
+   "body": "ground",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "C",
+   "body": "BC",
+   "at": [
+    0,
+    0.02
+   ]
+  },
+  {
+   "id": "D",
+   "body": "BD",
+   "at": [
+    0.024,
+    0
+   ]
+  },
+  {
+   "id": "A",
+   "body": "ground",
+   "at": [
+    -0.03,
+    -0.01
+   ]
+  },
+  {
+   "id": "N",
+   "body": "AN",
+   "at": [
+    -0.013210264786586925,
+    0.006789735213413075
+   ]
+  },
+  {
+   "id": "E",
+   "body": "EC",
+   "at": [
+    -0.016789735213413075,
+    0.0032102647865869245
+   ]
+  }
+ ],
+ "sweep": {
+  "step": 0.00012374595137478836,
+  "maxSamples": 2000
+ },
+ "unsupported": []
+}

@@ -1,16 +1,10 @@
-import {
-  jointControlDirections,
-  linkPlacementDirections,
-  type TutorialChrome,
-  type TutorialHint,
-} from './tutorial-hints';
-import { Joint, PrisJoint, RealJoint } from './joint';
-import { Link } from './link';
-import { canDrive } from './actuator';
-import { cylindersIn, cylindersOfLinkIn } from './cylinder';
+import { Joint, PrisJoint, RealJoint } from '../joint';
+import { Link } from '../link';
+import { canDrive } from '../actuator';
+import { cylindersIn, cylindersOfLinkIn } from '../cylinder';
 
 /**
- * The four moves the tutorial teaches, and how to tell from the drawing which
+ * The Four-Bar lesson's chain: the four moves it builds, and how to tell from the drawing which
  * one is still outstanding.
  *
  * Read off the mechanism rather than counted by a Next button: a student who
@@ -20,11 +14,6 @@ import { cylindersIn, cylindersOfLinkIn } from './cylinder';
  * six-bar arrived at "step 5 of 5, build a four-bar".
  */
 export type TutorialStepId = 1 | 2 | 3 | 4 | 5;
-
-export const FOUR_BAR_INPUT_SPEED = 20;
-
-export const FOUR_BAR_INPUT_STEP = 4;
-export const TUTORIAL_STEP_COUNT = 5;
 
 /** What the drawing has to look like for a step to be behind you. */
 export interface TutorialProgress {
@@ -353,169 +342,4 @@ function middleGrounded(middle: RealJoint[]): string | undefined {
   const names = middle.map(nameOf).join(' and ');
   const several = middle.length > 1;
   return `${several ? 'Joints' : 'Joint'} ${names} ${several ? 'are' : 'is'} in the middle of the chain, so grounding ${several ? 'them' : 'it'} holds the chain still. Turn off Grounded for ${several ? 'Joints' : 'Joint'} ${names}, and ground the two ends instead.`;
-}
-
-export interface TutorialTask {
-  kind:
-    | 'action'
-    | 'second-link'
-    | 'third-link'
-    | 'ground'
-    | 'input'
-    | 'speed'
-    | 'analysis'
-    | 'graph'
-    | 'play';
-  text: string;
-  directions?: readonly TutorialHint[];
-  joint?: RealJoint;
-}
-
-/** The card's words for one step, with the joints of this drawing named in them. */
-export interface TutorialCopy {
-  title: string;
-  tasks: readonly TutorialTask[];
-  hints?: readonly TutorialHint[];
-  illustration?: { src: string; alt: string };
-}
-
-export function groundTask(
-  chrome: TutorialChrome,
-  target: string,
-  joint?: RealJoint
-): TutorialTask {
-  return {
-    kind: 'ground',
-    joint,
-    text: `Turn on Grounded for ${target}.`,
-    directions: jointControlDirections(
-      chrome.touch ?? false,
-      target,
-      'turn on Grounded',
-      'add_ground',
-      'Grounded'
-    ),
-  };
-}
-
-export function speedTask(value: number, unit: string): TutorialTask {
-  return {
-    kind: 'speed',
-    text: `In the Edit panel, enter ${value} ${unit} for Input Speed, then press Enter.`,
-  };
-}
-
-/** The checklist gives the action and where to find its controls. */
-export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {}): TutorialCopy {
-  const target = progress.target ? nameOf(progress.target) : '';
-  const touch = chrome.touch ?? false;
-  switch (progress.step) {
-    case 1:
-      return {
-        title: 'Add Your First Link',
-        tasks: [
-          {
-            kind: 'action',
-            text: 'Place both ends of the link on the grid.',
-            directions: linkPlacementDirections(chrome),
-          },
-        ],
-        hints: [{ text: 'The first point you choose is one end of the link.' }],
-      };
-    case 2:
-      return {
-        title: 'Build a Chain of Three Links',
-        tasks: [
-          {
-            kind: 'second-link',
-            text: 'Attach the second link to either end of the first link.',
-            directions: linkPlacementDirections(chrome, 'either end of the first link'),
-          },
-          {
-            kind: 'third-link',
-            text: 'Attach the third link to either free end.',
-          },
-        ],
-        hints: [{ text: 'Starting at an existing joint connects the new link to the chain.' }],
-      };
-    case 3: {
-      const [first, second] =
-        progress.groundEnds?.length === 2
-          ? progress.groundEnds
-          : [progress.target, progress.alsoTarget];
-      return {
-        title: 'Ground Joints',
-        tasks: [
-          groundTask(chrome, first ? `Joint ${nameOf(first)}` : 'an end joint', first),
-          groundTask(chrome, second ? `Joint ${nameOf(second)}` : 'the other end joint', second),
-        ],
-        hints: [
-          { text: 'Grounded joints stay in place while the links move.' },
-          ...(!touch && chrome.multiSelect && second
-            ? [
-                {
-                  text: `Use ${chrome.multiSelect} to select both joints, then turn on Grounded in the Edit panel.`,
-                  svgIcon: 'add_ground',
-                  iconLabel: 'Grounded',
-                },
-              ]
-            : []),
-        ],
-      };
-    }
-    case 4: {
-      const speed = chrome.inputSpeed ?? { value: FOUR_BAR_INPUT_SPEED, unit: 'RPM' };
-      return {
-        title: 'Add Input',
-        tasks: [
-          {
-            kind: 'input',
-            text: `Turn on Driven Input for ${target ? `Joint ${target}` : 'a grounded joint'}.`,
-            directions: jointControlDirections(
-              touch,
-              'the joint',
-              'turn on Driven Input',
-              'add_input',
-              'Driven Input'
-            ),
-          },
-          speedTask(speed.value, speed.unit),
-        ],
-      };
-    }
-    case 5:
-      return {
-        title: 'View Joint Motion',
-        tasks: [
-          { kind: 'analysis', text: 'Open Kinematic Analysis.' },
-          { kind: 'graph', text: `Select Joint ${target || 'B'} to see its Position graph.` },
-        ],
-        hints: [{ text: 'The Position graph shows where the joint is as the mechanism moves.' }],
-      };
-  }
-}
-
-export function presentTutorialCard(
-  copy: TutorialCopy,
-  build: string,
-  page: number,
-  lastPage: number
-): TutorialCopy {
-  const graph = build === 'four-bar' && page === TUTORIAL_STEP_COUNT;
-  return {
-    ...copy,
-    tasks:
-      page === lastPage
-        ? [...copy.tasks, { kind: 'play', text: 'Press Play to see the mechanism move.' }]
-        : copy.tasks,
-    illustration: graph
-      ? {
-          src: 'assets/tutorial/steps/four-bar-position.png',
-          alt: 'Example Position graph with X and Y curves',
-        }
-      : {
-          src: `assets/tutorial/steps/${build}-${page}.png`,
-          alt: `Example result for ${copy.title}`,
-        },
-  };
 }

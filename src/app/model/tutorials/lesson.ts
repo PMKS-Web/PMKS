@@ -1,0 +1,128 @@
+/**
+ * What a tutorial lesson is: a short build or a short analysis, written as
+ * data so one engine can follow every one of them.
+ *
+ * The letters in a lesson are *roles*, not joint ids. The learner's drawing
+ * names its joints however it likes, and the engine binds each role to the
+ * joint that plays it (`lesson-progress.ts`), so the card can say "Joint C"
+ * about whatever the learner's third joint is actually called.
+ */
+
+export type LessonId =
+  | 'four-bar'
+  | 'slider-crank'
+  | 'slotted-lever'
+  | 'scotch-yoke'
+  | 'cylinder-link'
+  | 'bell-crank'
+  | 'six-bar'
+  | 'kinematic'
+  | 'force';
+
+/** The catalog's three shelves, in the order they are shown. */
+export type LessonSection = 'builds' | 'kinematic' | 'force';
+
+export const LESSON_SECTIONS: readonly { id: LessonSection; title: string }[] = [
+  { id: 'builds', title: 'Builds' },
+  { id: 'kinematic', title: 'Kinematic Analysis' },
+  { id: 'force', title: 'Force Analysis' },
+];
+
+/** A role in a lesson: a joint letter, or `drive` for a cylinder's sealed joint. */
+export type Role = string;
+
+/** The control a task uses, named with the Edit panel's own icon and word. */
+export interface TaskControl {
+  icon: string;
+  label: string;
+  /** A Material font ligature rather than one of the app's own SVG icons. */
+  font?: boolean;
+}
+
+/**
+ * Something the learner does once, which the drawing cannot show afterwards:
+ * pressing Play, dragging, undoing. The tutorial watches for it while the step
+ * is open and remembers that it happened.
+ */
+export type TutorialEvent = 'play' | 'drag' | 'undo' | 'scrub' | 'marker' | 'setup-open';
+
+/** A task the drawing itself answers: done while the drawing says so. */
+export type DrawingTask =
+  | { kind: 'add-link'; at: Role; to: Role }
+  | { kind: 'attach-link'; at: Role; to: Role; level?: boolean }
+  | { kind: 'ground'; at: Role }
+  | { kind: 'input'; at: Role }
+  | { kind: 'joint-type'; at: Role; type: 'pin-in-slot' | 'prismatic' | 'welded' }
+  | { kind: 'place-in-slot'; at: Role; on: readonly [Role, Role] }
+  | { kind: 'attach-cylinder'; at: Role; to: Role }
+  | { kind: 'tracer'; on: readonly [Role, Role]; to: Role }
+  | { kind: 'force'; on: readonly [Role, Role] }
+  | { kind: 'reaction'; at: Role }
+  | { kind: 'mass'; on: readonly [Role, Role] };
+
+/** A task that happens at a moment, kept once seen while its step is open. */
+export type MomentTask =
+  | { kind: 'event'; event: TutorialEvent }
+  | { kind: 'mode'; tab: 'kinematic' | 'force' }
+  | { kind: 'select'; at: Role; graph?: 'position' | 'velocity' }
+  | { kind: 'force-mode' };
+
+export type TaskSpec = (DrawingTask | MomentTask) & {
+  /** The one direction line the card shows, with `{A}` and `{AB}` filled in. */
+  say: string;
+  control?: TaskControl;
+};
+
+export interface LessonStep {
+  title: string;
+  /** One line saying why this step matters, not how to do it. */
+  why: string;
+  /** One optional line of advice; `{multiSelect}` and `{menu}` are filled in. */
+  tip?: string;
+  tasks: readonly TaskSpec[];
+}
+
+/** The drawings a lesson can start from instead of a bare grid. */
+export type StartDrawingId =
+  'scotch-yoke' | 'cylinder-link' | 'bell-crank' | 'running-four-bar' | 'running-slider-crank';
+
+export interface Lesson {
+  id: LessonId;
+  title: string;
+  section: LessonSection;
+  /** One line for the catalog card. */
+  blurb: string;
+  /** Badge on the catalog card. */
+  badge?: string;
+  minutes: number;
+  /** A partly built drawing to begin from; a bare grid when absent. */
+  start?: StartDrawingId;
+  /**
+   * Where each role sits in the canonical build. Placement and the card's
+   * mini render are fitted from these onto the learner's own joints.
+   */
+  points: Readonly<Record<Role, readonly [number, number]>>;
+  /** Links of the finished build, for the catalog picture: pairs of roles. */
+  shape: readonly (readonly [Role, Role])[];
+  /** Roles the start drawing already grounds, for the catalog picture. */
+  ground?: readonly Role[];
+  steps: readonly LessonStep[];
+  /** What the summary says was learned, one short line each. */
+  learned: readonly string[];
+  /**
+   * Roles grounding would freeze. Grounding one is the commonest way off the
+   * script, so the card says so and names the control that undoes it.
+   */
+  mustMove?: readonly Role[];
+}
+
+export const MOMENT_KINDS: ReadonlySet<TaskSpec['kind']> = new Set([
+  'event',
+  'mode',
+  'select',
+  'force-mode',
+]);
+
+export function isMomentTask(task: TaskSpec): task is MomentTask & TaskSpec {
+  return MOMENT_KINDS.has(task.kind);
+}
