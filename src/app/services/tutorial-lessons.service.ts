@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import type { LessonId } from '../model/tutorials/lesson';
+import type { Lesson, LessonId } from '../model/tutorials/lesson';
 import { LESSONS } from '../model/tutorials/lessons';
 import { local_storage_available } from '../model/utils';
 import { writeStoredFlag } from './settings.service';
@@ -34,6 +34,17 @@ export class TutorialLessonsService {
     if (this.completed(id)) return;
     this.completions.update((ids) => new Set([...ids, id]));
     writeStoredFlag(COMPLETION_PREFIX + id, true);
+  }
+
+  /** Offer an unfinished lesson in catalog order, with a route into analysis. */
+  recommendedAfter(id: LessonId): Lesson[] {
+    const at = LESSONS.findIndex((lesson) => lesson.id === id);
+    const ordered = [...LESSONS.slice(at + 1), ...LESSONS.slice(0, at)];
+    const [next, ...rest] = ordered.filter((lesson) => !this.completed(lesson.id));
+    if (!next) return [];
+
+    const second = rest.find((lesson) => lesson.section !== 'builds') ?? rest[0];
+    return second ? [next, second] : [next];
   }
 
   completed(id: LessonId): boolean {

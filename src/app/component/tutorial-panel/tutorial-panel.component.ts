@@ -9,12 +9,12 @@ import {
 import { animate, style, transition, trigger } from '@angular/animations';
 import { FormControl, FormGroup } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
-import { lessonById } from '../../model/tutorials/lessons';
 import type { Lesson } from '../../model/tutorials/lesson';
-import { TutorialService, type TaskView } from '../../services/tutorial.service';
+import { TutorialService } from '../../services/tutorial.service';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
 import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
 import { NotificationService } from '../../services/notification.service';
@@ -51,6 +51,7 @@ import { TutorialPreviewComponent } from '../tutorial-preview/tutorial-preview.c
   ],
   imports: [
     MatIcon,
+    MatButton,
     MatTooltip,
     ButtonComponent,
     ToggleComponent,
@@ -71,7 +72,7 @@ export class TutorialPanelComponent implements DoCheck {
 
   protected readonly tutorial = inject(TutorialService);
   protected readonly entry = inject(TutorialEntryService);
-  protected readonly catalog = inject(TutorialLessonsService);
+  private readonly catalog = inject(TutorialLessonsService);
   protected readonly round = Math.round;
   /** The card's one setting, out of the way until asked for. */
   protected readonly optionsOpen = signal(false);
@@ -116,11 +117,6 @@ export class TutorialPanelComponent implements DoCheck {
     return this.lesson.steps[this.tutorial.viewedStep - 1];
   }
 
-  /** The first task not yet done is the one the learner is on; it wears the brand mark. */
-  protected current(tasks: readonly TaskView[], index: number): boolean {
-    return !tasks[index].done && tasks.slice(0, index).every(({ done }) => done);
-  }
-
   protected get showHelp(): boolean {
     return (
       !this.tutorial.viewingCompleted() &&
@@ -129,14 +125,8 @@ export class TutorialPanelComponent implements DoCheck {
     );
   }
 
-  /** Where the learner goes after this lesson: the next build, and the two analysis lessons. */
   protected get doors(): Lesson[] {
-    const next = this.tutorial.nextLesson();
-    const kinematic = lessonById('kinematic');
-    const doors = [next, kinematic].filter(
-      (lesson): lesson is Lesson => !!lesson && lesson.id !== this.lesson.id
-    );
-    return [...new Set(doors)];
+    return this.catalog.recommendedAfter(this.lesson.id);
   }
 
   protected openLibrary(): void {
@@ -155,10 +145,10 @@ export class TutorialPanelComponent implements DoCheck {
     }
   }
 
-  protected showMeHow(): void {
+  protected doThisStepForMe(): void {
     this.cancelAdvance();
     // Waiting on a mechanism that cannot run: the setup drawer names the fix.
-    if (!this.tutorial.doNextTaskForMe()) {
+    if (!this.tutorial.doThisStepForMe()) {
       RightPanelComponent.insistOn(RightPanelComponent.KINEMATIC_SETUP_TAB);
     }
   }

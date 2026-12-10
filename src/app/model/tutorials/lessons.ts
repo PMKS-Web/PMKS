@@ -285,31 +285,16 @@ export const LESSONS: readonly Lesson[] = [
     blurb: 'A crank in a slotted yoke makes straight back-and-forth motion.',
     minutes: 2,
     start: 'scotch-yoke',
-    points: { A: [-2.4, 0], B: [-1.15, 0], C: [-1.15, -2.3], D: [-1.15, 2.3], E: [3.5, -2.3] },
+    points: { A: [-2.4, 0], B: [-1.15, 0], C: [-1.15, -2.3], D: [-1.15, 2.3] },
     shape: [
       ['A', 'B'],
       ['C', 'D'],
-      ['C', 'E'],
     ],
     mustMove: ['B', 'D'],
     steps: [
       {
-        title: 'Attach the Guide',
-        why: 'The crank and the slotted yoke are built. The guide sets the yoke’s direction.',
-        tasks: [
-          {
-            kind: 'attach-link',
-            at: 'C',
-            to: 'E',
-            level: true,
-            say: 'Attach a link at Joint {C}, ending to the right at the same height.',
-            control: control.link,
-          },
-        ],
-      },
-      {
         title: 'Slide Without Turning',
-        why: 'A Prismatic joint slides along its link and cannot turn.',
+        why: 'The crank and slotted yoke are built. A Prismatic joint lets the yoke slide without turning.',
         tasks: [
           {
             kind: 'joint-type',
@@ -320,7 +305,7 @@ export const LESSONS: readonly Lesson[] = [
           },
         ],
       },
-      makeItRun(['A', 'C'], 'A', 'Grounding Joint C fixes the guide, so the yoke slides along it.'),
+      makeItRun(['A', 'C'], 'A', 'Grounding Joint C gives the yoke a fixed horizontal guide.'),
     ],
     learned: ['Prismatic joints', 'Starting from a partly built drawing'],
   },
@@ -331,7 +316,6 @@ export const LESSONS: readonly Lesson[] = [
     blurb: 'A hydraulic cylinder swings a link back and forth.',
     minutes: 2,
     start: 'cylinder-link',
-    ground: ['A'],
     points: { A: [-2, 0], B: [-1, 2], C: [2, 0] },
     shape: [
       ['A', 'B'],
@@ -368,7 +352,6 @@ export const LESSONS: readonly Lesson[] = [
     blurb: 'Two arms welded on one pivot turn a push into a swing.',
     minutes: 2,
     start: 'bell-crank',
-    ground: ['A', 'B'],
     points: { A: [-3, -1], B: [0, 0], C: [0, 2], D: [2.4, 0] },
     shape: [
       ['B', 'C'],
@@ -415,7 +398,6 @@ export const LESSONS: readonly Lesson[] = [
     blurb: 'Two more links on a four-bar’s coupler make a new motion.',
     minutes: 3,
     start: 'running-four-bar',
-    ground: ['A', 'D'],
     points: { ...FOUR_BAR_POINTS, E: [-0.505, 1.91], F: [2, 4.8], G: [3.5, 1.5] },
     shape: [
       ['A', 'B'],
@@ -474,7 +456,6 @@ export const LESSONS: readonly Lesson[] = [
     blurb: 'Trace a path, read velocity, and compare a change.',
     minutes: 4,
     start: 'running-four-bar',
-    ground: ['A', 'D'],
     points: { ...FOUR_BAR_POINTS, E: [-0.505, 1.91] },
     shape: [
       ['A', 'B'],
@@ -553,7 +534,6 @@ export const LESSONS: readonly Lesson[] = [
     blurb: 'Load a slider-crank and read the torque the input needs.',
     minutes: 4,
     start: 'running-slider-crank',
-    ground: ['A', 'C'],
     points: { A: [-2, 0], B: [-2, 1], C: [2, 0] },
     shape: [
       ['A', 'B'],
@@ -632,10 +612,4 @@ export const LESSONS: readonly Lesson[] = [
 
 export function lessonById(id: LessonId | string | undefined): Lesson | undefined {
   return LESSONS.find((lesson) => lesson.id === id);
-}
-
-/** The lesson after this one in its shelf, then the first of the next. */
-export function nextLesson(id: LessonId): Lesson | undefined {
-  const at = LESSONS.findIndex((lesson) => lesson.id === id);
-  return at >= 0 ? LESSONS[at + 1] : undefined;
 }

@@ -29,7 +29,7 @@
     line-height: 18px;
     cursor: pointer;
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled) .backLinkLabel {
       text-decoration: underline;
     }
 

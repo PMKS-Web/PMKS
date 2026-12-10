@@ -1,3 +1,4 @@
+@use '@angular/material' as mat;
 @use 'tutorial-card' as card;
 @use 'src/app/component/left-tabs/left-tabs.vars' as nav;
 
@@ -103,9 +104,7 @@
 
   .stepTitle {
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 21px;
+    @include mat.m2-typography-level(mat.m2-get-typography-config($theme), 'subtitle-2');
     color: var(--text-strong);
   }
 
@@ -124,8 +123,8 @@
 
     > li {
       display: grid;
-      grid-template-columns: 18px minmax(0, 1fr);
-      gap: 7px;
+      grid-template-columns: 16px minmax(0, 1fr);
+      gap: 8px;
       align-items: start;
     }
 
@@ -135,23 +134,13 @@
   }
 
   .taskMark {
-    font-size: 18px;
-    margin-top: 1px;
+    font-size: 16px;
+    margin-top: 2px;
     color: var(--text-tertiary);
-
-    .current & {
-      color: var(--brand);
-    }
 
     .done & {
       color: var(--success-text);
     }
-  }
-
-  // An idle task mark is a small dot rather than an empty ring that reads as a checkbox.
-  .taskList li:not(.done):not(.current) .taskMark {
-    font-size: 8px;
-    margin: 6px 5px 0;
   }
 
   .taskText {
@@ -165,22 +154,29 @@
     }
   }
 
-  // The control to use, as the panel draws it: its icon and its word.
+  // Neutral labels let the control references read as part of the instructions.
   .control {
     display: inline-flex;
     align-items: center;
     gap: 3px;
+    height: 18px;
     padding: 0 6px 0 4px;
-    border-radius: 10px;
-    background: var(--brand-wash);
-    color: var(--brand);
+    border-radius: 4px;
+    background: var(--surface-field);
+    color: var(--text-primary);
     font-weight: 500;
     white-space: nowrap;
-    vertical-align: 1px;
-    line-height: 18px;
+    vertical-align: middle;
+    line-height: 1;
 
     mat-icon {
-      font-size: 15px;
+      display: flex;
+      flex: none;
+      font-size: 14px;
+    }
+
+    svg {
+      display: block;
     }
   }
 
@@ -213,6 +209,7 @@
 
   .cardActions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     margin-top: 12px;
@@ -227,34 +224,19 @@
     margin-left: auto;
   }
 
-  // Quiet on purpose: help that is there when wanted, not a second call to action.
-  .showMe {
-    padding: 4px 2px;
-    border: none;
-    background: none;
-    font: inherit;
+  .stepAssist.mat-mdc-button {
+    height: 34px;
+    padding-inline: 8px;
     font-size: 13px;
-    font-weight: 500;
-    color: var(--brand);
-    cursor: pointer;
-
-    &:hover {
-      text-decoration: underline;
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--brand);
-      outline-offset: 2px;
-      border-radius: 2px;
-    }
+    letter-spacing: 0.01em;
   }
 
   .optionsButton {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: none;
     border-radius: 50%;
@@ -280,6 +262,8 @@
 
   .cardOptions {
     margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-rule);
   }
 
   // ---------- the summary ----------

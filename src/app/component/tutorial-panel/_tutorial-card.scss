@@ -1,3 +1,5 @@
+@use '../BLOCKS/blocks.common' as blocks;
+
 @mixin frame {
   position: relative;
   box-sizing: border-box;
@@ -14,10 +16,8 @@
 
 @mixin title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 500;
+  @include blocks.panel-title;
   line-height: 32px;
-  color: var(--text-strong);
 }
 
 @mixin close {

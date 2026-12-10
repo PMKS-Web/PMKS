@@ -22,11 +22,10 @@
           <app-tutorial-preview actionPreview [lesson]="lesson" />
           <span class="lessonDetails">
             {{ lesson.steps.length }} steps · About {{ lesson.minutes }} min
-            @if (lesson.badge; as badge) {
-              <span class="badge">· {{ badge }}</span>
-            }
             @if (lessons.completed(lesson.id)) {
               <span class="completed">· Completed</span>
+            } @else if (lesson.badge) {
+              <span class="badge">· {{ lesson.badge }}</span>
             }
           </span>
         </action-card>

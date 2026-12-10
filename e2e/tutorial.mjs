@@ -14,6 +14,7 @@ const { chromium } = await import(
 );
 import { mkdirSync } from 'node:fs';
 import { waitForReady } from './app-ready.mjs';
+import { contactSheet, filmstrip } from './filmstrip.mjs';
 
 const BASE = process.env.PMKS_BASE_URL ?? 'http://localhost:4200';
 const OUT = 'artifacts/tutorial';
@@ -37,6 +38,8 @@ await page.goto(BASE, { waitUntil: 'networkidle' });
 await waitForReady(page);
 
 const card = page.locator('.tutorialCard');
+const preview = card.locator('.stepPreview');
+const still = preview.locator('img');
 const stepCount = () => page.locator('.stepCount').innerText();
 const settle = () => page.waitForTimeout(400);
 const press = (name) => page.locator('app-edit-panel button-block', { hasText: name }).first();
@@ -49,13 +52,49 @@ await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
 await card.waitFor();
 check('Start Tutorial opens the Four-Bar card on step 1', (await stepCount()) === 'Step 1 of 6');
 check(
-  'the card draws a picture of the step rather than loading an image',
-  (await page.locator('.tutorialCard app-tutorial-preview path.ghost').count()) > 0 &&
-    (await page.locator('.tutorialCard img').count()) === 0
+  'the card shows the step guide over a self-contained canvas still',
+  (await preview.locator('path.ghost').count()) > 0 &&
+    (await still.getAttribute('src'))?.startsWith('data:image/svg+xml;') &&
+    (await still.evaluate((img) => img.decode().then(() => img.naturalWidth > 0)))
 );
 check(
   'the task names its control with an icon and a word',
   (await page.locator('.tutorialCard .control').first().innerText()).includes('Link')
+);
+const back = card.getByRole('button', { name: 'Back to All Tutorials' });
+await back.hover();
+check(
+  'the standard back link underlines its label only',
+  await back.evaluate(
+    (button) =>
+      getComputedStyle(button).textDecorationLine === 'none' &&
+      getComputedStyle(button.querySelector('.backLinkLabel')).textDecorationLine === 'underline'
+  )
+);
+const assist = card.getByRole('button', { name: 'Do this step for me' });
+check(
+  'the assist is a text button without an outline',
+  await assist.evaluate((button) => parseFloat(getComputedStyle(button).borderTopWidth) === 0)
+);
+check(
+  'the task mark aligns with the first line and the control icon aligns with its label',
+  await card
+    .locator('.taskList li')
+    .first()
+    .evaluate((row) => {
+      const instruction = row.querySelector('.taskText').firstChild;
+      const range = document.createRange();
+      range.setStart(instruction, instruction.textContent.search(/\S/));
+      range.setEnd(instruction, range.startOffset + 1);
+      const center = (rect) => rect.top + rect.height / 2;
+      const mark = row.querySelector('.taskMark').getBoundingClientRect();
+      const label = row.querySelector('.control span').getBoundingClientRect();
+      const icon = row.querySelector('.control mat-icon').getBoundingClientRect();
+      return (
+        Math.abs(center(mark) - center(range.getBoundingClientRect())) < 2 &&
+        Math.abs(center(icon) - center(label)) < 1
+      );
+    })
 );
 check(
   'Next waits until the step is done',
@@ -82,8 +121,13 @@ check(
 
 await press('Link').locator('button').click();
 await page.mouse.click(640, 560);
+const emptyStill = await still.getAttribute('src');
 await page.mouse.click(640, 420);
 await settle();
+check(
+  'the preview waits for the next step after an edit',
+  (await still.getAttribute('src')) === emptyStill
+);
 check(
   'drawing a link by hand finishes step 1',
   (await page.locator('.tutorialCard .taskList li.done').count()) === 1
@@ -91,6 +135,7 @@ check(
 await page.screenshot({ path: `${OUT}/01-link-drawn.png` });
 await page.waitForTimeout(2600);
 check('the finished step moves on by itself', (await stepCount()) === 'Step 2 of 6');
+check('the next step captures a new still', (await still.getAttribute('src')) !== emptyStill);
 
 await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
 await settle();
@@ -117,10 +162,27 @@ await settle();
 // ---- auto-advance can be turned off, and then Next waits ----
 
 await page.locator('.tutorialCard .optionsButton').click();
-await page
-  .locator('.tutorialCard .cardOptions toggle-block input, .tutorialCard .cardOptions button')
-  .first()
-  .click();
+const options = card.locator('.cardOptions');
+const optionSwitch = options.getByRole('switch', { name: 'Move On Automatically' });
+const optionSpacing = await options
+  .locator('.label')
+  .evaluate(
+    (label) =>
+      label.parentElement.querySelector('mat-slide-toggle').getBoundingClientRect().left -
+      label.getBoundingClientRect().right
+  );
+check('the auto-advance switch sits next to its label and help', optionSpacing < 44);
+await options.locator('.label-help').hover();
+const optionTip = page.locator('.mdc-tooltip__surface', { hasText: 'Go to the next step shortly' });
+check(
+  'auto-advance explains itself on hover',
+  await optionTip.waitFor({ timeout: 3000 }).then(
+    () => true,
+    () => false
+  )
+);
+await page.screenshot({ path: `${OUT}/02-options.png` });
+await optionSwitch.click();
 await settle();
 check(
   'turning off Move On Automatically is remembered',
@@ -137,20 +199,15 @@ if ((await stepCount()) === 'Step 1 of 6') {
 }
 check('Next moves on', (await stepCount()) === 'Step 2 of 6');
 
-// ---- Show Me How builds the chain, and a drag stays live ----
+// ---- Do this step for me builds the whole chain in one press ----
 
 await page.screenshot({ path: `${OUT}/02-step2.png` });
-for (let i = 0; i < 4 && !(await page.locator('.tutorialCard .nextButton').isVisible()); i++) {
-  await page.locator('.tutorialCard .showMe').click({ timeout: 4000 });
-  await settle();
-}
-check(
-  'Show Me How finishes the chain',
-  await page.locator('.tutorialCard .nextButton').isVisible()
-);
+await card.getByRole('button', { name: 'Do this step for me' }).click();
+await settle();
+check('one assist finishes the chain', await card.locator('.nextButton').isVisible());
 await page.screenshot({ path: `${OUT}/02-chain.png` });
 check(
-  'every joint Show Me How placed is in the clear part of the canvas',
+  'every joint the assist placed is in the clear part of the canvas',
   await page.evaluate(() => {
     const card = document.querySelector('#rightPanel')?.getBoundingClientRect();
     const panel = document.querySelector('app-left-tabs .panel')?.getBoundingClientRect();
@@ -166,15 +223,30 @@ check(
 
 const jointC = page.locator('app-new-grid circle#joint_C');
 const before = await jointC.boundingBox();
-await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
-await page.mouse.down();
-await page.mouse.move(before.x + before.width / 2 + 30, before.y + before.height / 2 + 20, {
-  steps: 8,
+const beforeDrag = await preview.innerHTML();
+const film = filmstrip(page, `${OUT}/frozen-preview`);
+await film.shot('before');
+await film.during(45, 9, 'drag', async () => {
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(
+      before.x + before.width / 2 + (i * 30) / 8,
+      before.y + before.height / 2 + (i * 20) / 8
+    );
+    await page.waitForTimeout(36);
+  }
+  await page.mouse.up();
+  await settle();
 });
-await page.mouse.up();
-await settle();
+await film.shot('settled');
 const after = await jointC.boundingBox();
 check('a joint drags during a step that is not about dragging', Math.abs(after.x - before.x) > 10);
+
+check('dragging leaves the entire preview frozen', (await preview.innerHTML()) === beforeDrag);
+await film.during(35, 7, 'advance', () => card.getByRole('button', { name: 'Next' }).click());
+check('advancing after a drag updates the still', (await preview.innerHTML()) !== beforeDrag);
+await contactSheet(`${OUT}/frozen-preview/*.png`, `${OUT}/frozen-preview.png`, 4, 0.45);
 
 // ---- closing keeps the drawing, and the Edit panel offers to resume ----
 
@@ -202,6 +274,42 @@ check(
       .catch(() => '')
   ).includes('Close the tutorial')
 );
+
+// ---- the two grounding tasks can be done in either order ----
+
+await page.locator('#joint_D').click();
+await page.getByRole('switch', { name: 'Grounded', exact: true }).click();
+const tasks = card.locator('.taskList li');
+check(
+  'grounding D first completes only its own task',
+  (await tasks.filter({ hasText: 'Joint A' }).locator('.taskMark').innerText()).trim() ===
+    'radio_button_unchecked' &&
+    (await tasks.filter({ hasText: 'Joint D' }).locator('.taskMark').innerText()).trim() ===
+      'check_circle'
+);
+await card.getByRole('button', { name: 'Do this step for me' }).click();
+await card.getByRole('button', { name: 'Next' }).click();
+await page.locator('#joint_A').click();
+await page.getByRole('switch', { name: 'Driven Input', exact: true }).click();
+const play = page.locator('.playButton.tutorialPlay');
+check(
+  'Play keeps its usual fill and gets a yellow ring during the tutorial',
+  await play.evaluate((button) => {
+    const paint = getComputedStyle(button);
+    const token = paint.getPropertyValue('--brand-mid').trim();
+    const context = document.createElement('canvas').getContext('2d');
+    context.fillStyle = paint.backgroundColor;
+    const usualFill = context.fillStyle === token;
+    context.fillStyle = paint.boxShadow.match(/rgba?\([^)]+\)/g)?.at(-1) ?? 'transparent';
+    return usualFill && context.fillStyle === paint.getPropertyValue('--accent').trim();
+  })
+);
+const beforePlay = await preview.innerHTML();
+const playback = filmstrip(page, `${OUT}/frozen-playback`);
+await playback.during(50, 8, 'play', () => play.click());
+check('playback leaves the preview frozen', (await preview.innerHTML()) === beforePlay);
+await page.locator('.stopButton').click();
+await contactSheet(`${OUT}/frozen-playback/*.png`, `${OUT}/frozen-playback.png`, 4, 0.45);
 
 // ---- a phone ----
 

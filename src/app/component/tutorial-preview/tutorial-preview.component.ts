@@ -1,17 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { RealJoint } from '../../model/joint';
-import { RealLink } from '../../model/link';
-import { barHalfWidth, orientedCapsulePath, R_PER_SCALE } from '../../model/joint-marks';
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { barHalfWidth, orientedCapsulePath } from '../../model/joint-marks';
 import { paintOf, PART_COLORS } from '../../model/joint-colors';
+import { ModelFrameDirective } from '../../model-frame.directive';
 import { MODEL_SCALE } from '../../model/render-scale';
-import { cylinderOfBarIn } from '../../model/cylinder';
-import { fillShownOn } from '../../model/cylinder-skin';
 import { isMomentTask, type Lesson, type Role, type TaskSpec } from '../../model/tutorials/lesson';
 import { linkBetween, type Roles } from '../../model/tutorials/lesson-progress';
 import { MechanismService } from '../../services/mechanism.service';
 import { ColorService } from '../../services/color.service';
 import { SettingsService } from '../../services/settings.service';
 import { TutorialService } from '../../services/tutorial.service';
+import { tutorialCanvasSnapshot } from '../../services/export/canvas-svg';
 
 interface Point {
   x: number;
@@ -22,132 +29,86 @@ interface Point {
 interface Shape {
   d: string;
   fill?: string;
-  stroke?: string;
-  kind: 'link' | 'ghost' | 'future' | 'pin' | 'ground' | 'mark' | 'arrow' | 'force';
+  kind: 'ghost' | 'future' | 'mark' | 'arrow';
 }
 
 interface Picture {
   shapes: Shape[];
   viewBox: string;
+  still?: string;
 }
 
-/**
- * A small picture of a lesson: the learner's own linkage with the step's
- * additions drawn as dashed ghosts, or, in the catalog, the finished build.
- *
- * Drawn from the drawing rather than shipped as an image, so it wears the
- * learner's own link colors and bar widths and is never out of date with the
- * lesson it illustrates. The step's ghosts are placed through the same
- * similarity Do This Step For Me uses, so the picture shows where the step's
- * own help would put the part.
- */
+/** A frozen canvas still with step guides, or a canvas thumbnail of the finished lesson. */
 @Component({
   selector: 'app-tutorial-preview',
   templateUrl: './tutorial-preview.component.html',
+  imports: [ModelFrameDirective],
   styleUrl: './tutorial-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class TutorialPreviewComponent {
   readonly lesson = input.required<Lesson>();
-  /** The step whose additions to draw, from 1. Absent draws the finished build. */
+  /** The step whose additions to draw, from 1. Absent shows the finished build thumbnail. */
   readonly step = input<number>();
-  /** Read the learner's drawing. Off in the catalog, where no drawing is the lesson's yet. */
-  readonly live = input(false);
   /** What the picture shows, for a screen reader. */
   readonly label = input('');
 
   private readonly mechanism = inject(MechanismService);
+  private readonly settings = inject(SettingsService);
   private readonly tutorial = inject(TutorialService);
 
-  private readonly finished = computed(() => this.catalogPicture(this.lesson()));
+  protected readonly picture = signal<Picture | undefined>(undefined);
+  protected readonly thumbnail = computed(() => `assets/tutorials/${this.lesson().id}.png`);
 
-  picture(): Picture {
-    return this.live() ? this.livePicture() : this.finished();
+  constructor() {
+    afterRenderEffect({
+      read: () => {
+        const step = this.step();
+        const lesson = this.lesson();
+        // Wait for the canvas to paint the step being entered, then leave its
+        // view alone through drags, edits and playback on that step.
+        if (step !== undefined) {
+          untracked(() => this.picture.set(this.stepPicture(lesson, step)));
+        }
+      },
+    });
   }
 
-  /** The finished build from the lesson's own points, in the app's link colors. */
-  private catalogPicture(lesson: Lesson): Picture {
-    const scale = MODEL_SCALE;
-    const at = (role: Role): Point => {
-      const [x, y] = lesson.points[role];
-      return { x: x * scale, y: y * scale };
-    };
-    const half = barHalfWidth(scale) * 0.9;
-    const shapes: Shape[] = lesson.shape.map(([a, b], index) => ({
-      kind: 'link',
-      d: capsule(at(a), at(b), half),
-      fill: paintOf(PART_COLORS[index % PART_COLORS.length]),
-    }));
-    const roles = new Set(lesson.shape.flat());
-    const grounded = groundedRoles(lesson);
-    for (const role of roles) {
-      if (grounded.has(role)) shapes.push(groundMark(at(role), half));
-      shapes.push(pin(at(role), half * 0.55));
-    }
-    return { shapes, viewBox: frame(shapes, [...roles].map(at), half * 3) };
-  }
-
-  /** The learner's drawing, with what the step adds drawn over it. */
-  private livePicture(): Picture {
-    const lesson = this.lesson();
+  private stepPicture(lesson: Lesson, step: number): Picture {
     const roles = this.tutorial.roles();
-    const scale = SettingsService.objectScale;
-    const half = barHalfWidth(scale);
-    const shapes: Shape[] = [];
-    const points: Point[] = [];
-
-    // Inked by the canvas's own rule, so a cylinder's members wear the colors drawn on the grid.
-    const cylinders = this.mechanism.sealedStructures();
-    for (const link of this.mechanism.links) {
-      if (!(link instanceof RealLink)) continue;
-      const ink = fillShownOn(link, cylinderOfBarIn(cylinders, link));
-      shapes.push({ kind: 'link', d: link.d, fill: paintOf(ink) });
-    }
-    const joints = this.mechanism.visibleJoints();
-    for (const joint of joints) {
-      points.push(joint);
-      if (joint.ground) shapes.push(groundMark(joint, half));
-    }
-
-    for (const force of this.mechanism.forces) {
-      const [tail, head] = force.arrowOutward
-        ? [force.startCoord, force.endCoord]
-        : [force.endCoord, force.startCoord];
-      shapes.push({
-        kind: 'force',
-        d: arrowBetween(tail, head, half),
-        stroke: paintOf(force.fill),
-      });
-      points.push(force.startCoord, force.endCoord);
-    }
-
-    const step = this.step();
-    const tasks = step ? this.tutorial.tasks(step) : [];
     const place = this.placement(lesson, roles);
-    // The rest of the build, faint, so an early step shows what it is part of.
-    const drawn = this.tutorial.drawing().links;
-    const future: Shape[] = lesson.shape
-      .filter(([a, b]) => !linkBetween(drawn, roles[a], roles[b]))
+    const half = barHalfWidth(this.settings.drawingScale);
+    const { links, cylinders } = this.tutorial.drawing();
+    const shapes: Shape[] = lesson.shape
+      .filter(([a, b]) => {
+        const first = roles[a];
+        const second = roles[b];
+        return (
+          !linkBetween(links, first, second) &&
+          !cylinders.some(
+            ({ mountA, mountB }) =>
+              (mountA === first && mountB === second) || (mountB === first && mountA === second)
+          )
+        );
+      })
       .map(([a, b]) => ({
         kind: 'future',
         d: capsule(roles[a] ?? place(a), roles[b] ?? place(b), half * 0.8),
       }));
-    shapes.unshift(...future);
+
     const ghostFill = paintOf(ColorService.instance?.peekNextLinkColor() ?? PART_COLORS[0]);
-    for (const { spec, done } of tasks) {
-      if (done || isMomentTask(spec)) continue;
-      for (const shape of this.ghostOf(spec, roles, place, half, ghostFill)) {
-        shapes.push(shape);
-      }
+    for (const { spec, done } of this.tutorial.tasks(step)) {
+      if (!done && !isMomentTask(spec))
+        shapes.push(...this.ghostOf(spec, roles, place, half, ghostFill));
     }
-    for (const shape of shapes) if (shape.kind === 'ghost') points.push(...shapePoints(shape));
-    // Framed on the whole build, placed on the learner's own joints, so the
-    // picture keeps one size as the drawing grows instead of zooming on a
-    // single bar.
-    for (const role of new Set(lesson.shape.flat())) points.push(roles[role] ?? place(role));
-    for (const joint of joints) shapes.push(pin(joint, R_PER_SCALE * scale));
-    const pad = half * 1.8;
-    return { shapes, viewBox: frame(shapes, points, pad) };
+
+    const points = [
+      ...this.mechanism.visibleJoints(),
+      ...this.mechanism.forces.flatMap(({ startCoord, endCoord }) => [startCoord, endCoord]),
+      ...[...new Set(lesson.shape.flat())].map((role) => roles[role] ?? place(role)),
+    ];
+    const viewBox = frame(points, this.settings.drawingScale * 0.8);
+    return { shapes, viewBox, still: tutorialCanvasSnapshot(viewBox) };
   }
 
   /** The shapes a task would add, placed where the step's own help would put them. */
@@ -187,16 +148,8 @@ export class TutorialPreviewComponent {
       }
       case 'place-in-slot': {
         const [a, b] = task.on.map(from);
-        return [
-          { kind: 'mark', d: circle(from(task.at), half * 1.8) },
-          { kind: 'ghost', d: capsule(lerp(a, b, 0.2), lerp(a, b, 0.8), half * 0.45) },
-        ];
+        return [{ kind: 'ghost', d: capsule(lerp(a, b, 0.2), lerp(a, b, 0.8), half * 0.45) }];
       }
-      case 'ground':
-      case 'input':
-      case 'joint-type':
-      case 'reaction':
-        return roles[task.at] ? [{ kind: 'mark', d: circle(roles[task.at]!, half * 1.8) }] : [];
       default:
         return [];
     }
@@ -224,13 +177,6 @@ export class TutorialPreviewComponent {
   }
 }
 
-function groundedRoles(lesson: Lesson): Set<Role> {
-  const roles = new Set<Role>(lesson.ground ?? []);
-  for (const step of lesson.steps)
-    for (const task of step.tasks) if (task.kind === 'ground') roles.add(task.at);
-  return roles;
-}
-
 function capsule(a: Point, b: Point, half: number): string {
   const length = Math.hypot(b.x - a.x, b.y - a.y);
   const angle = Math.atan2(b.y - a.y, b.x - a.x);
@@ -239,17 +185,6 @@ function capsule(a: Point, b: Point, half: number): string {
 
 function circle({ x, y }: Point, r: number): string {
   return `M ${x - r} ${y} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
-}
-
-function pin(point: Point, r: number): Shape {
-  return { kind: 'pin', d: circle(point, r) };
-}
-
-/** The frame a grounded joint stands on: a wedge under it. */
-function groundMark({ x, y }: Point, half: number): Shape {
-  const w = half * 2.4;
-  const h = half * 2.2;
-  return { kind: 'ground', d: `M ${x} ${y} L ${x - w} ${y - h} L ${x + w} ${y - h} Z` };
 }
 
 function arrow(base: Point, length: number, half: number): string {
@@ -290,18 +225,8 @@ function similarity(
   };
 }
 
-/** Every number pair in a path, as points: enough to frame it. */
-function shapePoints(shape: Shape): Point[] {
-  const numbers = shape.d.match(/-?\d+(\.\d+)?(e-?\d+)?/g)?.map(Number) ?? [];
-  const points: Point[] = [];
-  // Arc commands carry radii and flags too; framing on them only adds margin.
-  for (let i = 0; i + 1 < numbers.length; i += 2) points.push({ x: numbers[i], y: numbers[i + 1] });
-  return points;
-}
-
-/** A square-ish view around the points, flipped so model y-up reads up. */
-function frame(shapes: Shape[], points: Point[], pad: number): string {
-  if (points.length === 0) points = shapes.flatMap(shapePoints);
+/** Fit the drawing and the lesson's guides in the same frame. */
+function frame(points: Point[], pad: number): string {
   if (points.length === 0) return '-100 -60 200 120';
   const xs = points.map(({ x }) => x);
   const ys = points.map(({ y }) => y);

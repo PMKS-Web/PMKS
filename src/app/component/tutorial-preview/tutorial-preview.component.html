@@ -1,20 +1,21 @@
-@let shown = picture();
-<svg
-  class="preview"
-  [attr.viewBox]="shown.viewBox"
-  preserveAspectRatio="xMidYMid meet"
-  role="img"
-  [attr.aria-label]="label() || null"
-  [attr.aria-hidden]="label() ? null : 'true'"
->
-  <g transform="scale(1,-1)">
-    @for (shape of shown.shapes; track $index) {
-      <path
-        [attr.d]="shape.d"
-        [attr.fill]="shape.fill ?? null"
-        [style.stroke]="shape.stroke ?? null"
-        [class]="shape.kind"
-      />
+@if (step() === undefined) {
+  <img class="thumbnail" [src]="thumbnail()" alt="" draggable="false" />
+} @else if (picture(); as shown) {
+  <div
+    class="picture"
+    [attr.role]="label() ? 'img' : null"
+    [attr.aria-label]="label() || null"
+    [attr.aria-hidden]="label() ? null : 'true'"
+  >
+    @if (shown.still) {
+      <img [src]="shown.still" alt="" draggable="false" />
     }
-  </g>
-</svg>
+    <svg [attr.viewBox]="shown.viewBox" aria-hidden="true">
+      <g modelFrame>
+        @for (shape of shown.shapes; track $index) {
+          <path [attr.d]="shape.d" [attr.fill]="shape.fill ?? null" [class]="shape.kind" />
+        }
+      </g>
+    </svg>
+  </div>
+}

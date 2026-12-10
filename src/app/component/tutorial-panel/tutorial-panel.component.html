@@ -35,8 +35,7 @@
         class="stepPreview"
         [lesson]="lesson"
         [step]="tutorial.viewedStep"
-        [live]="true"
-        [label]="'Your drawing, with what step ' + tutorial.viewedStep + ' adds shown dashed'"
+        [label]="'Drawing at the start of step ' + tutorial.viewedStep"
       />
 
       <h3 class="stepTitle">{{ stepCopy.title }}</h3>
@@ -49,9 +48,9 @@
       } @else {
         <ul class="taskList">
           @for (task of tasks; track $index) {
-            <li [class.done]="task.done" [class.current]="current(tasks, $index)">
+            <li [class.done]="task.done">
               <mat-icon class="taskMark" aria-hidden="true">{{
-                task.done ? 'check_circle' : current(tasks, $index) ? 'arrow_right' : 'circle'
+                task.done ? 'check_circle' : 'radio_button_unchecked'
               }}</mat-icon>
               <span class="cdk-visually-hidden">{{ task.done ? 'Done: ' : 'To do: ' }}</span>
               <span class="taskText">
@@ -63,7 +62,7 @@
                     } @else {
                       <mat-icon aria-hidden="true" [svgIcon]="control.icon"></mat-icon>
                     }
-                    {{ control.label }}
+                    <span>{{ control.label }}</span>
                   </span>
                 }
               </span>
@@ -94,14 +93,22 @@
       }
       @if (tutorial.stuckReason(); as stuck) {
         <app-panel-notice class="cardNotice" tone="warning" icon="warning">
-          This mechanism can’t run yet: {{ stuck }}. Choose Show Me How to see what to fix.
+          This mechanism can’t run yet: {{ stuck }}. Open Analysis Setup to see what to fix.
         </app-panel-notice>
       }
     </div>
 
     <div class="cardActions">
       @if (showHelp) {
-        <button type="button" class="showMe" (click)="showMeHow()">Show Me How</button>
+        <button
+          mat-button
+          type="button"
+          class="stepAssist"
+          color="primary"
+          (click)="doThisStepForMe()"
+        >
+          Do this step for me
+        </button>
       }
       <span class="actionsEnd">
         <button
@@ -110,7 +117,8 @@
           [class.open]="optionsOpen()"
           [attr.aria-expanded]="optionsOpen()"
           aria-label="Tutorial Options"
-          matTooltip="Tutorial Options"
+          aria-controls="tutorial-options"
+          matTooltip="Change how tutorial steps advance."
           (click)="optionsOpen.set(!optionsOpen())"
         >
           <mat-icon>tune</mat-icon>
@@ -125,19 +133,17 @@
         }
       </span>
     </div>
-    @if (optionsOpen()) {
-      <div class="cardOptions">
-        <toggle-block
-          [compact]="true"
-          [formGroup]="preferences"
-          _formControl="autoAdvance"
-          ariaLabel="Move On Automatically"
-          tooltip="Go to the next step shortly after a step is done."
-        >
-          Move On Automatically
-        </toggle-block>
-      </div>
-    }
+    <div id="tutorial-options" class="cardOptions" [hidden]="!optionsOpen()">
+      <toggle-block
+        [compact]="true"
+        [formGroup]="preferences"
+        _formControl="autoAdvance"
+        ariaLabel="Move On Automatically"
+        tooltip="Go to the next step shortly after a step is done."
+      >
+        Move On Automatically
+      </toggle-block>
+    </div>
   } @else {
     <div class="summaryBody">
       <p class="doneLine">
@@ -156,17 +162,13 @@
         @for (door of doors; track door.id) {
           <action-card
             [preview]="true"
+            [attr.data-lesson]="door.id"
             [label]="door.title"
             [description]="door.blurb"
             (pressed)="entry.open(door.id)"
           >
             <app-tutorial-preview actionPreview [lesson]="door" />
-            <span class="doorDetails">
-              About {{ door.minutes }} min
-              @if (catalog.completed(door.id)) {
-                · Completed
-              }
-            </span>
+            <span class="doorDetails"> About {{ door.minutes }} min </span>
           </action-card>
         }
         <action-card
@@ -180,8 +182,7 @@
       <p class="tipLine">
         <mat-icon aria-hidden="true">lightbulb_outline</mat-icon>
         <span>
-          <span class="tipLead">Tip:</span> The Project menu keeps your work: Save writes a file,
-          Open brings one back, and Share Project copies a link anyone can open.
+          <span class="tipLead">Tip:</span> Save or share your project by clicking the Project (Hamburger) menu on the top left.
         </span>
       </p>
     </div>

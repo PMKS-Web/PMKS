@@ -24,7 +24,7 @@ import {
   type TaskSpec,
   type TutorialEvent,
 } from '../model/tutorials/lesson';
-import { lessonById, nextLesson } from '../model/tutorials/lessons';
+import { lessonById } from '../model/tutorials/lessons';
 import {
   fillNames,
   linkBetween,
@@ -569,10 +569,6 @@ export class TutorialService {
     return !!open && this.watching() && isMomentTask(open.task) && open.task.kind !== 'event';
   }
 
-  nextLesson(): Lesson | undefined {
-    return nextLesson(this.lesson.id);
-  }
-
   // ---------- entering and leaving ----------
 
   /** Live, so the tutorial is never running beside a card nobody asked for. */
@@ -697,31 +693,32 @@ export class TutorialService {
 
   // ---------- doing it for them ----------
 
-  /** Whether the open step has a move left for Do This Step For Me to make. */
+  /** Whether the step still has a task the assist button can do. */
   hasNextTask(): boolean {
     return !!this.openTask() && !this.progress().correction;
   }
 
   /**
-   * Make the open step's next move for the learner, through the same calls
-   * the Edit panel uses, so what lands is undoable in the usual way.
-   *
-   * Answers false when the step is waiting on a mechanism that cannot run:
-   * the caller then opens the setup drawer that names the fix.
+   * Finish the displayed step through the same calls the Edit panel uses.
+   * If Play is blocked, the caller opens the setup drawer that names the fix.
    */
-  doNextTaskForMe(): boolean {
-    if (this.stuckReason()) return false;
-    const open = this.openTask();
-    if (!open || this.progress().correction) return true;
+  doThisStepForMe(): boolean {
     canvasHandle()?.abandonGesture();
-    const { step, index, task } = open;
-    if (isMomentTask(task)) {
-      this.performMoment(task);
-      // A drag, an undo or a look at the playback bar is shown, not faked:
-      // the card ticks it so the learner is not stuck behind it.
-      if (task.kind === 'event' && task.event !== 'play') this.moments.add(`${step - 1}:${index}`);
-    } else {
-      this.construction.assist(this.lesson, task, this.roles());
+    const step = this.viewedStep;
+    for (let open = this.openTask(); open?.step === step; open = this.openTask()) {
+      if (this.progress().correction) break;
+      if (this.stuckReason()) return false;
+      const { index, task } = open;
+      if (isMomentTask(task)) {
+        this.performMoment(task);
+        // Some observations are acknowledged by the assist action itself.
+        if (task.kind === 'event' && task.event !== 'play')
+          this.moments.add(`${step - 1}:${index}`);
+        this.observeStates();
+      } else {
+        this.construction.assist(this.lesson, task, this.roles());
+      }
+      if (!this.taskDone(step - 1, index)) break;
     }
     this.noticeStep();
     return true;

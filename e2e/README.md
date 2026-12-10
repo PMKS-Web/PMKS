@@ -516,10 +516,12 @@ Not suites — import them from one.
 - `tutorial.mjs` — the Four-Bar tutorial by hand, and the rules every tutorial keeps: the step is
   read off the drawing (Undo and Delete take the card back), Undo, Delete and dragging are never
   refused, a refused control gives its reason on hover, Move On Automatically can be turned off,
-  Show Me How keeps what it places in view, Resume, Synthesis's reason, and a phone.
-- `tutorial-lessons.mjs` — every tutorial from the catalog to its summary with nothing but Show Me
-  How and Next, a screenshot of every step in `artifacts/tutorial-lessons/`. Set
-  `PMKS_TUTORIAL_LESSON=<id>` to walk one lesson.
+  and Do this step for me keeps what it places in view. Checks the frozen preview through edits,
+  drags, playback, and step changes, with filmstrips in `artifacts/tutorial/`.
+- `tutorial-lessons.mjs` — every tutorial from the catalog to its summary with Do this step for me
+  and Next, with a screenshot of every step in `artifacts/tutorial-lessons/`. Set
+  `PMKS_TUTORIAL_LESSON=<id>` to walk one lesson. Use `PMKS_WRITE_TUTORIAL_THUMBNAILS=1` to
+  refresh the catalog assets in `src/assets/tutorials/` from the finished lessons' canvas stills.
 - `background-image.mjs` — placing, moving, resizing, fading and deleting a background image, which
   cannot be clicked or dragged and follows the grid's zoom.
 - `brand.mjs` — the logo, favicons and icons as a browser receives them: every icon the page head

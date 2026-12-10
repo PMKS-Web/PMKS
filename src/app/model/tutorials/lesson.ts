@@ -102,10 +102,8 @@ export interface Lesson {
    * mini render are fitted from these onto the learner's own joints.
    */
   points: Readonly<Record<Role, readonly [number, number]>>;
-  /** Links of the finished build, for the catalog picture: pairs of roles. */
+  /** Links of the finished build, as pairs of roles for the step guides. */
   shape: readonly (readonly [Role, Role])[];
-  /** Roles the start drawing already grounds, for the catalog picture. */
-  ground?: readonly Role[];
   steps: readonly LessonStep[];
   /** What the summary says was learned, one short line each. */
   learned: readonly string[];
