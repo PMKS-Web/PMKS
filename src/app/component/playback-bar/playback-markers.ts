@@ -68,12 +68,12 @@ export function projectPlaybackMarkers(
 function markerTooltip(point: PlaybackPoint, nup: NumberUnitParserService): string {
   const time = nup.formatValueAndUnit(point.timeSeconds, TimeUnit.SECOND);
   if (point.kind === 'branch') {
-    return `Branch point at ${time}, where the mechanism can switch assembly branches. Click to jump here.`;
+    return `Branch point at ${time}: the assembly can switch here.`;
   }
   if (point.kind === 'toggle') {
-    return `Toggle position at ${time}, where links align and output motion reverses. Click to jump here.`;
+    return `Toggle position at ${time}: links align and the output reverses.`;
   }
-  return `Limit position at ${time}, where output motion stops and reverses. Click to jump here.`;
+  return `Limit position at ${time}: the output stops and reverses.`;
 }
 
 function markerAriaLabel(point: PlaybackPoint, nup: NumberUnitParserService): string {

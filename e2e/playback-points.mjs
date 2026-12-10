@@ -110,9 +110,7 @@ record('4-Bar in Edit shows 2 toggle markers', fourBarEditToggles === 2, { fourB
 const fourBarTip = await hoverTooltip(page.locator('.poiMarker[data-poi-kind="toggle"]').first());
 record(
   '4-Bar toggle tooltip explains link alignment and reversal',
-  /^Toggle position at .+, where links align and output motion reverses\. Click to jump here\.$/.test(
-    fourBarTip
-  ),
+  /^Toggle position at .+: links align and the output reverses\.$/.test(fourBarTip),
   { fourBarTip }
 );
 await shotBar('01-four-bar-edit-tooltip.png');
@@ -147,9 +145,7 @@ const yokeTooltip = await hoverTooltip(
 );
 record(
   'Scotch Yoke limit tooltip avoids claiming link collinearity',
-  /^Limit position at .+, where output motion stops and reverses\. Click to jump here\.$/.test(
-    yokeTooltip
-  ),
+  /^Limit position at .+: the output stops and reverses\.$/.test(yokeTooltip),
   { yokeTooltip }
 );
 await shotBar('02-scotch-yoke-limit-tooltip.png');
@@ -169,9 +165,7 @@ record('Parallelogram shows 2 branch markers in Edit mode', paraBranches === 2, 
 const paraTooltip = await hoverTooltip(page.locator('.poiMarker[data-poi-kind="branch"]').first());
 record(
   'Parallelogram marker tooltip describes a branch point in complete sentences',
-  /^Branch point at .+, where the mechanism can switch assembly branches\. Click to jump here\.$/.test(
-    paraTooltip
-  ),
+  /^Branch point at .+: the assembly can switch here\.$/.test(paraTooltip),
   { paraTooltip }
 );
 await shotBar('02b-parallelogram-branch-tooltip.png');

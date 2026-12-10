@@ -751,7 +751,7 @@ describe('AnalysisGraphComponent rendered controls', () => {
     const banner = fixture.nativeElement.querySelector('.analysis-gap') as HTMLElement | null;
     expect(banner).not.toBeNull();
     expect(banner!.textContent).toContain(`No solution at 1 of ${series.frames.length} positions`);
-    expect(banner!.getAttribute('title')).toContain('could not be solved reliably');
+    expect(banner!.getAttribute('title')).toContain('can’t be solved at these poses');
 
     const showButton = banner!.querySelector('.gapShow') as HTMLButtonElement;
     // One hole: singular wording, no time needed.

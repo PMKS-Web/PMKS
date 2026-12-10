@@ -140,21 +140,21 @@
                 [formGroup]="backgroundImageForm"
                 _formControl="width"
                 wide
-                tooltip="Width of the image on the grid. Height scales automatically to keep the aspect ratio."
+                tooltip="Width on the grid; height keeps the aspect ratio."
                 >Image Width
               </input-block>
               <input-block
                 [formGroup]="backgroundImageForm"
                 _formControl="rotation"
                 wide
-                tooltip="Rotation angle of the image. Counter-clockwise is positive."
+                tooltip="Counter-clockwise is positive."
                 >Rotation
               </input-block>
               <input-block
                 [formGroup]="backgroundImageForm"
                 _formControl="opacity"
                 unit="%"
-                tooltip="Opacity of the image. Lower it to see the mechanism clearly over the image."
+                tooltip="Lower it to see the mechanism over the image."
                 >Opacity
               </input-block>
             </div>
@@ -247,7 +247,7 @@
                 dataField="sliderAngle"
                 [emitterOutputID]="-1"
                 (fieldEntry)="setSlotAngleOverlay($event !== -2)"
-                tooltip="The direction the slot runs. Counter-clockwise is positive."
+                tooltip="The slot’s direction, counter-clockwise positive."
                 >Slider Angle
                 @if (jointLockedInPlace()) {
                   <field-lock fieldSuffix></field-lock>
@@ -335,7 +335,7 @@
                     _formControl="inputSpeed"
                     [unitOptions]="speedUnitOptions"
                     unitFormControl="inputSpeedUnit"
-                    tooltip="How fast this joint turns. Negative reverses it."
+                    tooltip="Negative reverses the direction."
                     >Input Speed
                   </input-block>
                 }
@@ -437,7 +437,7 @@
             <input-block
               [formGroup]="jointForm"
               _formControl="sliderMass"
-              tooltip="The sliding body's mass, acting at this pin. Zero is an idealized massless slide."
+              tooltip="The sliding body’s mass, acting at this pin."
               >Sliding Body</input-block
             >
           </collapsible-subsection>
@@ -476,7 +476,7 @@
                     icon1="dimension"
                     label1="Dist"
                     label2="∠"
-                    tooltip="Distance and angle to the connected joint. Editing either moves that joint."
+                    tooltip="Editing either value moves the connected joint."
                     [formGroup]="jointForm"
                     formSubGroup="otherJoints"
                     [formControl1]="(i * 2).toString()"
@@ -585,7 +585,7 @@
                 [formGroup]="linkForm"
                 _formControl="drawAsDisc"
                 [disabled]="!canDrawAsDisc()"
-                tooltip="Draws this link as a solid disc around its fixed pin. Mass stays the same; center of mass and inertia come from the disc."
+                tooltip="Draws this link as a disc around its fixed pin."
               >
                 Draw as a Disc
               </toggle-block>
@@ -625,7 +625,7 @@
             <input-block
               [formGroup]="linkForm"
               _formControl="mass"
-              tooltip="The mass of this link. Zero is an idealized massless bar, which gravity and inertia skip."
+              tooltip="Zero makes a massless bar."
               >Mass</input-block
             >
             @if (weldedInto(); as compound) {
@@ -738,7 +738,7 @@
                 [formGroup]="linkForm"
                 _formControl="massMoI"
                 class="moiBlock"
-                tooltip="Mass moment of inertia about the link's center of mass. Derived from its shape until you type a value."
+                tooltip="About the center of mass; derived from the shape until typed."
                 [class.derived]="!activeSrv.selectedLink.moiIsCustom"
                 >Inertia
                 <span fieldSuffix class="stateSuffix">
@@ -791,7 +791,7 @@
               formControl2="angle"
               [formGroup]="forceForm"
               [locked2]="!!activeSrv.selectedForce.locked"
-              tooltip="The magnitude and angle in this force’s reference frame. Counter-clockwise is positive."
+              tooltip="In this force’s frame, counter-clockwise positive."
               [emitterOutputID]="0"
               (field2Entry)="setForceAngleGuide($event !== -2)"
             >
@@ -800,7 +800,7 @@
             <radio-block
               [formGroup]="forceForm"
               _formControl="isGlobal"
-              tooltip="Grid keeps the direction fixed; Link turns it with the link. Force Components always use the grid’s X and Y."
+              tooltip="Grid keeps the direction fixed; Link turns it with the link."
               option1="{{ forceFrameOption }}"
               option2="Grid"
             >

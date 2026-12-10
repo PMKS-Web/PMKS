@@ -192,9 +192,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   protected readonly nowhereToSlide = NOWHERE_TO_SLIDE;
   protected readonly orphanedJoint = ORPHANED_JOINT;
   /** The CoM frame choice does two jobs, and its help mark names both. */
-  protected readonly comFrameHelp =
-    'X and Y are measured from this point. While you edit, the center of mass keeps its ' +
-    'place relative to it.';
+  protected readonly comFrameHelp = 'X and Y are measured from, and held relative to, this point.';
   protected jointIsOrphaned(): boolean {
     return isOrphanedJoint(this.activeSrv.selectedJoint);
   }
@@ -412,7 +410,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     const refusal = this.placeInSlotRefusal();
     if (refusal) return refusal.long;
     if (this.isArmedTool('placeInSlot')) {
-      return 'Click a link on the grid to place this joint in a slot, or press again to cancel.';
+      return 'Click a link on the grid, or press again to cancel.';
     }
     return 'Choose a link on the grid to cut a slot for this joint.';
   }
@@ -447,7 +445,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
       );
     }
     if (this.cylinderDirectionForced) {
-      return 'This cylinder is at its travel stop, so it can only move in one direction.';
+      return 'At its travel stop, this cylinder can only go one way.';
     }
     return 'Reverse the input direction.';
   }
@@ -1252,8 +1250,8 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
    */
   get inputSpeedHelp(): string {
     const kind = this.inputDriveKind;
-    if (kind === 'pin') return 'How fast this joint turns. Negative reverses it.';
-    const choose = `Use the direction button to choose ${driveDirectionPair(kind)}.`;
+    if (kind === 'pin') return 'Negative reverses the direction.';
+    const choose = `The direction button chooses ${driveDirectionPair(kind)}.`;
     return kind === 'cylinder'
       ? `How fast the rod travels. ${choose}`
       : `How fast this block slides. ${choose}`;
@@ -1459,11 +1457,11 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     const sealed = this.selectedCylinder;
     if (sealed) {
       return this.activeSrv.selectedLink === sealed.barrel
-        ? 'How long the barrel is. The stroke, and where the rod starts in it, follow.'
-        : 'How long the rod is. The joint at its far end moves.';
+        ? 'The stroke follows the barrel’s length.'
+        : 'The joint at the rod’s far end moves.';
     }
     if (this.activeSrv.selectedLink?.joints.length === 2) {
-      return 'Distance between this link’s two joints. Lock a joint to keep that end fixed while the other end moves.';
+      return 'Lock a joint to keep that end still.';
     }
     return undefined;
   }
@@ -1472,7 +1470,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   get memberAngleHelp(): string | undefined {
     if (this.selectedCylinder) return 'The direction the cylinder points, joint to joint.';
     if (this.activeSrv.selectedLink?.joints.length === 2) {
-      return 'Angle of this link from horizontal. Lock a joint to keep that end fixed while the other end moves.';
+      return 'From horizontal; lock a joint to keep that end still.';
     }
     return undefined;
   }
@@ -2281,10 +2279,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   /** Why Draw as a Disc is unavailable, in terms of this particular body. */
   whyNotCircular(): string {
     if (this.selectedCylinder) {
-      return (
-        'A disc is centered on a fixed pin. This is part of a cylinder, which slides along its ' +
-        'own axis rather than rotating around a pin.'
-      );
+      return 'A cylinder part slides, so it can’t be a disc.';
     }
     const link = this.activeSrv.selectedLink;
     const grounded = link.joints.filter(
@@ -2292,27 +2287,15 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     );
     const held = link.isCircle ? 'Drawn as a bar: a' : 'A';
     if (link.subset.length > 0) {
-      return (
-        `${held} disc is centered on a fixed pin. This compound link is welded across multiple ` +
-        'links, so it can’t be drawn as a single disc.'
-      );
+      return `${held} welded link can’t be one disc.`;
     }
     if (grounded.length === 0) {
-      return (
-        `${held} disc requires a fixed pin, and this link has no ground joint. ` +
-        'Ground one of its joints to draw it as a disc.'
-      );
+      return `${held} disc needs a grounded joint on this link.`;
     }
     if (grounded.length > 1) {
-      return (
-        `${held} disc requires a single fixed pin, and this link is grounded at ` +
-        `${grounded.length} joints, so it cannot rotate around any of them.`
-      );
+      return `${held} disc needs exactly one grounded joint.`;
     }
-    return (
-      `${held} disc requires a fixed revolute pin; this link’s grounded joint is a slider, ` +
-      'which anchors a slot rather than a pivot.'
-    );
+    return `${held} disc needs a grounded pin, not a slider.`;
   }
 
   /**
@@ -2828,18 +2811,12 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
 
   /** What a bar row's Length help says: which bar, and what its padlock does. */
   distanceBarHelp(row: DistanceNeighbor): string {
-    return (
-      `Length of the welded link from joint ${this.activeSrv.selectedJoint.name} to joint ` +
-      `${row.joint.name}. The padlock keeps it fixed while you edit other joints.`
-    );
+    return `Welded length from ${this.activeSrv.selectedJoint.name} to ${row.joint.name}.`;
   }
 
   /** And its Angle help. */
   distanceBarAngleHelp(row: DistanceNeighbor): string {
-    return (
-      `Angle of the welded link from joint ${this.activeSrv.selectedJoint.name} to joint ` +
-      `${row.joint.name}, measured from the positive x-axis. Use the padlock to keep it fixed.`
-    );
+    return `Welded angle from ${this.activeSrv.selectedJoint.name} to ${row.joint.name}.`;
   }
 
   /**
