@@ -3532,3 +3532,12 @@ Record<string, unknown>, { ... })` left the spec project's type check running fo
 minutes with no output. The same stubs assigned one property at a time check in seconds. If
 `ng test` sits at "Building..." for minutes, run `npx tsc -p tsconfig.spec.json --noEmit` and look
 for a large object literal being inferred against a cast service.
+
+### A slider's rider is painted twice, and the second copy covers the links layer
+
+A link pinned to a slider block is drawn in `#linkHolder` and again as `<id>__rider` in
+`#sliderHolder`, above the block, so anything painted inside the links layer right after that link
+(its CoM mark, since #403) ends up under its own body. `drawnBySlotStack` says which links that
+is; `LinkTraceService.paintsMarkWithBody` sends their marks back up to `#comTagHolder`. Tests find
+a CoM mark by `[data-com-mark]`, not under `#comTagHolder`, because plain bars no longer put theirs
+there.

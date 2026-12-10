@@ -709,6 +709,18 @@
           }
         }
         @if (
+          linkTraces.paintsMarkWithBody(link, mechanismSrv, settings, {
+            dragging: draggingCoMLink,
+            paintedElsewhere: bodyDrawnByACylinder(link) || drawnBySlotStack(link),
+            synthesis: showSynthesis(),
+          })
+        ) {
+          <ng-container
+            [ngTemplateOutlet]="comMark"
+            [ngTemplateOutletContext]="{ $implicit: link }"
+          ></ng-container>
+        }
+        @if (
           !settings.isSchematic &&
           gridUtils.typeOfLink(link) == 'R' &&
           gridUtils.getLinkSubset(link).length > 0 &&
@@ -2553,94 +2565,107 @@
   </g>
   @if (!showSynthesis()) {
     <g id="comTagHolder" modelFrame style="pointer-events: none">
+      <!-- Only the marks that float: a plain bar's mark is painted with its
+           body in #linkHolder, so a link drawn over another covers the lower
+           one's mark too, and which mark is whose reads off the stacking
+           (#403). See LinkTraceService.paintsMarkWithBody. -->
       @for (link of linkTraces.parts(mechanismSrv); track link) {
-        @if (showsCoM(link)) {
-          <svg style="overflow: visible">
-            <!-- The standard mark: four quarters, two black and two white, the
-                 way every textbook and every other package draws it. The white
-                 pair used to be left unpainted so the body's color showed
-                 through, which reads as a different symbol on every link and as
-                 no symbol at all on a pale one. The outline is the same four
-                 wedges stroked rather than a circle drawn beside them -- one set
-                 of coordinates, so it cannot land anywhere else. -->
-            <!-- The shape's own center, kept visible while the CoM mark is
-                 placed elsewhere: the custom position is an offset from
-                 exactly this point. -->
-            @if (comCentroidDot(link); as centroid) {
-              <circle
-                [attr.cx]="centroid.x"
-                [attr.cy]="centroid.y"
-                [attr.r]="0.035 * settings.drawingScale"
-                fill="black"
-                fill-opacity="0.55"
-              ></circle>
-            }
-            <!-- A right-click here is still the link's right-click. Selecting a
-                 link is what makes this handle appear, so the press that
-                 selects it puts the handle under the cursor before the
-                 contextmenu event arrives -- and the mark, which had no
-                 handler of its own, swallowed it. Aiming at the middle of a
-                 bar, which is where a hand naturally lands, then opened no
-                 menu at all until the reader right-clicked a second time. -->
-            <g
-              [style.pointer-events]="comGrabbable(link) ? 'auto' : 'none'"
-              [style.cursor]="
-                comDraggable(link) ? 'move' : comGrabbable(link) ? 'not-allowed' : null
-              "
-              (pointerdown)="comGrabbable(link) && startComDrag($any(link), $event)"
-              (contextmenu)="setLastRightClick(link, $event)"
-            >
-              <!-- The selected link's mark is a handle, with a target wider
-                   than the mark. A cylinder member's takes the grab only to
-                   say why its center cannot move. -->
-              @if (comGrabbable(link)) {
-                <circle
-                  class="com-hit"
-                  [attr.cx]="$any(link).CoM.x"
-                  [attr.cy]="$any(link).CoM.y"
-                  [attr.r]="objectDisplay.comHitRadius()"
-                  fill="transparent"
-                ></circle>
-              }
-              <!-- The dashed accent ring says grab me. -->
-              @if (comDraggable(link)) {
-                <circle
-                  class="com-drag-ring"
-                  [attr.cx]="$any(link).CoM.x"
-                  [attr.cy]="$any(link).CoM.y"
-                  [attr.r]="1.45 * objectDisplay.comRadius()"
-                  fill="transparent"
-                  [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
-                  [attr.stroke-dasharray]="
-                    svgGrid.scaleWithZoom(4) + ' ' + svgGrid.scaleWithZoom(3)
-                  "
-                ></circle>
-              }
-              <circle
-                class="com-backing"
-                [attr.cx]="$any(link).CoM.x"
-                [attr.cy]="$any(link).CoM.y"
-                [attr.r]="objectDisplay.comRadius()"
-                fill="#ffffff"
-                fill-opacity="0.92"
-              ></circle>
-              @for (quarter of objectDisplay.comPaths(link); track $index) {
-                <path
-                  [attr.d]="quarter"
-                  [attr.fill]="$index % 2 === 0 ? '#1e293b' : '#ffffff'"
-                  fill-opacity="0.92"
-                  stroke="#1e293b"
-                  stroke-opacity="0.92"
-                  stroke-linejoin="round"
-                  [attr.stroke-width]="settings.drawingScale * 0.022"
-                ></path>
-              }
-            </g>
-          </svg>
+        @if (
+          showsCoM(link) &&
+          !linkTraces.paintsMarkWithBody(link, mechanismSrv, settings, {
+            dragging: draggingCoMLink,
+            paintedElsewhere: bodyDrawnByACylinder(link) || drawnBySlotStack(link),
+            synthesis: showSynthesis(),
+          })
+        ) {
+          <ng-container
+            [ngTemplateOutlet]="comMark"
+            [ngTemplateOutletContext]="{ $implicit: link }"
+          ></ng-container>
         }
       }
     </g>
   }
+  <ng-template #comMark let-link>
+    <svg style="overflow: visible" [attr.data-com-mark]="link.id">
+      <!-- The standard mark: four quarters, two black and two white, the
+           way every textbook and every other package draws it. The white
+           pair used to be left unpainted so the body's color showed
+           through, which reads as a different symbol on every link and as
+           no symbol at all on a pale one. The outline is the same four
+           wedges stroked rather than a circle drawn beside them -- one set
+           of coordinates, so it cannot land anywhere else. -->
+      <!-- The shape's own center, kept visible while the CoM mark is
+           placed elsewhere: the custom position is an offset from
+           exactly this point. -->
+      @if (comCentroidDot(link); as centroid) {
+        <circle
+          [attr.cx]="centroid.x"
+          [attr.cy]="centroid.y"
+          [attr.r]="0.035 * settings.drawingScale"
+          fill="black"
+          fill-opacity="0.55"
+        ></circle>
+      }
+      <!-- A right-click here is still the link's right-click. Selecting a
+           link is what makes this handle appear, so the press that
+           selects it puts the handle under the cursor before the
+           contextmenu event arrives -- and the mark, which had no
+           handler of its own, swallowed it. Aiming at the middle of a
+           bar, which is where a hand naturally lands, then opened no
+           menu at all until the reader right-clicked a second time. -->
+      <g
+        [style.pointer-events]="comGrabbable(link) ? 'auto' : 'none'"
+        [style.cursor]="comDraggable(link) ? 'move' : comGrabbable(link) ? 'not-allowed' : null"
+        (pointerdown)="comGrabbable(link) && startComDrag($any(link), $event)"
+        (contextmenu)="setLastRightClick(link, $event)"
+      >
+        <!-- The selected link's mark is a handle, with a target wider
+             than the mark. A cylinder member's takes the grab only to
+             say why its center cannot move. -->
+        @if (comGrabbable(link)) {
+          <circle
+            class="com-hit"
+            [attr.cx]="$any(link).CoM.x"
+            [attr.cy]="$any(link).CoM.y"
+            [attr.r]="objectDisplay.comHitRadius()"
+            fill="transparent"
+          ></circle>
+        }
+        <!-- The dashed accent ring says grab me. -->
+        @if (comDraggable(link)) {
+          <circle
+            class="com-drag-ring"
+            [attr.cx]="$any(link).CoM.x"
+            [attr.cy]="$any(link).CoM.y"
+            [attr.r]="1.45 * objectDisplay.comRadius()"
+            fill="transparent"
+            [attr.stroke-width]="svgGrid.scaleWithZoom(1.5)"
+            [attr.stroke-dasharray]="svgGrid.scaleWithZoom(4) + ' ' + svgGrid.scaleWithZoom(3)"
+          ></circle>
+        }
+        <circle
+          class="com-backing"
+          [attr.cx]="$any(link).CoM.x"
+          [attr.cy]="$any(link).CoM.y"
+          [attr.r]="objectDisplay.comRadius()"
+          fill="#ffffff"
+          fill-opacity="0.92"
+        ></circle>
+        @for (quarter of objectDisplay.comPaths(link); track $index) {
+          <path
+            [attr.d]="quarter"
+            [attr.fill]="$index % 2 === 0 ? '#1e293b' : '#ffffff'"
+            fill-opacity="0.92"
+            stroke="#1e293b"
+            stroke-opacity="0.92"
+            stroke-linejoin="round"
+            [attr.stroke-width]="settings.drawingScale * 0.022"
+          ></path>
+        }
+      </g>
+    </svg>
+  </ng-template>
   <!-- A held value rides its bar as a chip: a padlock and the number, in the
        place the hover dimension for that value labels. Only while editing,
        like the lock marks: in the analysis modes nothing is being held against. -->

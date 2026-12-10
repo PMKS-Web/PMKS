@@ -75,7 +75,7 @@ for (let step = 0; step < 8; step++) {
     const label = [...document.querySelectorAll('#linkTagHolder text')].find(
       (t) => t.textContent.trim() === 'AB'
     );
-    const com = [...document.querySelectorAll('#comTagHolder svg')].find((s) =>
+    const com = [...document.querySelectorAll('svg[data-com-mark]')].find((s) =>
       s.querySelector('path')
     );
     const jr = (id) => rect(document.querySelector(`#joint_${id}`).closest('svg[x]'));

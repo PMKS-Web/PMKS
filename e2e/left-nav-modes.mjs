@@ -305,7 +305,7 @@ try {
   // These buttons carry tooltips that appear under the cursor and then swallow
   // the next click, so the pointer is parked away from them between presses.
   const restCursor = () => page.mouse.move(700, 450);
-  const comMarks = () => page.locator('#comTagHolder path').count();
+  const comMarks = () => page.locator('[data-com-mark] path').count();
   // Icon-only squares now, so they are addressed by what they are for rather
   // than by a word that is no longer printed on them.
   const comButton = page.locator('.viewControls .viewButton[aria-label="Show Center of mass"]');
