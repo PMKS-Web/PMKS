@@ -14,6 +14,7 @@ import { Link, RealLink } from '../../model/link';
 import { derivedCenterOfMass } from '../../model/link-body';
 import { heldBars, heldBarsReaching } from '../../model/link-holds';
 import { AngleUnit, LengthUnit, gridStates, radToDeg } from '../../model/utils';
+import type { SettingsService } from '../../services/settings.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { NumberUnitParserService } from '../../services/number-unit-parser.service';
 
@@ -674,6 +675,18 @@ export function computeComMeasureCaps(m: ComMeasureSpec, drawingScale: number): 
     : `M${from.x - t} ${from.y} L${from.x + t} ${from.y} M${to.x - t} ${to.y} L${to.x + t} ${to.y}`;
 }
 
+/** The slot this bar carries, if it is a plain bar carrying one. */
+export function slotCarriedBy(link: Link, joints: readonly Joint[]): PrisJoint | undefined {
+  if ((link.joints?.length ?? 0) !== 2) return undefined;
+  return joints.find(
+    (joint): joint is PrisJoint =>
+      joint instanceof PrisJoint &&
+      joint.carrier?.id === link.id &&
+      !!joint.slotJointA &&
+      !!joint.slotJointB
+  );
+}
+
 /** Distance from point (px, py) to line segment AB. */
 function pointToSegmentDist(
   px: number,
@@ -826,4 +839,33 @@ export function displayCanvasLinkName(name: string): string {
     return `${name.slice(0, 6)}…`;
   }
   return name;
+}
+
+export function canvasLinkTagKey(
+  mechanism: MechanismService,
+  settings: SettingsService,
+  pointerDown: boolean,
+  takesSpace: (link: Link) => boolean
+): string {
+  const bodies = mechanism
+    .getLinks()
+    .map(
+      (link) =>
+        `${link.id}:${mechanism.visibleBodyName(link)}:${mechanism.isPartInert(link) ? 1 : 0}` +
+        `${takesSpace(link) ? 1 : 0}`
+    )
+    .join('|');
+  return [
+    mechanism.poseRevision,
+    mechanism.solveRevision,
+    mechanism.drawingRevision,
+    settings.forceScale,
+    settings.drawingScale,
+    settings.drawingZoom,
+    settings.drawingStyle.value,
+    settings.isShowCOM.value,
+    settings.isShowID.value,
+    pointerDown,
+    bodies,
+  ].join('/');
 }

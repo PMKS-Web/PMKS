@@ -240,7 +240,7 @@
     // with the parts list and Next unreachable. The floor keeps it a page,
     // and the tutorial is what shrinks past that.
     flex: 1 1 auto;
-    min-height: 260px;
+    min-height: 260px + nav.$shadow-room * 2;
   }
 
   // Hand the drawer's height down to the card, which is what scrolls -- the

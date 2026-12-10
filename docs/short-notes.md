@@ -3424,6 +3424,12 @@ which hold, and that it is changed from Distance to Joints on one of the bar's j
 only for bars the weld put inside a body: a compound already welded was told about before, and a
 Slide on one rider makes no body.
 
+## Tutorial progress and the grid's target ring
+
+The drawer's `ngDoCheck` queues progress synchronization because the grid has already rendered
+its ring in that check. History restoration can invalidate a completed build before the next
+render, so a catalog open during Undo still offers Resume for the active build.
+
 ### A graph row keeps room for its widest reading: `.graphValueRoom`
 
 A closed graph row's small chart sits just left of its right-aligned number, so every change in
@@ -3532,3 +3538,40 @@ Record<string, unknown>, { ... })` left the spec project's type check running fo
 minutes with no output. The same stubs assigned one property at a time check in seconds. If
 `ng test` sits at "Building..." for minutes, run `npx tsc -p tsconfig.spec.json --noEmit` and look
 for a large object literal being inferred against a cast service.
+
+### Tutorial review keeps the live drawing
+
+Earlier cards show completed tasks without changing the mechanism or adding drawing history.
+Undo and Redo act on the live drawing and can reopen a task.
+
+Cancelling a drag restores the previous force direction or floating slot before rebuilding
+the mechanism. Joint coordinates alone cannot detect a changed force handle or a slider
+detached in place.
+
+### `TutorialService.noticeStep` queues work only when something is out of step
+
+The card calls `noticeStep` from `ngDoCheck`, and the sync it runs is a microtask. Under zone.js a
+microtask ends in another change-detection pass, which calls `ngDoCheck` again: queueing on every
+pass froze the page the moment a tutorial opened, with no error. `needsSync` asks first, and only
+reads: a check that writes (the Position graph's fold, say) belongs in `observeStates`, after it.
+
+### A cylinder fixture solved at user scale has no travel
+
+A sealed cylinder's stroke is bounded by its slot, which is drawn in model units, so a fixture with
+a cylinder built at single-digit sizes and solved directly fails as `cylinder-has-no-travel` even
+though the same fixture published as a URL runs. Scale its joints by `MODEL_SCALE` first
+(`tutorial-start-drawings.spec.ts` has `atModelScale`), as `cylinderBoomFixture(MODEL_SCALE)` does.
+
+### The Analysis invite closes after the check, as it opens
+
+`TopBarComponent.watchInvitation` runs in `ngAfterViewChecked`. Closing the invite there
+synchronously, when the reader arrived in Kinematic Analysis, changed `inviteVisible` after the pass
+had read it (NG0100 in a development build). Both the open and the close are queued as microtasks
+with `markForCheck`. The invite also waits while a tutorial runs, which says where to go next itself.
+
+### Show Me How can carry the next joints off screen
+
+`TutorialConstructionService` carries a lesson's points onto the learner's first two joints by a
+similarity, so a long first link scales the rest of the build with it. `keepInView` fits the view
+to the drawing when a placed joint lands outside the clear canvas, rather than leave it under the
+card where it cannot be clicked.

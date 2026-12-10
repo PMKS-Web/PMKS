@@ -1,4 +1,6 @@
 import { RightPanelComponent } from '../right-panel/right-panel.component';
+import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
+import { TutorialService } from '../../services/tutorial.service';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -15,7 +17,6 @@ import { SelectedTabService, TabID } from 'src/app/selected-tab.service';
 import { SynthesisPanelComponent } from '../synthesis-panel/synthesis-panel.component';
 import { EditPanelComponent } from '../edit-panel/edit-panel.component';
 import { AnalysisPanelComponent } from '../analysis-panel/analysis-panel.component';
-import { TutorialService } from '../../services/tutorial.service';
 import { ViewportService } from '../../services/viewport.service';
 import { ActiveObjService } from '../../services/active-obj.service';
 import { AnalysisPanelStateService } from '../../services/analysis-panel-state.service';
@@ -101,7 +102,8 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
   viewport = inject(ViewportService);
   private active = inject(ActiveObjService);
   private panelState = inject(AnalysisPanelStateService);
-  private tutorial = inject(TutorialService);
+  private readonly tutorial = inject(TutorialService);
+  private readonly lessons = inject(TutorialLessonsService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   // `effect` is created in ngAfterViewInit, which is outside the injection
   // context it wants, so it is handed one.
@@ -286,18 +288,20 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     return TabID;
   }
 
-  /**
-   * Is a right-hand drawer open?
-   *
-   * On a wide window both can be read at once. On a narrow one they overlap,
-   * and two cards interleaving their borders reads as a broken layout rather
-   * than as one thing in front of another — so the drawer wins and this hides.
-   *
-   * The tutorial card is pinned in that drawer without being one of its pages,
-   * so it holds the frame open on its own — and a tutorial started with no
-   * page open used to leave both cards showing on a narrow window.
-   */
+  get guidedPanel(): boolean {
+    const tab = this.tabs.getCurrentTab();
+    return (
+      this.tutorial.isRunning() &&
+      (tab === TabID.EDIT || (this.tabs.isAnalysisMode(tab) && this.tutorial.analysisStep()))
+    );
+  }
+
+  /** Keep the Edit panel available while a guided step is teaching its controls. */
   get drawerOpen(): boolean {
-    return RightPanelComponent.isOpen || (this.tutorial.started && !this.tutorial.exited);
+    return (
+      RightPanelComponent.isOpen ||
+      this.lessons.visible() ||
+      (this.tutorial.isRunning() && !this.guidedPanel)
+    );
   }
 }

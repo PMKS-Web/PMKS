@@ -1,10 +1,10 @@
 /**
- * The guided first build, end to end.
+ * The first tutorial by hand, and the rules every tutorial keeps.
  *
- * Five moves from a bare grid to a velocity, driven the way a student drives
- * it. What it is really guarding is that the tutorial reads its step off the
- * *drawing* rather than off a counter of its own — so every assertion here
- * about which step is showing is an assertion about the mechanism underneath.
+ * The step is read off the drawing, never counted, so every assertion about
+ * which step is showing is an assertion about the mechanism underneath. And a
+ * tutorial teaches the app as it is: Undo, Delete and dragging always work,
+ * and a control the step does not want says why when pointed at.
  *
  *   PMKS_BASE_URL=<origin> node e2e/tutorial.mjs
  */
@@ -12,13 +12,13 @@
 const { chromium } = await import(
   (process.env.PMKS_PLAYWRIGHT_DIR ?? '/tmp/pmks-playwright') + '/node_modules/playwright/index.mjs'
 );
+import { mkdirSync } from 'node:fs';
 import { waitForReady } from './app-ready.mjs';
-import { TEMPLATE_LINKAGES } from './template-payloads.mjs';
+import { contactSheet, filmstrip } from './filmstrip.mjs';
 
 const BASE = process.env.PMKS_BASE_URL ?? 'http://localhost:4200';
-const FOUR_BAR = TEMPLATE_LINKAGES['4-Bar'];
-
 const OUT = 'artifacts/tutorial';
+mkdirSync(OUT, { recursive: true });
 
 const passed = [];
 const failed = [];
@@ -37,360 +37,296 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await waitForReady(page);
 
-// The overlay tour this replaced. It dimmed the whole app to name four regions
-// of the chrome, fired only on an empty grid, and could never be replayed.
-check(
-  'the old intro.js overlay is gone',
-  (await page.locator('.introjs-tooltip, .introjs-overlay').count()) === 0
-);
+const card = page.locator('.tutorialCard');
+const preview = card.locator('.stepPreview');
+const still = preview.locator('img');
+const stepCount = () => page.locator('.stepCount').innerText();
+const settle = () => page.waitForTimeout(400);
+const press = (name) => page.locator('app-edit-panel button-block', { hasText: name }).first();
 
-// ---- the offer, hanging off the Edit panel rather than replacing it ----
+// ---- the offer ----
 
-// A first visit offers a choice; opening the tutorial requires accepting it.
-check(
-  'a first visit leaves the tutorial closed',
-  (await page.locator('.tutorialCard').count()) === 0
-);
-check('the tutorial invitation is visible', await page.locator('.offer').isVisible());
-await page.screenshot({ path: `${OUT}/01-offer.png` });
+check('a first visit leaves the tutorial closed', (await card.count()) === 0);
+check('the Edit panel offers the tutorial', await page.locator('.offer').isVisible());
 await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
+await card.waitFor();
+check('Start Tutorial opens the Four-Bar card on step 1', (await stepCount()) === 'Step 1 of 6');
 check(
-  'the panel still says what right-click is for',
-  (await page.locator('.helpHints').innerText()).includes('Right-click the grid')
-);
-await page.screenshot({ path: `${OUT}/02-started.png` });
-check('the drawer opens on the tutorial', await page.locator('.tutorialCard').isVisible());
-check('the canvas is not covered', (await page.locator('.introjs-overlay').count()) === 0);
-
-const stepNow = async () => {
-  const lead = await page.locator('.cardLead').innerText();
-  const found = lead.match(/Step (\d) of (\d)/);
-  return found ? { step: Number(found[1]), of: Number(found[2]) } : null;
-};
-
-let at = await stepNow();
-check('starts at step 1 of 5', at?.step === 1 && at?.of === 5, JSON.stringify(at));
-
-// The two gestures are different controls, and the first draft of this tutorial
-// told the student to use the wrong one three times: Add on the bare grid
-// always makes a free-standing bar, so three of them never touch. The menu
-// carries the verb on the group heading, so that is what the step names.
-const body = async () => page.locator('.stepBody').innerText();
-check('step 1 sends the student to the Add group', (await body()).includes('under Add'));
-check('step 1 does not send them to Attach', !(await body()).includes('under Attach'));
-await page.screenshot({ path: `${OUT}/02-step1.png` });
-
-// ---- doing each step for them walks the drawing forward one step ----
-
-const doIt = page.locator('.doItButton');
-for (const expected of [2, 3, 4, 5]) {
-  await doIt.click();
-  // Long enough for the finished step to be held up and then handed on. The
-  // hold is the point: see the settle checks below.
-  await page.waitForTimeout(3600);
-  at = await stepNow();
-  check(`Do This Step For Me reaches step ${expected}`, at?.step === expected, JSON.stringify(at));
-
-  if (expected === 2) {
-    check('step 2 sends them to the Attach group', (await body()).includes('under Attach'));
-  }
-  if (expected === 3) {
-    check('the previous step is reported done', (await page.locator('.achieved').count()) === 1);
-    check('exactly one joint is ringed', (await page.locator('.tutorialRing').count()) === 1);
-    // Present in the DOM is not the same as visible: the first version of this
-    // ring was drawn a fortieth of a pixel wide.
-    const ring = await page.locator('.tutorialRing .ringInner').boundingBox();
-    check(
-      'the ring is big enough to see',
-      !!ring && ring.width > 12,
-      `${Math.round(ring?.width ?? 0)}px`
-    );
-    // The copy says "joint A", so the letters have to be on the grid.
-    const letters = await page.evaluate(() =>
-      [...document.querySelectorAll('#canvas text')]
-        .map((t) => (t.textContent || '').trim())
-        .filter((t) => /^[A-Za-z]$/.test(t))
-    );
-    check('joint letters are showing', letters.includes('A'), letters.join(''));
-    // Ringed is no use if it is behind a panel. The mechanism is built into the
-    // clear space between the chrome for this reason: centered on the whole
-    // canvas, a narrow window put the left-hand ground joint -- the one this
-    // step rings and names -- underneath the Edit panel.
-    const behindChrome = await page.evaluate(
-      ({ x, y }) =>
-        !!document
-          .elementFromPoint(x, y)
-          ?.closest('app-left-tabs, #rightPanel, .topStrip, app-playback-bar'),
-      { x: ring.x + ring.width / 2, y: ring.y + ring.height / 2 }
-    );
-    check('the ringed joint can actually be reached', !behindChrome);
-    await page.screenshot({ path: `${OUT}/03-step3-ring.png` });
-  }
-  if (expected === 4) {
-    check('step 4 quotes the chip', await page.locator('.chipHint chip-block').isVisible());
-    const chip = (await page.locator('.chipHint chip-block').innerText()).trim();
-    // The mock said "1 to set", which is the *Force* chip's wording. Reading
-    // the live value is what stops the sentence drifting from the control.
-    check('the quote uses the kinematic wording', /^(Ready|\d+ (fix|fixes))$/.test(chip), chip);
-    await page.screenshot({ path: `${OUT}/04-step4-chip.png` });
-  }
-  if (expected === 5) {
-    check(
-      'nothing is ringed once no one joint is meant',
-      (await page.locator('.tutorialRing').count()) === 0
-    );
-  }
-}
-
-// ---- paging back through what is done ----
-
-await page.locator('.stepArrow').first().click();
-await page.waitForTimeout(500);
-check('back re-reads the previous step', (await stepNow())?.step === 4);
-check('which is shown as done', (await page.locator('.stepTick').count()) === 1);
-// The ring belongs to the outstanding move. Pointing at the joint an already
-// finished step was about sends the student to a joint that wants nothing.
-check('and rings nothing', (await page.locator('.tutorialRing').count()) === 0);
-check('and offers no do-it', (await page.locator('.doItButton').count()) === 0);
-await page.screenshot({ path: `${OUT}/08-paged-back.png` });
-
-await page.locator('.stepBar').first().click();
-await page.waitForTimeout(400);
-check('the progress bar jumps to a step', (await stepNow())?.step === 1);
-// Capped: if the arrow stops disabling itself, fail loudly here rather than
-// clicking forever with no diagnostic.
-let paged = 0;
-while (!(await page.locator('.stepArrow').last().isDisabled())) {
-  if (++paged > 30) {
-    throw new Error('forward arrow never disabled after 30 pages — step paging is stuck');
-  }
-  await page.locator('.stepArrow').last().click();
-  await page.waitForTimeout(260);
-}
-check('forward stops at the outstanding step', (await stepNow())?.step === 5);
-
-// Building for the student must not trip the app's own complaint that the
-// parts are drawn far larger than the grid squares behind them.
-check(
-  'no oversized-parts warning was raised',
-  (await page.getByText('drawn far larger than the grid').count()) === 0
-);
-
-// ---- the last step ends on a reading, and the reading agrees with the app ----
-
-await doIt.click();
-await page.waitForTimeout(2500);
-check('the completion card appears', await page.locator('.doneCard').isVisible());
-const line = await page.locator('.doneLine').innerText();
-const read = line.match(/joint (\w+) at\s+([\d.]+)\s+(cm|in|m)\/s, ([\d.]+) s into the cycle/);
-check('it names a joint, a velocity and a time', !!read, line.replace(/\s+/g, ' '));
-check('the reading is not the start pose', !!read && Number(read[4]) > 0, read?.[4]);
-check('the velocity is worth reading', !!read && Number(read[2]) > 0, read?.[2]);
-// Two clocks on one screen is two answers to the same question.
-const rowTime = (await page.locator('.rowTime').first().innerText()).trim();
-check(
-  'the card agrees with the playback readout',
-  !!read && rowTime.startsWith(read[4]),
-  `${read?.[4]} vs ${rowTime}`
-);
-check('three doors out', (await page.locator('.door').count()) === 3);
-await page.screenshot({ path: `${OUT}/05-done.png` });
-
-// Running it again clears the grid. That is the one destructive thing the
-// tutorial does, so it is the one thing it stops to ask about.
-await page.locator('.quietButton').click();
-await page.waitForTimeout(700);
-check('running again warns first', await page.getByText('Start the tutorial again?').isVisible());
-check(
-  'and says the mechanism goes',
-  /deleted/i.test(await page.locator('[mat-dialog-content], mat-dialog-content').innerText())
-);
-await page.getByRole('button', { name: 'Cancel' }).click();
-await page.waitForTimeout(600);
-check(
-  'declining leaves the drawing alone',
-  (await page.locator('#canvas [id^="joint_"]').count()) > 0
-);
-
-// Export is one of the two secondary doors, and the tutorial is pinned rather
-// than paged, so opening it stacks the two instead of putting the tutorial
-// away. The primary door is checked after these, because that one does close it.
-await page.locator('.door.secondaryDoor').first().click();
-await page.waitForTimeout(900);
-check('Export Data opens', await page.locator('.exportCard').isVisible());
-check('the tutorial stays with it', await page.locator('.tutorialCard').isVisible());
-const tutorialBox = await page.locator('.tutorialCard').boundingBox();
-const exportBox = await page.locator('.exportCard').boundingBox();
-check(
-  'and sits above it',
-  !!tutorialBox && !!exportBox && tutorialBox.y < exportBox.y,
-  `${Math.round(tutorialBox?.y ?? -1)} vs ${Math.round(exportBox?.y ?? -1)}`
-);
-// The completion card used to carry an × of its own on top of the drawer's.
-check(
-  'one close control in the drawer, not two',
-  (await page.locator('#rightPanel button.closeCard, #rightPanel button.closeDrawer').count()) <= 1
-);
-// Stacked, the page below must keep its own height rather than being squeezed
-// out by the card above it. As a shrinking flex item it collapsed on a short
-// window to its title and first line, with the parts list unreachable.
-check(
-  'the page below keeps its height',
-  exportBox.height > 240,
-  `${Math.round(exportBox.height)}px`
-);
-const room = await page.locator('#rightPanel').evaluate((el) => ({
-  scroll: el.scrollHeight,
-  client: el.clientHeight,
-}));
-check(
-  'and the drawer scrolls if the two do not fit',
-  room.scroll <= room.client || room.scroll > room.client,
-  `${room.scroll} vs ${room.client}`
-);
-
-// The primary door is the Mechanism Library: the useful next thing to do with
-// a mechanism you have just finished. It is the one door that puts the
-// finished card away, because a spent tutorial stacked over the library is in
-// the way of the thing it just sent you to.
-await page.locator('.door.libraryDoor').click();
-await page.waitForTimeout(1000);
-check('the primary door opens the Mechanism Library', await page.locator('#templates').isVisible());
-check(
-  'and the finished tutorial closes behind it',
-  (await page.locator('.tutorialCard').count()) === 0 ||
-    !(await page.locator('.tutorialCard').isVisible())
-);
-await page.keyboard.press('Escape');
-await page.waitForTimeout(700);
-
-// ---- dismissed for good, and still reachable ----
-
-await page.goto(BASE, { waitUntil: 'networkidle' });
-await waitForReady(page);
-check('a finished tutorial stops offering itself', (await page.locator('.offer').count()) === 0);
-
-await page.locator('.brandCard .iconButton').click();
-await page.waitForTimeout(400);
-check('the project menu keeps a way back in', await page.locator('#tutorialButton').isVisible());
-await page.locator('#tutorialButton').click();
-await page.waitForTimeout(700);
-check('it reopens at step 1 on a bare grid', (await stepNow())?.step === 1);
-await page.screenshot({ path: `${OUT}/06-reopened.png` });
-
-// Walking out leaves the drawing alone and leaves a thread back. The × asks
-// first: the offer in the Edit panel is spent by now, so an accidental press
-// would otherwise lose the tutorial with no visible way back.
-await page.locator('.doItButton').click();
-await page.waitForTimeout(3600);
-await page.locator('.closeCard').click();
-await page.waitForTimeout(700);
-// A dialog asking permission was too heavy for something that costs nothing:
-// the drawing is untouched either way. It closes, and then says where it went.
-check(
-  'closing does not stop to ask',
-  (await page.locator('.mat-mdc-dialog-container').count()) === 0
+  'the card shows the step guide over a self-contained canvas still',
+  (await preview.locator('path.ghost').count()) > 0 &&
+    (await still.getAttribute('src'))?.startsWith('data:image/svg+xml;') &&
+    (await still.evaluate((img) => img.decode().then(() => img.naturalWidth > 0)))
 );
 check(
-  'and a message names where it went',
-  /project menu/i.test(
-    await page
-      .locator('app-notification-stack')
-      .innerText()
-      .catch(() => '')
+  'the task names its control with an icon and a word',
+  (await page.locator('.tutorialCard .control').first().innerText()).includes('Link')
+);
+const back = card.getByRole('button', { name: 'Back to All Tutorials' });
+await back.hover();
+check(
+  'the standard back link underlines its label only',
+  await back.evaluate(
+    (button) =>
+      getComputedStyle(button).textDecorationLine === 'none' &&
+      getComputedStyle(button.querySelector('.backLinkLabel')).textDecorationLine === 'underline'
   )
 );
-// Closed rather than removed: the drawer parks off the edge, so the card is
-// still in the document and only `isVisible` can tell the difference. It now
-// leaves on an animation rather than vanishing, so wait it out instead of
-// reading the frame the click landed on.
-await page
-  .locator('.tutorialCard')
-  .waitFor({ state: 'hidden', timeout: 4000 })
-  .catch(() => {});
-check('exiting closes the drawer', !(await page.locator('.tutorialCard').isVisible()));
-// The thread back has to survive a selection. It used to live inside the Edit
-// panel's *empty* state, and closing the tutorial past step two leaves a joint
-// selected -- so it vanished at the moment it became the only way back.
-check('the Edit panel keeps a resume line', await page.locator('.resumeCard').isVisible());
+const assist = card.getByRole('button', { name: 'Do this step for me' });
 check(
-  'the resume line says where it stopped',
-  /step \d of 5/.test(await page.locator('.resumeCard').innerText()),
-  (await page.locator('.resumeCard').innerText()).trim().replace(/\s+/g, ' ')
+  'the assist is a text button without an outline',
+  await assist.evaluate((button) => parseFloat(getComputedStyle(button).borderTopWidth) === 0)
 );
-await page.screenshot({ path: `${OUT}/07-resume.png` });
+check(
+  'the task mark aligns with the first line and the control icon aligns with its label',
+  await card
+    .locator('.taskList li')
+    .first()
+    .evaluate((row) => {
+      const instruction = row.querySelector('.taskText').firstChild;
+      const range = document.createRange();
+      range.setStart(instruction, instruction.textContent.search(/\S/));
+      range.setEnd(instruction, range.startOffset + 1);
+      const center = (rect) => rect.top + rect.height / 2;
+      const mark = row.querySelector('.taskMark').getBoundingClientRect();
+      const label = row.querySelector('.control span').getBoundingClientRect();
+      const icon = row.querySelector('.control mat-icon').getBoundingClientRect();
+      return (
+        Math.abs(center(mark) - center(range.getBoundingClientRect())) < 2 &&
+        Math.abs(center(icon) - center(label)) < 1
+      );
+    })
+);
+check(
+  'Next waits until the step is done',
+  (await page.locator('.tutorialCard .nextButton').count()) === 0
+);
+check(
+  'the Link button wears the highlight',
+  await press('Link').evaluate((el) => el.classList.contains('tutorial-next'))
+);
 
-// ---- a narrow window, where the placement has gone wrong twice ----
-//
-// The mechanism is built into the strip between the left panel and the drawer.
-// Centered on the whole canvas it landed under the left panel; measured against
-// the space *below* that panel it was fine until the panel grew — which is
-// exactly what selecting a joint does on the way from step three to step four.
-{
-  const narrow = await browser.newContext({ viewport: { width: 800, height: 760 } });
-  const small = await narrow.newPage();
-  await small.goto(BASE, { waitUntil: 'networkidle' });
-  await waitForReady(small);
-  await small.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
-  await small.waitForTimeout(600);
-  for (let i = 0; i < 3; i++) {
-    await small.locator('.doItButton').click();
-    await small.waitForTimeout(3400);
-  }
-  const lead = await small.locator('.cardLead').innerText();
-  check('at 800px the tutorial reaches step 4', /Step 4/.test(lead), lead.replace(/\s+/g, ' '));
-  const spot = await small.locator('.tutorialRing').boundingBox();
-  const blocked = await small.evaluate(
-    ({ x, y }) =>
-      !!document
-        .elementFromPoint(x, y)
-        ?.closest('app-left-tabs, #rightPanel, .topStrip, app-playback-bar, #bottomBar'),
-    { x: spot.x + spot.width / 2, y: spot.y + spot.height / 2 }
+// ---- a control the step does not want says why ----
+
+const cylinder = press('Cylinder');
+check('Cylinder is refused during step 1', await cylinder.locator('button').isDisabled());
+await cylinder.hover();
+const tip = page.locator('.mat-mdc-tooltip-surface, .mdc-tooltip__surface').last();
+await tip.waitFor({ timeout: 3000 }).catch(() => {});
+check(
+  'the refused Cylinder button gives the tutorial’s reason on hover',
+  ((await tip.innerText().catch(() => '')) ?? '').includes('Not part of this tutorial step')
+);
+
+// ---- a link by hand, then Undo and Redo move the card with the drawing ----
+
+await press('Link').locator('button').click();
+await page.mouse.click(640, 560);
+const emptyStill = await still.getAttribute('src');
+await page.mouse.click(640, 420);
+await settle();
+check(
+  'the preview waits for the next step after an edit',
+  (await still.getAttribute('src')) === emptyStill
+);
+check(
+  'drawing a link by hand finishes step 1',
+  (await page.locator('.tutorialCard .taskList li.done').count()) === 1
+);
+await page.screenshot({ path: `${OUT}/01-link-drawn.png` });
+await page.waitForTimeout(2600);
+check('the finished step moves on by itself', (await stepCount()) === 'Step 2 of 6');
+check('the next step captures a new still', (await still.getAttribute('src')) !== emptyStill);
+
+await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+await settle();
+check('Undo takes the card back to step 1', (await stepCount()) === 'Step 1 of 6');
+await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+y');
+await settle();
+check(
+  'Redo brings the link back, and the card follows',
+  (await page.locator('.tutorialCard .task-list, .tutorialCard .taskList li.done').count()) > 0
+);
+
+// ---- Delete is never refused ----
+
+await page.mouse.click(640, 490);
+await settle();
+const remove = page.locator('app-edit-panel [aria-label^="Delete"]').first();
+check('Delete stays live during a tutorial', !(await remove.isDisabled().catch(() => true)));
+await remove.click();
+await settle();
+check('deleting the link takes the card back to step 1', (await stepCount()) === 'Step 1 of 6');
+await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+await settle();
+
+// ---- auto-advance can be turned off, and then Next waits ----
+
+await page.locator('.tutorialCard .optionsButton').click();
+const options = card.locator('.cardOptions');
+const optionSwitch = options.getByRole('switch', { name: 'Move On Automatically' });
+const optionSpacing = await options
+  .locator('.label')
+  .evaluate(
+    (label) =>
+      label.parentElement.querySelector('mat-slide-toggle').getBoundingClientRect().left -
+      label.getBoundingClientRect().right
   );
-  check('and the ringed joint is still the thing under the pointer', !blocked);
-  await small.screenshot({ path: `${OUT}/09-narrow-ring.png` });
-  await narrow.close();
+check('the auto-advance switch sits next to its label and help', optionSpacing < 44);
+await options.locator('.label-help').hover();
+const optionTip = page.locator('.mdc-tooltip__surface', { hasText: 'Go to the next step shortly' });
+check(
+  'auto-advance explains itself on hover',
+  await optionTip.waitFor({ timeout: 3000 }).then(
+    () => true,
+    () => false
+  )
+);
+await page.screenshot({ path: `${OUT}/02-options.png` });
+await optionSwitch.click();
+await settle();
+check(
+  'turning off Move On Automatically is remembered',
+  await page.evaluate(() => localStorage.getItem('tutorialAutoAdvance') === 'false')
+);
+if ((await stepCount()) === 'Step 1 of 6') {
+  await page.waitForTimeout(2600);
+  check(
+    'with it off, a finished step waits for Next',
+    (await stepCount()) === 'Step 1 of 6' &&
+      (await page.locator('.tutorialCard .nextButton').isVisible())
+  );
+  await page.locator('.tutorialCard .nextButton button').click();
 }
+check('Next moves on', (await stepCount()) === 'Step 2 of 6');
 
-// ---- walking out of it, in a profile that has not met it ----
-//
-// Declining the invitation is remembered across reloads, while the project
-// menu remains an explicit way to start the tutorial later.
-{
-  const declining = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const shy = await declining.newPage();
-  await shy.goto(BASE, { waitUntil: 'networkidle' });
-  await waitForReady(shy);
-  check('it offers a choice', await shy.locator('.offer').isVisible());
-  await shy.getByRole('button', { name: 'No thanks', exact: true }).click();
-  await shy.waitForTimeout(700);
-  check('closing it takes it away', (await shy.locator('.tutorialCard').count()) === 0);
-  check('and does not leave the offer behind either', (await shy.locator('.offer').count()) === 0);
-  await shy.reload({ waitUntil: 'networkidle' });
-  await waitForReady(shy);
-  check('and it stays gone next time', (await shy.locator('.tutorialCard').count()) === 0);
-  check('including the offer', (await shy.locator('.offer').count()) === 0);
-  await shy.locator('.brandCard .iconButton').click();
-  await shy.waitForTimeout(350);
-  check('but the project menu still has it', await shy.locator('#tutorialButton').isVisible());
-  await declining.close();
-}
+// ---- Do this step for me builds the whole chain in one press ----
 
-// ---- arriving at somebody else's mechanism ----
-//
-// The tutorial stays closed there: a shared link means arriving to look at
-// *that*, and a tutorial about drawing your first bar is an interruption. The
-// offer card is what is left for that reader, once they have a bare grid.
-{
-  const visiting = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const guest = await visiting.newPage();
-  await guest.goto(`${BASE}/?${FOUR_BAR}`, { waitUntil: 'networkidle' });
-  await waitForReady(guest);
-  check('a shared link is not interrupted', (await guest.locator('.tutorialCard').count()) === 0);
-  await visiting.close();
-}
+await page.screenshot({ path: `${OUT}/02-step2.png` });
+await card.getByRole('button', { name: 'Do this step for me' }).click();
+await settle();
+check('one assist finishes the chain', await card.locator('.nextButton').isVisible());
+await page.screenshot({ path: `${OUT}/02-chain.png` });
+check(
+  'every joint the assist placed is in the clear part of the canvas',
+  await page.evaluate(() => {
+    const card = document.querySelector('#rightPanel')?.getBoundingClientRect();
+    const panel = document.querySelector('app-left-tabs .panel')?.getBoundingClientRect();
+    return [...document.querySelectorAll('app-new-grid circle[id^="joint_"]')].every((joint) => {
+      const box = joint.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      return (!card || x < card.left) && (!panel || x > panel.right);
+    });
+  })
+);
 
+// ---- dragging is never refused, whatever the step is about ----
+
+const jointC = page.locator('app-new-grid circle#joint_C');
+const before = await jointC.boundingBox();
+const beforeDrag = await preview.innerHTML();
+const film = filmstrip(page, `${OUT}/frozen-preview`);
+await film.shot('before');
+await film.during(45, 9, 'drag', async () => {
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(
+      before.x + before.width / 2 + (i * 30) / 8,
+      before.y + before.height / 2 + (i * 20) / 8
+    );
+    await page.waitForTimeout(36);
+  }
+  await page.mouse.up();
+  await settle();
+});
+await film.shot('settled');
+const after = await jointC.boundingBox();
+check('a joint drags during a step that is not about dragging', Math.abs(after.x - before.x) > 10);
+
+check('dragging leaves the entire preview frozen', (await preview.innerHTML()) === beforeDrag);
+await film.during(35, 7, 'advance', () => card.getByRole('button', { name: 'Next' }).click());
+check('advancing after a drag updates the still', (await preview.innerHTML()) !== beforeDrag);
+await contactSheet(`${OUT}/frozen-preview/*.png`, `${OUT}/frozen-preview.png`, 4, 0.45);
+
+// ---- closing keeps the drawing, and the Edit panel offers to resume ----
+
+await page.locator('.tutorialCard close-button button').click();
+await settle();
+const resume = page.locator('.resumeCard');
+check('closing leaves a resume line in the Edit panel', await resume.isVisible());
+check('the resume line names the lesson and step', (await resume.innerText()).includes('Four-Bar'));
+await resume.click();
+await card.waitFor();
+// Step 2 was finished before the card was closed, so the drawing is on step 3.
+check('Resume opens the card where the drawing is', (await stepCount()).startsWith('Step 3'));
+
+// ---- Synthesis is the one locked mode, and it says why ----
+
+await page.locator('app-top-bar button[aria-label="Synthesis"]').hover();
+await page.waitForTimeout(900);
+check(
+  'Synthesis says why it waits for the tutorial',
+  (
+    await page
+      .locator('.shortcutTipPanel .tipText')
+      .last()
+      .innerText()
+      .catch(() => '')
+  ).includes('Close the tutorial')
+);
+
+// ---- the two grounding tasks can be done in either order ----
+
+await page.locator('#joint_D').click();
+await page.getByRole('switch', { name: 'Grounded', exact: true }).click();
+const tasks = card.locator('.taskList li');
+check(
+  'grounding D first completes only its own task',
+  (await tasks.filter({ hasText: 'Joint A' }).locator('.taskMark').innerText()).trim() ===
+    'radio_button_unchecked' &&
+    (await tasks.filter({ hasText: 'Joint D' }).locator('.taskMark').innerText()).trim() ===
+      'check_circle'
+);
+await card.getByRole('button', { name: 'Do this step for me' }).click();
+await card.getByRole('button', { name: 'Next' }).click();
+await page.locator('#joint_A').click();
+await page.getByRole('switch', { name: 'Driven Input', exact: true }).click();
+const play = page.locator('.playButton.tutorialPlay');
+check(
+  'Play keeps its usual fill and gets a yellow ring during the tutorial',
+  await play.evaluate((button) => {
+    const paint = getComputedStyle(button);
+    const token = paint.getPropertyValue('--brand-mid').trim();
+    const context = document.createElement('canvas').getContext('2d');
+    context.fillStyle = paint.backgroundColor;
+    const usualFill = context.fillStyle === token;
+    context.fillStyle = paint.boxShadow.match(/rgba?\([^)]+\)/g)?.at(-1) ?? 'transparent';
+    return usualFill && context.fillStyle === paint.getPropertyValue('--accent').trim();
+  })
+);
+const beforePlay = await preview.innerHTML();
+const playback = filmstrip(page, `${OUT}/frozen-playback`);
+await playback.during(50, 8, 'play', () => play.click());
+check('playback leaves the preview frozen', (await preview.innerHTML()) === beforePlay);
+await page.locator('.stopButton').click();
+await contactSheet(`${OUT}/frozen-playback/*.png`, `${OUT}/frozen-playback.png`, 4, 0.45);
+
+// ---- a phone ----
+
+await page.setViewportSize({ width: 390, height: 844 });
+await settle();
+check(
+  'the card fits a phone without covering the whole grid',
+  await card.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return (
+      box.left >= 0 && box.right <= window.innerWidth + 1 && box.height < window.innerHeight * 0.6
+    );
+  })
+);
+await page.screenshot({ path: `${OUT}/03-phone.png` });
+
+check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 console.log(`\n${passed.length} passed, ${failed.length} failed`);
-if (errors.length) console.log('console errors:\n' + errors.slice(0, 10).join('\n'));
 process.exit(failed.length ? 1 : 0);

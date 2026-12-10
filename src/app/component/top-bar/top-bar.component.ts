@@ -173,7 +173,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   private changes = inject(ChangeDetectorRef);
   private exportFlow = inject(ExportFlowService);
   private notify = inject(NotificationService);
-  private tutorial = inject(TutorialService);
+  protected readonly tutorial = inject(TutorialService);
   private tutorialEntry = inject(TutorialEntryService);
 
   TabID = TabID;
@@ -290,7 +290,15 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    */
   private watchInvitation(): void {
     if (this.isActive(TabID.ANALYZE)) {
-      if (!this.inviteDone) this.finishInvite();
+      // Closed after this check, as it is opened: closing it during the check
+      // changes the binding the check has just read.
+      if (!this.inviteDone) {
+        this.inviteDone = true;
+        queueMicrotask(() => {
+          this.finishInvite();
+          this.changes.markForCheck();
+        });
+      }
       this.wasPlaying = this.mechanism.isPlaying;
       return;
     }
@@ -301,6 +309,8 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
       started &&
       !this.inviteDone &&
       !this.inviteOpen &&
+      // A running tutorial says where to go next itself; two voices would compete.
+      !this.tutorial.isRunning() &&
       this.isActive(TabID.EDIT) &&
       this.canAnalyze(TabID.ANALYZE)
     ) {
@@ -417,7 +427,9 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     'app.help': () => this.openHelp(),
   };
 
-  private keySub = this.shortcuts.pressed.subscribe((id) => this.keyed[id]?.());
+  private keySub = this.shortcuts.pressed.subscribe((id) => {
+    this.keyed[id]?.();
+  });
 
   ngOnDestroy(): void {
     this.keySub.unsubscribe();
@@ -533,9 +545,15 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     this.openOrRefuse(tab, setup);
   }
 
+  /** Synthesis replaces the drawing a lesson is read off, so it waits for the tutorial to close. */
+  protected guidedModeLocked(tab: TabID): boolean {
+    return tab === TabID.SYNTHESIZE && !!this.tutorial.editorGuide();
+  }
+
   /** What pressing a mode does once its answer is known to exist. */
   private openOrRefuse(tab: TabID, setup: number): void {
     if (!this.canAnalyze(tab, true)) {
+      this.tutorial.record('setup-open');
       RightPanelComponent.insistOn(setup);
     } else if (this.isActive(tab)) {
       RightPanelComponent.tabClicked(setup);
@@ -647,6 +665,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    * here or it is not said at all.
    */
   nameOf(tab: TabID, name: string): string {
+    if (this.guidedModeLocked(tab)) return `${name}, unavailable during this tutorial`;
     if (this.locked(tab)) return `${name}, unavailable until a mechanism runs`;
     return this.hasStatus() ? `${name}: ${this.statusOf(tab).text}` : name;
   }
@@ -661,7 +680,10 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    * Kinematic Analysis has something to show.
    */
   locked(tab: TabID): boolean {
-    return tab === TabID.FORCE && !this.isActive(tab) && !this.mechanism.oneValidMechanismExists();
+    return (
+      this.guidedModeLocked(tab) ||
+      (tab === TabID.FORCE && !this.isActive(tab) && !this.mechanism.oneValidMechanismExists())
+    );
   }
 
   /**
@@ -672,6 +694,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
    * find out by pressing.
    */
   tipFor(tab: TabID, name: string): string {
+    if (this.guidedModeLocked(tab)) return 'Close the tutorial to use this mode.';
     if (this.locked(tab)) return `${name} opens once a mechanism runs.`;
     if (this.canAnalyze(tab) && !this.isActive(tab)) return name;
     const shown =
@@ -881,9 +904,9 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
 
   openTemplates(): void {
     this.closeMenu();
-    // Opening a worked mechanism is the next task, including when the library
-    // is reached while the tutorial is still pinned in the drawer.
-    this.tutorial.exit();
+    // An unfinished build stays open if the student only browses. Loading a
+    // mechanism closes it through the drawing-replaced event.
+    if (this.tutorial.done) this.tutorial.exit();
     TemplatesComponent.openIn(this.dialog);
   }
 
@@ -902,15 +925,9 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     RightPanelComponent.tabClicked(3);
   }
 
-  /**
-   * The way back to the tutorial once its offer has been dismissed for good.
-   *
-   * A tutorial under way carries on; otherwise it starts on a bare grid,
-   * asking first when that would clear the drawing.
-   */
   openTutorial(): void {
     this.closeMenu();
-    this.tutorialEntry.open();
+    this.tutorialEntry.browse();
   }
 
   openDebug(): void {

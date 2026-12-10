@@ -7,6 +7,7 @@ import {
   DestroyRef,
   DoCheck,
   HostListener,
+  viewChild,
 } from '@angular/core';
 import { whenModeChanges } from '../../services/mode-change-hooks';
 import { animate, state, style, transition, trigger } from '@angular/animations';
@@ -20,9 +21,11 @@ import { Arc, Line } from '../../model/line';
 import { Coord } from '../../model/coord';
 import { SvgGridService } from '../../services/svg-grid.service';
 import { TutorialService } from '../../services/tutorial.service';
+import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
 import { AnalysisSetupComponent } from '../analysis-setup/analysis-setup.component';
 import { ExportPanelComponent } from '../export-panel/export-panel.component';
 import { TutorialPanelComponent } from '../tutorial-panel/tutorial-panel.component';
+import { TutorialLessonsComponent } from '../tutorial-lessons/tutorial-lessons.component';
 import { SettingsPanelComponent } from '../settings-panel/settings-panel.component';
 import { EquationPanelComponent } from '../equation-panel/equation-panel.component';
 import { HelpPanelComponent } from '../help-panel/help-panel.component';
@@ -87,6 +90,7 @@ import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.compon
     AnalysisSetupComponent,
     ExportPanelComponent,
     TutorialPanelComponent,
+    TutorialLessonsComponent,
     SettingsPanelComponent,
     EquationPanelComponent,
     HelpPanelComponent,
@@ -109,6 +113,8 @@ export class RightPanelComponent implements DoCheck {
    * the service -- so the request travels the other way.
    */
   private tutorial = inject(TutorialService);
+  protected readonly lessons = inject(TutorialLessonsService);
+  private readonly lessonPanel = viewChild(TutorialLessonsComponent);
 
   /**
    * Whether the tutorial's card is showing above whatever page is open.
@@ -119,12 +125,16 @@ export class RightPanelComponent implements DoCheck {
    * from one.
    */
   tutorialShowing(): boolean {
-    return this.tutorial.started && !this.tutorial.exited;
+    return this.tutorial.isRunning() || this.lessons.visible();
   }
 
   /** The frame stands open for a page, for the tutorial, or for both. */
   frameOpen(): boolean {
     return RightPanelComponent.isOpen || this.tutorialShowing();
+  }
+
+  protected focusTutorialLesson(): void {
+    this.lessonPanel()?.focusHeading();
   }
 
   constructor() {
@@ -229,11 +239,6 @@ export class RightPanelComponent implements DoCheck {
       this.shownShape = shape;
       CHROME_MOVED.next();
     }
-    // The Edit panel's resume line is offered only when the card is not up, and
-    // a closed drawer still *renders* the page it was last showing -- it parks
-    // off the edge rather than being torn down -- so the card cannot answer
-    // this from its own lifecycle.
-    this.tutorial.onScreen = this.tutorialShowing();
     if (RightPanelComponent.attentionCount !== this.shownAttention && !this.attention) {
       this.shownAttention = RightPanelComponent.attentionCount;
       this.attention = true;

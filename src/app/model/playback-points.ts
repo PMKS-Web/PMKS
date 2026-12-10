@@ -99,6 +99,21 @@ export function playbackPointsOf(
   );
 }
 
+const pointCache = new WeakMap<Mechanism, { profile: DriveProfile; points: PlaybackPoint[] }>();
+
+/** Share the solved markers between the animation bar and its tutorial hint. */
+export function cachedPlaybackPointsOf(
+  mechanism: Mechanism | undefined,
+  profile: DriveProfile | undefined
+): PlaybackPoint[] {
+  if (!mechanism?.isMechanismValid() || !profile) return [];
+  const cached = pointCache.get(mechanism);
+  if (cached?.profile === profile) return cached.points;
+  const points = playbackPointsOf(mechanism, profile);
+  pointCache.set(mechanism, { profile, points });
+  return points;
+}
+
 /** Convert a raw sample index into the clock time shown by the transport. */
 export function playbackTimeOf(mechanism: Mechanism, sample: number): number {
   const raw = mechanism.timeNum[sample] ?? 0;

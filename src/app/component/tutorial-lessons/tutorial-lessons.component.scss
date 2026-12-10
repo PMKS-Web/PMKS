@@ -1,0 +1,69 @@
+@use '../left-tabs/left-tabs.vars' as nav;
+@use '../tutorial-panel/tutorial-card' as card;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lessonCard {
+  @include card.frame;
+  overflow-y: auto;
+}
+
+.closeCard {
+  @include card.close;
+}
+
+h2 {
+  @include card.title;
+  width: fit-content;
+  max-width: calc(100% - 34px);
+  margin-bottom: 8px;
+}
+
+h2:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.sectionHeading {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+h2 + .closeCard + .sectionHeading {
+  margin-top: 4px;
+}
+
+.lessonChoices {
+  display: grid;
+  gap: 6px;
+}
+
+.badge {
+  color: var(--brand);
+  font-weight: 500;
+}
+
+.lessonDetails {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.completed {
+  color: var(--success-text);
+}
+
+@media (max-width: nav.$phone-max-width) {
+  .lessonCard {
+    max-height: 55dvh;
+  }
+}

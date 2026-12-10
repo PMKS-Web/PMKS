@@ -1,5 +1,5 @@
 import { AnalyticsService } from '../../services/analytics.service';
-import { fittedScrubWidth, publishSidePanelClearance } from './side-panel-clearance';
+import { fittedScrubWidth, noteWidth, publishSidePanelClearance } from './side-panel-clearance';
 import { mechanismLabel, mechanismName } from '../../model/mechanism/mechanism-name';
 import {
   AfterViewChecked,
@@ -30,6 +30,8 @@ import { CHROME_MOVED } from '../../model/chrome-motion';
 import { READINESS } from '../../ui-text';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ViewportService } from '../../services/viewport.service';
+import { TutorialService } from '../../services/tutorial.service';
+import { TUTORIAL_START_MOVE_REFUSAL } from '../../model/tutorial-editor-guide';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { LoadingService } from '../../services/loading.service';
 import { AngleUnit, TimeUnit } from '../../model/utils';
@@ -46,8 +48,7 @@ import { PrisJoint, RealJoint } from '../../model/joint';
 import { inputSetFor, NO_INPUT_SET } from '../../model/mechanism/readiness';
 import { StartMoveRefusal } from '../../model/start-move-refusal';
 import { snapsToStart } from '../../model/scrub-snap';
-import { Mechanism } from '../../model/mechanism/mechanism';
-import { PlaybackPoint, playbackPointsOf } from '../../model/playback-points';
+import { cachedPlaybackPointsOf, PlaybackPoint } from '../../model/playback-points';
 import {
   DEFAULT_RAIL_WIDTH_PX,
   PlaybackRailMarker,
@@ -242,6 +243,8 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   shortcuts = inject(KeyboardShortcutsService);
   readonly viewport = inject(ViewportService);
   private permission = inject(EditPermissionService);
+  protected readonly tutorial = inject(TutorialService);
+
   private loading = inject(LoadingService);
   private history = inject(SaveHistoryService);
   private analytics = inject(AnalyticsService);
@@ -522,25 +525,6 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     return { percent: row.anchorAt / 10, covered: apart < 60 };
   }
 
-  /**
-   * Cached points of interest per solved `Mechanism` instance.
-   *
-   * `Mechanism` is immutable once solved, so keying by mechanism keeps `rows`
-   * free during 60fps playback while automatically refreshing after any edit.
-   */
-  private readonly pointCache = new WeakMap<Mechanism, PlaybackPoint[]>();
-
-  private pointsFor(index: number): PlaybackPoint[] {
-    const mechanism = this.mechanism.mechanisms[index];
-    if (!mechanism?.isMechanismValid()) return [];
-    let cached = this.pointCache.get(mechanism);
-    if (!cached) {
-      cached = playbackPointsOf(mechanism, this.mechanism.driveProfileOf(index));
-      this.pointCache.set(mechanism, cached);
-    }
-    return cached;
-  }
-
   /** Project a row's points of interest into positioned, tooltip-ready rail markers. */
   markersFor(row: PlaybackRow): PlaybackRailMarker[] {
     return projectPlaybackMarkers(
@@ -561,6 +545,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     }
     this.mechanism.seekMechanism(row.index, point.timeSeconds);
     this.publishMotion();
+    this.tutorial.record('marker');
   }
 
   /**
@@ -620,6 +605,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   /** Why "Move the start here" is grayed for this row, or nothing when it is live. */
   startRefusal(row: PlaybackRow): StartMoveRefusal | undefined {
+    if (this.tutorial.editorGuide()) return TUTORIAL_START_MOVE_REFUSAL;
     return this.mechanism.startMoveRefusal(row.index);
   }
 
@@ -630,6 +616,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * land on the same page.
    */
   openSetup(): void {
+    this.tutorial.record('setup-open');
     RightPanelComponent.tabClicked(
       this.tabs.getCurrentTab() === TabID.FORCE
         ? RightPanelComponent.FORCE_SETUP_TAB
@@ -753,7 +740,10 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       // on a machine's own row: the combined row stands for several cycles, and
       // "142 degrees from start" is a fact about one input.
       displaced: combined ? undefined : this.displacementOf(index),
-      points: combined || this.mechanism.solvingIsDeferred ? [] : this.pointsFor(index),
+      points:
+        combined || this.mechanism.solvingIsDeferred
+          ? []
+          : cachedPlaybackPointsOf(mechanism, this.mechanism.driveProfileOf(index)),
     };
   }
 
@@ -1114,7 +1104,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       const gap = parseFloat(getComputedStyle(line).columnGap) || 0;
       const taken = others.reduce((sum, child) => sum + child.offsetWidth, 0) + gap * others.length;
       const room = line.clientWidth - taken;
-      const full = this.widthOf(note, note.dataset['full'] ?? '');
+      const full = noteWidth(note, note.dataset['full'] ?? '');
       const wants = full > room + 0.5;
       if (wants !== this.shortNotes.has(index)) {
         if (wants) this.shortNotes.add(index);
@@ -1123,16 +1113,6 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       }
     }
     if (changed) this.changeDetector.detectChanges();
-  }
-
-  private widthOf(like: HTMLElement, text: string): number {
-    const probe = document.createElement('span');
-    probe.textContent = text;
-    probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${getComputedStyle(like).font}`;
-    like.parentElement?.appendChild(probe);
-    const width = probe.offsetWidth;
-    probe.remove();
-    return width;
   }
 
   /** Only worth offering when there is more than one machine to get out of step. */
@@ -1193,6 +1173,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // A row's own Play is Play too, when the machines are unsynced.
     if (!this.mechanism.isMechanismPlaying(row.index)) this.analytics.trackOnce('playback_start');
     this.mechanism.toggleMechanismPlaying(row.index);
+    if (this.mechanism.isMechanismPlaying(row.index)) this.tutorial.recordPlayback();
   }
 
   /**
@@ -1207,6 +1188,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // start moved, so the row stops carrying it.
     this.mechanism.clearStartMoved();
     const along = Number((event.target as HTMLInputElement).value) / 1000;
+    this.tutorial.record('scrub');
     if (row.index === -1) {
       // The combined row stands for all of them, so all of them go -- led by
       // the longest cycle, which is the one whose frames the handle spans.
@@ -1408,6 +1390,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // and a master button that left them alone showed a pause icon over a
     // drawing standing still.
     this.mechanism.setAllPlaying(!this.mechanism.isPlaying);
+    if (this.mechanism.isPlaying) this.tutorial.recordPlayback();
     this.publishMotion();
   }
 
@@ -1502,6 +1485,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
 
   onScrub(event: Event): void {
     const value = Number((event.target as HTMLInputElement).value);
+    this.tutorial.record('scrub');
     this.mechanism.animate(value, this.mechanism.isPlaying);
     this.publishMotion();
   }

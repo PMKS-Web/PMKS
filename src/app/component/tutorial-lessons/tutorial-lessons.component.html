@@ -1,0 +1,35 @@
+<section class="lessonCard" aria-labelledby="lesson-panel-title">
+  <h2 #heading id="lesson-panel-title" tabindex="-1">Tutorials</h2>
+  <close-button
+    class="closeCard"
+    label="Close Tutorials"
+    tooltip="Your drawing stays on the grid."
+    (pressed)="close()"
+  />
+
+  @for (section of sections; track section.id) {
+    <h3 class="sectionHeading">{{ section.title }}</h3>
+    <div class="lessonChoices">
+      @for (lesson of section.lessons; track lesson.id) {
+        <action-card
+          class="lessonChoice"
+          [attr.data-lesson]="lesson.id"
+          [preview]="true"
+          [label]="lesson.title"
+          [description]="lesson.blurb"
+          (pressed)="openLesson(lesson)"
+        >
+          <app-tutorial-preview actionPreview [lesson]="lesson" />
+          <span class="lessonDetails">
+            {{ lesson.steps.length }} steps · About {{ lesson.minutes }} min
+            @if (lessons.completed(lesson.id)) {
+              <span class="completed">· Completed</span>
+            } @else if (lesson.badge) {
+              <span class="badge">· {{ lesson.badge }}</span>
+            }
+          </span>
+        </action-card>
+      }
+    </div>
+  }
+</section>

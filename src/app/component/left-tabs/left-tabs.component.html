@@ -13,6 +13,7 @@
   [class.analysisWide]="isAnalysisExpanded"
   [class.edit]="this.tabs.getCurrentTab() === TabID.EDIT"
   [class.behindDrawer]="drawerOpen"
+  [class.guidedEdit]="guidedPanel && !drawerOpen"
 >
   @if (this.tabs.getCurrentTab() === TabID.SYNTHESIZE) {
     <div class="page1">
@@ -42,6 +43,7 @@
 @if (viewport.isPhone() && this.tabs.isTabVisible()) {
   <button
     class="sheetHandle"
+    [class.guidedEdit]="guidedPanel && !drawerOpen && sheetExpanded()"
     type="button"
     (click)="toggleSheet()"
     [attr.aria-expanded]="sheetExpanded()"

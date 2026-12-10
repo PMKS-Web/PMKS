@@ -28,6 +28,17 @@
     //}
   }
 
+  .tutorial-next {
+    display: block;
+    background: var(--accent-tint);
+    outline: 2px solid var(--accent);
+    border-radius: 6px;
+  }
+
+  .nativeSwitchRow.tutorial-next {
+    display: flex;
+  }
+
   // The sections used to be the wrapper's own children, so they inherit its
   // column and its gap rather than being restacked by the freeze.
   //

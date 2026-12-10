@@ -37,9 +37,13 @@
       <button
         class="tabButton"
         [class.active]="isActive(TabID.SYNTHESIZE)"
+        [class.locked]="guidedModeLocked(TabID.SYNTHESIZE)"
+        [attr.aria-disabled]="guidedModeLocked(TabID.SYNTHESIZE) || null"
         (click)="select(TabID.SYNTHESIZE)"
         aria-label="Synthesis"
-        appShortcutTip="Synthesis"
+        [appShortcutTip]="
+          guidedModeLocked(TabID.SYNTHESIZE) ? 'Close the tutorial to use this mode.' : 'Synthesis'
+        "
         shortcutTipFor="mode.synthesis"
       >
         <mat-icon svgIcon="synthesis"></mat-icon>
@@ -70,6 +74,9 @@
       <button
         class="tabButton"
         [class.active]="isActive(TabID.ANALYZE)"
+        [class.tutorial-mode-next]="
+          tutorial.modeAsked() === TabID.ANALYZE && !isActive(TabID.ANALYZE)
+        "
         [class.notReady]="!canAnalyze(TabID.ANALYZE)"
         #kinematicTab
         (click)="select(TabID.ANALYZE)"
@@ -97,6 +104,7 @@
       <button
         class="tabButton"
         [class.active]="isActive(TabID.FORCE)"
+        [class.tutorial-mode-next]="tutorial.modeAsked() === TabID.FORCE && !isActive(TabID.FORCE)"
         [class.notReady]="!canAnalyze(TabID.FORCE)"
         [class.locked]="locked(TabID.FORCE)"
         [attr.aria-disabled]="locked(TabID.FORCE) || null"
@@ -241,7 +249,7 @@
       <kbd class="menuKeys">{{ shortcuts.keysFor('app.settings') }}</kbd>
     </button>
     <button class="menuItem" id="tutorialButton" (click)="openTutorial()">
-      <mat-icon>school</mat-icon>Tutorial
+      <mat-icon>school</mat-icon>Tutorials
     </button>
     <button class="menuItem" id="helpButton" (click)="openHelp()">
       <mat-icon>help</mat-icon>Help and Feedback

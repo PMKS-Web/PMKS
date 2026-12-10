@@ -5,6 +5,7 @@ import {
   DoCheck,
   OnInit,
   inject,
+  input,
 } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,6 +14,11 @@ import { skip } from 'rxjs';
 import { Force } from '../../model/force';
 import { RealJoint } from '../../model/joint';
 import { HeldValue, holdsValue, RealLink } from '../../model/link';
+import {
+  guidedGrounding,
+  tutorialRefusal,
+  TutorialEditorGuide,
+} from '../../model/tutorial-editor-guide';
 import { MODEL_SCALE } from '../../model/render-scale';
 import { CommonValue, aggregateCommonValue } from '../../model/selection';
 import { AngleUnit } from '../../model/utils';
@@ -62,6 +68,7 @@ import { JOINT_TYPES, JointTypeChoice } from '../../model/joint-type';
 })
 export class MultiEditPanelComponent implements OnInit, DoCheck {
   readonly active = inject(ActiveObjService);
+  readonly tutorialGuide = input<TutorialEditorGuide>();
   private mechanism = inject(MechanismService);
   private multi = inject(MultiEditService);
   private batch = inject(SelectionBatchService);
@@ -70,14 +77,14 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
   private notify = inject(NotificationService);
   private svgGrid = inject(SvgGridService);
   private destroyRef = inject(DestroyRef);
-  private permission = inject(EditPermissionService);
+  protected readonly permission = inject(EditPermissionService);
 
   panelIsFrozen(): boolean {
     return this.permission.menuRefusal('safe') !== null;
   }
 
   structureIsFrozen(): boolean {
-    return this.permission.menuRefusal('design') !== null;
+    return !!this.tutorialGuide() || this.permission.menuRefusal('design') !== null;
   }
 
   /**
@@ -96,9 +103,11 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
   ngDoCheck(): void {
     const placementFrozen = !this.permission.may('placement');
     const safeFrozen = this.panelIsFrozen();
-    const structureFrozen = this.structureIsFrozen();
     const forceFrozen = !this.permission.may('properties');
     const loadFrozen = !this.permission.may('load');
+    const guiding = !!this.tutorialGuide();
+    const groundFrozen =
+      this.permission.menuRefusal('design') !== null || (guiding && !this.guidedGroundingActive());
     Object.entries(this.form.controls).forEach(([name, control]) => {
       // A Lock on a force holds which way it points, which is what its drag
       // handles edit; how big it is stays typeable, the same rule the one-force
@@ -107,13 +116,13 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
       const frozen = ['x', 'y', 'length', 'angle'].includes(name)
         ? placementFrozen
         : name === 'ground'
-          ? structureFrozen
+          ? groundFrozen
           : name === 'magnitude'
             ? loadFrozen
             : ['forceAngle', 'isGlobal'].includes(name)
               ? forceFrozen
               : safeFrozen;
-      const off = frozen || held;
+      const off = frozen || held || (guiding && name !== 'ground');
       if (off === control.disabled) return;
       if (off) control.disable({ emitEvent: false });
       else control.enable({ emitEvent: false });
@@ -164,9 +173,11 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
       .subscribe((value) => this.setLocked(value));
     this.form.controls.ground.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) =>
-        this.apply(this.multi.setGrounded(this.active.selectedPartRefs, value))
-      );
+      .subscribe((value) => {
+        const guide = this.tutorialGuide();
+        if (guide && (value === this.groundChecked() || !this.guidedGroundingActive())) return;
+        this.apply(this.multi.setGrounded(this.active.selectedPartRefs, value));
+      });
     this.form.controls.fixedLength.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => this.setHold('length', value));
@@ -384,6 +395,32 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
     return state.kind === 'common' && state.value;
   }
 
+  guidedGroundingActive(): boolean {
+    const guide = this.tutorialGuide();
+    return (
+      !!guide &&
+      this.permission.menuRefusal('design') === null &&
+      guidedGrounding(guide, this.groundChecked(), this.active.selectedParts)
+    );
+  }
+
+  /** The tutorial is asking for exactly this: ground every selected joint. */
+  guidedGroundHighlight(): boolean {
+    return (
+      this.tutorialGuide()?.action === 'ground' &&
+      !this.groundChecked() &&
+      this.guidedGroundingActive()
+    );
+  }
+
+  /** What Grounded says on hover, including why the tutorial has it grayed. */
+  groundTooltip(): string {
+    const guide = this.tutorialGuide();
+    if (guide && !this.guidedGroundingActive() && this.permission.menuRefusal('design') === null)
+      return tutorialRefusal(guide).long;
+    return 'Fixes every selected joint to the frame, so nothing can move them.';
+  }
+
   groundChecked(): boolean {
     return this.checked(this.groundState());
   }
@@ -517,7 +554,8 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
   }
 
   get structureFreezeReason(): string | undefined {
-    return this.structureIsFrozen() ? this.permission.menuRefusal('design')?.long : undefined;
+    const guide = this.tutorialGuide();
+    return guide ? tutorialRefusal(guide).long : this.permission.menuRefusal('design')?.long;
   }
 
   get duplicateTooltip(): string {
@@ -525,9 +563,9 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
   }
 
   private refuseStructuralAction(): boolean {
-    const refusal = this.permission.menuRefusal('design');
-    if (!refusal) return false;
-    this.notify.refusal('selection.start-pose', refusal.long);
+    const reason = this.structureFreezeReason;
+    if (!reason) return false;
+    this.notify.refusal('selection.edit-unavailable', reason);
     return true;
   }
 

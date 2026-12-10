@@ -1,7 +1,7 @@
-import { RevJoint } from './joint';
-import { Coord } from './coord';
-import { RealLink } from './link';
-import { TutorialStepId, copyFor, endJoints, linksAreChained, progressFor } from './tutorial-steps';
+import { RevJoint } from '../joint';
+import { Coord } from '../coord';
+import { RealLink } from '../link';
+import { endJoints, linksAreChained, progressFor } from './chain';
 
 /** One bar between two joints, wired the way the grid wires one. */
 function bar(a: RevJoint, b: RevJoint): RealLink {
@@ -60,6 +60,14 @@ describe('which step the drawing is on', () => {
     expect(progress.achieved).toBe('First bar drawn');
   });
 
+  it('names the remaining open ends after another link is attached', () => {
+    const a = new RevJoint('A', 0, 0);
+    const b = new RevJoint('B', 0, 1);
+    const c = new RevJoint('C', 1, 2);
+    const progress = progressFor([a, b, c], [bar(a, b), bar(b, c)]);
+    expect(progress.attachEnds?.map((joint) => joint.id)).toEqual(['A', 'C']);
+  });
+
   /**
    * The reason step 1 and step 2 are two steps rather than one.
    *
@@ -86,7 +94,7 @@ describe('which step the drawing is on', () => {
     expect(endJoints(joints).map((j) => j.id)).toEqual(['A', 'D']);
     const progress = progressFor(joints, links);
     expect([a, d]).toContain(progress.target);
-    expect(copyFor(progress).body).toContain('joint A');
+    expect(progress.groundEnds).toEqual([a, d]);
   });
 
   /**
@@ -100,7 +108,7 @@ describe('which step the drawing is on', () => {
     expect(progress.step).toBe(3);
     expect(progress.target).toBe(d);
     expect(progress.alsoTarget).toBeUndefined();
-    expect(copyFor(progress).body).not.toContain('at the other end');
+    expect(progress.groundEnds).toEqual([a, d]);
   });
 
   it('asks for an input once both ends are grounded', () => {
@@ -113,7 +121,7 @@ describe('which step the drawing is on', () => {
     expect(progress.target).toBe(a);
   });
 
-  it('reaches the last step once a joint drives it', () => {
+  it('records completed construction once a joint drives it', () => {
     const { joints, links, a, d } = chain();
     a.ground = true;
     d.ground = true;
@@ -163,66 +171,6 @@ describe('which step the drawing is on', () => {
   });
 });
 
-describe('what the card says', () => {
-  /**
-   * The two gestures are genuinely different controls, and the mock had step
-   * one telling the student to use the wrong one three times.
-   */
-  it('sends the student to Add first and Attach after', () => {
-    // The menu names the verb once, on the group, and the row below it is the
-    // bare noun -- so what the student is told to look for is the group.
-    expect(copyFor({ step: 1 }).body).toContain('under Add');
-    expect(copyFor({ step: 1 }).body).not.toContain('under Attach');
-    expect(copyFor({ step: 2 }).body).toContain('under Attach');
-  });
-
-  it('names the switches the menu actually shows', () => {
-    // Not "Add Ground" and "Add Input": those were labels that flipped as they
-    // were used, and the menu writes states as states now.
-    expect(copyFor({ step: 3, target: { id: 'A' } as never }).body).toContain('Grounded');
-    expect(copyFor({ step: 4, target: { id: 'A' } as never }).body).toContain('Driven Input');
-  });
-
-  it('never tells the student to add three links from the grid', () => {
-    expect(copyFor({ step: 1 }).body).not.toMatch(/three times/i);
-    expect(copyFor({ step: 2 }).body).not.toMatch(/Right-click anywhere/i);
-  });
-
-  // A reader with no right button cannot follow an instruction to right-click,
-  // and the tutorial is the first thing a phone is shown.
-  it('names the gesture the reader actually has', () => {
-    const mouse = copyFor({ step: 1 });
-    const touch = copyFor({ step: 1 }, { touch: true });
-    expect(mouse.body).toContain('Right-click');
-    expect(mouse.body).toContain('left-click');
-    expect(touch.body).not.toMatch(/right-click/i);
-    expect(touch.body).not.toMatch(/left-click/i);
-    expect(touch.body).toContain('Press and hold');
-    expect(touch.body).toContain('tap');
-  });
-
-  // A tablet is the case that separates the two questions: touch, and still
-  // wide enough to keep the side panel. Pointing it at the bottom of the window
-  // for a panel down its left-hand side is what asking only one of them did.
-  it('points at the panel by where the layout put it, not by the pointer', () => {
-    expect(copyFor({ step: 1 }).hint).toContain('on the left');
-    expect(copyFor({ step: 1 }, { touch: true }).hint).toContain('on the left');
-    expect(copyFor({ step: 1 }, { touch: true, sheetPanel: true }).hint).toContain('at the bottom');
-    expect(copyFor({ step: 1 }, { sheetPanel: true }).hint).toContain('at the bottom');
-  });
-
-  it('leaves no step telling a phone to click', () => {
-    for (const step of [1, 2, 3, 4, 5] as TutorialStepId[]) {
-      const copy = copyFor({ step, target: { id: 'A' } as never }, { touch: true });
-      expect(`${copy.title} ${copy.body} ${copy.hint ?? ''}`).not.toMatch(/click/i);
-    }
-  });
-});
-
-// A student who builds something else is never refused a step -- the steps are
-// read off the drawing -- but four of the shapes that pass "three links
-// chained" then cannot run, and the card has to say so at the step where it
-// can still be fixed rather than leave them at a Play button that does nothing.
 describe('off the script', () => {
   it('says why three bars that do not touch are not a chain', () => {
     const { joints, links } = looseBars();
@@ -265,7 +213,7 @@ describe('off the script', () => {
     const spokes = ['B', 'C', 'D'].map((id, i) => new RevJoint(id, Math.cos(i), Math.sin(i)));
     const links = spokes.map((spoke) => bar(hub, spoke));
     const progress = progressFor([hub, ...spokes], links);
-    expect(progress.offScript).toContain('branches at joint A');
+    expect(progress.offScript).toContain('branches at Joint A');
   });
 
   it('explains a ground in the middle of the chain with the control that undoes it', () => {
@@ -273,7 +221,7 @@ describe('off the script', () => {
     b.ground = true;
     const progress = progressFor(joints, links);
     expect(progress.step).toBe(3);
-    expect(progress.offScript).toContain('Turn off Grounded for joint B');
+    expect(progress.offScript).toContain('Turn off Grounded for Joint B');
   });
 });
 

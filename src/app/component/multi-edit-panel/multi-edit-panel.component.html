@@ -9,8 +9,8 @@
     [lockState]="lockDisplay()"
     [toggleLockAction]="toggleLock.bind(this)"
     [deleteAction]="delete.bind(this)"
-    [deleteDisabled]="structureIsFrozen()"
-    [deleteReason]="structureFreezeReason"
+    [deleteDisabled]="permission.menuRefusal('design') !== null"
+    [deleteReason]="permission.menuRefusal('design')?.long"
   ></editable-title-block>
   <app-edit-banner panelAttached />
 
@@ -64,8 +64,10 @@
           _formControl="ground"
           [disabled]="form.controls.ground.disabled"
           dataAction="ground"
+          ariaLabel="Grounded"
+          [class.guidedGround]="guidedGroundHighlight()"
           [mixed]="groundState().kind === 'mixed'"
-          tooltip="Fixes every selected joint to the frame, so nothing can move them."
+          [tooltip]="groundTooltip()"
         >
           Grounded
         </toggle-block>

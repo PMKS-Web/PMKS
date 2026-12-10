@@ -193,6 +193,6 @@
       }
     }
     <!-- What the host adds under the machines: Edit's ways to build. -->
-    <div class="mechExtra" [attr.inert]="frozen() || null"><ng-content /></div>
+    <div class="mechExtra" [attr.inert]="(extraFrozen() ?? frozen()) || null"><ng-content /></div>
   </div>
 }

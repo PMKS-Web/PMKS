@@ -1,7 +1,7 @@
 <div id="editWrapper">
   <div class="editBody" [class.frozen]="panelIsFrozen()">
     @if (this.activeSrv.objType == 'MultiSelection') {
-      <app-multi-edit-panel></app-multi-edit-panel>
+      <app-multi-edit-panel [tutorialGuide]="tutorial.editorGuide()" />
     }
 
     @if (
@@ -14,6 +14,7 @@
           [editable]="true"
           [frozen]="panelIsFrozen()"
           [structureFrozen]="structureRefused()"
+          [extraFrozen]="panelIsFrozen()"
         >
           <ng-container *ngTemplateOutlet="buildHints" />
         </app-mechanism-panel>
@@ -33,13 +34,9 @@
           <button-block
             customIcon="new_link"
             [filled]="isArmedTool('addLink')"
-            [disabled]="!permission.may('create')"
-            [tooltip]="
-              createRefusal() ??
-              (isArmedTool('addLink')
-                ? 'Click two points on the grid to draw a link, or press again to cancel.'
-                : 'Click two points on the grid to draw a link.')
-            "
+            [class.tutorial-next]="tutorialAddLinkActive()"
+            [disabled]="!permission.may('create') || !tutorialAllowsAddLink()"
+            [tooltip]="addTooltip('link')"
             ariaLabel="Add Link"
             [click]="toggleAddLink"
           >
@@ -48,13 +45,8 @@
           <button-block
             customIcon="add_cylinder"
             [filled]="isArmedTool('addCylinder')"
-            [disabled]="!permission.may('create')"
-            [tooltip]="
-              createRefusal() ??
-              (isArmedTool('addCylinder')
-                ? 'Click two points on the grid to place a cylinder, or press again to cancel.'
-                : 'Click two points on the grid to place a cylinder.')
-            "
+            [disabled]="!permission.may('create') || !!tutorial.editorGuide()"
+            [tooltip]="addTooltip('cylinder')"
             ariaLabel="Add Cylinder"
             [click]="toggleAddCylinder"
           >
@@ -86,16 +78,13 @@
         </div>
       </div>
 
-      @if (tutorial.offerVisible()) {
+      @if (tutorial.offerVisible() && !tutorialLessons.visible()) {
         <div class="helpRule"></div>
         <div class="offer">
           <mat-icon>school</mat-icon>
           <div class="offerText">
             <div class="offerTitle">First time here?</div>
-            <p class="offerWhy">
-              Build a four-bar mechanism on this grid, play it, and read a joint’s velocity. Five
-              steps, about three minutes.
-            </p>
+            <p class="offerWhy">Build a four-bar mechanism and see how it moves.</p>
             <div class="offerButtons">
               <button class="offerButton" (click)="startTutorial()">Start Tutorial</button>
               <button class="offerDismiss" (click)="dismissTutorial()">No thanks</button>
@@ -214,6 +203,7 @@
                 [options]="choice.labels"
                 [icons]="choice.icons"
                 [selected]="choice.chosen"
+                [highlighted]="tutorialTypeIndex()"
                 [disabled]="structureRefused()"
                 [disabledAt]="choice.disabledAt"
                 [reasons]="choice.reasons"
@@ -278,14 +268,17 @@
             @if (!groundRefused) {
               <div
                 class="stateItem"
-                [attr.tabindex]="structureRefused() ? 0 : null"
-                [matTooltip]="structureReason() ?? ''"
-                [matTooltipDisabled]="!structureRefused()"
+                [attr.tabindex]="structureRefused() || groundLockedByTutorial() ? 0 : null"
+                [matTooltip]="structureReason() ?? tutorialReason() ?? ''"
+                [matTooltipDisabled]="!structureRefused() && !groundLockedByTutorial()"
                 [matTooltipShowDelay]="400"
               >
                 <toggle-block
                   [formGroup]="jointForm"
                   _formControl="ground"
+                  ariaLabel="Grounded"
+                  [disabled]="groundLockedByTutorial()"
+                  [class.tutorial-next]="tutorialGroundActive()"
                   tooltip="Fixes this joint to the frame, so nothing can move it."
                 >
                   Grounded
@@ -295,6 +288,7 @@
 
             <div
               class="stateItem nativeSwitchRow"
+              [class.tutorial-next]="tutorialInputActive()"
               [class.nativeSwitchRow--disabled]="drivenInputDisabled()"
               [attr.tabindex]="drivenInputDisabled() && inputRefusal() ? 0 : null"
               [matTooltip]="drivenInputDisabled() ? (inputRefusal() ?? '') : ''"
@@ -358,7 +352,8 @@
               <button-block
                 customIcon="new_link"
                 [filled]="isArmedTool('attachLink')"
-                [disabled]="attachDisabled()"
+                [disabled]="attachDisabled('link')"
+                [class.tutorial-next]="tutorialAttachActive('link')"
                 [tooltip]="attachTooltip('link')"
                 (pressed)="toggleAttachLink()"
                 >Link</button-block
@@ -366,7 +361,8 @@
               <button-block
                 customIcon="add_cylinder"
                 [filled]="isArmedTool('attachCylinder')"
-                [disabled]="attachDisabled()"
+                [disabled]="attachDisabled('cylinder')"
+                [class.tutorial-next]="tutorialAttachActive('cylinder')"
                 [tooltip]="attachTooltip('cylinder')"
                 (pressed)="toggleAttachCylinder()"
                 >Cylinder</button-block
@@ -405,6 +401,7 @@
                   customIcon="joint_pin_in_slot"
                   [filled]="isArmedTool('placeInSlot')"
                   [disabled]="placeInSlotDisabled()"
+                  [class.tutorial-next]="tutorialSlotActive()"
                   [tooltip]="placeInSlotTooltip()"
                   (pressed)="togglePlaceInSlot()"
                 >
@@ -539,7 +536,6 @@
         </div>
 
         @if (!selectedCylinder) {
-          @let attachmentRefusal = permission.linkAttachmentRefusal(activeSrv.selectedLink);
           <div class="panelBand">
             <div class="bandOverline">Attach</div>
             <div class="bandBody">
@@ -547,9 +543,11 @@
                 <button-block
                   customIcon="add_tracer"
                   ariaLabel="Add Tracer Point"
-                  [disabled]="!!attachmentRefusal"
+                  [disabled]="linkAttachDisabled('tracer')"
+                  [class.tutorial-next]="tutorialLinkAttachActive('tracer')"
                   [tooltip]="
-                    attachmentRefusal?.long ?? 'Place a tracer point at this link’s center of mass.'
+                    linkAttachRefusal('tracer') ??
+                    'Place a tracer point at this link’s center of mass.'
                   "
                   (pressed)="addTracerAtCOM()"
                   >Tracer</button-block
@@ -557,9 +555,10 @@
                 <button-block
                   customIcon="add_force"
                   ariaLabel="Add Force"
-                  [disabled]="!!attachmentRefusal"
+                  [disabled]="linkAttachDisabled('force')"
+                  [class.tutorial-next]="tutorialLinkAttachActive('force')"
                   [tooltip]="
-                    attachmentRefusal?.long ??
+                    linkAttachRefusal('force') ??
                     'Attach an external force at this link’s center of mass.'
                   "
                   (pressed)="addForceAtCOM()"
@@ -850,7 +849,7 @@
       </panel-section>
     }
 
-    @if (tutorial.resumeVisible()) {
+    @if (tutorial.resumeVisible() && !tutorialLessons.visible()) {
       <button class="resumeCard" (click)="startTutorial()">
         <mat-icon>school</mat-icon>
         <span>{{ tutorial.resumeLabel() }}</span>

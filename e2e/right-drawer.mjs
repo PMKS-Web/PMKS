@@ -54,17 +54,22 @@ const openTutorial = async () => {
     .locator('.menuItem', { hasText: /Tutorial/ })
     .first()
     .click();
-  // Over a drawing the tutorial asks before clearing the grid.
-  const clear = page.getByRole('button', { name: 'Clear and Start' });
-  if (await clear.isVisible({ timeout: 1500 }).catch(() => false)) await clear.click();
-  await page.waitForTimeout(700);
-  // The clear leaves the export page nearly empty, and these checks are about a
-  // page too long to fit. The tutorial's own four-bar, built through step 4,
-  // fills it again and keeps the card pinned.
-  for (let step = 0; step < 4; step++) {
-    await page.locator('.doItButton').click();
-    await page.waitForTimeout(3200);
+  await page.locator('app-tutorial-lessons action-card[data-lesson="four-bar"] button').click();
+  const clear = page.getByRole('button', { name: 'Clear and Start', exact: true });
+  if (await clear.isVisible({ timeout: 800 }).catch(() => false)) await clear.click();
+  const tutorial = page.locator('app-tutorial-panel');
+
+  // Build a runnable mechanism so the export card has content, with nothing
+  // but the card's own Show Me How and Next.
+  await tutorial.locator('.tutorialCard').waitFor();
+  for (let press = 0; press < 40; press++) {
+    if (await tutorial.locator('.doneCard').isVisible()) break;
+    const next = tutorial.locator('.nextButton button');
+    if (await next.isVisible()) await next.click();
+    else await tutorial.locator('.showMe').click();
+    await page.waitForTimeout(300);
   }
+  await tutorial.locator('.doneCard').waitFor();
 };
 
 /** The cards in the drawer and the view controls, as boxes. */

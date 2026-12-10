@@ -67,3 +67,13 @@ export function fittedScrubWidth(row: HTMLElement, gap: number): number | null |
   const fitted = Math.floor(card.width - overlap);
   return fitted >= SCRUB_FLOOR_PX ? fitted : null;
 }
+
+export function noteWidth(like: HTMLElement, text: string): number {
+  const probe = document.createElement('span');
+  probe.textContent = text;
+  probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${getComputedStyle(like).font}`;
+  like.parentElement?.appendChild(probe);
+  const width = probe.offsetWidth;
+  probe.remove();
+  return width;
+}

@@ -22,6 +22,7 @@
               [class.cm-lock--off]="!!lock.refusal"
               [attr.aria-pressed]="lock.mixed && !lock.locked ? 'mixed' : lock.locked"
               [attr.aria-label]="lockLabel(lock)"
+              [attr.aria-disabled]="!!lock.refusal || null"
               [matTooltip]="lock.refusal?.long ?? lock.refusal?.short ?? ''"
               [matTooltipDisabled]="!lock.refusal"
               matTooltipPosition="left"
@@ -43,6 +44,7 @@
               class="cm-cross"
               [class.cm-cross--off]="!!crossing.refusal"
               [attr.aria-label]="crossing.label"
+              [attr.aria-disabled]="!!crossing.refusal || null"
               [matTooltip]="crossing.refusal?.long ?? ''"
               [matTooltipDisabled]="!crossing.refusal"
               matTooltipPosition="left"
@@ -89,6 +91,7 @@
           [cdkMenuItemDisabled]="!!option.refusal || ($index === choice.chosen && settled(choice))"
           [class.cm-choice__cell--chosen]="$index === choice.chosen"
           [class.cm-choice__cell--settled]="$index === choice.chosen && settled(choice)"
+          [class.cm-tutorial-next]="option.tutorialNext"
           [class.cm-choice__cell--off]="!!option.refusal"
           [class.cm-choice__cell--fault]="$index === choice.chosen && !!choice.fault"
           [matTooltip]="hoverTextFor(choice, option, $index)"
@@ -116,6 +119,7 @@
           <div
             class="cm-row"
             cdkMenuItem
+            [class.cm-tutorial-next]="row.tutorialNext"
             [class.cm-row--off]="row.disabled"
             [class.cm-row--on]="row.checked && !row.disabled"
             [class.cm-row--destructive]="row.destructive"

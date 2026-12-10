@@ -1,3 +1,4 @@
+import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
 import { PartLinkComponent } from '../BLOCKS/part-link/part-link.component';
 import { forceFrameAngle, forceFrameDirection } from '../../model/force-frame';
 import { ForceGuideService } from '../../services/force-guide.service';
@@ -70,6 +71,13 @@ import { BackgroundImageService, MIN_WIDTH } from 'src/app/services/background-i
 import { NOT_A } from 'src/app/ui-text';
 import { MatIcon } from '@angular/material/icon';
 import { TutorialService } from '../../services/tutorial.service';
+import {
+  guidedCreation,
+  guidedGrounding,
+  guidedInput,
+  guidedJointType,
+  tutorialRefusal,
+} from '../../model/tutorial-editor-guide';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
 import { MechanismPanelComponent } from '../mechanism-panel/mechanism-panel.component';
 import { PanelSectionComponent } from '../BLOCKS/panel-section/panel-section.component';
@@ -172,16 +180,31 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   readonly permission = inject(EditPermissionService);
 
   protected readonly addTracerAtCOM = () => {
-    if (!this.permission.linkAttachmentRefusal(this.activeSrv.selectedLink)) {
-      this.mechanismService.addJointAtCOM();
-    }
+    if (!this.linkAttachDisabled('tracer')) this.mechanismService.addJointAtCOM();
   };
 
   protected readonly addForceAtCOM = () => {
-    if (!this.permission.linkAttachmentRefusal(this.activeSrv.selectedLink)) {
-      this.mechanismService.createForceAtCOM();
-    }
+    if (!this.linkAttachDisabled('force')) this.mechanismService.createForceAtCOM();
   };
+
+  /** Why Tracer or Force under a link's Attach is grayed, if it is. */
+  protected linkAttachRefusal(kind: 'tracer' | 'force'): string | undefined {
+    const link = this.activeSrv.selectedLink;
+    const refusal = this.permission.linkAttachmentRefusal(link)?.long;
+    if (refusal) return refusal;
+    const guide = this.tutorial.editorGuide();
+    return guide && !guidedCreation(guide, kind, link) ? tutorialRefusal(guide).long : undefined;
+  }
+
+  protected linkAttachDisabled(kind: 'tracer' | 'force'): boolean {
+    return !!this.linkAttachRefusal(kind);
+  }
+
+  /** The tutorial is asking for exactly this button on the selected link. */
+  protected tutorialLinkAttachActive(kind: 'tracer' | 'force'): boolean {
+    const guide = this.tutorial.editorGuide();
+    return guide?.action === kind && guidedCreation(guide, kind, this.activeSrv.selectedLink);
+  }
 
   gridUtils = inject(GridUtilsService);
   bgImage = inject(BackgroundImageService);
@@ -190,6 +213,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   protected splitJoints = inject(SplitJointService);
   /** What the Joint Type choice says under a block with nowhere to slide. */
   protected readonly nowhereToSlide = NOWHERE_TO_SLIDE;
+
   protected readonly orphanedJoint = ORPHANED_JOINT;
   /** The CoM frame choice does two jobs, and its help mark names both. */
   protected readonly comFrameHelp =
@@ -199,6 +223,57 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     return isOrphanedJoint(this.activeSrv.selectedJoint);
   }
   tutorial = inject(TutorialService);
+
+  /** Why a control the tutorial's step did not ask for is grayed. Undefined outside a tutorial. */
+  protected tutorialReason(): string | undefined {
+    const guide = this.tutorial.editorGuide();
+    return guide ? tutorialRefusal(guide).long : undefined;
+  }
+
+  private selectedIsGrounded(): boolean {
+    const joint = this.activeSrv.selectedJoint;
+    return this.gridUtils.getGround(this.mechanismService.sliderFor(joint) ?? joint) === true;
+  }
+
+  /** Grounded is grayed because the step asks for something else. Turning it off never is. */
+  protected groundLockedByTutorial(): boolean {
+    const guide = this.tutorial.editorGuide();
+    return (
+      !!guide && !guidedGrounding(guide, this.selectedIsGrounded(), [this.activeSrv.selectedJoint])
+    );
+  }
+
+  protected tutorialGroundActive(): boolean {
+    const guide = this.tutorial.editorGuide();
+    return (
+      guide?.action === 'ground' && !this.selectedIsGrounded() && !this.groundLockedByTutorial()
+    );
+  }
+
+  protected tutorialTypeIndex(): number {
+    const guide = this.tutorial.editorGuide();
+    const type = guide && guidedJointType(guide);
+    return type && guide?.joints?.includes(this.activeSrv.selectedJoint)
+      ? JOINT_TYPES.indexOf(type)
+      : -1;
+  }
+
+  protected tutorialInputActive(): boolean {
+    const guide = this.tutorial.editorGuide();
+    const joint = this.activeSrv.selectedJoint;
+    return (
+      guide?.action === 'input' &&
+      guide.joints?.includes(joint) === true &&
+      !this.gridUtils.isVisuallyInput(joint)
+    );
+  }
+
+  private inputLockedByTutorial(): boolean {
+    const guide = this.tutorial.editorGuide();
+    const joint = this.activeSrv.selectedJoint;
+    return !!guide && !guidedInput(guide, joint, this.gridUtils.isVisuallyInput(joint));
+  }
+
   private tutorialEntry = inject(TutorialEntryService);
 
   listOfOtherJoints: RealJoint[] = [];
@@ -345,6 +420,28 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     return canvasHandle()?.armedCanvasTool() === tool;
   }
 
+  protected tutorialAddLinkActive(): boolean {
+    return this.tutorial.editorGuide()?.action === 'bar' && this.permission.may('create');
+  }
+
+  protected tutorialAllowsAddLink(): boolean {
+    return guidedCreation(this.tutorial.editorGuide(), 'bar', undefined);
+  }
+
+  /** The Add buttons' hover text: the app's own refusal, the tutorial's, or what they do. */
+  protected addTooltip(kind: 'link' | 'cylinder'): string {
+    const refused = this.createRefusal();
+    if (refused) return refused;
+    const allowed = kind === 'link' ? this.tutorialAllowsAddLink() : !this.tutorial.editorGuide();
+    const why = this.tutorialReason();
+    if (!allowed && why) return why;
+    const armed = this.isArmedTool(kind === 'link' ? 'addLink' : 'addCylinder');
+    const what = kind === 'link' ? 'draw a link' : 'place a cylinder';
+    return armed
+      ? `Click two points on the grid to ${what}, or press again to cancel.`
+      : `Click two points on the grid to ${what}.`;
+  }
+
   toggleAddLink = (): void => {
     if (this.isArmedTool('addLink')) canvasHandle()?.cancelCanvasTool();
     else canvasHandle()?.beginAddLink();
@@ -369,9 +466,22 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     else canvasHandle()?.beginAttachCylinder(joint);
   };
 
-  attachDisabled(): boolean {
+  protected tutorialAttachActive(kind: 'link' | 'cylinder'): boolean {
+    const guide = this.tutorial.editorGuide();
+    return (
+      !!guide &&
+      guidedCreation(guide, kind === 'link' ? 'bar' : 'cylinder', this.activeSrv.selectedJoint)
+    );
+  }
+
+  attachDisabled(kind: 'link' | 'cylinder'): boolean {
     const joint = this.activeSrv.selectedJoint;
-    return !this.permission.may('create') || !joint || !!this.mechanismService.attachRefusal(joint);
+    return (
+      !this.permission.may('create') ||
+      !joint ||
+      !!this.mechanismService.attachRefusal(joint) ||
+      (!!this.tutorial.editorGuide() && !this.tutorialAttachActive(kind))
+    );
   }
 
   attachTooltip(kind: 'link' | 'cylinder'): string {
@@ -380,6 +490,8 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     const joint = this.activeSrv.selectedJoint;
     const attachWhy = joint ? this.mechanismService.attachRefusal(joint)?.long : undefined;
     if (attachWhy) return attachWhy;
+    const why = this.tutorialReason();
+    if (why && !this.tutorialAttachActive(kind)) return why;
     const armed = this.isArmedTool(kind === 'link' ? 'attachLink' : 'attachCylinder');
     if (armed) return 'Click where the far end goes, or press again to cancel.';
     return kind === 'link'
@@ -404,13 +516,24 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     );
   }
 
+  private placeInSlotLockedByTutorial(): boolean {
+    const guide = this.tutorial.editorGuide();
+    return !!guide && !guidedCreation(guide, 'slot', this.activeSrv.selectedJoint);
+  }
+
+  /** The tutorial is asking for Place in Slot on this joint. */
+  protected tutorialSlotActive(): boolean {
+    return !!this.tutorial.editorGuide() && !this.placeInSlotLockedByTutorial();
+  }
+
   placeInSlotDisabled(): boolean {
-    return !!this.placeInSlotRefusal();
+    return this.placeInSlotLockedByTutorial() || !!this.placeInSlotRefusal();
   }
 
   placeInSlotTooltip(): string {
     const refusal = this.placeInSlotRefusal();
     if (refusal) return refusal.long;
+    if (this.placeInSlotLockedByTutorial()) return this.tutorialReason()!;
     if (this.isArmedTool('placeInSlot')) {
       return 'Click a link on the grid to place this joint in a slot, or press again to cancel.';
     }
@@ -426,7 +549,12 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
 
   drivenInputDisabled(): boolean {
     const joint = this.activeSrv.selectedJoint;
-    return !joint || this.structureRefused() || !this.canToggleInput(joint);
+    return (
+      !joint ||
+      this.structureRefused() ||
+      !this.canToggleInput(joint) ||
+      this.inputLockedByTutorial()
+    );
   }
 
   toggleDrivenInput(): void {
@@ -655,7 +783,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
    * `linearInputSpeed` is length per second and is shown exactly as stored,
    * where the rotational speed is kept in RPM and converted for display.
    */
-  private patchInputSpeedField(): void {
+  private displayedInputSpeed(): number {
     const own = Math.abs(this.mechanismService.driveSpeedOf(this.drivenJoint));
     const shown = this.isSliderInput
       ? own
@@ -664,8 +792,12 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
           AngularVelocityUnit.RPM,
           this.settingsService.inputSpeedUnit.value
         );
+    return Number(shown.toFixed(2));
+  }
+
+  private patchInputSpeedField(): void {
     this.jointForm.patchValue(
-      { inputSpeed: Number(shown.toFixed(2)).toString() },
+      { inputSpeed: this.displayedInputSpeed().toString() },
       { emitEvent: false }
     );
   }
@@ -860,7 +992,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
       this.jointForm.get('prisAngle')?.disable({ emitEvent: true });
     }
     if (this.jointForm.get('ground')?.disabled) {
-      this.jointForm.get('ground')?.enable({ emitEvent: true });
+      this.jointForm.get('ground')?.enable({ emitEvent: false });
     }
     // Nothing to do for the joint's type: which types it can take is asked of
     // the refusal model by the Joint Type choice each time it is drawn, not
@@ -1359,6 +1491,20 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     if (!(joint instanceof RealJoint)) return undefined;
     const choice = this.jointTypes.choiceFor(joint);
     const why = this.structureReason();
+    const guided = this.tutorialReason();
+    const target = guided ? this.tutorialTypeIndex() : -1;
+    if (guided) {
+      const disabledAt = choice.labels.flatMap((_, index) =>
+        index === target || index === choice.chosen ? [] : [index]
+      );
+      return {
+        ...choice,
+        disabledAt: [...new Set([...disabledAt, ...choice.disabledAt])],
+        reasons: choice.reasons.map(
+          (reason, index) => reason ?? (disabledAt.includes(index) ? guided : undefined)
+        ),
+      };
+    }
     if (!why) return choice;
     // Every other value grayed with the menu's reason, held so the control is
     // handed the same arrays on every pass rather than measuring again.
@@ -1384,6 +1530,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     const joint = this.activeSrv.selectedJoint;
     const type = JOINT_TYPES[index];
     if (!(joint instanceof RealJoint) || !type || this.structureRefused()) return;
+    if (this.tutorialReason() && this.tutorialTypeIndex() !== index) return;
     this.jointTypes.set(joint, type);
     this.mechanismService.onMechUpdateState.next(2);
     // The type decides which rows the panel has -- Slider Angle, Mass
@@ -1714,9 +1861,10 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
 
     this.onDestroySubscriptions.push(
       this.jointForm.controls['ground'].valueChanges.subscribe((val) => {
-        if (this.structureRefused()) {
-          return;
-        }
+        if (this.structureRefused() || this.groundLockedByTutorial()) return;
+        const joint = this.activeSrv.selectedJoint;
+        const grounded = this.gridUtils.getGround(this.mechanismService.sliderFor(joint) ?? joint);
+        if (val === (grounded === true)) return;
         // Through the service rather than straight onto the joint. A slider is
         // selected by its pin, and the pin's own ground flag is not the slot's
         // -- writing it here grounded the pin and left the guide floating, with
@@ -2757,8 +2905,9 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     const joint = this.activeSrv.selectedJoint;
     const pose = this.structureReason();
     if (pose) return pose;
-    if (!joint || this.canToggleInput(joint)) return undefined;
-    return describeActuatorRefusal(joint)?.long ?? 'This joint cannot be driven.';
+    if (joint && !this.canToggleInput(joint))
+      return describeActuatorRefusal(joint)?.long ?? 'This joint cannot be driven.';
+    return this.inputLockedByTutorial() ? this.tutorialReason() : undefined;
   }
 
   /** Point at a CoM field, see what it states: the CoM mark, plus the
@@ -3015,6 +3164,8 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   }
 
   /** Open the tutorial, or resume it, asking first if that clears the grid. */
+  protected readonly tutorialLessons = inject(TutorialLessonsService);
+
   startTutorial(): void {
     this.tutorialEntry.open();
   }

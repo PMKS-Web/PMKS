@@ -178,6 +178,12 @@
       background: var(--brand-mid);
     }
 
+    &.live.tutorialPlay {
+      box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 4px var(--accent);
+    }
+
     &:disabled {
       cursor: default;
       pointer-events: none;
@@ -592,7 +598,7 @@
     cursor: pointer;
     padding: 0;
 
-    &:hover {
+    &:hover:not(:disabled) {
       background: var(--press-wash);
     }
   }
@@ -612,6 +618,11 @@
 
   .dirButton {
     color: var(--text-secondary);
+
+    &:disabled {
+      color: var(--text-disabled);
+      cursor: default;
+    }
 
     mat-icon {
       width: 15px;

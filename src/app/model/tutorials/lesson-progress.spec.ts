@@ -1,0 +1,115 @@
+// joint.ts first: the model modules form an import cycle that only resolves from this end.
+import '../joint';
+import { RealJoint } from '../joint';
+import { RealLink, type Link } from '../link';
+import { buildDrawing, type MechanismFixture } from '../../../test-utils/verification/fixture';
+import {
+  tutorialFourBarFixture,
+  tutorialSixBarFixture,
+  tutorialSliderCrankFixture,
+} from '../../../test-utils/verification/tutorial-fixtures';
+import { isMomentTask, type Lesson } from './lesson';
+import { lessonById, LESSONS } from './lessons';
+import { fillNames, progressOfLesson, type LessonDrawing } from './lesson-progress';
+
+/** The drawing as the engine reads it, from a fixture, with nothing solved. */
+function drawingOf(fixture: MechanismFixture): LessonDrawing {
+  const built = buildDrawing(fixture);
+  const leaves = built.links.flatMap((link) =>
+    link instanceof RealLink && link.subset.length ? link.subset : [link]
+  );
+  const rootOf = (leaf: Link) =>
+    built.links.find(
+      (link) => link === leaf || (link as RealLink).subset?.includes(leaf as RealLink)
+    );
+  return {
+    joints: built.joints,
+    allLinks: built.links,
+    links: leaves.filter((link): link is RealLink => link instanceof RealLink),
+    cylinders: [],
+    forces: built.forces,
+    rootOf,
+    hasReaction: () => false,
+    massOf: () => 0,
+  };
+}
+
+const lesson = (id: string): Lesson => lessonById(id as Lesson['id'])!;
+
+/** Which steps the drawing alone finishes, counting only the drawing's own tasks. */
+function drawnSteps(id: string, fixture: MechanismFixture): boolean[] {
+  const it = lesson(id);
+  const { done } = progressOfLesson(it, drawingOf(fixture));
+  return it.steps.map((step, index) =>
+    step.tasks.every((task, at) => isMomentTask(task) || done[index][at])
+  );
+}
+
+describe('lesson progress', () => {
+  it('every lesson reads an empty grid as nothing done', () => {
+    for (const each of LESSONS) {
+      const { done } = progressOfLesson(each, drawingOf({ joints: [], links: [], inputAngVel: 1 }));
+      expect(done.flat().some(Boolean), each.id).toBe(false);
+    }
+  });
+
+  it('a finished four-bar finishes every step the drawing can say', () => {
+    expect(drawnSteps('four-bar', tutorialFourBarFixture())).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it('a four-bar with nothing grounded stops at Ground the Ends', () => {
+    const fixture = tutorialFourBarFixture();
+    fixture.joints = fixture.joints.map((joint) => ({ ...joint, ground: false, input: false }));
+    expect(drawnSteps('four-bar', fixture).slice(0, 4)).toEqual([true, true, false, false]);
+  });
+
+  it('a first link drawn top to bottom still binds A at the bottom of the chain', () => {
+    const fixture = tutorialSliderCrankFixture();
+    // B first: the link was drawn from its top end.
+    fixture.links = [{ joints: 'BA' }, ...fixture.links.slice(1)];
+    const { roles } = progressOfLesson(lesson('slider-crank'), drawingOf(fixture));
+    expect(roles['A']?.name).toBe('A');
+    expect(roles['C']?.name).toBe('C');
+  });
+
+  it('the slider-crank reads the slot it was given', () => {
+    const steps = drawnSteps('slider-crank', tutorialSliderCrankFixture());
+    expect(steps.slice(0, 3)).toEqual([true, true, true]);
+  });
+
+  it('a later step is not credited while an earlier one is open', () => {
+    const fixture = tutorialSliderCrankFixture();
+    fixture.links = fixture.links.slice(0, 1);
+    const steps = drawnSteps('slider-crank', fixture);
+    expect(steps[0]).toBe(true);
+    expect(steps.slice(1).some(Boolean)).toBe(false);
+  });
+
+  it('grounding the joint the lesson needs moving says so by name', () => {
+    const fixture = tutorialSliderCrankFixture();
+    fixture.joints = fixture.joints.map((joint) =>
+      joint.id === 'B' ? { ...joint, ground: true } : joint
+    );
+    const { correction } = progressOfLesson(lesson('slider-crank'), drawingOf(fixture));
+    expect(correction?.message).toBe('Joint B needs to move. Turn off Grounded for Joint B.');
+  });
+
+  it('the six-bar finishes the links it adds from the running four-bar', () => {
+    const steps = drawnSteps('six-bar', tutorialSixBarFixture());
+    expect(steps.slice(0, 2)).toEqual([true, true]);
+  });
+
+  it('a task names the learner’s own joints and links', () => {
+    const drawing = drawingOf(tutorialFourBarFixture());
+    const { roles } = progressOfLesson(lesson('four-bar'), drawing);
+    expect(fillNames('Joint {B} on Link {BC}.', roles, drawing.links)).toBe('Joint B on Link BC.');
+    expect(roles['B']).toBeInstanceOf(RealJoint);
+  });
+});

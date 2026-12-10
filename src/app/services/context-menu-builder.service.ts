@@ -41,9 +41,19 @@ import { SelectedPart, SelectedPartRef } from '../model/selection';
 import { MultiEditService } from './multi-edit.service';
 import { JointTypeService } from './joint-type.service';
 import { SplitJointService } from './split-joint.service';
+import {
+  guidedCreation,
+  guidedGrounding,
+  guidedInput,
+  guidedJointType,
+  tutorialRefusal,
+  TutorialEditorGuide,
+} from '../model/tutorial-editor-guide';
+import { JOINT_TYPE_LABEL } from '../model/joint-type';
 
 /** What the canvas does when a row asks for a gesture rather than an edit. */
 export interface MenuHandlers {
+  tutorialGuide?(): TutorialEditorGuide | undefined;
   attachLink(): void;
   attachCylinder(): void;
   attachTracerPoint(): void;
@@ -100,8 +110,115 @@ export class ContextMenuBuilderService {
   private splitJoints = inject(SplitJointService);
 
   build(target: MenuTarget, handlers: MenuHandlers): ContextMenuModel {
-    const model = this.buildFor(target, handlers);
-    return this.freezeWhileRunning(model);
+    const model = this.freezeWhileRunning(this.buildFor(target, handlers));
+    this.restrictToTutorial(model, target, handlers.tutorialGuide);
+    return model;
+  }
+
+  /**
+   * Gray what the tutorial's step did not ask for, with the reason on every
+   * grayed row.
+   *
+   * Only creation and switching a joint on: a new link, cylinder, tracer point,
+   * force or slot, Split Joint, a joint type, and turning Grounded or Driven
+   * Input on. Delete, traces, locks, holds and turning a switch off are left
+   * exactly as the app offers them, so the tutorial teaches the habits the app
+   * rewards. The checks run again at press time, because the step can move on
+   * while the menu is open.
+   */
+  private restrictToTutorial(
+    model: ContextMenuModel,
+    target: MenuTarget,
+    live: MenuHandlers['tutorialGuide']
+  ): void {
+    const guide = live?.();
+    if (!guide || !live) return;
+    const refusal: MenuRefusal = tutorialRefusal(guide);
+    const part = target instanceof Joint || target instanceof Link ? target : undefined;
+    const selected = this.isGroupTarget(target) ? this.activeObj.selectedParts : [target];
+    const allMatch = (current: TutorialEditorGuide) =>
+      selected.every((one) => one instanceof Joint && current.joints?.includes(one));
+    const allowedRow = (row: MenuRow, current?: TutorialEditorGuide): boolean => {
+      if (!current) return true;
+      if (row.icon === 'new_link') return guidedCreation(current, 'bar', part);
+      if (row.icon === 'add_cylinder') return guidedCreation(current, 'cylinder', part);
+      switch (row.label) {
+        case 'Tracer Point':
+          return guidedCreation(current, 'tracer', part);
+        case 'Force':
+          return guidedCreation(current, 'force', part);
+        case 'Place in Slot':
+          return guidedCreation(current, 'slot', part);
+        case 'Split Joint':
+        case 'Duplicate Link':
+          return false;
+        case 'Grounded':
+          return guidedGrounding(current, !!row.checked, selected);
+        case 'Driven Input':
+          return !!row.checked || (allMatch(current) && guidedInput(current, part, false));
+        default:
+          return true;
+      }
+    };
+    const allowedType = (label: string, current?: TutorialEditorGuide): boolean => {
+      if (!current) return true;
+      const type = guidedJointType(current);
+      return (
+        selected.length === 1 && allMatch(current) && !!type && label === JOINT_TYPE_LABEL[type]
+      );
+    };
+    for (const group of model.groups) {
+      for (const row of group.rows) {
+        if (!allowedRow(row, guide)) row.refusal ??= refusal;
+        const asked = !row.refusal && this.asksFor(row, guide, part);
+        row.tutorialNext = asked;
+        const action = row.action;
+        row.action = () => {
+          if (allowedRow(row, live())) action();
+        };
+      }
+    }
+    const choice = model.choice;
+    for (const [index, option] of (choice?.options ?? []).entries()) {
+      if (index === choice?.chosen) continue;
+      if (!allowedType(option.label, guide)) option.refusal ??= refusal;
+      option.tutorialNext = !option.refusal;
+      const action = option.action;
+      option.action = () => {
+        if (allowedType(option.label, live())) action();
+      };
+    }
+  }
+
+  /** The row is the one control the step is asking for, so it wears the highlight. */
+  private asksFor(row: MenuRow, guide: TutorialEditorGuide, part: unknown): boolean {
+    switch (guide.action) {
+      case 'bar':
+      case 'attach':
+        return row.icon === 'new_link';
+      case 'cylinder':
+        return row.icon === 'add_cylinder';
+      case 'tracer':
+        return row.label === 'Tracer Point';
+      case 'force':
+        return row.label === 'Force';
+      case 'slot':
+        return row.label === 'Place in Slot';
+      case 'ground':
+        return row.label === 'Grounded' && !row.checked;
+      case 'input':
+        return row.label === 'Driven Input' && !row.checked && !!part;
+      default:
+        return false;
+    }
+  }
+
+  private isGroupTarget(target: MenuTarget): boolean {
+    return (
+      (target instanceof RealJoint || target instanceof RealLink || target instanceof Force) &&
+      this.activeObj.selectedParts.length > 1 &&
+      this.activeObj.containsPart(target)
+    );
   }
 
   private buildFor(target: MenuTarget, handlers: MenuHandlers): ContextMenuModel {
@@ -115,13 +232,7 @@ export class ContextMenuBuilderService {
         ? { groups: [] }
         : { header: { title: 'Grid', subtitle: this.gridSubtitle() }, groups: [{ rows }] };
     }
-    if (
-      (target instanceof RealJoint || target instanceof RealLink || target instanceof Force) &&
-      this.activeObj.selectedParts.length > 1 &&
-      this.activeObj.containsPart(target)
-    ) {
-      return this.forSelection(handlers);
-    }
+    if (this.isGroupTarget(target)) return this.forSelection(handlers);
     if (target instanceof Force) return this.forForce(target);
     if (target instanceof Link) return this.forLink(target, handlers);
     if (target instanceof Joint) return this.forJoint(target, handlers);
