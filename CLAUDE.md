@@ -284,19 +284,23 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   to actually reach the glass, and only then runs the work. Anything that replaces the whole
   drawing goes through `during` -- undo and redo deliberately do not, because a cover flashing on
   every undo is worse than the wait.
-- Onboarding is the **tutorial**. **Start Tutorial** in the empty Edit panel goes straight to the
-  five-step four-bar. Its last step opens joint B's Position graph in Kinematic Analysis. The other
-  five builds finish after creating a working input and entering its speed in Edit. **Tutorials**
-  in the Project menu and **Back to Tutorials** on a tutorial card
-  open the catalog. Selecting a new build over an existing drawing asks for **Clear and Start**.
-  Undo brings the old drawing back. Closing a build leaves its work on the grid and it can be resumed.
-  Guided steps accept the same supported attachment from the Edit panel or context menu and
-  allow ordinary joint drags. The step controls which topology changes can be made.
-- `TutorialService` reads the step from the drawing. The four-bar uses `model/tutorial-steps.ts`.
-  The other builds use `model/tutorial-lessons/builds.ts` for copy and layout and
-  `build-progress.ts` to identify the roles in the drawing. Undo can take any build back a step.
-  The card asks for progress from `ngDoCheck`, since the analysis update subject does not fire on
-  every edit. The offer remembers dismissal or completion in `localStorage` (`tutorialSeen`).
+- Onboarding is the **tutorials**: nine lessons in three sections (Builds, Kinematic Analysis,
+  Force Analysis), written as data in `model/tutorials/lessons.ts`. Each lesson is steps of tasks,
+  and a task's letters are *roles*: `lesson-progress.ts` binds them to the learner's joints by
+  search (a link drawn from either end, a stray bar ignored) and reads which tasks the drawing has
+  done; the Four-Bar uses `chain.ts`'s chain reading instead. A task the drawing cannot show (Play, a
+  drag, Undo, a mode, a selected graph) is a *moment* `TutorialService` records once the step asks
+  for it. The step is never counted, so Undo takes the card back with it. Later lessons open on a
+  partly built drawing from `start-drawings.ts`, generated from the verification fixtures by
+  `npm run tutorial-payloads`. **The tutorial teaches the app as it is**: it steers which part a
+  step creates or switches on (`model/tutorial-editor-guide.ts`), and never refuses Undo, Delete,
+  dragging, typed numbers, locks or turning a switch off; every control it refuses says why on hover
+  (`tutorialRefusal`). Synthesis is the one locked mode. The card (`component/tutorial-panel/`) draws
+  the learner's own drawing with the step's additions dashed (`component/tutorial-preview/`, also
+  the catalog's pictures), moves on by itself when a step is done (Move On Automatically, behind
+  the options button), and offers **Show Me How**, which does the next task through the Edit
+  panel's own calls. Completion is kept per lesson in `localStorage` (`tutorialCompleted:<id>`), the
+  offer's dismissal in `tutorialSeen`. `e2e/tutorial.mjs` and `e2e/tutorial-lessons.mjs` guard it.
 
 ### Editor interaction rules
 
