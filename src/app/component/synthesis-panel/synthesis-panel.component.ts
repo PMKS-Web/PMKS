@@ -72,20 +72,12 @@ interface CandidateCard {
 const REPLACE_WARNING = 'synthesis.replace-edited';
 
 const HELP = {
-  length:
-    'The length of the end-effector link — the part whose three positions you are designing for.',
-  ref: 'Which point on the end-effector link the coordinates describe and rotate around.',
-  duplicate:
-    'Copy the last position and offset it slightly — a quick start for three similar positions.',
-  branch:
-    'A four-bar can be assembled two ways on the same ground pins. Often only one assembly ' +
-    'reaches all three positions continuously without reassembly.',
-  pin:
-    'Which ground pin carries the input. A four-bar that will not turn from one ground pin often ' +
-    'turns freely from the other.',
-  driver:
-    'Adds a crank and coupler sized so one full turn walks the mechanism through all three ' +
-    'positions, making it a six-bar a motor can run.',
+  length: 'Length of the link you are placing in three positions.',
+  ref: 'The point the coordinates describe and rotate around.',
+  duplicate: 'Copies the last position, slightly offset.',
+  branch: 'Often only one of the two assemblies reaches all three positions.',
+  pin: 'If it won’t turn from one ground pin, try the other.',
+  driver: 'Adds a crank so one turn runs through all three positions.',
 };
 
 /**

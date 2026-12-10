@@ -117,12 +117,9 @@ export class HoldFieldComponent {
 
   protected helpFor(which: Which): string {
     if (which === 'length') {
-      return this.lengthHelp() ?? 'Distance between the two joints of this link.';
+      return this.lengthHelp() ?? 'Distance between this link’s joints.';
     }
-    return (
-      this.angleHelp() ??
-      'Angle of this link measured from the positive x-axis. Counter-clockwise is positive.'
-    );
+    return this.angleHelp() ?? 'From the positive x-axis, counter-clockwise.';
   }
 
   /** The cylinder this link is a member of, when it is one. */
@@ -179,8 +176,7 @@ export class HoldFieldComponent {
   }
 
   protected padlockTitle(which: Which): string {
-    if (this.held(which))
-      return `Release the fixed ${which}. Typing a number keeps it fixed at that value.`;
+    if (this.held(which)) return `Release the fixed ${which}.`;
     return `Fix the ${which}.`;
   }
 

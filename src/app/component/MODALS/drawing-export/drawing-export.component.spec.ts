@@ -168,7 +168,7 @@ describe('DrawingExportComponent', () => {
     const tooltip = fixture.debugElement
       .queryAll(By.directive(MatTooltip))
       .map((found) => found.injector.get(MatTooltip))
-      .find((instance) => /No joint is tracing a path/.test(instance.message as string));
+      .find((instance) => /Turn on Trace Path for a joint/.test(instance.message as string));
     expect(tooltip).toBeDefined();
     expect(tooltip!.disabled).toBe(false);
     // Pressing it does nothing rather than half-doing something.

@@ -246,7 +246,7 @@ export class DrawingExportComponent {
   reasonFor(key: keyof DxfExportChoices): string {
     if (this.isEmpty) return 'Nothing to export yet — draw a mechanism first.';
     if (key === 'includeTracedPaths' && !this.exportService.hasTracedJoint()) {
-      return 'No joint is tracing a path. Turn one on from the Edit panel.';
+      return 'Turn on Trace Path for a joint first.';
     }
     return '';
   }
