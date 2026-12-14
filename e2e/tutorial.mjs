@@ -163,6 +163,8 @@ await settle();
 
 await page.locator('.tutorialCard .optionsButton').click();
 const options = card.locator('.cardOptions');
+await page.waitForTimeout(2200);
+check('opening options pauses automatic advancement', (await stepCount()) === 'Step 1 of 6');
 const optionSwitch = options.getByRole('switch', { name: 'Move On Automatically' });
 const optionSpacing = await options
   .locator('.label')
@@ -182,12 +184,20 @@ check(
   )
 );
 await page.screenshot({ path: `${OUT}/02-options.png` });
+const tipBox = await optionTip.boundingBox();
+check(
+  'the help text stays above the toggle and Restart Tutorial',
+  tipBox && tipBox.y + tipBox.height <= (await options.locator('toggle-block').boundingBox()).y
+);
 await optionSwitch.click();
 await settle();
 check(
   'turning off Move On Automatically is remembered',
   await page.evaluate(() => localStorage.getItem('tutorialAutoAdvance') === 'false')
 );
+check('changing auto-advance keeps the options open', await options.isVisible());
+await page.locator('.tutorialCard .optionsButton').click();
+check('the sliders button closes the options', !(await options.isVisible()));
 if ((await stepCount()) === 'Step 1 of 6') {
   await page.waitForTimeout(2600);
   check(

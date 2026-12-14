@@ -67,6 +67,15 @@ try {
   });
   await lesson('force');
   await click(button(/^Force Analysis/));
+  const optionsButton = button('Tutorial Options');
+  const options = card.locator('.cardOptions');
+  await optionsButton.press('Enter');
+  await options.waitFor();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await options.isVisible()));
+  assert.ok(await optionsButton.evaluate((el) => el === document.activeElement));
+  assert.ok(await page.locator('app-analysis-setup').isVisible());
   for (const phase of ['setup', 'force']) {
     if (phase === 'force') await next();
     assert.equal(await page.locator('app-analysis-setup').isVisible(), phase === 'setup');
@@ -94,6 +103,12 @@ try {
   await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
   await click(button('Flip Force'));
   await shot('flipped');
+  const navigation = card.locator('.actionsEnd');
+  const position = await navigation.boundingBox();
+  await click(optionsButton);
+  assert.deepEqual(await navigation.boundingBox(), position);
+  await click(card.locator('.cardTitle'));
+  assert.ok(!(await options.isVisible()));
   await checkModePrompt(/^Force Analysis/);
   await click(button('Back'));
   await checkModePrompt(/^Force Analysis/);
@@ -196,11 +211,13 @@ try {
   await next();
   assert.match(await card.innerText(), /Compare a Change/);
   console.log('PASS assistance restores the tracer graph from Link BCE');
-  await click(button('Tutorial Options'));
+  await click(optionsButton);
   await shot('options');
   const restart = button('Restart Tutorial');
   const toggle = page.getByRole('switch', { name: 'Move On Automatically' });
-  assert.ok(Math.abs((await center(restart))[1] - (await center(toggle))[1]) < 4);
+  assert.ok((await center(restart))[1] > (await center(toggle))[1]);
+  const popover = await options.boundingBox();
+  assert.ok(popover.y + popover.height < (await optionsButton.boundingBox()).y);
   await click(restart);
   await click(button('Replace and Start'));
   assert.match(await card.innerText(), /Step 1 of 5/);

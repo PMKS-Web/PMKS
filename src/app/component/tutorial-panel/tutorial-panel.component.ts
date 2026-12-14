@@ -172,6 +172,18 @@ export class TutorialPanelComponent implements DoCheck {
     return this.catalog.recommendedAfter(this.lesson.id);
   }
 
+  protected closeIfOutside(event: Event, anchor: HTMLElement): void {
+    if (!anchor.contains(event.target as Node)) this.optionsOpen.set(false);
+  }
+
+  protected dismissOptions(event: Event, button: HTMLButtonElement): void {
+    if (!this.optionsOpen()) return;
+    // Leave any Setup page under the tutorial open on this Escape.
+    event.stopPropagation();
+    this.optionsOpen.set(false);
+    button.focus();
+  }
+
   protected advance(): void {
     // The setup exercise has been read. Give its space back to the drawing.
     if (

@@ -145,7 +145,63 @@
     </div>
 
     <div class="cardActions">
+      <div
+        #optionsAnchor
+        class="optionsAnchor"
+        (keydown.escape)="dismissOptions($event, optionsButton)"
+      >
+        <button
+          #optionsButton
+          type="button"
+          class="optionsButton"
+          [class.open]="optionsOpen()"
+          [attr.aria-expanded]="optionsOpen()"
+          aria-label="Tutorial Options"
+          [attr.aria-controls]="optionsOpen() ? 'tutorial-options' : null"
+          [matTooltipDisabled]="optionsOpen()"
+          matTooltip="Tutorial Options"
+          matTooltipPosition="above"
+          (click)="optionsButton.focus(); optionsOpen.set(!optionsOpen())"
+        >
+          <mat-icon>tune</mat-icon>
+        </button>
+        @if (optionsOpen()) {
+          <div
+            id="tutorial-options"
+            class="cardOptions"
+            role="group"
+            aria-label="Tutorial Options"
+            (document:pointerdown)="closeIfOutside($event, optionsAnchor)"
+            (document:focusin)="closeIfOutside($event, optionsAnchor)"
+          >
+            <toggle-block
+              [compact]="true"
+              [formGroup]="preferences"
+              _formControl="autoAdvance"
+              ariaLabel="Move On Automatically"
+              tooltipPosition="above"
+              tooltip="Go to the next step shortly after building. Steps that ask you to observe the results wait for you."
+            >
+              Move On Automatically
+            </toggle-block>
+            @if (!tutorial.correction()?.restore) {
+              <button
+                mat-button
+                color="primary"
+                class="restartButton"
+                type="button"
+                aria-label="Restart Tutorial"
+                matTooltip="Restart this tutorial from the beginning."
+                (click)="optionsOpen.set(false); entry.restart()"
+              >
+                <mat-icon aria-hidden="true">restart_alt</mat-icon>Restart Tutorial
+              </button>
+            }
+          </div>
+        }
+      </div>
       @if (showHelp) {
+        <span class="actionDivider" aria-hidden="true"></span>
         <button
           mat-button
           type="button"
@@ -157,20 +213,6 @@
         </button>
       }
       <span class="actionsEnd">
-        <button
-          type="button"
-          class="optionsButton"
-          [class.open]="optionsOpen()"
-          [attr.aria-expanded]="optionsOpen()"
-          aria-label="Tutorial Options"
-          aria-controls="tutorial-options"
-          [matTooltipDisabled]="optionsOpen()"
-          matTooltip="Tutorial Options"
-          matTooltipPosition="above"
-          (click)="optionsOpen.set(!optionsOpen())"
-        >
-          <mat-icon>tune</mat-icon>
-        </button>
         @if (tutorial.canGoBack()) {
           <button-block class="backButton" inline (pressed)="tutorial.goBack()">Back</button-block>
         }
@@ -180,30 +222,6 @@
           </button-block>
         }
       </span>
-    </div>
-    <div id="tutorial-options" class="cardOptions" [hidden]="!optionsOpen()">
-      <toggle-block
-        [compact]="true"
-        [formGroup]="preferences"
-        _formControl="autoAdvance"
-        ariaLabel="Move On Automatically"
-        tooltip="Go to the next step shortly after building. Steps that ask you to observe the results wait for you."
-      >
-        Move On Automatically
-      </toggle-block>
-      @if (!tutorial.correction()?.restore) {
-        <button
-          mat-button
-          color="primary"
-          class="restartButton"
-          type="button"
-          aria-label="Restart Tutorial"
-          matTooltip="Restart this tutorial from the beginning."
-          (click)="optionsOpen.set(false); entry.restart()"
-        >
-          <mat-icon aria-hidden="true">restart_alt</mat-icon>Restart
-        </button>
-      }
     </div>
   } @else {
     <div class="summaryBody">

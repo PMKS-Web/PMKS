@@ -300,9 +300,10 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   yields to the instructions when Setup shares the drawer. Construction steps move on automatically
   by default. Observation steps wait for Next or Finish. Only the visible step can highlight an
   action in yellow. Its `reading` marks the value to read under the selected graph in a softer tint.
-  Tutorial Options holds the preference and
-  Restart Tutorial. **Do this step for me** uses the editor, Setup and playback controls. A drag
-  exercise offers an explicit skip to avoid undoing the learner’s work. Force Analysis compares
+  Tutorial Options opens above the footer so the navigation buttons stay put. Automatic advancement
+  pauses while the learner changes the preference or chooses Restart Tutorial.
+  **Do this step for me** uses the editor, Setup and playback controls. A drag exercise offers an
+  explicit skip to avoid undoing the learner’s work. Force Analysis compares
   peak static input torque under two loads on the same slider-crank. Flip Force directs the
   load toward the rod so the positive peak has the larger magnitude. Kinematic Analysis uses the
   Velocity graph’s own minimum speed readings from before and after dragging Joint C. Completion is kept per lesson in

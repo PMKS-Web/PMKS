@@ -11,7 +11,7 @@
     @if (!addInput()) {
       <mat-icon
         matTooltip="{{ this.tooltip() }}"
-        [matTooltipPosition]="compact() ? 'below' : 'right'"
+        [matTooltipPosition]="tooltipPosition() ?? (compact() ? 'below' : 'right')"
         [attr.tabindex]="compact() && tooltip() ? 0 : null"
         [attr.aria-hidden]="compact() && tooltip() ? 'false' : 'true'"
         [attr.aria-label]="compact() && tooltip() ? 'Help' : null"
