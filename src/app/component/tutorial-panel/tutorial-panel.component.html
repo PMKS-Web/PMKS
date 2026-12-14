@@ -69,13 +69,15 @@
               <span class="taskText">
                 {{ task.before }}
                 @if (task.spec.control; as control) {
-                  <span class="control">
+                  <span class="control" [class.iconOnly]="control.iconOnly">
                     @if (control.font) {
                       <mat-icon aria-hidden="true">{{ control.icon }}</mat-icon>
                     } @else {
                       <mat-icon aria-hidden="true" [svgIcon]="control.icon"></mat-icon>
                     }
-                    <span>{{ control.label }}</span> </span
+                    <span [class.cdk-visually-hidden]="control.iconOnly">{{
+                      control.label
+                    }}</span> </span
                   >{{ task.after }}
                 }
               </span>
@@ -84,8 +86,30 @@
         </ul>
       }
 
-      @if (tutorial.torqueComparison(); as peaks) {
-        <p class="stepWhy"><strong>Peak torque</strong> {{ peaks }}</p>
+      @if (readings; as values) {
+        <section class="readingComparison" aria-live="polite" aria-atomic="true">
+          <h4>{{ values.title }}</h4>
+          <div class="readings">
+            <dl>
+              <dt>{{ values.firstLabel }}</dt>
+              <dd>
+                {{ values.first }} <span>{{ values.unit }}</span>
+              </dd>
+            </dl>
+            <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+            <dl>
+              <dt>{{ values.secondLabel }}</dt>
+              <dd>
+                @if (values.second !== undefined) {
+                  {{ values.second }} <span>{{ values.unit }}</span>
+                } @else {
+                  <span aria-hidden="true">—</span>
+                  <span class="cdk-visually-hidden">Awaiting measurement</span>
+                }
+              </dd>
+            </dl>
+          </div>
+        </section>
       }
       @if (stepCopy.observe && tutorial.viewingCompleted()) {
         <p class="tipLine">

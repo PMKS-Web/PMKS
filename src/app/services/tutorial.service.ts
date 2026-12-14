@@ -135,12 +135,9 @@ export class TutorialService {
     return Number.isFinite(peak) ? peak * 100 : undefined;
   }
 
-  torqueComparison(): string | undefined {
+  torqueComparison(): { first: number; second?: number } | undefined {
     if (this.lesson.id !== 'force' || this.firstPeak === undefined || this.viewedStep < 3) return;
-    const first = '1 N → ' + this.firstPeak.toFixed(2) + ' N·cm';
-    return this.viewedStep >= 5 && this.secondPeak !== undefined
-      ? first + '    ·    2 N → ' + this.secondPeak.toFixed(2) + ' N·cm'
-      : first;
+    return { first: this.firstPeak, second: this.viewedStep >= 5 ? this.secondPeak : undefined };
   }
 
   constructor() {

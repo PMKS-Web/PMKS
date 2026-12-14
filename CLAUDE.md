@@ -301,9 +301,12 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   by default. Observation steps wait for Next or Finish. Tutorial Options holds the preference and
   Restart Tutorial. **Do this step for me** uses the editor, Setup and playback controls. A drag
   exercise offers an explicit skip to avoid undoing the learner’s work. Force Analysis compares
-  static input torque under two loads on the same slider-crank. Completion is kept per lesson in
+  peak static input torque under two loads on the same slider-crank. Flip Force directs the
+  load toward the rod so the positive peak has the larger magnitude. Kinematic Analysis uses the
+  Velocity graph’s own minimum speed readings from before and after dragging Joint C. Completion is kept per lesson in
   `localStorage` (`tutorialCompleted:<id>`), independently of progress on the current drawing.
-  `e2e/tutorial.mjs`, `e2e/tutorial-lessons.mjs` and `e2e/tutorial-learning.mjs` cover these flows.
+  `e2e/tutorial.mjs`, `e2e/tutorial-lessons.mjs`, `e2e/tutorial-walkthrough.mjs` and
+  `e2e/tutorial-learning.mjs` cover these flows.
 
 ### Editor interaction rules
 

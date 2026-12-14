@@ -13,6 +13,8 @@ import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
+import { formatReading } from '../../model/analysis-series';
+import { AnalysisCompareService } from '../../services/analysis-compare.service';
 import type { Lesson } from '../../model/tutorials/lesson';
 import { TutorialService } from '../../services/tutorial.service';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
@@ -72,6 +74,7 @@ export class TutorialPanelComponent implements DoCheck {
 
   protected readonly tutorial = inject(TutorialService);
   protected readonly entry = inject(TutorialEntryService);
+  private readonly comparison = inject(AnalysisCompareService);
   private readonly catalog = inject(TutorialLessonsService);
   protected readonly round = Math.round;
   /** The card's one setting, out of the way until asked for. */
@@ -115,6 +118,34 @@ export class TutorialPanelComponent implements DoCheck {
 
   protected get stepCopy() {
     return this.lesson.steps[this.tutorial.viewedStep - 1];
+  }
+
+  protected get readings() {
+    const peaks = this.tutorial.torqueComparison();
+    if (peaks) {
+      return {
+        title: 'Peak input torque',
+        unit: 'N·cm',
+        firstLabel: '1 N load',
+        first: formatReading(peaks.first),
+        secondLabel: '2 N load',
+        second: peaks.second === undefined ? undefined : formatReading(peaks.second),
+      };
+    }
+    if (this.lesson.id !== 'kinematic' || this.tutorial.viewedStep !== this.tutorial.stepCount())
+      return;
+    const tracer = this.tutorial.roles()['E'];
+    const speed = tracer && this.comparison.minimumSpeed(tracer.id);
+    // A skip or Undo has no before curve. Never relabel the current speed as an old one.
+    if (!speed || (speed.before === undefined && this.tutorial.viewingCompleted())) return;
+    return {
+      title: `Minimum speed of Joint ${tracer.name}`,
+      unit: speed.unit,
+      firstLabel: 'Before drag',
+      first: speed.before ?? speed.current,
+      secondLabel: 'Current',
+      second: speed.before === undefined ? undefined : speed.current,
+    };
   }
 
   protected get showPreview(): boolean {

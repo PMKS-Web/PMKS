@@ -113,11 +113,16 @@ export class TutorialConstructionService {
         else this.mechanism.createForceAtCOM();
         return;
       }
+      case 'flip-force':
       case 'double-load': {
         const link = linkBetween(this.links, roles[drawing.on[0]], roles[drawing.on[1]]);
         const force = this.mechanism.forces.find((one) => one.link === link);
         if (!force) return;
         this.selection.updateSelectedObj(force);
+        if (drawing.kind === 'flip-force') {
+          if (force.arrowOutward) this.mechanism.changeForceDirection();
+          return;
+        }
         force.setMagnitude(2);
         this.mechanism.updateMechanism(true);
         this.mechanism.onMechUpdateState.next(2);

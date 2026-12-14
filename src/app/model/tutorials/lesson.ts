@@ -37,6 +37,7 @@ export interface TaskControl {
   label: string;
   /** A Material font ligature rather than one of the app's own SVG icons. */
   font?: boolean;
+  iconOnly?: boolean;
 }
 
 /**
@@ -57,6 +58,7 @@ export type DrawingTask =
   | { kind: 'attach-cylinder'; at: Role; to: Role }
   | { kind: 'tracer'; on: readonly [Role, Role]; to: Role }
   | { kind: 'force'; on: readonly [Role, Role] }
+  | { kind: 'flip-force'; on: readonly [Role, Role] }
   | { kind: 'double-load'; on: readonly [Role, Role] };
 
 /** A task that happens at a moment, kept once seen while its step is open. */

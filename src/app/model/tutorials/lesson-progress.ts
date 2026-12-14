@@ -326,6 +326,7 @@ function satisfied(task: DrawingTask, roles: Roles, drawing: LessonDrawing): boo
       );
     }
     case 'force':
+    case 'flip-force':
     case 'double-load': {
       const link = linkOf(task.on, roles, drawing);
       return (
@@ -333,7 +334,8 @@ function satisfied(task: DrawingTask, roles: Roles, drawing: LessonDrawing): boo
         drawing.forces.some(
           (force) =>
             onBody(force.link, link, drawing) &&
-            (task.kind === 'force' || Math.abs(force.mag - 2) < 1e-6)
+            (task.kind === 'force' ||
+              (task.kind === 'flip-force' ? !force.arrowOutward : Math.abs(force.mag - 2) < 1e-6))
         )
       );
     }

@@ -21,9 +21,10 @@ const control = {
   tracer: { icon: 'add_tracer', label: 'Tracer' },
   force: { icon: 'add_force', label: 'Force' },
 
-  play: { icon: 'play_arrow', label: 'Play', font: true },
+  play: { icon: 'play_arrow', label: 'Play', font: true, iconOnly: true },
   undo: { icon: 'undo', label: 'Undo', font: true },
   kinematic: { icon: 'query_stats', label: 'Kinematic Analysis', font: true },
+  flip: { icon: 'switch_force_dir', label: 'Flip Force' },
   forceMode: { icon: 'balance', label: 'Force Analysis', font: true },
 } satisfies Record<string, TaskControl>;
 
@@ -35,7 +36,7 @@ const readTorque: TaskSpec[] = [
 const play: TaskSpec = {
   kind: 'event',
   event: 'play',
-  say: 'Press Play.',
+  say: 'Press Play on the playback bar.',
   control: control.play,
 };
 
@@ -536,7 +537,7 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         title: 'Compare a Change',
-        why: 'Compare the minimum speed of E under Current and Before drag. Which is lower?',
+        why: 'Does moving C make Joint E faster or slower at its slowest point?',
         tip: 'Undo puts the design back.',
         tasks: [
           {
@@ -549,7 +550,7 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'event',
             event: 'drag',
             target: 'C',
-            say: 'Drag Joint {C} downward and watch the Velocity graph.',
+            say: 'Drag Joint {C} downward. Watch Magnitude under Velocity.',
           },
         ],
       },
@@ -584,13 +585,19 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         title: 'Apply a Force',
-        why: 'Apply a single load at the middle of the connecting rod.',
+        why: 'Apply a 1 N load that pushes down on the rod.',
         tasks: [
           {
             kind: 'force',
             on: ['B', 'C'],
-            say: 'Select Link {BC} and choose Force under Attach. Leave the arrow at 1 N.',
+            say: 'Select Link {BC} and choose Force under Attach.',
             control: control.force,
+          },
+          {
+            kind: 'flip-force',
+            on: ['B', 'C'],
+            say: 'Select the arrow and choose Flip Force to point it toward the rod.',
+            control: control.flip,
           },
         ],
       },
@@ -605,7 +612,7 @@ export const LESSONS: readonly Lesson[] = [
             say: 'Drag the playback handle. Note MAX under Input Torque.',
           },
         ],
-        observe: 'Remember the positive peak. What would happen if you doubled the load?',
+        observe: 'The sign tells you which way the torque acts. How will the peak change at 2 N?',
       },
       {
         title: 'Double the Load',
@@ -624,7 +631,7 @@ export const LESSONS: readonly Lesson[] = [
         why: 'Find MAX under Input Torque again. How does it compare with the 1 N result?',
         tasks: readTorque,
         observe:
-          'With this single load, doubling the force doubles the torque at each crank angle. Try Flip Force in Edit to reverse its sign.',
+          'With this single load, doubling the force doubles the torque at every crank angle, in both directions.',
       },
     ],
     learned: [

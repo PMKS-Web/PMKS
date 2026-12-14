@@ -188,7 +188,11 @@ function circle({ x, y }: Point, r: number): string {
 }
 
 function arrow(base: Point, length: number, half: number): string {
-  return arrowBetween(base, { x: base.x + length * 0.45, y: base.y + length * 0.9 }, half);
+  return arrowBetween(
+    { x: base.x + length / Math.sqrt(10), y: base.y + (3 * length) / Math.sqrt(10) },
+    base,
+    half
+  );
 }
 
 function arrowBetween(base: Point, tip: Point, half: number): string {

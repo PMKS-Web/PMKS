@@ -130,6 +130,23 @@ describe('lesson progress', () => {
     }
   });
 
+  it('asks for a flipped load and follows the direction through magnitude changes', () => {
+    const fixture = tutorialSliderCrankFixture();
+    fixture.load = { onLink: 'BC', at: [0, 0.5], vector: [1 / Math.sqrt(10), 3 / Math.sqrt(10)] };
+    const drawing = drawingOf(fixture);
+    const progress = () => progressOfLesson(lesson('force'), drawing).done;
+    expect(progress()[1]).toEqual([true, false]);
+    const force = drawing.forces[0];
+    force.flipForce();
+    expect(progress()[1]).toEqual([true, true]);
+    expect(progress()[3][1]).toBe(false);
+    force.setMagnitude(2);
+    expect(progress()[3][1]).toBe(true);
+    force.flipForce();
+    expect(progress()[1]).toEqual([true, false]);
+    expect(progress()[3][1]).toBe(false);
+  });
+
   it('mentions each inline control once in the instruction', () => {
     for (const step of LESSONS.flatMap((row) => row.steps)) {
       for (const { control, say } of step.tasks) {

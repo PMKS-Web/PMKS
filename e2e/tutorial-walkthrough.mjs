@@ -180,6 +180,11 @@ async function walk(id) {
         break;
       }
       case 'kinematic':
+        await shot('play-cue');
+        const cue = card.locator('.control.iconOnly');
+        assert.equal(await cue.locator('mat-icon').innerText(), 'play_arrow');
+        const color = (el) => el.evaluate((node) => getComputedStyle(node).backgroundColor);
+        assert.equal(await color(cue), await color(locate('.playButton')));
         await play();
         await next();
         await click(locate('.stopButton'));
@@ -197,8 +202,17 @@ async function walk(id) {
         assert.equal(await card.locator('li.done').count(), 1);
         await select('E');
         await next();
+        await shot('before-drag');
+        const speeds = card.locator('.readingComparison dd');
+        const initial = await speeds.first().innerText();
         await moveC();
-        assert.match(await locate('body').innerText(), /Before drag/i);
+        await pause(500);
+        const graph = locate('.statsTable.comparing').first();
+        const minimum = graph.locator('.statsValue').last();
+        const previous = graph.locator('.statsBefore').last();
+        assert.equal(await speeds.first().innerText(), initial);
+        assert.equal(await speeds.first().innerText(), await previous.innerText());
+        assert.equal(await speeds.last().innerText(), await minimum.innerText());
         break;
     }
     await next();

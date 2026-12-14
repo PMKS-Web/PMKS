@@ -78,6 +78,10 @@ try {
   await click(
     page.locator('app-edit-panel button-block').filter({ hasText: 'Force' }).locator('button')
   );
+  assert.equal(await card.locator('.nextButton').count(), 0);
+  await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
+  await click(button('Flip Force'));
+  await shot('flipped');
   await next();
   await click(button(/^Force Analysis/));
   await click(joint('A'));
@@ -89,7 +93,10 @@ try {
   await page.mouse.up();
   await page.waitForTimeout(400);
   await shot('first-peak');
-  assert.match(await card.innerText(), /0.55 N·cm/);
+  const readings = card.locator('.readingComparison dd');
+  const torqueStats = page.locator('.statsInlineRow').filter({ hasText: 'N·cm' }).first();
+  assert.match(await readings.first().innerText(), /0.59 N·cm/);
+  assert.match(await torqueStats.innerText(), /0.59 N·cm[\s\S]*−0.55 N·cm/);
   await next();
   await click(button('Edit'));
   await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
@@ -104,7 +111,9 @@ try {
   await click(button(/^Force Analysis/));
   await click(joint('A'));
   await shot('second-peak');
-  assert.match(await card.innerText(), /1.10 N·cm/);
+  assert.match(await readings.first().innerText(), /0.59 N·cm/);
+  assert.match(await readings.last().innerText(), /1.18 N·cm/);
+  assert.match(await torqueStats.innerText(), /1.18 N·cm[\s\S]*−1.10 N·cm/);
   await next();
   assert.ok(await card.locator('.learned').isVisible());
   console.log('PASS force comparison and laptop layout');

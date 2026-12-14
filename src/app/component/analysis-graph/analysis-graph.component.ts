@@ -787,6 +787,16 @@ export class AnalysisGraphComponent
     return !!this.baseline;
   }
 
+  /** Magnitude is the Z series. Neither component alone gives the speed. */
+  minimumSpeed(jointId: string) {
+    if (this.mechProp !== 'Linear Joint Vel' || this.mechPart !== jointId) return;
+    const magnitude = this.liveSeries.findIndex((series) => series.name === 'Z');
+    if (magnitude < 0) return;
+    const stat = this.stats[magnitude];
+    if (!stat || stat.min === '—') return;
+    return { current: stat.min, before: stat.before?.min, unit: this.unit };
+  }
+
   private statsCache?: {
     series: ApexAxisChartSeries;
     held: unknown;

@@ -13,6 +13,12 @@ export interface TuningRecord {
   historyStep: number;
 }
 
+export interface SpeedReading {
+  current: string;
+  before?: string;
+  unit: string;
+}
+
 /** A graph that can hold the curves from before a drag. */
 export interface ComparisonHolder {
   /** Snapshot what is on the plot, if anything is. */
@@ -20,6 +26,8 @@ export interface ComparisonHolder {
   /** Forget it. */
   dropBaseline(): void;
   readonly hasBaseline: boolean;
+  /** The same formatted extrema shown under the joint speed plot. */
+  minimumSpeed?(jointId: string): SpeedReading | undefined;
 }
 
 /**
@@ -101,6 +109,14 @@ export class AnalysisCompareService {
   get hasComparison(): boolean {
     for (const graph of this.graphs) if (graph.hasBaseline) return true;
     return false;
+  }
+
+  minimumSpeed(jointId: string): SpeedReading | undefined {
+    for (const graph of this.graphs) {
+      const reading = graph.minimumSpeed?.(jointId);
+      if (reading) return reading;
+    }
+    return undefined;
   }
 
   register(graph: ComparisonHolder): void {
