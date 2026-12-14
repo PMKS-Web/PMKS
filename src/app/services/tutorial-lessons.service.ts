@@ -36,14 +36,14 @@ export class TutorialLessonsService {
     writeStoredFlag(COMPLETION_PREFIX + id, true);
   }
 
-  /** Offer an unfinished lesson in catalog order, with a route into analysis. */
+  /** Offer an unfinished lesson in learning order, with a route into analysis. */
   recommendedAfter(id: LessonId): Lesson[] {
     const at = LESSONS.findIndex((lesson) => lesson.id === id);
     const ordered = [...LESSONS.slice(at + 1), ...LESSONS.slice(0, at)];
     const [next, ...rest] = ordered.filter((lesson) => !this.completed(lesson.id));
     if (!next) return [];
 
-    const second = rest.find((lesson) => lesson.section !== 'builds') ?? rest[0];
+    const second = rest.find((lesson) => lesson.section === 'analysis') ?? rest[0];
     return second ? [next, second] : [next];
   }
 

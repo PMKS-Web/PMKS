@@ -102,7 +102,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
   viewport = inject(ViewportService);
   private active = inject(ActiveObjService);
   private panelState = inject(AnalysisPanelStateService);
-  private readonly tutorial = inject(TutorialService);
+  protected readonly tutorial = inject(TutorialService);
   private readonly lessons = inject(TutorialLessonsService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   // `effect` is created in ngAfterViewInit, which is outside the injection

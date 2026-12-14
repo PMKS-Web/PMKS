@@ -24,6 +24,7 @@ import {
   type LessonId,
   type TaskSpec,
   type TutorialEvent,
+  type TutorialReading,
 } from '../model/tutorials/lesson';
 import { lessonById } from '../model/tutorials/lessons';
 import {
@@ -649,12 +650,34 @@ export class TutorialService {
     );
   }
 
+  /** Keep the reading in view until the learner leaves this card, even once Next appears. */
+  readingAsked(): TutorialReading | undefined {
+    if (!this.watching() || this.onSummary()) return;
+    const task = this.lesson.steps[this.viewedStep - 1].tasks.find(
+      (one) => one.kind === 'select' && one.reading
+    );
+    if (task?.kind !== 'select' || !this.graphSelected(task.at)) return;
+    // Back can show the 1 N measurement while the drawing still carries 2 N.
+    if (
+      task.reading === 'torque-max' &&
+      this.viewedStep === 3 &&
+      this.mechanism.forces[0]?.mag !== 1
+    )
+      return;
+    return task.reading;
+  }
+
   /** The mode tab the open step asks for, so the top bar can point at it. */
   modeAsked(): TabID | undefined {
     const open = this.openTask();
-    if (this.watching() && this.lesson.id === 'force' && this.helpEvent() === 'setup-open')
+    if (!this.watching() || !open || open.step !== this.viewedStep) return undefined;
+    if (
+      this.lesson.id === 'force' &&
+      open.task.kind === 'event' &&
+      open.task.event === 'setup-open'
+    )
       return TabID.FORCE;
-    if (!this.watching() || open?.task.kind !== 'mode') return undefined;
+    if (open.task.kind !== 'mode') return undefined;
     return open.task.tab === 'kinematic'
       ? TabID.ANALYZE
       : open.task.tab === 'edit'

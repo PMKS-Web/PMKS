@@ -89,13 +89,13 @@
       @if (single) {
         <div class="statsInlineRow">
           <span></span>
-          <span class="statsInlineItem">
+          <span class="statsInlineItem" [class.readingCue]="emphasize === 'max'">
             <span class="statsInlineLabel">Max</span>
             <span class="statsValue"
               >{{ stats[0].max }} <span class="statsUnit">{{ unit }}</span></span
             >
           </span>
-          <span class="statsInlineItem">
+          <span class="statsInlineItem" [class.readingCue]="emphasize === 'min'">
             <span class="statsInlineLabel">Min</span>
             <span class="statsValue"
               >{{ stats[0].min }} <span class="statsUnit">{{ unit }}</span></span
@@ -114,10 +114,15 @@
               <span class="statsSwatch" [style.background]="stat.color"></span
               >{{ stat.label || 'Current' }}
             </span>
-            <span class="statsValue">
+            <span
+              class="statsValue"
+              [class.readingCue]="
+                emphasize === 'max' || (emphasize === 'y-max' && stat.label === 'Y')
+              "
+            >
               {{ stat.max }} <span class="statsUnit">{{ unit }}</span>
             </span>
-            <span class="statsValue"
+            <span class="statsValue" [class.readingCue]="emphasize === 'min'"
               >{{ stat.min }} <span class="statsUnit">{{ unit }}</span></span
             >
             @if (stat.before; as before) {
@@ -138,7 +143,7 @@
               <span class="statsBefore"
                 >{{ before.max }} <span class="statsUnit">{{ unit }}</span></span
               >
-              <span class="statsBefore"
+              <span class="statsBefore" [class.readingCue]="emphasize === 'min'"
                 >{{ before.min }} <span class="statsUnit">{{ unit }}</span></span
               >
             }

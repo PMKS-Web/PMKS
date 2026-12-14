@@ -1,7 +1,7 @@
 import type { Lesson, LessonId, TaskControl, TaskSpec } from './lesson';
 
 /**
- * The nine lessons, in catalog order.
+ * The nine lessons, in recommended learning order.
  *
  * Every step teaches the Edit panel's way of doing it; the first lesson says
  * once that the right-click menu has the same controls. Each lesson after the
@@ -30,7 +30,13 @@ const control = {
 
 const readTorque: TaskSpec[] = [
   { kind: 'mode', tab: 'force', say: 'Open Force Analysis.', control: control.forceMode },
-  { kind: 'select', at: 'A', graph: 'torque', say: 'Select Joint {A} and use the Static tab.' },
+  {
+    kind: 'select',
+    at: 'A',
+    graph: 'torque',
+    reading: 'torque-max',
+    say: 'Select Joint {A} and use the Static tab.',
+  },
 ];
 
 const play: TaskSpec = {
@@ -73,7 +79,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'four-bar',
     title: 'Four-Bar',
-    section: 'builds',
+    section: 'linkages',
     badge: 'Start Here',
     blurb: 'Build, run and change a linkage, then read its motion.',
     minutes: 4,
@@ -158,6 +164,7 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'select',
             at: 'B',
             graph: 'position',
+            reading: 'height-max',
             say: 'Select Joint {B} and find its Position graph.',
           },
           {
@@ -178,7 +185,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'slider-crank',
     title: 'Slider-Crank',
-    section: 'builds',
+    section: 'slides',
     blurb: 'A turning crank pushes a joint along a straight slot.',
     minutes: 3,
     points: { A: [-2, 0], B: [-2, 1], C: [2, 0] },
@@ -236,7 +243,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'slotted-lever',
     title: 'Slotted Lever',
-    section: 'builds',
+    section: 'slides',
     blurb: 'A crank pin rides a slot in a lever and rocks it.',
     minutes: 3,
     // Room at both slot ends for the whole sweep of the crank pin.
@@ -297,7 +304,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'scotch-yoke',
     title: 'Scotch Yoke',
-    section: 'builds',
+    section: 'slides',
     blurb: 'A crank in a slotted yoke makes straight back-and-forth motion.',
     minutes: 2,
     start: 'scotch-yoke',
@@ -329,7 +336,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'cylinder-link',
     title: 'Cylinder-Powered Link',
-    section: 'builds',
+    section: 'slides',
     blurb: 'A hydraulic cylinder swings a link back and forth.',
     minutes: 2,
     start: 'cylinder-link',
@@ -365,7 +372,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'bell-crank',
     title: 'Bell Crank',
-    section: 'builds',
+    section: 'linkages',
     blurb: 'Two arms welded on one pivot turn a push into a swing.',
     minutes: 2,
     start: 'bell-crank',
@@ -411,7 +418,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'six-bar',
     title: 'Six-Bar',
-    section: 'builds',
+    section: 'linkages',
     blurb: 'Two more links on a four-bar’s coupler make a new motion.',
     minutes: 3,
     start: 'running-four-bar',
@@ -469,7 +476,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'kinematic',
     title: 'Kinematic Analysis',
-    section: 'kinematic',
+    section: 'analysis',
     blurb: 'Trace a path, read velocity, and compare a change.',
     minutes: 4,
     start: 'running-four-bar',
@@ -501,7 +508,7 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         title: 'Read Its Velocity',
-        why: 'Under Velocity, Magnitude shows speed. Compare the peaks and valleys with the motion of E.',
+        why: 'Under Velocity, Magnitude shows speed. Find MAX, then drag the handle to a peak. Where is E moving fastest?',
         tasks: [
           {
             kind: 'mode',
@@ -513,6 +520,7 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'select',
             at: 'E',
             graph: 'velocity',
+            reading: 'speed-max',
             say: 'Select Joint {E} and read its Velocity graph.',
           },
           {
@@ -544,6 +552,7 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'select',
             at: 'E',
             graph: 'velocity',
+            reading: 'speed-min',
             say: 'Select Joint {E} in Kinematic Analysis.',
           },
           {
@@ -560,7 +569,7 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'force',
     title: 'Force Analysis',
-    section: 'force',
+    section: 'analysis',
     blurb: 'Double a load and compare the torque the motor needs.',
     minutes: 4,
     start: 'running-slider-crank',

@@ -7,40 +7,37 @@
     (pressed)="close()"
   />
 
-  <nav aria-label="Tutorial sections">
-    @for (section of sections; track section.id) {
-      <button type="button" (click)="jump(section.id)">
-        {{
-          section.id === 'builds' ? 'Builds' : section.id === 'kinematic' ? 'Kinematics' : 'Forces'
-        }}
-      </button>
-    }
-  </nav>
   @for (section of sections; track section.id) {
-    <h3 class="sectionHeading" tabindex="-1" [id]="'tutorial-' + section.id">
-      {{ section.title }}
-    </h3>
-    <div class="lessonChoices">
-      @for (lesson of section.lessons; track lesson.id) {
-        <action-card
-          class="lessonChoice"
-          [attr.data-lesson]="lesson.id"
-          [preview]="true"
-          [label]="lesson.title"
-          [description]="lesson.blurb"
-          (pressed)="openLesson(lesson)"
-        >
-          <app-tutorial-preview actionPreview [lesson]="lesson" />
-          <span class="lessonDetails">
-            {{ lesson.steps.length }} steps · About {{ lesson.minutes }} min
-            @if (lessons.completed(lesson.id)) {
-              <span class="completed">· Completed</span>
-            } @else if (lesson.badge) {
-              <span class="badge">· {{ lesson.badge }}</span>
-            }
-          </span>
-        </action-card>
-      }
-    </div>
+    <collapsible-subsection
+      [titleLabel]="section.title"
+      [summary]="remaining(section.lessons)"
+      [showSummaryWhenOpen]="true"
+      [expanded]="openSection === section.id"
+      (opened)="openSection = section.id"
+      (closed)="openSection = undefined"
+    >
+      <div class="lessonChoices" [attr.inert]="openSection === section.id ? null : ''">
+        @for (lesson of section.lessons; track lesson.id) {
+          <action-card
+            class="lessonChoice"
+            [attr.data-lesson]="lesson.id"
+            [preview]="true"
+            [label]="lesson.title"
+            [description]="lesson.blurb"
+            (pressed)="openLesson(lesson)"
+          >
+            <app-tutorial-preview actionPreview [lesson]="lesson" />
+            <span class="lessonDetails">
+              {{ lesson.steps.length }} steps · About {{ lesson.minutes }} min
+              @if (lessons.completed(lesson.id)) {
+                <span class="completed">· Completed</span>
+              } @else if (lesson.badge) {
+                <span class="badge">· {{ lesson.badge }}</span>
+              }
+            </span>
+          </action-card>
+        }
+      </div>
+    </collapsible-subsection>
   }
 </section>

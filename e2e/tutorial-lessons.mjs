@@ -16,6 +16,7 @@ const { chromium } = await import(
   (process.env.PMKS_PLAYWRIGHT_DIR ?? '/tmp/pmks-playwright') + '/node_modules/playwright/index.mjs'
 );
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { chooseLesson } from './tutorial-catalog.mjs';
 import { waitForReady } from './app-ready.mjs';
 
 const BASE = process.env.PMKS_BASE_URL ?? 'http://localhost:4200';
@@ -91,12 +92,27 @@ const card = page.locator('.tutorialCard');
 async function openFromCatalog(id) {
   await page.locator('[aria-label="Project menu"]').first().click();
   await page.locator('#tutorialButton').click();
-  if (id === 'four-bar')
+  if (id === 'four-bar') {
+    const topics = page.locator('.lessonCard .panel-header__toggle');
+    const counts = await topics.locator('.panel-header__summary').allInnerTexts();
+    check(
+      'the three topics show how many tutorials are left',
+      counts.join(', ') === '3 left, 4 left, 2 left'
+    );
+    await topics.last().press('Enter');
+    check(
+      'opening Analysis closes Linkages',
+      (await topics.first().getAttribute('aria-expanded')) === 'false' &&
+        (await topics.last().getAttribute('aria-expanded')) === 'true'
+    );
+    await topics.first().press('Enter');
+    await page.waitForTimeout(350);
     check(
       'the catalog marks the unfinished Four-Bar as Start Here',
       await page.locator('action-card[data-lesson="four-bar"] .badge').isVisible()
     );
-  await page.locator(`action-card[data-lesson="${id}"] button`).click();
+  }
+  await chooseLesson(page, id);
   const start = page.getByRole('button', { name: /^(Clear|Replace) and Start$/ });
   if (await start.isVisible({ timeout: 800 }).catch(() => false)) await start.click();
   await card.waitFor({ state: 'visible', timeout: 5000 });
@@ -208,6 +224,15 @@ check(
   'the catalog marks the finished lessons as completed',
   (await page.locator('.lessonCard .completed').count()) === LESSONS.length
 );
+if (LESSONS.length === ALL_LESSONS.length) {
+  check(
+    'each finished topic is marked Completed',
+    (await page
+      .locator('.lessonCard .panel-header__summary')
+      .filter({ hasText: 'Completed' })
+      .count()) === 3
+  );
+}
 if (LESSONS.includes('four-bar')) {
   check(
     'Start Here is removed after Four-Bar is complete',

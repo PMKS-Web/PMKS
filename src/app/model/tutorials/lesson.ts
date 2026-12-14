@@ -20,12 +20,12 @@ export type LessonId =
   | 'force';
 
 /** The catalog's three shelves, in the order they are shown. */
-export type LessonSection = 'builds' | 'kinematic' | 'force';
+export type LessonSection = 'linkages' | 'slides' | 'analysis';
 
 export const LESSON_SECTIONS: readonly { id: LessonSection; title: string }[] = [
-  { id: 'builds', title: 'Builds' },
-  { id: 'kinematic', title: 'Kinematic Analysis' },
-  { id: 'force', title: 'Force Analysis' },
+  { id: 'linkages', title: 'Linkages' },
+  { id: 'slides', title: 'Slides and Slots' },
+  { id: 'analysis', title: 'Analysis' },
 ];
 
 /** A role in a lesson: a joint letter, or `drive` for a cylinder's sealed joint. */
@@ -61,11 +61,19 @@ export type DrawingTask =
   | { kind: 'flip-force'; on: readonly [Role, Role] }
   | { kind: 'double-load'; on: readonly [Role, Role] };
 
+/** The graph reading discussed on the current card. */
+export type TutorialReading = 'height-max' | 'speed-max' | 'speed-min' | 'torque-max';
+
 /** A task that happens at a moment, kept once seen while its step is open. */
 export type MomentTask =
   | { kind: 'event'; event: TutorialEvent; target?: Role }
   | { kind: 'mode'; tab: 'kinematic' | 'force' | 'edit' }
-  | { kind: 'select'; at: Role; graph?: 'position' | 'velocity' | 'torque' };
+  | {
+      kind: 'select';
+      at: Role;
+      graph?: 'position' | 'velocity' | 'torque';
+      reading?: TutorialReading;
+    };
 
 export type TaskSpec = (DrawingTask | MomentTask) & {
   /** The one direction line the card shows, with `{A}` and `{AB}` filled in. */

@@ -45,6 +45,8 @@ import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
 import { AnalysisPlotHeightService } from '../../services/analysis-plot-height.service';
 import { AXIS_FONT, plotPadding, yAxisGutter } from './plot-gutters';
 
+export type GraphEmphasis = 'max' | 'min' | 'y-max';
+
 export type ChartOptions = {
   annotations: ApexAnnotations;
   series: ApexAxisChartSeries;
@@ -485,6 +487,7 @@ export class AnalysisGraphComponent
   @Input() reactionLinkId: string = '';
   /** The same quantity name the visible section uses, without solver IDs. */
   @Input() displayLabel: string = '';
+  @Input() emphasize?: GraphEmphasis;
   /** What the numbers are in, as the row above already spells it. */
   @Input() unit: string = '';
 

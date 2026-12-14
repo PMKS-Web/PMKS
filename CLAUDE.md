@@ -284,8 +284,8 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   to actually reach the glass, and only then runs the work. Anything that replaces the whole
   drawing goes through `during` -- undo and redo deliberately do not, because a cover flashing on
   every undo is worse than the wait.
-- Onboarding is the **tutorials**: nine lessons in three sections (Builds, Kinematic Analysis,
-  Force Analysis), written as data in `model/tutorials/lessons.ts`. Each lesson is steps of tasks,
+- Onboarding is the **tutorials**: nine lessons in three collapsible topics (Linkages, Slides and Slots,
+  Analysis), written as data in `model/tutorials/lessons.ts`. Each lesson is steps of tasks,
   and a task's letters are *roles*: `lesson-progress.ts` binds them to the learner's joints by
   search (a link drawn from either end, a stray bar ignored) and reads which tasks the drawing has
   done; the Four-Bar uses `chain.ts`'s chain reading instead. A task the drawing cannot show (Play, a
@@ -298,7 +298,9 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   (`tutorialRefusal`). Synthesis is the one locked mode. The card (`component/tutorial-panel/`) freezes the
   drawing at the start of each construction step, with upcoming additions dashed. The preview
   yields to the instructions when Setup shares the drawer. Construction steps move on automatically
-  by default. Observation steps wait for Next or Finish. Tutorial Options holds the preference and
+  by default. Observation steps wait for Next or Finish. Only the visible step can highlight an
+  action in yellow. Its `reading` marks the value to read under the selected graph in a softer tint.
+  Tutorial Options holds the preference and
   Restart Tutorial. **Do this step for me** uses the editor, Setup and playback controls. A drag
   exercise offers an explicit skip to avoid undoing the learner’s work. Force Analysis compares
   peak static input torque under two loads on the same slider-crank. Flip Force directs the

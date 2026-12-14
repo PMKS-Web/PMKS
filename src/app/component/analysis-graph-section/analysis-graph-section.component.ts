@@ -12,6 +12,7 @@ import { animate, AUTO_STYLE, state, style, transition, trigger } from '@angular
 import {
   AnalysisGraphComponent,
   defaultSeriesSelection,
+  type GraphEmphasis,
   SeriesSelection,
 } from '../analysis-graph/analysis-graph.component';
 import { MechanismService } from '../../services/mechanism.service';
@@ -98,6 +99,7 @@ export class AnalysisGraphSectionComponent {
   private analytics = inject(AnalyticsService);
   private drag = inject(DragStateService);
 
+  readonly emphasize = input<GraphEmphasis>();
   readonly label = input('');
   /** Short text in a row whose surrounding heading already names the subject. */
   readonly rowLabel = input<string>();

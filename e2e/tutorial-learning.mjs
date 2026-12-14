@@ -1,6 +1,7 @@
 /** Exercise the learner's own controls on laptop screens, including recovery after a mistake. */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
+import { chooseLesson } from './tutorial-catalog.mjs';
 import { waitForReady } from './app-ready.mjs';
 const { chromium } = await import(
   (process.env.PMKS_PLAYWRIGHT_DIR ?? '/tmp/pmks-playwright') + '/node_modules/playwright/index.mjs'
@@ -19,6 +20,18 @@ const click = async (locator) => {
   await page.waitForTimeout(300);
 };
 const next = () => click(card.locator('.nextButton button'));
+const pendingHighlight = page.locator(
+  '.tutorial-mode-next, .tutorial-next, .tutorialPlay, .tutorialRing'
+);
+async function checkModePrompt(name) {
+  const tab = button(name);
+  assert.equal(await pendingHighlight.count(), 0, 'no next-step highlight before Next');
+  await next();
+  assert.ok(
+    await tab.evaluate((el) => el.classList.contains('tutorial-mode-next')),
+    'mode is highlighted on its step'
+  );
+}
 const assist = () => click(card.locator('.stepAssist'));
 const joint = (id) => page.locator('#joint_' + id);
 const center = async (locator) => {
@@ -42,8 +55,7 @@ async function lesson(id) {
   await waitForReady(page);
   await click(button('Project menu'));
   await click(page.locator('#tutorialButton'));
-  if (id === 'force') await click(button('Forces'));
-  await click(page.locator('action-card[data-lesson="' + id + '"] button'));
+  await chooseLesson(page, id);
   await card.waitFor();
   await page.waitForTimeout(450);
 }
@@ -82,7 +94,9 @@ try {
   await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
   await click(button('Flip Force'));
   await shot('flipped');
-  await next();
+  await checkModePrompt(/^Force Analysis/);
+  await click(button('Back'));
+  await checkModePrompt(/^Force Analysis/);
   await click(button(/^Force Analysis/));
   await click(joint('A'));
   assert.equal(await card.locator('.nextButton').count(), 0);
@@ -95,9 +109,11 @@ try {
   await shot('first-peak');
   const readings = card.locator('.readingComparison dd');
   const torqueStats = page.locator('.statsInlineRow').filter({ hasText: 'N·cm' }).first();
+  assert.match(await torqueStats.locator('.readingCue').innerText(), /MAX/i);
   assert.match(await readings.first().innerText(), /0.59 N·cm/);
   assert.match(await torqueStats.innerText(), /0.59 N·cm[\s\S]*−0.55 N·cm/);
-  await next();
+  await checkModePrompt('Edit');
+  assert.equal(await page.locator('.readingCue').count(), 0);
   await click(button('Edit'));
   await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
   const field = page.locator('app-edit-panel input[type=text]').first();
@@ -107,13 +123,21 @@ try {
   assert.equal(await card.locator('.nextButton').count(), 0);
   await field.fill('2');
   await field.press('Enter');
-  await next();
+  await checkModePrompt(/^Force Analysis/);
   await click(button(/^Force Analysis/));
   await click(joint('A'));
   await shot('second-peak');
+  assert.match(await torqueStats.locator('.readingCue').innerText(), /MAX/i);
   assert.match(await readings.first().innerText(), /0.59 N·cm/);
   assert.match(await readings.last().innerText(), /1.18 N·cm/);
   assert.match(await torqueStats.innerText(), /1.18 N·cm[\s\S]*−1.10 N·cm/);
+  await click(button('Back'));
+  await click(button('Back'));
+  // Back changes the card, but the graph still shows the doubled load.
+  assert.equal(await page.locator('.readingCue').count(), 0);
+  await next();
+  await next();
+  assert.match(await torqueStats.locator('.readingCue').innerText(), /MAX/i);
   await next();
   assert.ok(await card.locator('.learned').isVisible());
   console.log('PASS force comparison and laptop layout');
@@ -128,7 +152,7 @@ try {
   await drag('C');
   assert.equal(await card.locator('li.done').count(), 1);
   await click(button('Undo'));
-  await next();
+  await checkModePrompt(/^Kinematic Analysis/);
   await assist();
   await next();
   await click(button('Done'));

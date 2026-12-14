@@ -27,7 +27,7 @@
   }
   @if (this.tabs.isAnalysisMode()) {
     <div class="page3">
-      <app-analysis-panel></app-analysis-panel>
+      <app-analysis-panel [tutorialReading]="tutorial.readingAsked()"></app-analysis-panel>
     </div>
   }
   @if (viewport.isPhone() && sheetExpanded()) {

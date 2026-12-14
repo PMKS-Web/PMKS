@@ -238,6 +238,7 @@ export const NOT_RUN = [
     name: 'cylinder-object-size',
     why: 'Object Size was retired by Drawing Style. The drawing-styles gate covers cylinder geometry through style, zoom, and Fit changes.',
   },
+  { name: 'tutorial-catalog', why: 'A helper that opens a tutorial through its topic.' },
   { name: 'app-ready', why: 'A helper the suites import: `waitForReady` and `openMechanism`.' },
   {
     name: 'headless-chromium',

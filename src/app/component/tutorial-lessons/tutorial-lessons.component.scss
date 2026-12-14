@@ -28,31 +28,9 @@ h2:focus-visible {
   outline-offset: 2px;
 }
 
-.sectionHeading {
-  margin: 12px 0 6px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-}
-
-nav {
-  display: flex;
-  gap: 6px;
-  button {
-    background: var(--surface-field);
-    color: var(--brand);
-    border: none;
-    border-radius: 5px;
-    font: inherit;
-    font-size: 13px;
-    padding: 7px 12px;
-    cursor: pointer;
-    &:hover {
-      background: var(--brand-wash);
-    }
-  }
+collapsible-subsection {
+  display: block;
+  margin-inline: -15px;
 }
 
 .lessonChoices {

@@ -181,6 +181,7 @@
                     analysis="force"
                     [analysisType]="forceAnalysisMode()"
                     mechProp="Input Effort"
+                    [emphasize]="tutorialReading() === 'torque-max' ? 'max' : undefined"
                     mechPart="{{ shownJoint.id }}"
                     [expanded]="isExpanded('JInputForce', true)"
                     (expandedChange)="setExpanded('JInputForce', $event)"
@@ -238,6 +239,7 @@
             analysis="kinematic"
             analysisType="loop"
             mechProp="Linear Joint Pos"
+            [emphasize]="tutorialReading() === 'height-max' ? 'y-max' : undefined"
             mechPart="{{ shownJoint.id }}"
             [expanded]="isExpanded('JPos')"
             (expandedChange)="setExpanded('JPos', $event)"
@@ -248,6 +250,13 @@
             analysis="kinematic"
             analysisType="loop"
             mechProp="Linear Joint Vel"
+            [emphasize]="
+              tutorialReading() === 'speed-max'
+                ? 'max'
+                : tutorialReading() === 'speed-min'
+                  ? 'min'
+                  : undefined
+            "
             mechPart="{{ shownJoint.id }}"
             [expanded]="isExpanded('JVel', true)"
             (expandedChange)="setExpanded('JVel', $event)"

@@ -2,6 +2,7 @@
  * Force Analysis is covered by tutorial-learning.mjs, including both measured peaks. */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
+import { chooseLesson } from './tutorial-catalog.mjs';
 import { waitForReady } from './app-ready.mjs';
 const { chromium } = await import(
   (process.env.PMKS_PLAYWRIGHT_DIR ?? '/tmp/pmks-playwright') + '/node_modules/playwright/index.mjs'
@@ -85,7 +86,7 @@ async function walk(id) {
     await waitForReady(page);
     await click(button('Project menu'));
     await click(locate('#tutorialButton'));
-    await click(locate('action-card[data-lesson="' + id + '"] button'));
+    await chooseLesson(page, id);
     await card.waitFor();
     await pause(450);
     if (['four-bar', 'slider-crank', 'slotted-lever'].includes(id)) {
@@ -117,6 +118,13 @@ async function walk(id) {
         await click(button(/^Kinematic Analysis/));
         await select('B');
         await scrub();
+        assert.equal(await locate('.statsRow .readingCue').count(), 1);
+        assert.match(
+          await locate('.statsRow')
+            .filter({ has: locate('.readingCue') })
+            .innerText(),
+          /^Y/
+        );
         break;
       case 'slider-crank':
         await attach('B', 820, 470);
@@ -191,10 +199,16 @@ async function walk(id) {
         await click(button(/^Kinematic Analysis/));
         await select('E');
         await link('B', 'C', 0.3);
+        assert.equal(await locate('.readingCue').count(), 0);
         assert.equal(await card.locator('li.done').count(), 1);
         await select('E');
+        await click(button('X & Y Components'));
+        assert.equal(await locate('.readingCue').count(), 0);
+        await click(button('Magnitude'));
         await scrub();
+        assert.match(await locate('.statsInlineItem.readingCue').innerText(), /MAX/i);
         await next();
+        assert.equal(await locate('.readingCue').count(), 0);
         // Change the graph to Link BCE, then click a real marker. That gesture must count.
         await link('B', 'C', 0.3);
         await click(locate('.poiMarker:not(.covered)'));
@@ -205,9 +219,11 @@ async function walk(id) {
         await shot('before-drag');
         const speeds = card.locator('.readingComparison dd');
         const initial = await speeds.first().innerText();
+        assert.match(await locate('.statsInlineItem.readingCue').innerText(), /MIN/i);
         await moveC();
         await pause(500);
         const graph = locate('.statsTable.comparing').first();
+        assert.equal(await graph.locator('.readingCue').count(), 2);
         const minimum = graph.locator('.statsValue').last();
         const previous = graph.locator('.statsBefore').last();
         assert.equal(await speeds.first().innerText(), initial);
@@ -217,6 +233,7 @@ async function walk(id) {
     }
     await next();
     await card.locator('.learned').waitFor();
+    assert.equal(await locate('.readingCue').count(), 0);
     await shot('complete');
     console.log('PASS', id);
   } catch (e) {
