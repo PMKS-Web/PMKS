@@ -650,6 +650,18 @@ export class TutorialService {
     );
   }
 
+  /** In Edit, point to the load to change, then identify it quietly during comparison. */
+  forceMagnitudeCue(): 'action' | 'reading' | undefined {
+    if (!this.watching() || this.lesson.id !== 'force' || this.tabs.getCurrentTab() !== TabID.EDIT)
+      return;
+    const load = this.active.selectedForce;
+    if (!load || load !== this.mechanism.forces[0]) return;
+    const open = this.openTask();
+    if (open?.step === this.viewedStep && open.task.kind === 'double-load') return 'action';
+    if (this.viewedStep === this.stepCount() && Math.abs(load.mag - 2) < 1e-6) return 'reading';
+    return;
+  }
+
   /** Keep the reading in view until the learner leaves this card, even once Next appears. */
   readingAsked(): TutorialReading | undefined {
     if (!this.watching() || this.onSummary()) return;

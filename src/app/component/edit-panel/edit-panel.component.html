@@ -787,6 +787,7 @@
               label1="M"
               label2="∠"
               formControl1="magnitude"
+              [emphasis1]="tutorial.forceMagnitudeCue()"
               formControl2="angle"
               [formGroup]="forceForm"
               [locked2]="!!activeSrv.selectedForce.locked"

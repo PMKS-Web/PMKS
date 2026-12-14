@@ -21,7 +21,7 @@ const click = async (locator) => {
 };
 const next = () => click(card.locator('.nextButton button'));
 const pendingHighlight = page.locator(
-  '.tutorial-mode-next, .tutorial-next, .tutorialPlay, .tutorialRing'
+  '.tutorial-mode-next, .tutorial-next, .tutorialPlay, .tutorialRing, [data-emphasis="action"]'
 );
 async function checkModePrompt(name) {
   const tab = button(name);
@@ -102,6 +102,7 @@ try {
   assert.equal(await card.locator('.nextButton').count(), 0);
   await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
   await click(button('Flip Force'));
+  assert.equal(await page.locator('[data-emphasis]').count(), 0);
   await shot('flipped');
   const navigation = card.locator('.actionsEnd');
   const position = await navigation.boundingBox();
@@ -131,15 +132,25 @@ try {
   assert.equal(await page.locator('.readingCue').count(), 0);
   await click(button('Edit'));
   await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
-  const field = page.locator('app-edit-panel input[type=text]').first();
+  const field = page.getByRole('textbox', { name: /Magnitude and Angle Magnitude/ });
+  const cue = page.locator('app-edit-panel [data-emphasis]');
+  await field.waitFor();
+  assert.equal(await cue.getAttribute('data-emphasis'), 'action');
+  assert.ok(await field.evaluate((el) => !!el.closest('[data-emphasis]')));
+  await shot('change-magnitude');
   await field.fill('1.5');
   await field.press('Enter');
   await page.waitForTimeout(350);
   assert.equal(await card.locator('.nextButton').count(), 0);
+  assert.equal(await cue.getAttribute('data-emphasis'), 'action');
   await field.fill('2');
   await field.press('Enter');
+  assert.equal(await cue.count(), 0);
   await checkModePrompt(/^Force Analysis/);
+  assert.equal(await cue.getAttribute('data-emphasis'), 'reading');
+  await shot('compare-magnitude');
   await click(button(/^Force Analysis/));
+  assert.equal(await cue.count(), 0);
   await click(joint('A'));
   await shot('second-peak');
   assert.match(await torqueStats.locator('.readingCue').innerText(), /MAX/i);

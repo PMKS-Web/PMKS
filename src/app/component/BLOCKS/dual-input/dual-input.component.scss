@@ -96,6 +96,16 @@
         }
       }
 
+      &[data-emphasis='action'] .mdc-text-field--filled:not(.mdc-text-field--disabled) {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+
+      &[data-emphasis='reading']
+        .mdc-text-field--filled:not(.mdc-text-field--disabled):not(.mdc-text-field--focused) {
+        background-color: var(--brand-tint);
+      }
+
       .mdc-text-field--filled.mdc-text-field--focused:not(.mdc-text-field--disabled) {
         background-color: var(--surface);
         border-color: var(--brand);
