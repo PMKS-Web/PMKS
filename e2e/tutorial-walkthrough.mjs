@@ -1,0 +1,238 @@
+/** Use the visible controls, including every placement and graph gesture, without step assistance.
+ * Force Analysis is covered by tutorial-learning.mjs, including both measured peaks. */
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { waitForReady } from './app-ready.mjs';
+const { chromium } = await import(
+  (process.env.PMKS_PLAYWRIGHT_DIR ?? '/tmp/pmks-playwright') + '/node_modules/playwright/index.mjs'
+);
+const out = 'artifacts/tutorial-walkthrough';
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch();
+const failures = [];
+async function walk(id) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  page.on('pageerror', (e) => failures.push(id + ': ' + e.message));
+  page.setDefaultTimeout(3500);
+  const locate = (s) => page.locator(s);
+  const card = locate('.tutorialCard');
+  const pause = (n = 180) => page.waitForTimeout(n);
+  const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
+  const click = async (el) => {
+    await el.first().click();
+    await pause();
+  };
+  const shot = (name) => page.screenshot({ path: out + '/' + id + '-' + name + '.png' });
+  const edit = (name) =>
+    click(locate('app-edit-panel button-block').filter({ hasText: name }).locator('button'));
+  const at = async (x, y) => {
+    await page.mouse.move(x, y, { steps: 5 });
+    await page.mouse.click(x, y);
+    await pause();
+  };
+  const joint = (name) => locate('#joint_' + name);
+  const pos = async (name) => {
+    const r = await joint(name).boundingBox();
+    assert(r, name);
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  };
+  const select = (name) => click(joint(name));
+  const link = async (a, b, f = 0.5) => {
+    const p = await pos(a),
+      q = await pos(b);
+    await at(...p.map((x, i) => x * (1 - f) + q[i] * f));
+  };
+  const toggle = (name) => click(page.getByRole('switch', { name, exact: true }));
+  const ground = async (name) => {
+    await select(name);
+    await toggle('Grounded');
+  };
+  const type = (name) => click(locate('app-edit-panel').getByText(name, { exact: true }));
+  const attach = async (name, x, y, kind = 'Link') => {
+    await select(name);
+    await edit(kind);
+    await at(x, y);
+  };
+  const next = async () => {
+    await pause(300);
+    await shot((await card.locator('.stepCount').innerText()).replaceAll(' ', '-'));
+    await click(card.locator('.nextButton button'));
+    await pause(250);
+  };
+  const play = async () => {
+    await click(locate('.playButton'));
+    await pause(500);
+  };
+  const drag = async (a, b) => {
+    await page.mouse.move(...a);
+    await page.mouse.down();
+    await page.mouse.move(...b, { steps: 12 });
+    await page.mouse.up();
+    await pause(420);
+  };
+  const moveC = async () => {
+    const [x, y] = await pos('C');
+    await drag([x, y], [x, y + 30]);
+  };
+  const scrub = async () => {
+    const r = await locate('.rowScrubber').boundingBox();
+    await drag([r.x + 12, r.y + r.height / 2], [r.x + r.width * 0.4, r.y + r.height / 2]);
+  };
+  try {
+    await page.goto(process.env.PMKS_BASE_URL ?? 'http://localhost:4200', {
+      waitUntil: 'networkidle',
+    });
+    await waitForReady(page);
+    await click(button('Project menu'));
+    await click(locate('#tutorialButton'));
+    await click(locate('action-card[data-lesson="' + id + '"] button'));
+    await card.waitFor();
+    await pause(450);
+    if (['four-bar', 'slider-crank', 'slotted-lever'].includes(id)) {
+      await edit('Link');
+      await at(475, 470);
+      await at(475, 380);
+      await next();
+    }
+    if (['kinematic', 'six-bar'].includes(id)) {
+      await link('B', 'C');
+      await edit('Tracer');
+      await next();
+    }
+    switch (id) {
+      case 'four-bar':
+        await attach('B', 710, 250);
+        await attach('C', 805, 470);
+        await next();
+        await ground('D');
+        await ground('A');
+        await next();
+        await toggle('Driven Input');
+        await play();
+        await next();
+        await click(locate('.stopButton'));
+        await moveC();
+        await click(button('Undo'));
+        await next();
+        await click(button(/^Kinematic Analysis/));
+        await select('B');
+        await scrub();
+        break;
+      case 'slider-crank':
+        await attach('B', 820, 470);
+        await next();
+        await select('C');
+        await type('Pin-in-slot');
+        await toggle('Grounded');
+        await next();
+        await ground('A');
+        await toggle('Driven Input');
+        await play();
+        break;
+      case 'slotted-lever':
+        await edit('Link');
+        await at(770, 430);
+        await at(320, 270);
+        await next();
+        await select('B');
+        await edit('Place in Slot');
+        await link('C', 'D', 0.64);
+        await next();
+        await ground('C');
+        await ground('A');
+        await toggle('Driven Input');
+        await play();
+        break;
+      case 'scotch-yoke':
+        await select('C');
+        await type('Prismatic');
+        await toggle('Grounded');
+        await next();
+        await ground('A');
+        await toggle('Driven Input');
+        await play();
+        break;
+      case 'cylinder-link': {
+        const [x, y] = await pos('B');
+        await attach('B', x + 210, y + 170, 'Cylinder');
+        await next();
+        await ground('C');
+        await select('D');
+        await toggle('Driven Input');
+        await play();
+        break;
+      }
+      case 'bell-crank':
+        await click(locate('.rowAction'));
+        await next();
+        await select('B');
+        await type('Welded');
+        await next();
+        await play();
+        break;
+      case 'six-bar': {
+        const [x, y] = await pos('E');
+        await attach('E', x + 200, y - 210);
+        await attach('F', x + 320, y + 35);
+        await next();
+        await ground('G');
+        await play();
+        break;
+      }
+      case 'kinematic':
+        await play();
+        await next();
+        await click(locate('.stopButton'));
+        await click(button(/^Kinematic Analysis/));
+        await select('E');
+        await link('B', 'C', 0.3);
+        assert.equal(await card.locator('li.done').count(), 1);
+        await select('E');
+        await scrub();
+        await next();
+        // Change the graph to Link BCE, then click a real marker. That gesture must count.
+        await link('B', 'C', 0.3);
+        await click(locate('.poiMarker:not(.covered)'));
+        await shot('marker-on-link');
+        assert.equal(await card.locator('li.done').count(), 1);
+        await select('E');
+        await next();
+        await moveC();
+        assert.match(await locate('body').innerText(), /Before drag/i);
+        break;
+    }
+    await next();
+    await card.locator('.learned').waitFor();
+    await shot('complete');
+    console.log('PASS', id);
+  } catch (e) {
+    await shot('failure');
+    console.error(
+      id,
+      await card.innerText({ timeout: 500 }).catch(() => ''),
+      e.message.slice(0, 450)
+    );
+    failures.push(id);
+  } finally {
+    await page.close();
+  }
+}
+const lessons = process.argv.slice(2);
+try {
+  for (const id of lessons.length
+    ? lessons
+    : [
+        'four-bar',
+        'slider-crank',
+        'slotted-lever',
+        'scotch-yoke',
+        'cylinder-link',
+        'bell-crank',
+        'six-bar',
+        'kinematic',
+      ])
+    await walk(id);
+} finally {
+  await browser.close();
+}
+assert.deepEqual(failures, []);

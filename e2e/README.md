@@ -519,7 +519,10 @@ Not suites — import them from one.
   and Do this step for me keeps what it places in view. Checks the frozen preview through edits,
   drags, playback, and step changes, with filmstrips in `artifacts/tutorial/`.
 - `tutorial-learning.mjs` — laptop layout with Setup open, editing the applied load by hand,
-  dragging the requested joint, resuming after deletion and restoring a missing starter link.
+  dragging the requested joint, resuming after deletion, recovering a graph with assistance and restarting.
+- `tutorial-walkthrough.mjs` — the seven builds and Kinematic Analysis without step assistance,
+  including changing graphs before clicking a playback marker. Force Analysis uses the same
+  unassisted approach in `tutorial-learning.mjs`. Pass lesson IDs to run a subset.
 - `tutorial-lessons.mjs` — every tutorial from the catalog to its summary with the card’s assistance
   and Next, with a screenshot of every step in `artifacts/tutorial-lessons/`. Set
   `PMKS_TUTORIAL_LESSON=<id>` to walk one lesson. Use `PMKS_WRITE_TUTORIAL_THUMBNAILS=1` to

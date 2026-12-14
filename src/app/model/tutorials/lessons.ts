@@ -526,6 +526,12 @@ export const LESSONS: readonly Lesson[] = [
         why: 'The rocker CD reverses at each yellow dot. Does E stop there too? Check its speed.',
         tasks: [
           { kind: 'event', event: 'marker', say: 'Select a yellow dot on the playback bar.' },
+          {
+            kind: 'select',
+            at: 'E',
+            graph: 'velocity',
+            say: 'In Kinematic Analysis, select Joint {E} and read its speed under Velocity.',
+          },
         ],
       },
       {
@@ -533,6 +539,12 @@ export const LESSONS: readonly Lesson[] = [
         why: 'Compare the minimum speed of E under Current and Before drag. Which is lower?',
         tip: 'Undo puts the design back.',
         tasks: [
+          {
+            kind: 'select',
+            at: 'E',
+            graph: 'velocity',
+            say: 'Select Joint {E} in Kinematic Analysis.',
+          },
           {
             kind: 'event',
             event: 'drag',

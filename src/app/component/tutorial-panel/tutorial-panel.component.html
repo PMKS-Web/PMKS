@@ -46,7 +46,16 @@
         <app-panel-notice class="cardNotice" tone="warning" icon="warning">
           {{ correction.message }}
           @if (correction.restore) {
-            <button mat-button type="button" (click)="entry.restart()">Restart Tutorial</button>
+            <button
+              mat-button
+              color="primary"
+              class="restartButton"
+              aria-label="Restart Tutorial"
+              type="button"
+              (click)="optionsOpen.set(false); entry.restart()"
+            >
+              <mat-icon aria-hidden="true">restart_alt</mat-icon>Restart Tutorial
+            </button>
           }
         </app-panel-notice>
       } @else {
@@ -130,7 +139,9 @@
           [attr.aria-expanded]="optionsOpen()"
           aria-label="Tutorial Options"
           aria-controls="tutorial-options"
-          matTooltip="Change how tutorial steps advance."
+          [matTooltipDisabled]="optionsOpen()"
+          matTooltip="Tutorial Options"
+          matTooltipPosition="above"
           (click)="optionsOpen.set(!optionsOpen())"
         >
           <mat-icon>tune</mat-icon>
@@ -155,7 +166,19 @@
       >
         Move On Automatically
       </toggle-block>
-      <button mat-button type="button" (click)="entry.restart()">Restart Tutorial</button>
+      @if (!tutorial.correction()?.restore) {
+        <button
+          mat-button
+          color="primary"
+          class="restartButton"
+          type="button"
+          aria-label="Restart Tutorial"
+          matTooltip="Restart this tutorial from the beginning."
+          (click)="optionsOpen.set(false); entry.restart()"
+        >
+          <mat-icon aria-hidden="true">restart_alt</mat-icon>Restart
+        </button>
+      }
     </div>
   } @else {
     <div class="summaryBody">

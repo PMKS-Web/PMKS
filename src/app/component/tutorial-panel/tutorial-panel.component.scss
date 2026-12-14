@@ -227,6 +227,7 @@
     margin-left: auto;
   }
 
+  .restartButton.mat-mdc-button,
   .stepAssist.mat-mdc-button {
     height: 34px;
     padding-inline: 8px;
@@ -263,7 +264,13 @@
     }
   }
 
-  .cardOptions {
+  .cardOptions:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px solid var(--border-rule);

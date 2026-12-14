@@ -124,8 +124,9 @@ export class TutorialPanelComponent implements DoCheck {
   }
 
   protected get skipGesture(): boolean {
-    const event = this.tutorial.helpEvent();
-    return event === 'drag' || event === 'undo';
+    return this.stepCopy.tasks.some(
+      (task) => task.kind === 'event' && (task.event === 'drag' || task.event === 'undo')
+    );
   }
 
   protected get showHelp(): boolean {

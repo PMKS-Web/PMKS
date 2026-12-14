@@ -239,6 +239,14 @@ export class TutorialService {
       !this.mechanism.mechanisms[this.machineIndex()]?.isMechanismValid()
     )
       return false;
+    // Keep the graph prerequisites live while the learner is working with it.
+    // Once the gesture is recorded, changing the selection must not undo the step.
+    if (task.kind === 'mode' || task.kind === 'select') {
+      const pendingGesture = this.lesson.steps[step].tasks.some(
+        (later, i) => i > index && later.kind === 'event' && !this.moments.has(`${step}:${i}`)
+      );
+      if (pendingGesture && !this.stateHolds(task, this.roles())) return false;
+    }
     if (isMomentTask(task)) return this.moments.has(`${step}:${index}`);
     return this.progress().done[step]?.[index] === true;
   }
@@ -325,14 +333,6 @@ export class TutorialService {
       if (task.kind !== 'event' || task.event !== event) return;
       if (!this.earlierTasksDone(step - 1, index)) return;
       if (task.target && this.roles()[task.target] !== target) return;
-      if (
-        event === 'scrub' ||
-        event === 'marker' ||
-        (event === 'drag' && this.lesson.id === 'kinematic')
-      ) {
-        const role = this.lesson.id === 'force' ? 'A' : this.lesson.id === 'kinematic' ? 'E' : 'B';
-        if (!this.graphSelected(role)) return;
-      }
       if (event === 'scrub' && this.lesson.id === 'force') this.firstPeak = this.peakTorque();
       if (event === 'play' && !this.anyPlaying()) return;
       this.moments.add(`${step - 1}:${index}`);

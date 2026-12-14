@@ -139,6 +139,36 @@ try {
   await joint('B').waitFor();
   assert.ok(await card.locator('.stepAssist').isVisible());
   console.log('PASS missing starter recovery');
+  await lesson('kinematic');
+  for (let i = 0; i < 3; i++) {
+    await assist();
+    await next();
+  }
+  const start = await center(joint('B'));
+  const end = await center(joint('C'));
+  await page.mouse.click(...start.map((v, i) => v + (end[i] - v) * 0.3));
+  await page
+    .getByText(/^Kinematics of Link BCE/)
+    .first()
+    .waitFor();
+  await assist();
+  await page
+    .getByText(/^Kinematics of Joint E/)
+    .first()
+    .waitFor();
+  await next();
+  assert.match(await card.innerText(), /Compare a Change/);
+  console.log('PASS assistance restores the tracer graph from Link BCE');
+  await click(button('Tutorial Options'));
+  await shot('options');
+  const restart = button('Restart Tutorial');
+  const toggle = page.getByRole('switch', { name: 'Move On Automatically' });
+  assert.ok(Math.abs((await center(restart))[1] - (await center(toggle))[1]) < 4);
+  await click(restart);
+  await click(button('Replace and Start'));
+  assert.match(await card.innerText(), /Step 1 of 5/);
+  assert.ok(!(await restart.isVisible()));
+  console.log('PASS options and restart');
   assert.deepEqual(errors, []);
 } catch (e) {
   await shot('failure');
