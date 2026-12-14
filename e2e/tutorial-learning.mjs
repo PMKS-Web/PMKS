@@ -167,6 +167,10 @@ try {
   await lesson('six-bar');
   await click(joint('B'));
   await click(page.locator('app-edit-panel [aria-label^=Delete]'));
+  await shot('restart-notice');
+  const message = await card.locator('.cardNotice .panelNotice__copy').boundingBox();
+  const restartBox = await button('Restart Tutorial').boundingBox();
+  assert.ok(restartBox.y > message.y + message.height, 'Restart sits below the warning text');
   await click(button('Restart Tutorial'));
   await click(button('Replace and Start'));
   await joint('B').waitFor();

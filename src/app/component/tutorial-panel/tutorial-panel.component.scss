@@ -271,6 +271,19 @@
   .cardNotice {
     display: block;
     margin-top: 12px;
+
+    .restartButton {
+      align-self: flex-start;
+      // Align the action's icon and label with the warning above it.
+      margin-block: -4px;
+      margin-inline-start: -8px;
+
+      mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+      }
+    }
   }
 
   .cardActions {
