@@ -59,17 +59,12 @@ function input(at: string, what = `Joint {${at}}`): TaskSpec {
   return { kind: 'input', at, say: `Turn on Driven Input for ${what}.`, control: control.input };
 }
 
-/** The closing step every build after the first shares. */
-function makeItRun(
-  grounds: readonly string[],
-  drive: string,
-  why: string,
-  driveName?: string
-): Lesson['steps'][number] {
+/** Keep switches for the same joint together before moving to another joint. */
+function makeItRun(why: string, ...tasks: TaskSpec[]): Lesson['steps'][number] {
   return {
     title: 'Make It Run',
     why,
-    tasks: [...grounds.map(ground), input(drive, driveName), play],
+    tasks: [...tasks, play],
   };
 }
 
@@ -236,7 +231,11 @@ export const LESSONS: readonly Lesson[] = [
           ground('C'),
         ],
       },
-      makeItRun(['A'], 'A', 'Watch {C} slide back and forth as the rod changes angle.'),
+      makeItRun(
+        'Watch {C} slide back and forth as the rod changes angle.',
+        ground('A'),
+        input('A')
+      ),
     ],
     learned: ['Pin-in-slot joints', 'Grounding a slot'],
   },
@@ -294,9 +293,10 @@ export const LESSONS: readonly Lesson[] = [
         ],
       },
       makeItRun(
-        ['A', 'C'],
-        'A',
-        'Watch the slot itself swing around Joint {C} as the pin slides along it.'
+        'Watch the slot itself swing around Joint {C} as the pin slides along it.',
+        ground('A'),
+        input('A'),
+        ground('C')
       ),
     ],
     learned: ['Place in Slot', 'Slots in moving links'],
@@ -329,7 +329,11 @@ export const LESSONS: readonly Lesson[] = [
           ground('C'),
         ],
       },
-      makeItRun(['A'], 'A', 'Follow B up and down inside the slot. Which way does the yoke move?'),
+      makeItRun(
+        'Follow B up and down inside the slot. Which way does the yoke move?',
+        ground('A'),
+        input('A')
+      ),
     ],
     learned: ['Prismatic joints', 'Turning rotation into straight-line motion'],
   },
@@ -361,10 +365,9 @@ export const LESSONS: readonly Lesson[] = [
         ],
       },
       makeItRun(
-        ['C'],
-        'drive',
         'Watch the arm swing as the cylinder extends and retracts.',
-        'Joint {drive}, the square between the barrel and rod'
+        ground('C'),
+        input('drive', 'Joint {drive}, the square between the barrel and rod')
       ),
     ],
     learned: ['Cylinders', 'Driving a cylinder'],

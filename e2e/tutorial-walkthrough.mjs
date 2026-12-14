@@ -82,6 +82,7 @@ async function walk(id) {
   try {
     await page.goto(process.env.PMKS_BASE_URL ?? 'http://localhost:4200', {
       waitUntil: 'networkidle',
+      timeout: 15000,
     });
     await waitForReady(page);
     await click(button('Project menu'));
@@ -146,9 +147,12 @@ async function walk(id) {
         await edit('Place in Slot');
         await link('C', 'D', 0.64);
         await next();
-        await ground('C');
         await ground('A');
+        await shot('drive-a');
         await toggle('Driven Input');
+        assert.equal(await card.locator('.taskList li.done').count(), 2);
+        assert.match(await card.locator('.taskList li').nth(2).innerText(), /Joint C/);
+        await ground('C');
         await play();
         break;
       case 'scotch-yoke':
@@ -233,6 +237,7 @@ async function walk(id) {
     }
     await next();
     await card.locator('.learned').waitFor();
+    assert.equal(await card.locator('.tipLine .control mat-icon').innerText(), 'menu');
     assert.equal(await locate('.readingCue').count(), 0);
     await shot('complete');
     console.log('PASS', id);
