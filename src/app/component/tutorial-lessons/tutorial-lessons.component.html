@@ -7,8 +7,19 @@
     (pressed)="close()"
   />
 
+  <nav aria-label="Tutorial sections">
+    @for (section of sections; track section.id) {
+      <button type="button" (click)="jump(section.id)">
+        {{
+          section.id === 'builds' ? 'Builds' : section.id === 'kinematic' ? 'Kinematics' : 'Forces'
+        }}
+      </button>
+    }
+  </nav>
   @for (section of sections; track section.id) {
-    <h3 class="sectionHeading">{{ section.title }}</h3>
+    <h3 class="sectionHeading" tabindex="-1" [id]="'tutorial-' + section.id">
+      {{ section.title }}
+    </h3>
     <div class="lessonChoices">
       @for (lesson of section.lessons; track lesson.id) {
         <action-card

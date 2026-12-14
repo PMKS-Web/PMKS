@@ -73,8 +73,7 @@ export class TutorialConstructionService {
         return;
       case 'attach-link': {
         if (!joint) return;
-        const target = place(drawing.to);
-        const end = drawing.level ? new Coord(target.x, joint.y) : target;
+        const end = place(drawing.to);
         this.mechanism.addBarFrom(joint, clearOf(end, this.realJoints()));
         return;
       }
@@ -114,14 +113,14 @@ export class TutorialConstructionService {
         else this.mechanism.createForceAtCOM();
         return;
       }
-      case 'reaction':
-        if (joint && !this.mechanism.isVectorTraceOn(joint, 'force'))
-          this.mechanism.toggleVectorTrace(joint, 'force');
-        return;
-      case 'mass': {
-        const leaf = linkBetween(this.links, roles[drawing.on[0]], roles[drawing.on[1]]);
-        const body = leaf && (this.mechanism.rootLinkOwning(leaf) ?? leaf);
-        if (body && this.mechanism.assignBodyMass(body, 1)) this.mechanism.updateMechanism(true);
+      case 'double-load': {
+        const link = linkBetween(this.links, roles[drawing.on[0]], roles[drawing.on[1]]);
+        const force = this.mechanism.forces.find((one) => one.link === link);
+        if (!force) return;
+        this.selection.updateSelectedObj(force);
+        force.setMagnitude(2);
+        this.mechanism.updateMechanism(true);
+        this.mechanism.onMechUpdateState.next(2);
         return;
       }
     }

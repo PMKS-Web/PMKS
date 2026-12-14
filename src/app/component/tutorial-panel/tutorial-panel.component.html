@@ -33,17 +33,21 @@
     >
       <app-tutorial-preview
         class="stepPreview"
+        [class.contextOnly]="!showPreview"
         [lesson]="lesson"
         [step]="tutorial.viewedStep"
         [label]="'Drawing at the start of step ' + tutorial.viewedStep"
       />
 
       <h3 class="stepTitle">{{ stepCopy.title }}</h3>
-      <p class="stepWhy">{{ stepCopy.why }}</p>
+      <p class="stepWhy">{{ tutorial.explanation() }}</p>
 
       @if (tutorial.correction(); as correction) {
         <app-panel-notice class="cardNotice" tone="warning" icon="warning">
           {{ correction.message }}
+          @if (correction.restore) {
+            <button mat-button type="button" (click)="entry.restart()">Restart Tutorial</button>
+          }
         </app-panel-notice>
       } @else {
         <ul class="taskList">
@@ -54,7 +58,7 @@
               }}</mat-icon>
               <span class="cdk-visually-hidden">{{ task.done ? 'Done: ' : 'To do: ' }}</span>
               <span class="taskText">
-                {{ task.text }}
+                {{ task.before }}
                 @if (task.spec.control; as control) {
                   <span class="control">
                     @if (control.font) {
@@ -62,8 +66,8 @@
                     } @else {
                       <mat-icon aria-hidden="true" [svgIcon]="control.icon"></mat-icon>
                     }
-                    <span>{{ control.label }}</span>
-                  </span>
+                    <span>{{ control.label }}</span> </span
+                  >{{ task.after }}
                 }
               </span>
             </li>
@@ -71,6 +75,14 @@
         </ul>
       }
 
+      @if (tutorial.torqueComparison(); as peaks) {
+        <p class="stepWhy"><strong>Peak torque</strong> {{ peaks }}</p>
+      }
+      @if (stepCopy.observe && tutorial.viewingCompleted()) {
+        <p class="tipLine">
+          <mat-icon>lightbulb_outline</mat-icon><span>{{ stepCopy.observe }}</span>
+        </p>
+      }
       @if (tutorial.tip(); as tip) {
         <p class="tipLine">
           <mat-icon aria-hidden="true">lightbulb_outline</mat-icon>
@@ -107,7 +119,7 @@
           color="primary"
           (click)="doThisStepForMe()"
         >
-          Do this step for me
+          {{ skipGesture ? 'Skip this step' : 'Do this step for me' }}
         </button>
       }
       <span class="actionsEnd">
@@ -127,7 +139,7 @@
           <button-block class="backButton" inline (pressed)="tutorial.goBack()">Back</button-block>
         }
         @if (tutorial.canGoForward()) {
-          <button-block class="nextButton" inline filled (pressed)="tutorial.goForward()">
+          <button-block class="nextButton" inline filled (pressed)="advance()">
             {{ tutorial.viewedStep === tutorial.stepCount() ? 'Finish' : 'Next' }}
           </button-block>
         }
@@ -139,10 +151,11 @@
         [formGroup]="preferences"
         _formControl="autoAdvance"
         ariaLabel="Move On Automatically"
-        tooltip="Go to the next step shortly after a step is done."
+        tooltip="Go to the next step shortly after building. Steps that ask you to observe the results wait for you."
       >
         Move On Automatically
       </toggle-block>
+      <button mat-button type="button" (click)="entry.restart()">Restart Tutorial</button>
     </div>
   } @else {
     <div class="summaryBody">
@@ -182,7 +195,7 @@
       <p class="tipLine">
         <mat-icon aria-hidden="true">lightbulb_outline</mat-icon>
         <span>
-          <span class="tipLead">Tip:</span> Save or share your project by clicking the Project (Hamburger) menu on the top left.
+          <span class="tipLead">Tip:</span> Open the Project menu to save or share your mechanism.
         </span>
       </p>
     </div>

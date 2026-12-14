@@ -29,8 +29,6 @@ function drawingOf(fixture: MechanismFixture): LessonDrawing {
     cylinders: [],
     forces: built.forces,
     rootOf,
-    hasReaction: () => false,
-    massOf: () => 0,
   };
 }
 
@@ -111,5 +109,32 @@ describe('lesson progress', () => {
     const { roles } = progressOfLesson(lesson('four-bar'), drawing);
     expect(fillNames('Joint {B} on Link {BC}.', roles, drawing.links)).toBe('Joint B on Link BC.');
     expect(roles['B']).toBeInstanceOf(RealJoint);
+  });
+
+  it('asks to restore a missing starter link even when its end joints remain', () => {
+    const fixture = tutorialFourBarFixture();
+    fixture.links = fixture.links.filter((link) => link.joints !== 'BC');
+    for (const id of ['six-bar', 'kinematic']) {
+      expect(progressOfLesson(lesson(id), drawingOf(fixture)).correction?.restore).toBe(true);
+    }
+  });
+
+  it('pairs the sliding joint with its fixed guide in one step', () => {
+    for (const [id, index] of [
+      ['slider-crank', 2],
+      ['scotch-yoke', 0],
+    ] as const) {
+      const tasks = lesson(id).steps[index].tasks;
+      expect(tasks.map((task) => task.kind)).toEqual(['joint-type', 'ground']);
+      expect(tasks[1]).toMatchObject({ at: 'C' });
+    }
+  });
+
+  it('mentions each inline control once in the instruction', () => {
+    for (const step of LESSONS.flatMap((row) => row.steps)) {
+      for (const { control, say } of step.tasks) {
+        if (control) expect(say.split(control.label).length, say).toBe(2);
+      }
+    }
   });
 });

@@ -126,8 +126,8 @@ export class TutorialPreviewComponent {
       case 'attach-link': {
         const start = from(task.at);
         const end = place(task.to);
-        const level = task.level ? { x: end.x, y: start.y } : end;
-        return [{ kind: 'ghost', d: capsule(start, level, half), fill }];
+
+        return [{ kind: 'ghost', d: capsule(start, end, half), fill }];
       }
       case 'attach-cylinder':
         return [{ kind: 'ghost', d: capsule(from(task.at), place(task.to), half * 1.4), fill }];

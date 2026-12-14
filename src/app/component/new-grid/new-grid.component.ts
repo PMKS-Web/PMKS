@@ -3646,7 +3646,7 @@ export class NewGridComponent implements OnDestroy {
   }
 
   private finishMechanismDragNow($event: MouseEvent): void {
-    if (this.dragState.travelled) this.tutorial.record('drag');
+    if (this.dragState.travelled) this.tutorial.record('drag', this.lastLeftClick);
     // Resolve the drop before releasing: the snap target is only meaningful
     // while the drag it belongs to is still in flight.
     const merged = this.completePendingJointMerge($event);

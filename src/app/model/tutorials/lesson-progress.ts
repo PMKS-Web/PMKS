@@ -27,8 +27,6 @@ export interface LessonDrawing {
   cylinders: readonly Cylinder[];
   forces: readonly Force[];
   rootOf(link: Link): Link | undefined;
-  hasReaction(joint: RealJoint): boolean;
-  massOf(link: Link): number;
 }
 
 export type Roles = Readonly<Record<Role, RealJoint | undefined>>;
@@ -36,6 +34,7 @@ export type Roles = Readonly<Record<Role, RealJoint | undefined>>;
 export interface LessonCorrection {
   message: string;
   joint?: RealJoint;
+  restore?: boolean;
 }
 
 export interface DrawingProgress {
@@ -120,6 +119,8 @@ const key = (step: number, index: number) => `${step}:${index}`;
 export function progressOfLesson(lesson: Lesson, drawing: LessonDrawing): DrawingProgress {
   if (lesson.id === 'four-bar') return fourBarProgress(lesson, drawing);
 
+  const seeds = seededRoles(lesson, drawing.joints);
+  const missing = missingStarter(lesson, seeds, drawing);
   const flat: FlatTask[] = [];
   lesson.steps.forEach((step, stepIndex) =>
     step.tasks.forEach((task, index) => {
@@ -133,7 +134,7 @@ export function progressOfLesson(lesson: Lesson, drawing: LessonDrawing): Drawin
     drawing,
     {
       done: new Map(),
-      roles: seededRoles(lesson, drawing.joints),
+      roles: seeds,
       score: 0,
     },
     Infinity
@@ -145,8 +146,57 @@ export function progressOfLesson(lesson: Lesson, drawing: LessonDrawing): Drawin
   return {
     done,
     roles: best.roles,
-    correction: correctionFor(lesson, best.roles),
+    correction: missing ?? correctionFor(lesson, best.roles),
   };
+}
+
+// Tasks describe what the learner adds. Check the parts supplied by the lesson too.
+function missingStarter(
+  lesson: Lesson,
+  seeds: Roles,
+  drawing: LessonDrawing
+): LessonCorrection | undefined {
+  if (!lesson.start) return;
+  const restore = {
+    restore: true,
+    message: 'The starting mechanism has changed. Use Undo or restart this tutorial to restore it.',
+  };
+  const made = new Set(
+    lesson.steps.flatMap((step) => step.tasks.flatMap((task) => ('to' in task ? [task.to] : [])))
+  );
+  if (Object.keys(lesson.points).some((role) => !made.has(role) && !seeds[role])) return restore;
+  for (const [a, b] of lesson.shape) {
+    if (made.has(a) || made.has(b)) continue;
+    const first = seeds[a],
+      second = seeds[b];
+    if (
+      !linkBetween(drawing.links, first, second) &&
+      !drawing.cylinders.some(
+        (c) =>
+          (c.mountA === first && c.mountB === second) || (c.mountA === second && c.mountB === first)
+      )
+    )
+      return restore;
+  }
+  if (lesson.start === 'cylinder-link' && !seeds['A']?.ground) return restore;
+  if (
+    lesson.start === 'scotch-yoke' &&
+    !(seeds['B'] instanceof PrisJoint && seeds['B'].isSlotWellFormed)
+  )
+    return restore;
+  if (
+    lesson.start === 'bell-crank' &&
+    (!seeds['B']?.ground || !seeds['A']?.ground || !drawing.cylinders.some((c) => c.seal.input))
+  )
+    return restore;
+  if (
+    lesson.start.startsWith('running-') &&
+    (!seeds['A']?.input ||
+      !seeds['A']?.ground ||
+      !seeds[lesson.start === 'running-four-bar' ? 'D' : 'C']?.ground)
+  )
+    return restore;
+  return undefined;
 }
 
 /**
@@ -275,17 +325,17 @@ function satisfied(task: DrawingTask, roles: Roles, drawing: LessonDrawing): boo
         slotOn(joint, leaf && drawing.rootOf(leaf), a, b)
       );
     }
-    case 'reaction': {
-      const joint = roles[task.at];
-      return !!joint && drawing.hasReaction(joint);
-    }
-    case 'force': {
+    case 'force':
+    case 'double-load': {
       const link = linkOf(task.on, roles, drawing);
-      return !!link && drawing.forces.some((force) => onBody(force.link, link, drawing));
-    }
-    case 'mass': {
-      const link = linkOf(task.on, roles, drawing);
-      return !!link && drawing.massOf(drawing.rootOf(link) ?? link) > 0;
+      return (
+        !!link &&
+        drawing.forces.some(
+          (force) =>
+            onBody(force.link, link, drawing) &&
+            (task.kind === 'force' || Math.abs(force.mag - 2) < 1e-6)
+        )
+      );
     }
     default:
       return false;

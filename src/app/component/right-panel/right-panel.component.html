@@ -47,7 +47,10 @@
           <app-analysis-setup mode="kinematic"></app-analysis-setup>
         }
         @if (getOpenTab() === 6) {
-          <app-analysis-setup mode="force"></app-analysis-setup>
+          <app-analysis-setup
+            mode="force"
+            [startWithIssues]="tutorialShowing()"
+          ></app-analysis-setup>
         }
         @if (getOpenTab() === 7) {
           <app-export-panel></app-export-panel>

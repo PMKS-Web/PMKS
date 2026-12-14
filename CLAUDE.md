@@ -295,12 +295,15 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   `npm run tutorial-payloads`. **The tutorial teaches the app as it is**: it steers which part a
   step creates or switches on (`model/tutorial-editor-guide.ts`), and never refuses Undo, Delete,
   dragging, typed numbers, locks or turning a switch off; every control it refuses says why on hover
-  (`tutorialRefusal`). Synthesis is the one locked mode. The card (`component/tutorial-panel/`) draws
-  the learner's own drawing with the step's additions dashed (`component/tutorial-preview/`, also
-  the catalog's pictures), moves on by itself when a step is done (Move On Automatically, behind
-  the options button), and offers **Show Me How**, which does the next task through the Edit
-  panel's own calls. Completion is kept per lesson in `localStorage` (`tutorialCompleted:<id>`), the
-  offer's dismissal in `tutorialSeen`. `e2e/tutorial.mjs` and `e2e/tutorial-lessons.mjs` guard it.
+  (`tutorialRefusal`). Synthesis is the one locked mode. The card (`component/tutorial-panel/`) freezes the
+  drawing at the start of each construction step, with upcoming additions dashed. The preview
+  yields to the instructions when Setup shares the drawer. Construction steps move on automatically
+  by default. Observation steps wait for Next or Finish. Tutorial Options holds the preference and
+  Restart Tutorial. **Do this step for me** uses the editor, Setup and playback controls. A drag
+  exercise offers an explicit skip to avoid undoing the learner’s work. Force Analysis compares
+  static input torque under two loads on the same slider-crank. Completion is kept per lesson in
+  `localStorage` (`tutorialCompleted:<id>`), independently of progress on the current drawing.
+  `e2e/tutorial.mjs`, `e2e/tutorial-lessons.mjs` and `e2e/tutorial-learning.mjs` cover these flows.
 
 ### Editor interaction rules
 

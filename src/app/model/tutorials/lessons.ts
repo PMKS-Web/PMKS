@@ -20,12 +20,17 @@ const control = {
   cylinder: { icon: 'add_cylinder', label: 'Cylinder' },
   tracer: { icon: 'add_tracer', label: 'Tracer' },
   force: { icon: 'add_force', label: 'Force' },
-  reaction: { icon: 'vector_force', label: 'Force' },
+
   play: { icon: 'play_arrow', label: 'Play', font: true },
   undo: { icon: 'undo', label: 'Undo', font: true },
   kinematic: { icon: 'query_stats', label: 'Kinematic Analysis', font: true },
   forceMode: { icon: 'balance', label: 'Force Analysis', font: true },
 } satisfies Record<string, TaskControl>;
+
+const readTorque: TaskSpec[] = [
+  { kind: 'mode', tab: 'force', say: 'Open Force Analysis.', control: control.forceMode },
+  { kind: 'select', at: 'A', graph: 'torque', say: 'Select Joint {A} and use the Static tab.' },
+];
 
 const play: TaskSpec = {
   kind: 'event',
@@ -80,8 +85,8 @@ export const LESSONS: readonly Lesson[] = [
     steps: [
       {
         title: 'Add a Link',
-        why: 'Every mechanism is links joined at joints.',
-        tip: 'Everything in the Edit panel is also in the right-click menu.',
+        why: 'Start with a short upright link. Leave room on the right for two more links.',
+        tip: 'You can also right-click a part to find common editing actions.',
         tasks: [
           {
             kind: 'add-link',
@@ -107,20 +112,20 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'attach-link',
             at: 'C',
             to: 'D',
-            say: 'Attach a third link at Joint {C}.',
+            say: 'At Joint {C}, choose Link and place the free end.',
             control: control.link,
           },
         ],
       },
       {
         title: 'Ground the Ends',
-        why: 'Grounded joints are pinned to the frame, so the chain can only swing.',
+        why: 'Grounding the ends fixes them in place. The frame between them is the fourth bar.',
         tip: 'Selecting a part opens its properties. Use {multiSelect} to select both ends at once.',
         tasks: [ground('A'), ground('D')],
       },
       {
         title: 'Add Input and Play',
-        why: 'The input is the joint a motor turns. One input moves the whole linkage.',
+        why: 'The motor turns the first link. Watch how the other two follow.',
         tip: 'Input Speed, under Driven Input in the Edit panel, sets how fast it turns.',
         tasks: [input('A'), play],
       },
@@ -129,7 +134,7 @@ export const LESSONS: readonly Lesson[] = [
         why: 'You can reshape a mechanism at any time, and Undo puts it back.',
         tip: 'Dragging a moving part pauses it at that pose.',
         tasks: [
-          { kind: 'event', event: 'drag', say: 'Drag Joint {C} to a new place.' },
+          { kind: 'event', event: 'drag', target: 'C', say: 'Drag Joint {C} to a new place.' },
           {
             kind: 'event',
             event: 'undo',
@@ -140,7 +145,7 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         title: 'See the Motion',
-        why: 'Kinematic Analysis graphs where every part goes through one cycle.',
+        why: 'Position shows horizontal distance (X) and height (Y) over time.',
         tasks: [
           {
             kind: 'mode',
@@ -152,13 +157,18 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'select',
             at: 'B',
             graph: 'position',
-            say: 'Select Joint {B} and read its Position graph.',
+            say: 'Select Joint {B} and find its Position graph.',
+          },
+          {
+            kind: 'event',
+            event: 'scrub',
+            say: 'Drag the playback handle to the highest point on the red Y curve. Where is the joint?',
           },
         ],
       },
     ],
     learned: [
-      'Add and attach links',
+      'Build a four-bar with the frame as the fourth link',
       'Ground joints and add an input',
       'Play, drag and undo',
       'Read a Position graph',
@@ -185,7 +195,7 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'add-link',
             at: 'A',
             to: 'B',
-            say: 'Add a short link pointing up.',
+            say: 'Choose Link and draw a short crank pointing up.',
             control: control.link,
           },
         ],
@@ -198,15 +208,15 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'attach-link',
             at: 'B',
             to: 'C',
-            level: true,
-            say: 'Attach a long link at Joint {B}, ending level with Joint {A}.',
+
+            say: 'At Joint {B}, choose Link and end the rod level with Joint {A}.',
             control: control.link,
           },
         ],
       },
       {
         title: 'Let Joint C Slide',
-        why: 'A Pin-in-slot joint moves along a straight line and still turns.',
+        why: 'Ground the guide so the pin can slide along a fixed line while the rod turns.',
         tasks: [
           {
             kind: 'joint-type',
@@ -215,9 +225,10 @@ export const LESSONS: readonly Lesson[] = [
             say: 'Select Joint {C} and set Joint Type to Pin-in-slot.',
             control: control.pinInSlot,
           },
+          ground('C'),
         ],
       },
-      makeItRun(['A', 'C'], 'A', 'Grounding a sliding joint fixes its slot to the frame.'),
+      makeItRun(['A'], 'A', 'Watch {C} slide back and forth as the rod changes angle.'),
     ],
     learned: ['Pin-in-slot joints', 'Grounding a slot'],
   },
@@ -243,7 +254,7 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'add-link',
             at: 'A',
             to: 'B',
-            say: 'Add a short link pointing up.',
+            say: 'Choose Link and draw a short crank pointing up.',
             control: control.link,
           },
         ],
@@ -256,7 +267,7 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'add-link',
             at: 'C',
             to: 'D',
-            say: 'Add a separate long link passing near Joint {B}.',
+            say: 'Draw a separate long Link close to Joint {B}. Leave room on both sides of the pin.',
             control: control.link,
           },
         ],
@@ -269,12 +280,16 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'place-in-slot',
             at: 'B',
             on: ['C', 'D'],
-            say: 'Select Joint {B}, choose Place in Slot under Actions, then click Link {CD}.',
+            say: 'Select Joint {B}, choose Place in Slot under Actions, then click Link {CD} near the pin.',
             control: control.placeInSlot,
           },
         ],
       },
-      makeItRun(['A', 'C'], 'A', 'The lever turns about Joint C while the pin slides in it.'),
+      makeItRun(
+        ['A', 'C'],
+        'A',
+        'Watch the slot itself swing around Joint {C} as the pin slides along it.'
+      ),
     ],
     learned: ['Place in Slot', 'Slots in moving links'],
   },
@@ -294,7 +309,7 @@ export const LESSONS: readonly Lesson[] = [
     steps: [
       {
         title: 'Slide Without Turning',
-        why: 'The crank and slotted yoke are built. A Prismatic joint lets the yoke slide without turning.',
+        why: 'The pin can turn in its slot. A Prismatic guide keeps the yoke upright as it slides.',
         tasks: [
           {
             kind: 'joint-type',
@@ -303,11 +318,12 @@ export const LESSONS: readonly Lesson[] = [
             say: 'Select Joint {C} and set Joint Type to Prismatic.',
             control: control.prismatic,
           },
+          ground('C'),
         ],
       },
-      makeItRun(['A', 'C'], 'A', 'Grounding Joint C gives the yoke a fixed horizontal guide.'),
+      makeItRun(['A'], 'A', 'Follow B up and down inside the slot. Which way does the yoke move?'),
     ],
-    learned: ['Prismatic joints', 'Starting from a partly built drawing'],
+    learned: ['Prismatic joints', 'Turning rotation into straight-line motion'],
   },
   {
     id: 'cylinder-link',
@@ -331,7 +347,7 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'attach-cylinder',
             at: 'B',
             to: 'C',
-            say: 'Select Joint {B}, choose Cylinder under Attach, then click where the base goes.',
+            say: 'Select Joint {B}, choose Cylinder under Attach, then place the base down and to the right.',
             control: control.cylinder,
           },
         ],
@@ -339,8 +355,8 @@ export const LESSONS: readonly Lesson[] = [
       makeItRun(
         ['C'],
         'drive',
-        'A cylinder is driven at the square joint between its barrel and rod.',
-        'the cylinder’s square joint'
+        'Watch the arm swing as the cylinder extends and retracts.',
+        'Joint {drive}, the square between the barrel and rod'
       ),
     ],
     learned: ['Cylinders', 'Driving a cylinder'],
@@ -361,7 +377,7 @@ export const LESSONS: readonly Lesson[] = [
     steps: [
       {
         title: 'Find What’s Wrong',
-        why: 'When a mechanism cannot run, Analysis Setup says why.',
+        why: 'The cylinder drives one arm. What keeps the other arm from swinging independently?',
         tasks: [
           {
             kind: 'event',
@@ -372,7 +388,7 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         title: 'Weld the Arms',
-        why: 'A Welded joint fuses its links into one rigid body.',
+        why: 'Arm BD is free to swing on its own. Welding keeps both arms and makes them turn together.',
         tasks: [
           {
             kind: 'joint-type',
@@ -385,7 +401,7 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         title: 'Run It',
-        why: 'With the arms welded, one input moves everything.',
+        why: 'Check that the degrees of freedom dropped from two to one. Both arms now turn together around B.',
         tasks: [play],
       },
     ],
@@ -410,7 +426,7 @@ export const LESSONS: readonly Lesson[] = [
     steps: [
       {
         title: 'Attach a Tracer Point',
-        why: 'A tracer point is a joint fixed on a link. It can trace a path or take new links.',
+        why: 'The middle link BC is the coupler. A tracer marks a point fixed to it without adding another link.',
         tasks: [
           {
             kind: 'tracer',
@@ -423,27 +439,27 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         title: 'Attach Two Links',
-        why: 'Links attached to a tracer point are carried along the coupler’s path.',
+        why: 'Use the loop traced by E to drive two more links with the same input.',
         tasks: [
           {
             kind: 'attach-link',
             at: 'E',
             to: 'F',
-            say: 'Attach a link at Joint {E}, up and to the right.',
+            say: 'At Joint {E}, choose Link and draw up and to the right.',
             control: control.link,
           },
           {
             kind: 'attach-link',
             at: 'F',
             to: 'G',
-            say: 'Attach a link at Joint {F}, down and to the right.',
+            say: 'At Joint {F}, choose Link and draw down and to the right.',
             control: control.link,
           },
         ],
       },
       {
         title: 'Make It Run',
-        why: 'Grounding the new end gives the extra links one way to move.',
+        why: 'Watch E follow its loop while F swings in an arc around G.',
         tasks: [ground('G'), play],
       },
     ],
@@ -478,13 +494,13 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         title: 'Watch Its Path',
-        why: 'A tracer point draws every place it goes in one cycle.',
+        why: 'Follow E around its loop. Where does it seem to move fastest?',
         tip: 'Path, under Show on Drawing, turns a path off and on.',
         tasks: [play],
       },
       {
         title: 'Read Its Velocity',
-        why: 'Graphs show how fast the point moves at every moment of the cycle.',
+        why: 'Under Velocity, Magnitude shows speed. Compare the peaks and valleys with the motion of E.',
         tasks: [
           {
             kind: 'mode',
@@ -507,20 +523,21 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         title: 'Jump to a Key Pose',
-        why: 'Yellow dots on the playback bar mark where the motion reverses.',
+        why: 'The rocker CD reverses at each yellow dot. Does E stop there too? Check its speed.',
         tasks: [
           { kind: 'event', event: 'marker', say: 'Select a yellow dot on the playback bar.' },
         ],
       },
       {
         title: 'Compare a Change',
-        why: 'Dragging in analysis shows the old curve under the new one.',
+        why: 'Compare the minimum speed of E under Current and Before drag. Which is lower?',
         tip: 'Undo puts the design back.',
         tasks: [
           {
             kind: 'event',
             event: 'drag',
-            say: 'Pause, then drag Joint {C} and watch the graph.',
+            target: 'C',
+            say: 'Drag Joint {C} downward and watch the Velocity graph.',
           },
         ],
       },
@@ -531,7 +548,7 @@ export const LESSONS: readonly Lesson[] = [
     id: 'force',
     title: 'Force Analysis',
     section: 'force',
-    blurb: 'Load a slider-crank and read the torque the input needs.',
+    blurb: 'Double a load and compare the torque the motor needs.',
     minutes: 4,
     start: 'running-slider-crank',
     points: { A: [-2, 0], B: [-2, 1], C: [2, 0] },
@@ -541,72 +558,68 @@ export const LESSONS: readonly Lesson[] = [
     ],
     steps: [
       {
-        title: 'Open Force Analysis',
-        why: 'Force Analysis needs a load. Its setup says what is missing.',
+        title: 'Find the Missing Load',
+        why: 'What must the motor overcome? This mechanism has no applied force and its parts have no mass.',
         tasks: [
           {
             kind: 'event',
             event: 'setup-open',
-            say: 'Choose Force Analysis and read why it cannot start yet.',
+            say: 'Open Force Analysis and find the issue in Setup.',
             control: control.forceMode,
           },
         ],
+        observe: 'With no load to balance, the required torque is zero.',
       },
       {
-        title: 'Add a Force',
-        why: 'A force is a load pushing on a link.',
+        title: 'Apply a Force',
+        why: 'Apply a single load at the middle of the connecting rod.',
         tasks: [
           {
             kind: 'force',
             on: ['B', 'C'],
-            say: 'Select Link {BC} and choose Force under Attach.',
+            say: 'Select Link {BC} and choose Force under Attach. Leave the arrow at 1 N.',
             control: control.force,
           },
         ],
       },
       {
         title: 'Read the Input Torque',
-        why: 'The input joint’s graph shows the torque the motor must supply.',
+        why: 'The load stays constant, but the torque needed to balance it changes with the crank angle.',
         tasks: [
+          ...readTorque,
           {
-            kind: 'mode',
-            tab: 'force',
-            say: 'Open Force Analysis.',
-            control: control.forceMode,
+            kind: 'event',
+            event: 'scrub',
+            say: 'Drag the playback handle. Note MAX under Input Torque.',
           },
-          { kind: 'select', at: 'A', say: 'Select Joint {A} and read its torque.' },
         ],
+        observe: 'Remember the positive peak. What would happen if you doubled the load?',
       },
       {
-        title: 'Show the Reaction',
-        why: 'A reaction arrow shows the force a joint carries as it moves.',
+        title: 'Double the Load',
+        why: 'Change only the magnitude. Keep the arrow in the same place and pointing the same way.',
         tasks: [
+          { kind: 'mode', tab: 'edit', say: 'Return to Edit.' },
           {
-            kind: 'reaction',
-            at: 'A',
-            say: 'With Joint {A} selected, turn on Force under Show on Drawing.',
-            control: control.reaction,
-          },
-          play,
-        ],
-      },
-      {
-        title: 'Add Mass',
-        why: 'In-motion analysis adds the inertia of moving parts.',
-        tasks: [
-          {
-            kind: 'mass',
+            kind: 'double-load',
             on: ['B', 'C'],
-            say: 'Type a mass for Link {BC} in the Masses table of Force Analysis setup.',
-          },
-          {
-            kind: 'force-mode',
-            say: 'Switch the joint’s graph to In-motion.',
+            say: 'Select the force arrow and change its magnitude to 2 N.',
           },
         ],
+      },
+      {
+        title: 'Compare the Peaks',
+        why: 'Find MAX under Input Torque again. How does it compare with the 1 N result?',
+        tasks: readTorque,
+        observe:
+          'With this single load, doubling the force doubles the torque at each crank angle. Try Flip Force in Edit to reverse its sign.',
       },
     ],
-    learned: ['Forces and loads', 'Input torque', 'Reaction arrows', 'Mass and In-motion'],
+    learned: [
+      'Apply and edit a load',
+      'Read input torque at different crank angles',
+      'Compare peak torque for two loads',
+    ],
   },
 ];
 

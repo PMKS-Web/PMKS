@@ -49,7 +49,7 @@ export type TutorialEvent = 'play' | 'drag' | 'undo' | 'scrub' | 'marker' | 'set
 /** A task the drawing itself answers: done while the drawing says so. */
 export type DrawingTask =
   | { kind: 'add-link'; at: Role; to: Role }
-  | { kind: 'attach-link'; at: Role; to: Role; level?: boolean }
+  | { kind: 'attach-link'; at: Role; to: Role }
   | { kind: 'ground'; at: Role }
   | { kind: 'input'; at: Role }
   | { kind: 'joint-type'; at: Role; type: 'pin-in-slot' | 'prismatic' | 'welded' }
@@ -57,15 +57,13 @@ export type DrawingTask =
   | { kind: 'attach-cylinder'; at: Role; to: Role }
   | { kind: 'tracer'; on: readonly [Role, Role]; to: Role }
   | { kind: 'force'; on: readonly [Role, Role] }
-  | { kind: 'reaction'; at: Role }
-  | { kind: 'mass'; on: readonly [Role, Role] };
+  | { kind: 'double-load'; on: readonly [Role, Role] };
 
 /** A task that happens at a moment, kept once seen while its step is open. */
 export type MomentTask =
-  | { kind: 'event'; event: TutorialEvent }
-  | { kind: 'mode'; tab: 'kinematic' | 'force' }
-  | { kind: 'select'; at: Role; graph?: 'position' | 'velocity' }
-  | { kind: 'force-mode' };
+  | { kind: 'event'; event: TutorialEvent; target?: Role }
+  | { kind: 'mode'; tab: 'kinematic' | 'force' | 'edit' }
+  | { kind: 'select'; at: Role; graph?: 'position' | 'velocity' | 'torque' };
 
 export type TaskSpec = (DrawingTask | MomentTask) & {
   /** The one direction line the card shows, with `{A}` and `{AB}` filled in. */
@@ -75,6 +73,7 @@ export type TaskSpec = (DrawingTask | MomentTask) & {
 
 export interface LessonStep {
   title: string;
+  observe?: string;
   /** One line saying why this step matters, not how to do it. */
   why: string;
   /** One optional line of advice; `{multiSelect}` and `{menu}` are filled in. */
@@ -114,12 +113,7 @@ export interface Lesson {
   mustMove?: readonly Role[];
 }
 
-export const MOMENT_KINDS: ReadonlySet<TaskSpec['kind']> = new Set([
-  'event',
-  'mode',
-  'select',
-  'force-mode',
-]);
+export const MOMENT_KINDS: ReadonlySet<TaskSpec['kind']> = new Set(['event', 'mode', 'select']);
 
 export function isMomentTask(task: TaskSpec): task is MomentTask & TaskSpec {
   return MOMENT_KINDS.has(task.kind);

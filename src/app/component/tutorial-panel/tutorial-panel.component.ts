@@ -117,6 +117,17 @@ export class TutorialPanelComponent implements DoCheck {
     return this.lesson.steps[this.tutorial.viewedStep - 1];
   }
 
+  protected get showPreview(): boolean {
+    return this.stepCopy.tasks.some(
+      (task) => !['mode', 'select', 'event', 'double-load'].includes(task.kind)
+    );
+  }
+
+  protected get skipGesture(): boolean {
+    const event = this.tutorial.helpEvent();
+    return event === 'drag' || event === 'undo';
+  }
+
   protected get showHelp(): boolean {
     return (
       !this.tutorial.viewingCompleted() &&
@@ -127,6 +138,19 @@ export class TutorialPanelComponent implements DoCheck {
 
   protected get doors(): Lesson[] {
     return this.catalog.recommendedAfter(this.lesson.id);
+  }
+
+  protected advance(): void {
+    // The setup exercise has been read. Give its space back to the drawing.
+    if (
+      this.stepCopy.tasks.some((task) => task.kind === 'event' && task.event === 'setup-open') &&
+      [RightPanelComponent.KINEMATIC_SETUP_TAB, RightPanelComponent.FORCE_SETUP_TAB].includes(
+        RightPanelComponent.openTab
+      )
+    ) {
+      RightPanelComponent.dismiss();
+    }
+    this.tutorial.goForward();
   }
 
   protected openLibrary(): void {
@@ -147,6 +171,15 @@ export class TutorialPanelComponent implements DoCheck {
 
   protected doThisStepForMe(): void {
     this.cancelAdvance();
+    if (this.tutorial.helpEvent() === 'setup-open') {
+      RightPanelComponent.insistOn(
+        this.lesson.id === 'force'
+          ? RightPanelComponent.FORCE_SETUP_TAB
+          : RightPanelComponent.KINEMATIC_SETUP_TAB
+      );
+      this.tutorial.record('setup-open');
+      return;
+    }
     // Waiting on a mechanism that cannot run: the setup drawer names the fix.
     if (!this.tutorial.doThisStepForMe()) {
       RightPanelComponent.insistOn(RightPanelComponent.KINEMATIC_SETUP_TAB);
@@ -155,6 +188,13 @@ export class TutorialPanelComponent implements DoCheck {
 
   private readyToAdvance(): boolean {
     return (
+      !this.tutorial.onSummary() &&
+      !this.optionsOpen() &&
+      !this.stepCopy.tasks.some(
+        (task) =>
+          task.kind === 'select' ||
+          (task.kind === 'event' && ['setup-open', 'marker', 'play', 'drag'].includes(task.event))
+      ) &&
       this.tutorial.autoAdvance() &&
       !this.tutorial.reviewingEarlierStep() &&
       this.tutorial.isRunning() &&

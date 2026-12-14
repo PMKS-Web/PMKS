@@ -221,6 +221,7 @@ export const SUITES = [
   { name: 'tooltip-fit', seconds: 60, lanes: NIGHTLY },
   { name: 'top-strip-states', seconds: 194, lanes: NIGHTLY },
   { name: 'tutorial', seconds: 40, lanes: NIGHTLY },
+  { name: 'tutorial-learning', seconds: 50, lanes: NIGHTLY },
   { name: 'tutorial-lessons', seconds: 120, lanes: NIGHTLY },
   { name: 'tracer-line-snap', seconds: 10, lanes: NIGHTLY },
   { name: 'scrub-to-start', seconds: 15, lanes: NIGHTLY },

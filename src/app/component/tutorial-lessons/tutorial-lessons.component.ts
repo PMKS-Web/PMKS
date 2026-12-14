@@ -35,6 +35,14 @@ export class TutorialLessonsComponent {
     lessons: LESSONS.filter((lesson) => lesson.section === section.id),
   })).filter(({ lessons }) => lessons.length > 0);
 
+  protected jump(id: string): void {
+    const heading = this.heading()?.nativeElement.parentElement?.querySelector<HTMLElement>(
+      '#tutorial-' + id
+    );
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'start' });
+  }
+
   protected close(): void {
     if (this.guided.isRunning()) this.guided.exit();
     this.lessons.hide();

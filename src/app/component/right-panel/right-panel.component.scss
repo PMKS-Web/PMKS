@@ -216,6 +216,18 @@
     min-height: 200px + nav.$shadow-room * 2;
   }
 
+  // Give the learner the instruction before giving space to the illustration.
+  @media (min-width: #{nav.$phone-max-width + 1px}) {
+    #rightPanel:has(app-analysis-setup) > .tutorialSlot {
+      flex-shrink: 0;
+      max-height: max(260px, calc(100dvh - 436px));
+
+      .stepPreview {
+        display: none;
+      }
+    }
+  }
+
   #rightPanel > .tutorialSlot > app-tutorial-panel {
     display: flex;
     flex-direction: column;

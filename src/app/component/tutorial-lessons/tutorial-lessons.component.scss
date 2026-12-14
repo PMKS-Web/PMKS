@@ -37,8 +37,22 @@ h2:focus-visible {
   color: var(--text-tertiary);
 }
 
-h2 + .closeCard + .sectionHeading {
-  margin-top: 4px;
+nav {
+  display: flex;
+  gap: 6px;
+  button {
+    background: var(--surface-field);
+    color: var(--brand);
+    border: none;
+    border-radius: 5px;
+    font: inherit;
+    font-size: 13px;
+    padding: 7px 12px;
+    cursor: pointer;
+    &:hover {
+      background: var(--brand-wash);
+    }
+  }
 }
 
 .lessonChoices {

@@ -518,7 +518,9 @@ Not suites — import them from one.
   refused, a refused control gives its reason on hover, Move On Automatically can be turned off,
   and Do this step for me keeps what it places in view. Checks the frozen preview through edits,
   drags, playback, and step changes, with filmstrips in `artifacts/tutorial/`.
-- `tutorial-lessons.mjs` — every tutorial from the catalog to its summary with Do this step for me
+- `tutorial-learning.mjs` — laptop layout with Setup open, editing the applied load by hand,
+  dragging the requested joint, resuming after deletion and restoring a missing starter link.
+- `tutorial-lessons.mjs` — every tutorial from the catalog to its summary with the card’s assistance
   and Next, with a screenshot of every step in `artifacts/tutorial-lessons/`. Set
   `PMKS_TUTORIAL_LESSON=<id>` to walk one lesson. Use `PMKS_WRITE_TUTORIAL_THUMBNAILS=1` to
   refresh the catalog assets in `src/assets/tutorials/` from the finished lessons' canvas stills.

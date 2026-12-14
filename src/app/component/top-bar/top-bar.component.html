@@ -53,6 +53,7 @@
       <button
         class="tabButton"
         [class.active]="isActive(TabID.EDIT)"
+        [class.tutorial-mode-next]="tutorial.modeAsked() === TabID.EDIT && !isActive(TabID.EDIT)"
         (click)="select(TabID.EDIT)"
         aria-label="Edit"
         appShortcutTip="Edit"

@@ -139,7 +139,7 @@ async function walk(id) {
       );
     }
     const next = page.locator('.tutorialCard .nextButton button');
-    const assist = card.getByRole('button', { name: 'Do this step for me' });
+    const assist = card.getByRole('button', { name: /Do this step for me|Skip this step/ });
     if (await next.isVisible()) await next.click();
     else if (await assist.isVisible()) await assist.click();
     await page.waitForTimeout(500);
