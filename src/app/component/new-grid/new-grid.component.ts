@@ -1852,6 +1852,10 @@ export class NewGridComponent implements OnDestroy {
     );
   }
 
+  private newEndpoint(at: Coord, previous?: string): RevJoint {
+    return this.mechanismSrv.createRevJoint(String(at.x), String(at.y), previous);
+  }
+
   private creationLanding(): Coord {
     const target = this.creationMergeTarget;
     if (target) return new Coord(target.x, target.y);
@@ -2063,10 +2067,22 @@ export class NewGridComponent implements OnDestroy {
   private linkCreateFrom?: Joint | Link;
 
   /** End a link-creation gesture: back to waiting, with no start and no origin. */
-  private endLinkCreation(): void {
+  private endLinkCreation(tip?: RevJoint): void {
     this.dragState.finishCreating();
     this.linkCreateStart = this.linkCreateFrom = this.panelArmedTool = undefined;
     this.svgGrid.disengageFit?.();
+    // Keep the new end ready for Attach, Ground or a drag. A blank tap
+    // still deselects. Never arm another stroke without a deliberate press.
+    if (
+      tip &&
+      this.viewport.isPhone() &&
+      !this.tutorial.isRunning() &&
+      this.tabService.getCurrentTab() === TabID.EDIT
+    ) {
+      // Record the landing too, otherwise Hammer's tap clears the selection
+      // on release because the original target was empty grid.
+      this.setLastLeftClick(tip);
+    }
   }
 
   mouseMove($event: MouseEvent) {
@@ -4360,15 +4376,8 @@ export class NewGridComponent implements OnDestroy {
             switch (this.dragState.grid) {
               case gridStates.createJointFromGrid:
                 //Here's where you actaully make the link
-                joint1 = this.mechanismSrv.createRevJoint(
-                  this.linkGestureStart().x.toString(),
-                  this.linkGestureStart().y.toString()
-                );
-                joint2 = this.mechanismSrv.createRevJoint(
-                  this.creationLanding().x.toString(),
-                  this.creationLanding().y.toString(),
-                  joint1.id
-                );
+                joint1 = this.newEndpoint(this.linkGestureStart());
+                joint2 = this.newEndpoint(this.creationLanding(), joint1.id);
                 joint1.connectedJoints.push(joint2);
                 joint2.connectedJoints.push(joint1);
 
@@ -4378,17 +4387,14 @@ export class NewGridComponent implements OnDestroy {
                 this.mechanismSrv.mergeToJoints([joint1, joint2]);
                 this.mechanismSrv.mergeToLinks([link]);
                 this.mechanismSrv.finishStructuralEdit(true);
-                this.endLinkCreation();
+                this.endLinkCreation(joint2);
                 break;
               case gridStates.createJointFromJoint: {
                 const startJoint =
                   this.linkCreateFrom instanceof RealJoint
                     ? this.linkCreateFrom
                     : this.activeObjService.prevSelectedJoint;
-                joint2 = this.mechanismSrv.createRevJoint(
-                  this.creationLanding().x.toString(),
-                  this.creationLanding().y.toString()
-                );
+                joint2 = this.newEndpoint(this.creationLanding());
                 startJoint.connectedJoints.push(joint2);
                 joint2.connectedJoints.push(startJoint);
 
@@ -4401,7 +4407,7 @@ export class NewGridComponent implements OnDestroy {
                 this.mechanismSrv.mergeToJoints([joint2]);
                 this.mechanismSrv.mergeToLinks([link]);
                 this.mechanismSrv.finishStructuralEdit(true);
-                this.endLinkCreation();
+                this.endLinkCreation(joint2);
                 break;
               }
               case gridStates.createJointFromLink:
@@ -4409,15 +4415,8 @@ export class NewGridComponent implements OnDestroy {
                 this.startY = 9999999;
                 this.startX = 9999999;
                 // TODO: set context Link as a part of joint 1 or joint 2
-                joint1 = this.mechanismSrv.createRevJoint(
-                  this.linkGestureStart().x.toString(),
-                  this.linkGestureStart().y.toString()
-                );
-                joint2 = this.mechanismSrv.createRevJoint(
-                  this.creationLanding().x.toString(),
-                  this.creationLanding().y.toString(),
-                  joint1.id
-                );
+                joint1 = this.newEndpoint(this.linkGestureStart());
+                joint2 = this.newEndpoint(this.creationLanding(), joint1.id);
                 // Have within constructor other joints so when you add joint, that joint's connected joints also attach
                 joint1.connectedJoints.push(joint2);
                 joint2.connectedJoints.push(joint1);
@@ -4460,7 +4459,7 @@ export class NewGridComponent implements OnDestroy {
                 this.activeObjService.selectedLink.d =
                   this.activeObjService.selectedLink.getPathString();
                 this.mechanismSrv.finishStructuralEdit(true);
-                this.endLinkCreation();
+                this.endLinkCreation(joint2);
                 break;
             }
             break;
@@ -4470,10 +4469,7 @@ export class NewGridComponent implements OnDestroy {
               case gridStates.waiting:
                 break;
               case gridStates.createJointFromGrid:
-                joint1 = this.mechanismSrv.createRevJoint(
-                  this.linkGestureStart().x.toString(),
-                  this.linkGestureStart().y.toString()
-                );
+                joint1 = this.newEndpoint(this.linkGestureStart());
                 joint2 = this.activeObjService.selectedJoint;
                 // joint2 = this.createRevJoint(
                 //   this.jointTempHolderSVG.children[0].getAttribute('x2')!,
@@ -4535,10 +4531,7 @@ export class NewGridComponent implements OnDestroy {
               }
               case gridStates.createJointFromLink:
                 // TODO: set context Link as a part of joint 1 or joint 2
-                joint1 = this.mechanismSrv.createRevJoint(
-                  this.linkGestureStart().x.toString(),
-                  this.linkGestureStart().y.toString()
-                );
+                joint1 = this.newEndpoint(this.linkGestureStart());
                 // joint2 = this.createRevJoint(
                 //   this.jointTempHolderSVG.children[0].getAttribute('x2')!,
                 //   this.jointTempHolderSVG.children[0].getAttribute('y2')!,

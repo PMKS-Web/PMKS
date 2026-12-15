@@ -46,9 +46,9 @@ describe('clippedMotionZoom', () => {
     expect(zoom!).toBeLessThan(20);
   });
 
-  it('returns null when the fitted zoom would not meaningfully zoom out', () => {
+  it('preserves scale when recentering alone can reveal the sweep', () => {
     const shown = { x: 50, y: 50, width: 320, height: 360 };
-    expect(clippedMotionZoom(motion, shown, free, 10, true, 0.86, (z) => z)).toBeNull();
+    expect(clippedMotionZoom(motion, shown, free, 10, true, 0.86, (z) => z)).toBe(10);
   });
 });
 

@@ -260,10 +260,11 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   The sheet slides open and shut from `LeftTabsComponent.slide`, between the two
   heights it has measured, rather than from a CSS transition on `max-height`:
   the panel is capped well above its usual content, so a transition on the cap
-  spends most of its time moving a ceiling nothing is touching. `LongPressDirective` on the
-  canvas turns a held finger into a `contextmenu` event, so the whole right-click menu works on
-  touch without a second code path — see `onLongPress` in `new-grid.component.ts`. There is no
-  touchscreen warning dialog any more; `e2e/mobile.mjs` is what guards all of this.
+  spends most of its time moving a ceiling nothing is touching.
+  On phones a new link selects its free endpoint so Attach, Grounded and Driven Input
+  stay in reach. Tap the grid to deselect. A long press opens no menu. Both Edit and
+  analysis use the same Play action to frame the cycle, preserving manual pan and zoom.
+  `e2e/mobile.mjs` checks the phone flows.
 - **Arriving.** Three things can greet a reader and exactly one of them does, decided in
   `NewGridComponent.ngOnInit`. `?library` wins outright (see below). Otherwise `WhatsNewService`
   asks whether `localStorage` holds any mark of a previous visit: if it does, the release notes in

@@ -214,11 +214,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       this.notify.refusal('sheet-play', this.transport.refusal);
       return;
     }
-    const wasPlaying = this.transport.playing;
     this.transport.togglePlay();
-    if (!wasPlaying && this.transport.playing && this.viewport.isPhone()) {
-      this.svgGrid?.fitMotionIfClipped(true);
-    }
   }
 
   /** The analysis transport is pinned under the card, so the card stands on it. */
@@ -314,7 +310,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     this.followMode();
     this.followTool();
     this.followTutorial();
-    if (this.drag?.dragging) return;
+    if (this.drag?.dragging || this.drawerOpen) return;
     const metrics = this.metrics(panel);
     this.px = sheetHeights(metrics);
     // New stops can make the same height float differently.
@@ -421,15 +417,18 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     const transport = Math.max(0, Math.round(window.innerHeight - frame.bottom));
     let analysisOverrides: Partial<SheetMetrics> = {};
     if (analysisGraphs) {
-      const drawingShare = 0.16;
+      const drawingShare = 0.21;
       const minGap = 40;
       const fullCap = Math.round(
         window.innerHeight - STRIP_BOTTOM_PX - drawingShare * window.innerHeight - transport
       );
       const minHalf = Math.round(window.innerHeight * 0.44 - transport);
+      // Aim for 55% including transport. On short screens allow enough
+      // room for the plot and its time axis before handing off to Full.
+      const splitBudget = Math.max(396, window.innerHeight * 0.55);
       const maxHalf = Math.max(
         minHalf,
-        Math.min(Math.round(window.innerHeight * 0.72 - transport), fullCap - minGap - 4)
+        Math.min(Math.round(splitBudget - transport), fullCap - minGap - 4)
       );
       const graphBottom = this.analysisHalfBottom(scroller, box, frame, maxHalf);
       const halfPx =
@@ -825,6 +824,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       if (!this.viewport.isPhone() || !field?.matches('input, textarea, select')) return;
       requestAnimationFrame(() => this.svgGrid?.keepSelectedInView(true));
       setTimeout(() => {
+        if (field !== document.activeElement) return;
         field.scrollIntoView({ block: 'nearest' });
         this.svgGrid?.keepSelectedInView(true);
       }, KEYBOARD_SETTLE_MS);
@@ -867,6 +867,16 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     else root.removeProperty('--keyboard-inset');
     if (typing !== this.typing) this.animateNext = true;
     this.typing = typing;
+    if (typing) {
+      // Safari can pan the visual viewport again after focus or Next.
+      cancelAnimationFrame(this.keyboardFrame);
+      this.keyboardFrame = requestAnimationFrame(() => {
+        const field = document.activeElement;
+        if (field && this.panel?.contains(field) && field.matches('input, textarea, select')) {
+          field.scrollIntoView({ block: 'nearest' });
+        }
+      });
+    }
     // The card stands somewhere else now, so its heights are worked out
     // again rather than whenever the page next happens to render.
     this.scheduleMeasure();
@@ -874,8 +884,10 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
   private tipTimer?: ReturnType<typeof setTimeout>;
   /** Whether the on-screen keyboard is up, which gives the card the whole window (`typingHeight`). */
   private typing = false;
+  private keyboardFrame = 0;
 
   ngOnDestroy(): void {
+    cancelAnimationFrame(this.keyboardFrame);
     clearTimeout(this.settle);
     clearTimeout(this.tipTimer);
     this.stopCoast();
@@ -926,6 +938,9 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     // Longer for a longer way, so every move reads at the same speed rather
     // than a short settle snapping and a long one crawling.
     const duration = Math.min(SLIDE_MAX_MS, SLIDE_MS + Math.abs(to - from) * 0.4);
+    // The destination height is already in layout. Start the camera once,
+    // before the animation puts the panel back at its starting height.
+    if (!this.typing && !this.toolArmed && !this.drawerOpen) this.svgGrid?.frameSheetDestination();
     const slide = panel.animate([{ height: `${from}px` }, { height: `${to}px` }], {
       duration,
       easing: SLIDE_EASING,

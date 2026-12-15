@@ -1,3 +1,4 @@
+import { SignKeyDirective } from '../../number-keys/number-keys.component';
 import { NumberDragDirective } from '../../../directives/number-drag.directive';
 import { FieldLockComponent } from '../field-lock/field-lock.component';
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
@@ -49,6 +50,7 @@ const ROWS: Which[] = ['length', 'angle'];
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     NumberDragDirective,
+    SignKeyDirective,
     MatIcon,
     MatTooltip,
     FormsModule,

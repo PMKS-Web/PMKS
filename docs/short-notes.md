@@ -103,6 +103,21 @@ therefore passes whether or not the path solves. `oracle-export-boundary.spec.ts
 instead, and proves its own guard can fail by expecting calls from `buildMechanism`. Build a
 fixture with `buildDrawing` when you need its parts without a solve.
 
+### A `var()` naming an undefined token drops the whole declaration
+
+`outline: 2px solid var(--focus-ring)` with `--focus-ring` undefined does not fall back to a
+default color: the declaration is invalid at computed-value time and `outline` takes its initial
+value, `none`. Fifteen focus rings were written that way before the token existed, and none of them
+ever drew. Nothing warns — not the build, not stylelint, not the console. When a style "does
+nothing", read the computed value in the browser before reading the rule.
+
+### Material's buttons draw no focus ring here
+
+`.mdc-button` sets `outline: none` and leaves focus to Material's focus indicator, and `styles.scss`
+sets that indicator's width to 0 on `body`. So every Material button was unringed under the keyboard
+until `.mat-mdc-button-base:focus-visible` put the app's ring back. A new Material button gets it
+for free; a component rule that writes `outline: none` on one takes it away again.
+
 ### A dialog is in the browser's top layer, and no `z-index` reaches it
 
 Angular's CDK opens its overlays -- dialogs, menus, tooltips -- as `popover="manual"` elements in
@@ -3617,26 +3632,27 @@ back: a number that changed every frame would re-frame the drawing every frame.
 
 ### A number field asks for the decimal pad, and `app-number-keys` supplies the minus
 
-The three field blocks carry `inputmode="decimal"`, the pad a length or a mass wants. On an
-iPhone that pad has no minus, so while a number field has focus on a touch phone
-`app-number-keys` draws a sign key at the end of the field's outlined box (`flipSign`, sent as an
-`input` event so the form hears typing), and the box gives up its room with `padding-right`. It was
-a row standing on the keyboard, with a Done, and on a real iPhone that row sat on top of Safari's
-own address bar and its row of field keys, which already has a Done: three bars between the thumb
-and the number. Pad the box, not the input: the input is content-box and grows by its padding,
-past its wrapper's border. The key `preventDefault`s its press so the field keeps focus, and
-follows the field on a frame loop outside the zone while the card slides. While the keyboard is up
-the card takes everything up to the top strip (`typingHeight`) and runs edge to edge: the stops
-counted the keyboard as transport and left the field in an 89px sliver, and nothing redraws until
-the field is finished anyway.
+The iPhone decimal pad has no minus. On touch devices, `SignKeyDirective` creates a sibling
+button inside the focused field. The button moves with the field through Safari viewport changes
+and sheet animations. A floating button that followed the field once per frame could lag behind.
+Safari supplies Done. The button keeps focus on the input and sends an `input` event with the
+result of `flipSign`.
+
+Material inputs can use `content-box`. Adding right padding then makes the input wider than
+its wrapper and leaves text under the key. The directive uses `border-box` while focused,
+reserves room for both the key and any padlock, and restores the inline styles on blur.
+While the keyboard is up the card takes the space up to the top strip (`typingHeight`).
+Counting the keyboard as transport once left the field in an 89px sliver.
 
 Every field on a phone reads at 16px (`styles.scss`, `!important` because every block sets its
 own). iOS zooms the page in on a field that takes focus with smaller text, and leaves it zoomed,
 so the cards hung off the right side of the screen. Zoom itself stays enabled.
 
-A focused field that a re-render removes blurs *during* that render, so a document `focusout`
-listener that writes a signal throws NG0600. `app-number-keys` writes nothing when nothing changed
-(always, off a phone) and otherwise writes on a microtask after the render.
+### `dragJoint` reads the original endpoints to find held lengths and angles
+
+When committing a typed X or Y, pass the new coordinates as the goal to `dragJoint`. Writing to
+the joint first makes `heldBars` measure the requested pose and silently changes the constraint.
+Read both coordinates back from the solved joint, since changing one can also move the other.
 
 ### A docked page closes by its X on a phone, as on a desk
 
@@ -3706,13 +3722,11 @@ on a phone needs a pinned title row too. `e2e/mobile.mjs` checks it.
 
 ### Phone sign key (`data-unsigned`), minimal-pan framing, `data-sheet-no-peek`, and 3-stop Analysis graphs
 
-Four phone-only invariants settled during real-device iOS Safari testing at `390×664` (#396):
+These cases come from iPhone testing at `390×664` (#396).
 
-- **`app-number-keys` (`signKey`)**: non-negative decimal inputs (link lengths, masses, speeds,
-  scale factors) carry `data-unsigned` so the `+/−` key stays hidden there. On inputs with a
-  trailing lock/suffix (like Link `Angle`), `app-number-keys` places `.signKey` immediately to the
-  left of the field's `.mat-mdc-form-field-icon-suffix` box instead of pinning to the field's right
-  edge, so `+/−` never overlaps the padlock.
+- Non-negative decimal inputs (link lengths, masses, speeds and scale factors) carry
+  `data-unsigned` so the `+/−` key stays hidden. The input's existing padding reserves space
+  for an overlaid padlock. Material suffixes already have room outside the input.
 - **Minimal-pan reframing (`keepSelectedInView`)**: selecting a part, placing a link/joint, or
   focusing a numeric field on a phone pans *only* when the target is obscured by the top bar or
   bottom sheet, keeping the current zoom intact instead of re-fitting and shrinking the whole
@@ -3720,7 +3734,8 @@ Four phone-only invariants settled during real-device iOS Safari testing at `390
 - **Compact playback/posed `Small` sheet (`data-sheet-no-peek`)**: while playing or paused off-home
   in Edit, the playback/return banner carries `data-sheet-no-peek`, which suppresses the one-section
   preview below it so disabled Geometry fields never peek into the collapsed card.
-- **Expandable Analysis plots**: on a phone (`390×664`), Kinematic and Force Analysis keep three
-  distinct sheet stops (`Small` sparkline, `Half` at `halfShare: 0.62` showing the full plot plus
-  time axis with the mechanism visible above, and `Full` at `drawingShare: 0.02` toggled by
-  `button[data-analysis-expand]` for a full-height chart above the transport bar).
+- **Expandable Analysis plots** keep three stops. Small shows the sparkline. Half targets 55%
+  of the screen including transport, allowing up to 396px on short screens for the time axis
+  when space permits. Full reserves 21% of the screen for the drawing below the top strip.
+  Both Play controls check the full motion cycle so the crank stays above the sheet.
+  A manual pan or pinch opts out of that automatic fit.

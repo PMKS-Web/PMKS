@@ -15,6 +15,9 @@ import {
   Rect,
   canvasBounds,
   centerOf,
+  centerOffset,
+  cellSizeFor,
+  zoomAnchor,
   drawnMatrix,
   fitsInside,
   freeCanvasRect,
@@ -160,9 +163,9 @@ export class SvgGridService {
   verticalLinesMinor: number[] = [];
   horizontalLines: number[] = [];
   horizontalLinesMinor: number[] = [];
-  private defualtCellSize: number = 10000 * MODEL_SCALE;
+  private defaultCellSize: number = 10000 * MODEL_SCALE;
 
-  private cellSize: number = this.defualtCellSize;
+  private cellSize: number = this.defaultCellSize;
 
   private panLockOut: boolean = false;
 
@@ -407,8 +410,8 @@ export class SvgGridService {
 
   /** Whatever the view was is now whatever the reader just made it. */
   private forgetChosenView(): void {
-    this.viewIsFitted = false;
-    this.viewIsFittedToMotion = false;
+    this.manualCamera = true;
+    this.disengageFit();
     this.chosenView = null;
   }
 
@@ -681,7 +684,7 @@ export class SvgGridService {
   handleZoom(zoomLevel: number) {
     if (!this.movingTheViewOurselves) this.forgetChosenView();
     this.settingsService.drawingZoom = this.getZoom();
-    this.cellSize = this.cellSizeFor(this.getZoom());
+    this.cellSize = cellSizeFor(this.getZoom(), this.defaultCellSize);
     this.handlePan();
   }
 
@@ -719,30 +722,6 @@ export class SvgGridService {
     return new Coord(Math.round(coord.x / cell) * cell, Math.round(coord.y / cell) * cell);
   }
 
-  /**
-   * How far apart the labeled lines go at this zoom.
-   *
-   * One, two or five of whatever decade fits, which is the ladder every graph
-   * paper and plotting library climbs: 0.5, 1, 2, 5, 10, 20, 50. Five minor
-   * lines to a major, so the labeled lines land on round numbers and the
-   * grid subdivides at a steady rate rather than in jumps.
-   *
-   * It used to halve and quarter its way down from a fixed starting size,
-   * which is a one-two-four ladder: the labels came out on multiples of four
-   * and the lines between them on quarters of whatever the label said.
-   */
-  private cellSizeFor(zoom: number): number {
-    const MAX_MAJOR_PX = 200;
-    const unitsPerMajor = MAX_MAJOR_PX / (zoom * MODEL_SCALE);
-    if (!(unitsPerMajor > 0) || !Number.isFinite(unitsPerMajor)) {
-      return this.defualtCellSize;
-    }
-    // The largest one, two or five of this decade that still fits the budget.
-    const decade = 10 ** Math.floor(Math.log10(unitsPerMajor));
-    const majorUnits = [5, 2, 1].find((step) => decade * step <= unitsPerMajor) ?? 1;
-    return decade * majorUnits * MODEL_SCALE;
-  }
-
   handleUpdatedCTM(newCTM: SVGMatrix) {
     this.CTM = newCTM;
   }
@@ -754,19 +733,11 @@ export class SvgGridService {
    * further with every press.
    */
   zoomIn() {
-    this.panZoomObject.zoomAtPointBy(1.3, this.zoomAnchor());
+    this.panZoomObject.zoomAtPointBy(1.3, zoomAnchor(this.freeRect()));
   }
 
   zoomOut() {
-    this.panZoomObject.zoomAtPointBy(0.7, this.zoomAnchor());
-  }
-
-  private zoomAnchor(): SvgPanZoom.Point {
-    const canvas = canvasBounds();
-    const free = this.freeRect();
-    if (!canvas || !free) return { x: 0, y: 0 };
-    const middle = centerOf(free);
-    return { x: middle.x - canvas.x, y: middle.y - canvas.y };
+    this.panZoomObject.zoomAtPointBy(0.7, zoomAnchor(this.freeRect()));
   }
 
   getZoom() {
@@ -858,6 +829,7 @@ export class SvgGridService {
   ): void {
     this.settledFree = free;
     this.moveViewTo(drawn, centerOf(free), target, animate);
+    this.manualCamera = false;
     this.viewIsFitted = true;
     this.viewIsFittedToMotion = motion;
     this.chosenView = null;
@@ -875,8 +847,8 @@ export class SvgGridService {
         this.clampZoom(MARK_TARGET_PX / this.settingsService.objectScale),
         animate
       );
-      this.viewIsFitted = false;
-      this.viewIsFittedToMotion = false;
+      this.manualCamera = false;
+      this.disengageFit();
       this.chosenView = null;
       this.framed();
       return;
@@ -958,6 +930,8 @@ export class SvgGridService {
    * reader zoomed out to look at the space around a linkage fits too.
    */
   private viewIsFitted = false;
+  // Drawing a new bar releases the current fit but is not a manual pan or pinch.
+  private manualCamera = false;
   /** Which fitted box to preserve when surrounding panels move. */
   private viewIsFittedToMotion = false;
   private movingTheViewOurselves = false;
@@ -991,45 +965,44 @@ export class SvgGridService {
     this.panZoomObject.zoom(realZoom / perUnit);
   }
 
-  /**
-   * Keep the drawing framed when the chrome around it moves.
-   *
-   * Called for everything that changes the shape of the free canvas without
-   * anybody touching the view: the window being resized, a mode change -- which
-   * both widens the panel and brings the transport in or out -- and the drawer
-   * over the right of the canvas.
-   *
-   * What it does is the least it can. A view somebody drove to keeps its size
-   * and its place relative to the space it is being seen in; the zoom changes
-   * only where holding it would take the drawing out of sight, and is given
-   * back the moment there is room for it again. A view a fit put there stays
-   * fitted, which is what makes a drawer opening and closing symmetrical.
-   */
-  /**
-   * On phones, fit the full motion sweep when Play starts only if the view is
-   * still auto-fitted and the motion actually leaves the visible canvas band.
-   * Preserves manual zoom and avoids shrinking the drawing permanently on later
-   * sheet transitions.
-   */
-  fitMotionIfClipped(animate = true): void {
-    if (!this.viewIsFitted) return;
+  /** Both phone transports protect the entire cycle, including after the sheet settles. */
+  fitMotionIfClipped(): void {
+    if (this.manualCamera) return;
     this.afterRenderInZone(() => {
-      if (!this.panZoomObject || !canvasHandle() || !this.viewIsFitted) return;
+      if (!this.panZoomObject || !canvasHandle() || this.manualCamera || this.phoneCovered())
+        return;
       const free = this.freeRect();
       const motion = this.fullMotionBox();
-      if (!free || !motion) return;
+      if (!free || !motion || !this.injector.get(MechanismService).isPlaying) return;
       const target = clippedMotionZoom(
         motion,
         screenBoxOf(motion),
         free,
         this.getZoom(),
-        this.isPhone(),
+        true,
         FIT_FILL,
         (z) => this.clampZoom(z)
       );
-      if (target === null) return;
-      this.applyFit(motion, free, target, animate, false);
+      if (target !== null) this.moveViewTo(motion, centerOf(free), target, true);
+      this.viewIsFitted = this.viewIsFittedToMotion = true;
+      this.chosenView = null;
     });
+  }
+
+  /** Read the final sheet bounds once, before its first animated frame. */
+  frameSheetDestination(): void {
+    if (!this.viewIsFitted || this.settle.pending || !this.panZoomObject || this.isPhoneTyping())
+      return;
+    const free = this.freeRect();
+    if (!free || free.height < 80 || sameRect(this.settledFree, free)) return;
+    const drawn = (this.viewIsFittedToMotion ? this.fullMotionBox() : null) ?? measureDrawingBox();
+    if (!drawn || !drawn.width || !drawn.height) return;
+    const zoom = this.clampZoom(fitZoomFor(drawn, free, true, FIT_FILL));
+    this.applyFit(drawn, free, zoom, true, this.viewIsFittedToMotion);
+  }
+
+  private phoneCovered(): boolean {
+    return this.isPhone() && !!document.querySelector('app-left-tabs .panel.behindDrawer');
   }
 
   /**
@@ -1055,8 +1028,22 @@ export class SvgGridService {
     return isPhoneKeyboardActive(this.isPhone());
   }
 
+  /**
+   * Keep the drawing framed when the chrome around it moves.
+   *
+   * Called for everything that changes the shape of the free canvas without
+   * anybody touching the view: the window being resized, a mode change -- which
+   * both widens the panel and brings the transport in or out -- and the drawer
+   * over the right of the canvas.
+   *
+   * What it does is the least it can. A view somebody drove to keeps its size
+   * and its place relative to the space it is being seen in; the zoom changes
+   * only where holding it would take the drawing out of sight, and is given
+   * back the moment there is room for it again. A view a fit put there stays
+   * fitted, which is what makes a drawer opening and closing symmetrical.
+   */
   notifyChromeChanged(alreadyMoved = false, growth = 1): void {
-    if (this.isPhoneTyping() || this.dragState.isPlacingTool) return;
+    if (this.isPhoneTyping() || this.dragState.isPlacingTool || this.phoneCovered()) return;
     const restarting = this.settle.pending;
     if (!restarting && (!this.panZoomObject || !canvasHandle())) return;
     // A resize or newly opening drawer heard while a settle is finishing must
@@ -1079,13 +1066,7 @@ export class SvgGridService {
     let shown = drawn && screenBoxOf(drawn);
     let matrix = drawnMatrix();
     let previous = alreadyMoved ? (this.settledFree ?? this.freeRect()) : this.freeRect();
-    const offset =
-      shown && previous
-        ? {
-            x: centerOf(shown).x - centerOf(previous).x,
-            y: centerOf(shown).y - centerOf(previous).y,
-          }
-        : null;
+    const offset = shown && previous ? centerOffset(shown, previous) : null;
     const before = this.settledFree ?? previous;
     let wasFramed = !!(shown && before && fitsInside(shown, before, OVERHANG_SLACK));
     let stayFramed = this.viewIsFitted;
@@ -1101,7 +1082,7 @@ export class SvgGridService {
     this.growChosenView(growth);
 
     const step = () => {
-      if (this.isPhoneTyping() || this.dragState.isPlacingTool) {
+      if (this.isPhoneTyping() || this.dragState.isPlacingTool || this.phoneCovered()) {
         this.settle.pending = false;
         return;
       }
@@ -1122,7 +1103,7 @@ export class SvgGridService {
         now &&
         drawn &&
         matrix &&
-        (!this.isPhone() || now.height >= 120)
+        (!this.isPhone() || now.height >= 80)
       ) {
         const heldView = stayFramed ? null : this.chosenView;
         const fit = this.clampZoom(fitZoomFor(drawn, now, this.isPhone(), FIT_FILL));
@@ -1189,7 +1170,7 @@ export class SvgGridService {
     // measuring `screenBoxOf` mid-glide would read an intermediate transform and
     // fire a competing second move.
     if (settle.animatedMove) return;
-    if (this.isPhone() && free.height < 120) {
+    if (this.isPhone() && free.height < 80) {
       if (free.height >= 56) this.keepSelectedInView();
       return;
     }
@@ -1214,7 +1195,7 @@ export class SvgGridService {
    */
   keepSelectedInView(allowWhileFocused = false): void {
     const blocked = !this.panZoomObject || !this.isPhone() || this.dragState.isPlacingTool;
-    if (blocked || isPhoneKeyboardActive(true, allowWhileFocused)) return;
+    if (blocked || this.phoneCovered() || isPhoneKeyboardActive(true, allowWhileFocused)) return;
     const active = this.injector.get(ActiveObjService, null);
     const delta = phoneRevealDelta(active, canvasBounds(), drawnMatrix(), this.freeRect());
     if (!delta) return;
@@ -1250,8 +1231,7 @@ export class SvgGridService {
       this.frameDrawing(true);
     }
     if (held) {
-      this.viewIsFitted = false;
-      this.viewIsFittedToMotion = false;
+      this.disengageFit();
       this.chosenView = held;
     }
   }

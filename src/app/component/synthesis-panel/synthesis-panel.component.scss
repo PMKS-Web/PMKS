@@ -382,6 +382,7 @@ $red: var(--danger);
     /* Precision CAD numeric field: subtle rounded hairline box with tabular
        numerals and a clean indigo ring on focus. */
     .field {
+      position: relative;
       display: flex;
       align-items: center;
       height: 30px;

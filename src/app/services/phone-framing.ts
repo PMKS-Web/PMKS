@@ -132,7 +132,9 @@ export function phoneRevealDelta(
 ): { x: number; y: number } | null {
   if (!free || free.height < 56) return null;
   const box = selectedPartScreenBox(active, canvas, matrix);
-  return box ? minimalPanToReveal(box, free) : null;
+  // The joint box already includes a full touch target. Avoid another
+  // margin that can push the previous endpoint under the top toolbar.
+  return box ? minimalPanToReveal(box, free, active?.objType === 'Joint' ? 0 : 16) : null;
 }
 
 /** Target center and zoom while chrome slides around `drawn` inside `now`. */
@@ -199,7 +201,7 @@ export function fullMotionBounds(
 
 /**
  * Target zoom to fit a swept motion box when Play starts on a phone, or `null`
- * if the motion already fits inside `free` or does not need a meaningful zoom-out.
+ * if already visible. An off-center sweep may need only a pan.
  */
 export function clippedMotionZoom(
   motion: Rect,
@@ -210,9 +212,9 @@ export function clippedMotionZoom(
   defaultFill: number,
   clampZoom: (zoom: number) => number
 ): number | null {
-  if (shown && fitsInside(shown, free, 12)) return null;
+  if (shown && fitsInside(shown, free, 0)) return null;
   const target = clampZoom(fitZoomFor(motion, free, isPhone, defaultFill));
-  return target < currentZoom * 0.96 ? target : null;
+  return Math.min(currentZoom, target);
 }
 
 /** Geometric-mean growth factor between two window sizes. */

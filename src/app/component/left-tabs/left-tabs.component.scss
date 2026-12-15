@@ -490,8 +490,17 @@
 
         > .mechBack,
         > .mechEditTitle,
-        > .mechBanner,
         > .mechHead {
+          order: -2;
+        }
+
+        // Incomplete mechanisms are normal during construction. Keep the
+        // explanation directly below Add, reachable by expanding the sheet.
+        > .mechBanner {
+          order: -1;
+        }
+
+        > .mechExtra > .createActions[data-sheet-lift] {
           order: -2;
         }
 

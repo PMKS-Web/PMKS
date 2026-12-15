@@ -330,3 +330,42 @@ export function minorDivisionsFor(majorModelUnits: number): number {
   );
   return step === 2 ? 4 : step === 5 ? 5 : 10;
 }
+
+/**
+ * How far apart the labeled lines go at this zoom.
+ *
+ * One, two or five of whatever decade fits, which is the ladder every graph
+ * paper and plotting library climbs: 0.5, 1, 2, 5, 10, 20, 50. Five minor
+ * lines to a major, so the labeled lines land on round numbers and the
+ * grid subdivides at a steady rate rather than in jumps.
+ *
+ * It used to halve and quarter its way down from a fixed starting size,
+ * which is a one-two-four ladder: the labels came out on multiples of four
+ * and the lines between them on quarters of whatever the label said.
+ */
+export function cellSizeFor(zoom: number, fallback: number): number {
+  const MAX_MAJOR_PX = 200;
+  const unitsPerMajor = MAX_MAJOR_PX / (zoom * MODEL_SCALE);
+  if (!(unitsPerMajor > 0) || !Number.isFinite(unitsPerMajor)) {
+    return fallback;
+  }
+  // The largest one, two or five of this decade that still fits the budget.
+  const decade = 10 ** Math.floor(Math.log10(unitsPerMajor));
+  const majorUnits = [5, 2, 1].find((step) => decade * step <= unitsPerMajor) ?? 1;
+  return decade * majorUnits * MODEL_SCALE;
+}
+
+/** Offset between two screen-space centers, preserved through panel changes. */
+export function centerOffset(box: Rect, reference: Rect) {
+  const center = centerOf(box);
+  const origin = centerOf(reference);
+  return { x: center.x - origin.x, y: center.y - origin.y };
+}
+
+/** Zoom relative to the SVG origin, centered on the uncovered canvas. */
+export function zoomAnchor(free: Rect | null) {
+  const canvas = canvasBounds();
+  if (!canvas || !free) return { x: 0, y: 0 };
+  const middle = centerOf(free);
+  return { x: middle.x - canvas.x, y: middle.y - canvas.y };
+}

@@ -5,8 +5,12 @@
            row, and a row is the way into that machine. -->
       <div
         class="mechHead"
-        [attr.data-sheet-primary]="!editable() && viewport.isPhone() ? '' : null"
-        [attr.data-sheet-no-peek]="!editable() && viewport.isPhone() ? '' : null"
+        [attr.data-sheet-primary]="
+          (!editable() || structureFrozen()) && viewport.isPhone() ? '' : null
+        "
+        [attr.data-sheet-no-peek]="
+          (!editable() || structureFrozen()) && viewport.isPhone() ? '' : null
+        "
       >
         <div class="mechTitle">All Mechanisms</div>
         <p class="mechLead">{{ phoneGraphHint ?? listLead }}</p>
@@ -67,6 +71,8 @@
       @if (editable()) {
         <editable-title-block
           class="mechEditTitle"
+          [attr.data-sheet-primary]="structureFrozen() ? '' : null"
+          [attr.data-sheet-no-peek]="structureFrozen() ? '' : null"
           headerMode="compact"
           [attr.inert]="frozen() || null"
           [displayName]="overview.title(index)"

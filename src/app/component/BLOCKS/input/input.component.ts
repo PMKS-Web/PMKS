@@ -1,3 +1,4 @@
+import { SignKeyDirective } from '../../number-keys/number-keys.component';
 import { NumberDragDirective } from '../../../directives/number-drag.directive';
 import {
   booleanAttribute,
@@ -24,6 +25,7 @@ let nextInputId = 0;
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     NumberDragDirective,
+    SignKeyDirective,
     FormsModule,
     ReactiveFormsModule,
     MatIcon,

@@ -748,3 +748,46 @@ html.touch-device {
     }
   }
 }
+
+// The phone needs the two joint switches and both Attach actions at once.
+// Keep their positions when arming a tool so the next endpoint stays clear.
+@media (max-width: nav.$phone-max-width) {
+  .panel.sheet.edit #normalPanel {
+    overscroll-behavior-y: none;
+
+    .jointState,
+    .jointAttach {
+      padding-block: 4px 6px;
+
+      > .bandOverline {
+        display: none;
+      }
+    }
+
+    .jointState .statePrimaryGroup {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+
+      .stateItem {
+        min-width: 0;
+      }
+
+      .label-help,
+      .spacer {
+        display: none;
+      }
+
+      .nativeSwitchRow,
+      #toggle-block .row {
+        gap: 4px;
+      }
+
+      .nativeSwitchRow__label,
+      #toggle-block .label {
+        font-size: 13px;
+      }
+    }
+  }
+}

@@ -17,7 +17,6 @@ import { PlaybackBarComponent } from './component/playback-bar/playback-bar.comp
 import { RightPanelComponent } from './component/right-panel/right-panel.component';
 import { NotificationComponent } from './component/notification/notification.component';
 import { LoadingOverlayComponent } from './component/loading-overlay/loading-overlay.component';
-import { NumberKeysComponent } from './component/number-keys/number-keys.component';
 import { AnalysisCompareService } from './services/analysis-compare.service';
 import { SvgGridService } from './services/svg-grid.service';
 import { hasSafariBars } from './model/safari-bars';
@@ -45,7 +44,6 @@ const SPLASH_LONGEST_MS = 10_000;
     RightPanelComponent,
     NotificationComponent,
     LoadingOverlayComponent,
-    NumberKeysComponent,
   ],
 })
 export class AppComponent implements DoCheck {

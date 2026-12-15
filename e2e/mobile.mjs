@@ -600,6 +600,33 @@ record('a link can be drawn with the panel’s Link and two taps', after - befor
 });
 record('and the canvas is not left holding the gesture', await gestureIdle());
 
+// A new tip is ready to extend. A landing near the sheet must not
+// drop behind it or leave the next tap aimed at an unrelated control.
+const tipPanel = page.locator('app-left-tabs .panel');
+const attach = tipPanel.getByRole('button', { name: 'Attach Link', exact: true });
+const atB = await sheetBox();
+record(
+  'drawing AB leaves B ready to extend',
+  /Joint B/.test(await tipPanel.innerText()) && (await attach.isVisible())
+);
+await attach.tap();
+await page.waitForTimeout(450);
+const armedAtB = await sheetBox();
+await tap(280, armedAtB.top - 16);
+await page.waitForTimeout(750);
+const atC = await sheetBox();
+const tip = await page.locator('#joint_C').boundingBox();
+record(
+  'attaching BC keeps the panel steady and the new tip clear of the sheet',
+  /Joint C/.test(await tipPanel.innerText()) &&
+    Math.abs(atB.top - armedAtB.top) < 2 &&
+    Math.abs(atC.top - atB.top) < 2 &&
+    tip &&
+    tip.y + tip.height < atC.top &&
+    (await gestureIdle()),
+  { atB, armedAtB, atC, tip }
+);
+
 // --- the gestures the press has to share the canvas with --------------------
 await open(payloads['4-Bar']);
 await waitForReady(page).catch(() => undefined);
@@ -1126,11 +1153,24 @@ const screenOf = (id) =>
     const before = await field.inputValue();
     const key = page.getByRole('button', { name: 'Change sign' });
     const spot = await page.evaluate(() => {
+      const input = document.activeElement.getBoundingClientRect();
+      const textEnd =
+        input.right - parseFloat(getComputedStyle(document.activeElement).paddingRight);
       const f = document.activeElement.closest('.mdc-text-field').getBoundingClientRect();
       const k = document.querySelector('.signKey')?.getBoundingClientRect();
       return {
         font: parseFloat(getComputedStyle(document.activeElement).fontSize),
-        inside: !!k && k.left >= f.left && k.right <= f.right + 1 && k.top >= f.top - 1,
+        inside:
+          !!k &&
+          textEnd <= k.left + 1 &&
+          input.right <= f.right + 1 &&
+          k.left >= f.left &&
+          k.right <= f.right + 1 &&
+          k.top >= f.top - 1 &&
+          k.bottom <= f.bottom + 1 &&
+          document.activeElement
+            .closest('.mdc-text-field')
+            .contains(document.querySelector('.signKey')),
         rows: document.querySelectorAll('.numberKeys').length,
       };
     });
@@ -1155,7 +1195,7 @@ const screenOf = (id) =>
     record(
       'finishing the field takes the key away and gives the text its room back',
       (await key.count()) === 0 &&
-        (await field.evaluate((el) => el.closest('.mdc-text-field').style.paddingRight === '')),
+        (await field.evaluate((el) => el.style.paddingRight === '' && el.style.boxSizing === '')),
       await field.inputValue()
     );
   }
@@ -1462,6 +1502,40 @@ const screenOf = (id) =>
 
   await sPage.goto(`${BASE}/?${payloads['4-Bar']}`, { waitUntil: 'domcontentloaded' });
   await waitForReady(sPage).catch(() => undefined);
+  await sPage.waitForTimeout(900);
+
+  // A visible starting pose says nothing about the far side of the
+  // crank's circle. Sample a full 10 RPM cycle after the panel settles.
+  const playEdit = sPage.locator('.sheetPlay');
+  await playEdit.tap();
+  await sPage.waitForTimeout(750);
+  const cycle = await sPage.evaluate(async () => {
+    const joints = ['A', 'B', 'C', 'D'].map((id) => document.getElementById('joint_' + id));
+    const panel = document.querySelector('app-left-tabs .panel');
+    const start = performance.now();
+    const positions = new Set();
+    let clipped = 0;
+    do {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const top = panel.getBoundingClientRect().top;
+      for (const joint of joints) {
+        const r = joint.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        if (joint.id === 'joint_B') positions.add(Math.round(x));
+        if (x < 0 || x > innerWidth || y < 60 || y > top) clipped++;
+      }
+    } while (performance.now() - start < 6200);
+    return { clipped, positions: positions.size, height: panel.getBoundingClientRect().height };
+  });
+  await playEdit.tap();
+  record(
+    'Edit playback keeps the overview compact and all four joints visible for a cycle',
+    cycle.clipped === 0 && cycle.positions > 10 && cycle.height < 120,
+    cycle
+  );
+  await sPage.reload({ waitUntil: 'domcontentloaded' });
+  await waitForReady(sPage);
   await sPage.waitForTimeout(900);
 
   // 1. Angle sign key sits beside the padlock without overlapping it, Length

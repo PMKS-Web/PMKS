@@ -333,17 +333,10 @@
           </div>
         </div>
 
-        <!-- A cylinder's seal has no Attach (below), so its drive is the row
-             a phone's card keeps in view. -->
+        <!-- Keep Ground and Input in reach while building a chain. -->
         <div
-          class="panelBand"
-          [attr.data-sheet-lift]="
-            !isArmedTool('attachLink') &&
-            !isArmedTool('attachCylinder') &&
-            !isArmedTool('placeInSlot')
-              ? ''
-              : null
-          "
+          class="panelBand jointState"
+          [attr.data-sheet-lift]="!isArmedTool('placeInSlot') ? '' : null"
         >
           <div class="bandOverline">State</div>
           <div class="bandBody">
@@ -352,8 +345,6 @@
               [attr.data-sheet-primary]="
                 !playingNow() &&
                 !structureRefused() &&
-                !isArmedTool('attachLink') &&
-                !isArmedTool('attachCylinder') &&
                 !isArmedTool('placeInSlot') &&
                 (sealCylinder || gridUtils.isVisuallyInput(activeSrv.selectedJoint))
                   ? ''
@@ -441,7 +432,7 @@
              a control that can never apply is left out rather than grayed. -->
         @if (!sealCylinder) {
           <div
-            class="panelBand"
+            class="panelBand jointAttach"
             [attr.data-sheet-lift]="!isArmedTool('placeInSlot') ? '' : null"
             [attr.data-sheet-primary]="
               !playingNow() &&
@@ -461,7 +452,9 @@
                   [disabled]="attachDisabled()"
                   [tooltip]="attachTooltip('link')"
                   (pressed)="toggleAttachLink()"
-                  >Link</button-block
+                  >{{
+                    viewport.isPhone() && !tutorial.isRunning() ? 'Attach Link' : 'Link'
+                  }}</button-block
                 >
                 <button-block
                   customIcon="add_cylinder"

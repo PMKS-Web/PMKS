@@ -1,3 +1,4 @@
+import { SignKeyDirective } from '../number-keys/number-keys.component';
 import { AnalyticsService } from '../../services/analytics.service';
 import { BackLinkComponent } from '../BLOCKS/back-link/back-link.component';
 import { AngleUnit } from '../../model/unit-enums';
@@ -119,6 +120,7 @@ export function niceRound(value: number): number {
   imports: [
     BackLinkComponent,
     NumberDragDirective,
+    SignKeyDirective,
     FormsModule,
     ReactiveFormsModule,
     MatIcon,

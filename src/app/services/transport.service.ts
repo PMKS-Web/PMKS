@@ -1,3 +1,5 @@
+import { SvgGridService } from './svg-grid.service';
+import { ViewportService } from './viewport.service';
 import { Injectable, inject } from '@angular/core';
 import { MechanismService } from './mechanism.service';
 import { SettingsService } from './settings.service';
@@ -14,6 +16,8 @@ import { EditPermissionService } from './edit-permission.service';
  */
 @Injectable({ providedIn: 'root' })
 export class TransportService {
+  private viewport = inject(ViewportService);
+  private grid = inject(SvgGridService, { optional: true });
   private mechanism = inject(MechanismService);
   private settings = inject(SettingsService);
   private loading = inject(LoadingService);
@@ -64,5 +68,6 @@ export class TransportService {
     // Every row, not just the shared flag: unsynced it is the rows that run.
     this.mechanism.setAllPlaying(!this.mechanism.isPlaying);
     this.settings.animating.next(!this.mechanism.isAtStartPose());
+    if (this.mechanism.isPlaying && this.viewport.isPhone()) this.grid?.fitMotionIfClipped();
   }
 }

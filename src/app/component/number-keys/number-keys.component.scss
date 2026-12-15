@@ -1,8 +1,13 @@
-// At the end of the focused field, over the room the field gave up for it.
-// Above both sheets and drawers, below menus and dialogs.
+:host {
+  display: contents;
+}
+
 .signKey {
-  position: fixed;
-  z-index: calc(var(--layer-drawer) + 1);
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 36px;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -17,10 +22,6 @@
   letter-spacing: 0.5px;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-
-  &.boundedRight {
-    border-right: 1px solid var(--border-divider);
-  }
 
   &:active {
     background: var(--selection);
