@@ -523,20 +523,11 @@ export const TEMPLATE_CARDS: readonly TemplateCard[] = [
     animation: 'assets/gifs/watt-ii.gif',
   },
   {
-    id: 'Stephenson_III',
-    name: 'Stephenson III',
-    category: 'sixbar',
-    description:
-      'A six-bar whose two triangles never touch: other links sit between them, unlike in a Watt six-bar.',
-    thumbnail: 'assets/gifs/stephenson-iii.png',
-    animation: 'assets/gifs/stephenson-iii.gif',
-  },
-  {
     id: 'Stephenson_I',
     name: 'Stephenson I',
     category: 'sixbar',
     description:
-      'The Stephenson chain grounded on a bar between its two triangles, so both triangles turn about a ground pin.',
+      'A six-bar whose two triangles never touch, grounded on a bar joining them so both triangles turn on ground pins.',
     thumbnail: 'assets/gifs/stephenson-i.png',
     animation: 'assets/gifs/stephenson-i.gif',
   },
@@ -545,9 +536,18 @@ export const TEMPLATE_CARDS: readonly TemplateCard[] = [
     name: 'Stephenson II',
     category: 'sixbar',
     description:
-      'The Stephenson chain grounded on a bar of its longer loop: one triangle floats on the crank, the other turns on the ground.',
+      'The Stephenson chain grounded on a bar of its five-bar loop instead: one triangle turns on the ground, the other floats.',
     thumbnail: 'assets/gifs/stephenson-ii.png',
     animation: 'assets/gifs/stephenson-ii.gif',
+  },
+  {
+    id: 'Stephenson_III',
+    name: 'Stephenson III',
+    category: 'sixbar',
+    description:
+      'The Stephenson chain grounded on one of its triangles, so the other triangle floats between the moving links.',
+    thumbnail: 'assets/gifs/stephenson-iii.png',
+    animation: 'assets/gifs/stephenson-iii.gif',
   },
   {
     id: 'Elliptical_Crank',
