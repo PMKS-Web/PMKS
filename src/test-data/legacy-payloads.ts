@@ -1,8 +1,7 @@
 /**
  * The seventeen library payloads as the last release before Stage 1 emitted them.
  *
- * These are the only checked-in bytes anyone's browser has actually been handed:
- * every one of them spells a slider the old way -- a prismatic joint, a
+ * Every one of them spells a slider the old way -- a prismatic joint, a
  * coincident pin, and a zero-length piston record joining them -- and a URL is a
  * compatibility surface, so they have to go on opening as the mechanism they
  * were.
@@ -10,9 +9,7 @@
  * Kept as strings rather than rebuilt from fixtures on purpose.
  * `transcoding/url-slider-fold.spec.ts` builds its legacy trio and encodes it,
  * which is the right way to test the fold in the abstract and cannot catch a
- * byte the old *writer* produced that the new reader mis-parses. These and
- * `MAIN_RELEASE_PAYLOADS` below are the payloads in the suite that a shipped
- * release emitted.
+ * byte the old writer produced that the new reader mis-parses.
  *
  * Copied out of `template-linkages.ts` at commit `af69ff98^`, the commit before
  * the regeneration. They are frozen: regenerating the templates must never
@@ -57,29 +54,11 @@ export const LEGACY_TEMPLATE_PAYLOADS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Two documents as the version 2 release on `main` (2.0.3, commit 23f90017)
- * wrote them: one saved file and one copied link.
- *
- * The templates above never leave their defaults (centimeters, degrees, 20 rpm
- * clockwise, no loads), so they cannot show whether a unit, a speed, a
- * direction, a load or a weld that a student set still means what it meant.
- * These two do. Both were made in a local build of that commit, through its own
- * services, the way its panels make them: open a template, change Global Units,
- * type masses, add a load, set the speed. Nothing was spelled by hand.
- *
- * - `file`: the Slider Crank template switched to inches and radians, coupler
- *   BC given 2.5 lbm and 0.75 lbm·in², the piston 1.25 lbm, a 15 lbf load
- *   hanging from the middle of BC, and the drive set to 37 rpm
- *   counter-clockwise. The bytes `downloadLinkage` saved to the .pmks file.
- * - `url`: the 4-Bar template switched to meters, its joints retyped
- *   (A 0,0 · B 0,0.2 · C 0.55,0.45 · D 0.6,0), a coupler point E added at
- *   0.3,0.55, an arm from E to a new joint F at 0.5,0.75, E welded so the
- *   coupler and arm are one 0.8 kg body, a 42 N load on F switched to Local and
- *   flipped to point up, the crank given 0.35 kg, and the drive set to 12 rpm
- *   while staying clockwise. What `generateFullUrl` copied, with the build's
- *   localhost origin swapped for app.pmksplus.com; nothing else in it changed.
- *
- * Frozen like the templates above: these are what was shipped.
+ * Captured from a local build of PMKS 2.0.3 (23f90017). Keep the original bytes
+ * to exercise the old writer's settings, piston, weld and load records.
+ * - Save on Slider Crank produced the .pmks file in inches with a 15 lbf load.
+ * - Copy URL on a welded four-bar produced the link in meters with a 42 N
+ *   local load. Only the localhost origin was replaced.
  */
 export const MAIN_RELEASE_PAYLOADS = {
   file: '2O.Be.b,0.0100.MA,A,0Iz,0F,0.GB,B,0Dk,Ei,0.GC,C,Hd,75,0.LD,D,Hd,75,0..YRAB,AB,2,5M,0GM,7F,c5cae9,A,B,,.YRBC,BC,d4,Bk,1y,Au,303e9f,B,C,,.YPCD,CD,JY,0,0,0,,C,D,,..2F1,BC,F1,1y,Av,1y,04l,3gO..LBC6',

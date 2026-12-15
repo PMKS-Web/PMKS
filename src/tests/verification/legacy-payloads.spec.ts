@@ -11,7 +11,7 @@ import { MechanismService } from '../../app/services/mechanism.service';
 import { LIBRARY_TEMPLATE_SIZES } from '../../test-utils/verification/template-fixtures';
 import { AngleUnit, ForceUnit, LengthUnit } from '../../app/model/unit-enums';
 import { payloadOfAddress } from '../../app/services/url-processor.service';
-import { urlGeneratorFor } from '../../test-utils/url-encoding';
+import { encodeUrlOf } from '../../test-utils/url-encoding';
 
 /**
  * The seventeen payloads a shipped release emitted, against the seventeen the
@@ -126,11 +126,7 @@ describe('the payloads a release before Stage 1 actually shipped', () => {
   }
 });
 
-/**
- * What a reader of a version 2 document has to find in it, written as that
- * release held it in memory -- not as anything today's encoder writes -- at
- * the URL's storage grain of thousandths of a user unit.
- */
+/** Values recorded in PMKS 2.0.3, before the current encoder runs. */
 interface ReleaseMeaning {
   length: LengthUnit;
   angle: AngleUnit;
@@ -189,8 +185,9 @@ function positionsIn(fixture: MechanismFixture) {
 
 /** The sample at which crank AB has turned 30 degrees the way the drive says. */
 function sampleAt30Degrees(fixture: MechanismFixture, drive: number): number {
-  const a = positionsIn(fixture)('A')[0];
-  const b = positionsIn(fixture)('B');
+  const positions = positionsIn(fixture);
+  const a = positions('A')[0];
+  const b = positions('B');
   const turn = (Math.sign(drive) * Math.PI) / 6;
   const target = {
     x: a.x + (b[0].x - a.x) * Math.cos(turn) - (b[0].y - a.y) * Math.sin(turn),
@@ -261,7 +258,7 @@ const RELEASE_CASES: { name: string; payload: string; expected: ReleaseMeaning }
         'CD m=0.001 I=0',
         'BCEF m=0.8 I=0.004 [BCE m=0.001 I=0 | FE m=1 I=1]',
       ],
-      // Local and flipped: drawn downward from F, it pushes up.
+      // The local load points up in the saved pose.
       forces: ['F1 on BCEF: 42 local at (0.500, 0.750) toward 90 deg'],
       at30: { joint: 'F', x: 0.5709, y: 0.7483 },
       invariant: (at) => {
@@ -279,9 +276,9 @@ const RELEASE_CASES: { name: string; payload: string; expected: ReleaseMeaning }
 
 describe('the documents the version 2 release on main wrote', () => {
   for (const { name, payload, expected } of RELEASE_CASES) {
-    it(`${name} opens, and saves and reopens, meaning what it meant`, () => {
+    it(`preserves ${name} on import and after saving again`, () => {
       const opened = buildMechanismFixture(payload);
-      const resaved = urlGeneratorFor(opened.service, opened.settings).generateUrlQuery();
+      const resaved = encodeUrlOf(opened.service, opened.settings);
       const reopened = buildMechanismFixture(resaved);
 
       for (const [when, fixture] of [
