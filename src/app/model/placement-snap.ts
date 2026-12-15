@@ -11,6 +11,23 @@ export function placementBearing(start: Coord | undefined, end: Coord, snap: boo
   return new Coord(start.x + length * Math.cos(angle), start.y + length * Math.sin(angle));
 }
 
+/**
+ * Option held while dragging a joint of a binary bar: the bar's bearing from
+ * its other end, rounded to fifteen degrees with its length kept free. A joint
+ * on several bars takes whichever bar needs the smallest nudge, so each one
+ * snaps as the cursor nears its own fifteen-degree line.
+ */
+export function jointBearingSnap(wanted: Coord, partners: Coord[]): Coord {
+  let best = wanted;
+  let nudge = Infinity;
+  for (const partner of partners) {
+    const snapped = placementBearing(partner, wanted, true);
+    const distance = Math.hypot(snapped.x - wanted.x, snapped.y - wanted.y);
+    if (distance < nudge) [best, nudge] = [snapped, distance];
+  }
+  return best;
+}
+
 export interface CreationPlacement {
   point: Coord;
   guides: SnapGuide[];

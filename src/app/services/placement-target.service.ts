@@ -3,8 +3,12 @@ import { snapToAxes } from '../model/axis-snap';
 import { Coord } from '../model/coord';
 import { Cylinder, cylinderJoints } from '../model/cylinder';
 import { Joint, PrisJoint, RealJoint } from '../model/joint';
-import { Link } from '../model/link';
-import { CreationPlacement, resolveCreationPlacement } from '../model/placement-snap';
+import { Link, RealLink } from '../model/link';
+import {
+  CreationPlacement,
+  jointBearingSnap,
+  resolveCreationPlacement,
+} from '../model/placement-snap';
 import { MechanismService } from './mechanism.service';
 import { SettingsService } from './settings.service';
 import { SvgGridService } from './svg-grid.service';
@@ -59,14 +63,31 @@ export class PlacementTargetService {
 
   /** Pull a free joint drag onto a neighbor's axis when nearly aligned. */
   snapJoint(joint: Joint, wanted: Coord, snapSuspended: boolean): CreationPlacement {
-    if (!this.settings.isSnapToAlignment.value || snapSuspended) {
-      return { point: wanted, guides: [] };
-    }
+    if (snapSuspended)
+      return { point: jointBearingSnap(wanted, this.binaryPartners(joint)), guides: [] };
+    if (!this.settings.isSnapToAlignment.value) return { point: wanted, guides: [] };
     const others = this.mechanism
       .getJoints()
       .filter((other) => other.id !== joint.id && !(other instanceof PrisJoint));
     const snapped = snapToAxes(wanted, others, this.svgGrid.scaleWithZoom(8));
     return { point: new Coord(snapped.point.x, snapped.point.y), guides: snapped.guides };
+  }
+
+  /** The far end of every plain two-joint bar `joint` is on: what Option squares its bearing to. */
+  private binaryPartners(joint: Joint): Coord[] {
+    return this.mechanism
+      .getLinks()
+      .filter(
+        (link): link is RealLink =>
+          link instanceof RealLink &&
+          link.subset.length === 0 &&
+          link.joints.length === 2 &&
+          link.joints.includes(joint) &&
+          !this.mechanism.cylinderAt(link)
+      )
+      .map((link) => link.joints.find((other) => other.id !== joint.id))
+      .filter((other): other is Joint => other !== undefined)
+      .map((other) => new Coord(other.x, other.y));
   }
 
   /** Axis snapping for a cylinder mount drag, excluding moving cylinder members. */

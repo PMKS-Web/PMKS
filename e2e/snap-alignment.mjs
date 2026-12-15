@@ -298,6 +298,45 @@ record(
   createdLoose
 );
 
+// --- Option steps a bar end in 15 degrees (#410 review) ----------------------
+/**
+ * Drag joint B of the four-bar to an arbitrary spot with Option held. B sits on
+ * two plain bars, AB and BC, and lands on whichever one's fifteen-degree line
+ * was nearer; without Option it lands on neither.
+ */
+const dragBarEnd = async ({ holdOption }) => {
+  await load(payloads['4-Bar']);
+  const box = await page.locator('#joint_B').boundingBox();
+  const startX = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+  if (holdOption) await page.keyboard.down('Alt');
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + 37, startY - 23, { steps: 12 });
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  if (holdOption) await page.keyboard.up('Alt');
+  await page.waitForTimeout(400);
+  const after = await joints();
+  const bearing = (from) =>
+    (Math.atan2(after.B.y - after[from].y, after.B.x - after[from].x) * 180) / Math.PI;
+  const offStep = (degrees) => Math.abs(degrees / 15 - Math.round(degrees / 15)) * 15;
+  return {
+    fromA: bearing('A'),
+    fromC: bearing('C'),
+    off: Math.min(offStep(bearing('A')), offStep(bearing('C'))),
+  };
+};
+
+const stepped = await dragBarEnd({ holdOption: true });
+record(
+  'Option-dragging a bar end lands it on a 15° bearing from its other end',
+  stepped.off < 1e-3,
+  stepped
+);
+const unstepped = await dragBarEnd({ holdOption: false });
+record('and without Option it lands where it was let go', unstepped.off > 1e-3, unstepped);
+
 // --- turned off entirely -----------------------------------------------------
 await load(payloads['Cylinder_Boom']);
 await setOption('snapToAlignment', false);

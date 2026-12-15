@@ -1,5 +1,5 @@
 import { Coord } from './coord';
-import { placementBearing, resolveCreationPlacement } from './placement-snap';
+import { jointBearingSnap, placementBearing, resolveCreationPlacement } from './placement-snap';
 
 describe('new link, cylinder, and force bearings', () => {
   it('leaves an unstarted or zero-length gesture alone', () => {
@@ -124,5 +124,34 @@ describe('resolveCreationPlacement', () => {
     });
     expect(res.point).toBe(wanted);
     expect(res.guides).toEqual([]);
+  });
+});
+
+describe('jointBearingSnap', () => {
+  const degreesFrom = (from: Coord, to: Coord) =>
+    (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+
+  it('leaves a joint on no bar where the cursor is', () => {
+    const wanted = new Coord(3, 4);
+    expect(jointBearingSnap(wanted, [])).toBe(wanted);
+  });
+
+  it('squares a bar end to 15° from its partner, keeping the cursor’s distance', () => {
+    const partner = new Coord(1, 1);
+    const wanted = new Coord(1 + 10 * Math.cos(0.4), 1 + 10 * Math.sin(0.4));
+    const snapped = jointBearingSnap(wanted, [partner]);
+    expect(degreesFrom(partner, snapped)).toBeCloseTo(
+      Math.round(degreesFrom(partner, wanted) / 15) * 15,
+      8
+    );
+    expect(Math.hypot(snapped.x - partner.x, snapped.y - partner.y)).toBeCloseTo(10, 8);
+  });
+
+  it('takes the bar needing the smallest nudge when the joint is on several', () => {
+    const far = new Coord(-10, 0.3); // the cursor is 1.7° below level from it
+    const near = new Coord(0, -5); // the cursor is 0.06° off straight up from it
+    const wanted = new Coord(0.005, 0);
+    const snapped = jointBearingSnap(wanted, [far, near]);
+    expect(degreesFrom(near, snapped)).toBeCloseTo(90, 8);
   });
 });
