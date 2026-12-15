@@ -708,10 +708,13 @@
             ></path>
           }
         }
+        <!-- showsCoM first: most links show no mark, and the && keeps the
+             painted-elsewhere walks off every change-detection pass for them. -->
         @if (
+          showsCoM(link) &&
           linkTraces.paintsMarkWithBody(link, mechanismSrv, settings, {
             dragging: draggingCoMLink,
-            paintedElsewhere: bodyDrawnByACylinder(link) || drawnBySlotStack(link),
+            paintedElsewhere: bodyPaintedElsewhere(link),
             synthesis: showSynthesis(),
           })
         ) {
@@ -2574,7 +2577,7 @@
           showsCoM(link) &&
           !linkTraces.paintsMarkWithBody(link, mechanismSrv, settings, {
             dragging: draggingCoMLink,
-            paintedElsewhere: bodyDrawnByACylinder(link) || drawnBySlotStack(link),
+            paintedElsewhere: bodyPaintedElsewhere(link),
             synthesis: showSynthesis(),
           })
         ) {
@@ -2587,7 +2590,10 @@
     </g>
   }
   <ng-template #comMark let-link>
-    <svg style="overflow: visible" [attr.data-com-mark]="link.id">
+    <!-- No pointer events of its own: painted in #linkHolder, the centroid dot
+         would otherwise take a click meant for the bar under it. The handle
+         inside turns them back on when it may be grabbed. -->
+    <svg style="overflow: visible; pointer-events: none" [attr.data-com-mark]="link.id">
       <!-- The standard mark: four quarters, two black and two white, the
            way every textbook and every other package draws it. The white
            pair used to be left unpainted so the body's color showed

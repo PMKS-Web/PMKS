@@ -50,7 +50,7 @@ page.on('pageerror', (error) => errors.push(String(error)));
  */
 const labelsOnBodies = () =>
   page.evaluate(() => {
-    const bodies = [...document.querySelectorAll('#linkHolder path')]
+    const bodies = [...document.querySelectorAll('#linkHolder path:not([data-com-mark] *)')]
       .concat([...document.querySelectorAll('[class*="cylinder-"]')])
       .map((node) => node.getBoundingClientRect())
       .filter((box) => box.width > 0 || box.height > 0);

@@ -62,7 +62,7 @@ await page.locator('.tabButton', { hasText: 'Edit' }).click();
 await page.waitForTimeout(300);
 
 // The coupler turns about no fixed pin, so it cannot be a disc.
-await page.locator('#linkHolder path').nth(1).click({ force: true });
+await page.locator('#linkHolder path:not([data-com-mark] *)').nth(1).click({ force: true });
 await page.waitForTimeout(400);
 const coupler = await discToggle();
 record('the coupler is selected', coupler.link === 'BC' && coupler.present, coupler);
@@ -82,7 +82,7 @@ record(
 );
 
 // The crank turns about its ground pin, so it can.
-await page.locator('#linkHolder path').nth(0).click({ force: true });
+await page.locator('#linkHolder path:not([data-com-mark] *)').nth(0).click({ force: true });
 await page.waitForTimeout(400);
 const crank = await discToggle();
 record('the crank is selected', crank.link === 'AB' && crank.present, crank);
