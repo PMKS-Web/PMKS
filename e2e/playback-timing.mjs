@@ -169,9 +169,9 @@ async function openInputSettings() {
       await page.waitForTimeout(600);
     }
     // Selecting the input joint is what reveals its drive settings.
+    // By id: the first circle on the page can be a center-of-mass mark's dot.
     await page
-      .locator('svg circle')
-      .first()
+      .locator('#joint_A')
       .click({ force: true })
       .catch(() => {});
     await page.waitForTimeout(700);
