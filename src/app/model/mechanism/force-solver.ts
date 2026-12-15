@@ -298,7 +298,8 @@ export class ForceSolver {
       frames.push(this.frameAt(mechanism, mode, fallback, index, false));
       yield;
     }
-    const singular = frames.filter((frame) => frame.status !== 'ok').length;
+    // Missing motion data or invalid loads say nothing about support rank.
+    const singular = frames.filter((frame) => frame.status === 'singular').length;
     if (frameCount > 0 && singular * 2 > frameCount) {
       frames.length = 0;
       for (let index = 0; index < frameCount; index++) {
@@ -636,8 +637,8 @@ export class ForceSolver {
     // answer where the elimination happens to find a pivot: see
     // `analyzeMechanismInSteps` for the band that mixing the two draws.
     const solution = evenest ? this.evenestSolution(A, b) : this.solveLinearSystem(A, b);
-    const sharedSupport = evenest && solution !== undefined;
     if (!solution) return empty('singular');
+    const sharedSupport = evenest;
     if (solution.residual > (sharedSupport ? SHARED_SUPPORT_RESIDUAL : MAX_NORMALIZED_RESIDUAL)) {
       return empty(
         'singular',

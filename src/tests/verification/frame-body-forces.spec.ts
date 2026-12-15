@@ -205,18 +205,16 @@ describe('force analysis with supports that share a line', () => {
       bar.forces = [new Force('F1', bar, new Coord(1, 0), end, false, true, 10)];
       return { joints: [a, b], links: [bar] };
     });
-    const series = ForceSolver.analyzeMechanism(
-      {
-        joints: frames.map((frame) => frame.joints),
-        links: frames.map((frame) => frame.links),
-        timeNum: tilts.map((_, index) => index),
-        inputAngularVelocities: [],
-        requiredLoops: [],
-        gravity: false,
-        unit: 'm',
-      },
-      'static'
-    );
+    const cycle = {
+      joints: frames.map((frame) => frame.joints),
+      links: frames.map((frame) => frame.links),
+      timeNum: tilts.map((_, index) => index),
+      inputAngularVelocities: [],
+      requiredLoops: [],
+      gravity: false,
+      unit: 'm',
+    };
+    const series = ForceSolver.analyzeMechanism(cycle, 'static');
 
     expect(series.frames[unbalanced].status).toBe('singular');
     expect(series.frames[unbalanced].message).toBe(SECOND_ORDER_LOCK_MESSAGE);
@@ -230,6 +228,14 @@ describe('force analysis with supports that share a line', () => {
     // The ridge spreads the change from the even split toward the exact
     // answer over several frames; the mixed cycle took it in one jump.
     expect(worstStep).toBeLessThan(1);
+
+    // If those frames failed because of bad data, the ordinary answers stand.
+    for (const [index, frame] of frames.entries()) {
+      if (Math.abs(tilts[index]) < 1e-4) frame.links[0].mass = -1;
+    }
+    const invalid = ForceSolver.analyzeMechanism(cycle, 'static');
+    expect(invalid.sharedSupportFrames).toBe(0);
+    expect(invalid.frames[0].jointReactions.get('A')![0]).toBeCloseTo(-10);
   });
 
   it('refuses the old weighted gripper before any force is asked of it', () => {

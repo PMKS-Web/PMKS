@@ -336,14 +336,10 @@ Two rails holding one jaw at one height, two pins on one line: equilibrium alone
 they share the load, and the elimination in `ForceSolver.solveLinearSystem` finds no pivot. That
 used to make every frame `singular` and refuse the whole cycle with a message about "this
 position", which sent readers looking for a dead point that was not there. Now
-`analyzeMechanism` makes two passes: the ordinary solve first, and only when *more than half*
-the frames of it failed a second in which `evenestSolution` takes the minimum-norm answer at
-*every* frame -- the ones the first pass happened to solve included. A cycle read half from the
-exact answer of a nearly dependent system and half from the even split of a dependent one
-alternates between two curves, and the chart draws a solid band where there should be a line;
-one rule for the whole cycle is what keeps it a line. (Until #335 the second pass still tried the
-ordinary solve first and fell back only where it failed, so it drew the very band it was written to
-prevent; `frame-body-forces.spec.ts` now drifts a slot through square to guard that.)
+`analyzeMechanism` tries the ordinary solve first. If *more than half* the frames are singular,
+`evenestSolution` takes the minimum-norm answer at *every* frame, including the ones the first
+pass solved. Switching methods within a cycle can make the reaction jump between two curves.
+`frame-body-forces.spec.ts` checks continuity as a slot passes through perpendicular.
 
 The split itself is the normal equations with a ridge, refined three times against the original
 system (`EVENEST_REFINEMENTS`). The ridge is sized to `SINGULAR_PIVOT_TOLERANCE` on rows scaled to
