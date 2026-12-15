@@ -109,6 +109,8 @@ export class EditableTitleComponent {
    * this row has no space for a third one beside Rename and Lock.
    */
   readonly deleteHint = input<string>();
+  /** Opt selected parts into title-row deletion. Whole mechanisms keep their separate action. */
+  readonly phoneDeleteLabel = input<string>();
   /** Why Delete is disabled, shown on hover and focus when `deleteDisabled()` is true. */
   readonly deleteReason = input<string>();
 

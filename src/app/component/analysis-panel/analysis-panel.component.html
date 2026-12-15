@@ -70,17 +70,6 @@
           >
             <mat-icon>{{ analysisWide() ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
           </button>
-        } @else if (canExpandOnPhone) {
-          <button
-            class="phoneExpandBtn"
-            type="button"
-            (click)="togglePhoneExpand()"
-            [attr.data-analysis-expand]="phoneExpanded ? 'full' : 'collapsed'"
-            [attr.aria-label]="phoneExpanded ? 'Restore split graph view' : 'Expand graphs'"
-            [attr.title]="phoneExpanded ? 'Split view' : 'Expand graphs'"
-          >
-            <mat-icon>{{ phoneExpanded ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
-          </button>
         }
       </div>
       <!-- Two rows in every head, tabbed or not: the title, then when the

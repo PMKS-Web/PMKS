@@ -232,12 +232,25 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     return this.px.full > this.px.small + 8;
   }
 
+  // Graphs have three useful sizes. The handle also lets keyboard users
+  // reach the full plot without dragging.
+  private get nextHandleHeight(): SheetHeight {
+    if (
+      this.tabs.isAnalysisMode() &&
+      this.sheetHeight() === 'half' &&
+      this.px.full > this.px.half + 1
+    ) {
+      return 'full';
+    }
+    return tappedHeight(this.sheetHeight(), this.px);
+  }
+
   get handleLabel(): string {
     const height = this.sheetHeight();
     // A Half folded into Full is Full to the reader.
     const px = this.px[height];
     const name = px <= this.px.small + 1 ? 'Small' : px >= this.px.full - 1 ? 'Full' : 'Half';
-    return `Panel, ${name}. ${name === 'Small' ? 'Show more' : 'Show less'}`;
+    return `Panel, ${name}. ${this.nextHandleHeight === 'small' ? 'Show less' : 'Show more'}`;
   }
 
   /** The panel element, once rendered. */
@@ -260,7 +273,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       return;
     }
     if (!this.canGrow && this.sheetHeight() === 'small') return;
-    this.chooseHeight(tappedHeight(this.sheetHeight(), this.px));
+    this.chooseHeight(this.nextHandleHeight);
   }
 
   handleDragStart(event: PointerEvent): void {

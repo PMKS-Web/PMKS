@@ -237,11 +237,11 @@ const small = await sheetBox();
 // find the pill to learn there was a panel at all.
 record('the mode panel starts at its smallest height, not shut', small.h > 80, small);
 record('with a grabber on its top edge', small.grabberInset >= 0 && small.grabberInset < 20, small);
-// The top strip's 12px gap and 10px corners, all round.
+// The top strip's 12px gap, with the same radius on all four sheet corners.
 record('floating at Small, the gap off each edge', small.left === 12 && small.right === 12, small);
 record(
   'a card with rounded corners and no rule along the top',
-  small.radius === '16px' && small.bottomRadius === '10px' && small.rule === '0px',
+  small.radius === '16px' && small.bottomRadius === small.radius && small.rule === '0px',
   small
 );
 record('standing the same gap off the bottom of the window in Edit', small.gap === 12, small);
@@ -477,6 +477,26 @@ await page.locator('.tabButton').nth(2).click({ force: true });
 await page.waitForTimeout(1200);
 const sheet = await sheetBox();
 const cluster = await box('.playbackRow');
+const railStyle = await page.evaluate(() => {
+  const card = getComputedStyle(document.querySelector('.phoneCard'));
+  const play = getComputedStyle(document.querySelector('.phoneCard .playButton'));
+  return {
+    padding: [card.paddingTop, card.paddingRight, card.paddingBottom, card.paddingLeft],
+    radius: card.borderBottomRightRadius,
+    hit: parseFloat(play.width),
+    fill: parseFloat(play.width) - 2 * parseFloat(play.borderLeftWidth),
+    clip: play.backgroundClip,
+  };
+});
+record(
+  'the transport has equal insets and a smaller Play fill inside its touch target',
+  railStyle.padding.every((value) => value === railStyle.padding[0]) &&
+    railStyle.radius === sheet.radius &&
+    railStyle.hit >= 44 &&
+    railStyle.fill <= 36 &&
+    railStyle.clip === 'padding-box',
+  railStyle
+);
 record('the sheet stands on the controls, not over them', sheet.bottom <= cluster.y + 2, {
   cluster,
   sheet,
@@ -1531,6 +1551,44 @@ const screenOf = (id) =>
   await waitForReady(sPage).catch(() => undefined);
   await sPage.waitForTimeout(900);
 
+  await sPage.locator('#joint_A').tap({ force: true });
+  await sPage.waitForTimeout(650);
+  const jointLayout = await sPage.evaluate(() => {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const panel = rect('.panel.sheet');
+    const play = rect('.sheetPlay');
+    const [ground, drive] = [...document.querySelectorAll('.statePrimaryGroup .stateItem')].map(
+      (el) => el.getBoundingClientRect()
+    );
+    const trash = rect('.compactHead button[aria-label="Delete Joint"]');
+    const lock = rect('.compactHead button[aria-label="Lock"]');
+    return {
+      insetDiff: Math.abs(play.top - panel.top - (panel.right - play.right)),
+      between: drive.left - ground.right,
+      outer: ground.left - panel.left,
+      separate: trash.right < lock.left && lock.right < play.left,
+      footer: !!document.querySelector('.phoneDeleteBand'),
+    };
+  });
+  record(
+    'the joint title keeps Delete apart from Play and groups the switches evenly',
+    jointLayout.insetDiff < 2 &&
+      jointLayout.separate &&
+      !jointLayout.footer &&
+      jointLayout.between > 8 &&
+      jointLayout.between <= jointLayout.outer + 10,
+    jointLayout
+  );
+  await sPage.getByRole('button', { name: 'Delete Joint', exact: true }).tap();
+  await sPage.waitForTimeout(500);
+  record(
+    'the title action deletes the selected joint',
+    (await sPage.locator('#joint_A').count()) === 0
+  );
+  await sPage.goto(`${BASE}/?${payloads['4-Bar']}`, { waitUntil: 'domcontentloaded' });
+  await waitForReady(sPage);
+  await sPage.waitForTimeout(900);
+
   // The invalid choice sits near the bottom of the sheet. Its explanation
   // and corrective action must arrive together without another swipe.
   await sPage.locator('#joint_C').tap({ force: true });
@@ -1664,7 +1722,7 @@ const screenOf = (id) =>
   );
 
   // 3. Kinematic Analysis keeps three stops (Small -> Half -> Full) on Joint B,
-  //    shows the full time axis at Half, and grows the plot via the expand button.
+  //    shows the full time axis at Half, and grows the plot with a second tap on the handle.
   await sPage.locator('.tabButton').nth(2).click({ force: true });
   await sPage.waitForTimeout(900);
   await sPage.evaluate(() => {
@@ -1693,7 +1751,7 @@ const screenOf = (id) =>
       tabs,
     };
   });
-  await sPage.locator('button[data-analysis-expand]').click();
+  await sPage.getByRole('button', { name: 'Panel, Half. Show more' }).tap();
   await sPage.waitForTimeout(700);
   const fullMetrics = await sPage.evaluate(() => {
     const panel = document.querySelector('app-left-tabs .panel');

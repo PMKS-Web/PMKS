@@ -184,7 +184,8 @@
               <mat-icon svgIcon="{{ isLocked() ? 'lock' : 'unlock' }}"></mat-icon>
             </button>
           }
-          @if (!viewport.isTouch()) {
+          @let phoneDelete = viewport.isPhone() ? phoneDeleteLabel() : undefined;
+          @if (!viewport.isTouch() || phoneDelete) {
             <span
               class="deleteTipWrap iconOnlyWrap"
               [attr.tabindex]="deleteDisabled() ? 0 : null"
@@ -199,7 +200,7 @@
                 type="button"
                 class="compactIconBtn compactIconBtn--danger"
                 [disabled]="deleteDisabled()"
-                [attr.aria-label]="deleteHint() ?? deleteLabel() ?? 'Delete'"
+                [attr.aria-label]="phoneDelete ?? deleteHint() ?? deleteLabel() ?? 'Delete'"
                 [attr.aria-description]="
                   deleteDisabled() ? (deleteReason() ?? undefined) : undefined
                 "

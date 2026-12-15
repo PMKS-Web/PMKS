@@ -63,9 +63,8 @@
 <!-- The card's grabber, on a phone only (#396).
      Outside the panel rather than inside it, so it never scrolls away. It rides
      on the card's published height and straddles the card's top edge: 44px for
-     a thumb, most of it over the card. A tap moves Small to Half and Half or
-     Full back to Small; a drag follows the finger and settles on the nearest
-     height. -->
+     a thumb, most of it over the card. Tapping cycles through the available graph
+     sizes in Analysis. Other panels toggle between Small and the next stop. -->
 @if (viewport.isPhone() && this.tabs.isTabVisible() && !drawerOpen) {
   @if (canGrow || sheetHeight() !== 'small') {
     <button

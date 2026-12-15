@@ -274,38 +274,6 @@
   }
 }
 
-#analysisWrapper .phoneExpandBtn {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 36px;
-  margin-right: -8px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--brand);
-  cursor: pointer;
-  touch-action: manipulation;
-
-  mat-icon {
-    width: 19px;
-    height: 19px;
-    font-size: 19px;
-    line-height: 19px;
-  }
-
-  &:active {
-    background: var(--selection);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-}
 // Names what is under the hand, in the accent the status strip uses for it.
 #analysisWrapper .tuningChip {
   display: inline-flex;

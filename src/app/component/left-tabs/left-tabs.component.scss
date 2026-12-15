@@ -380,8 +380,8 @@
       // rounded top corners in every detent (Small floats with all four corners
       // rounded; Half/Full keep 16px top corners).
       border-top: 0;
-      border-radius: max(16px, #{nav.$sheet-float-radius}) max(16px, #{nav.$sheet-float-radius})
-        #{nav.$sheet-float-radius} #{nav.$sheet-float-radius};
+      border-radius: nav.$sheet-radius nav.$sheet-radius #{nav.$sheet-float-radius}
+        #{nav.$sheet-float-radius};
       // Up onto the drawing when it runs edge to edge, and all round as the
       // top strip's cards have when it floats. Clipped at a seam (below), so
       // one part of the sheet never shades another.
@@ -732,12 +732,37 @@
     }
   }
 
-  // A 38px touch title with 5px on either side shares Play's 24px center.
-  html.touch-device .panel.sheet.edit #editable-title-block.editable-title--compact {
+  // Center a 38px title and a 36px Play button on the same line. The
+  // visible button sits 16px from both outside edges.
+  .panel.sheet.edit:not(.banded):has(.compactHead) {
+    padding-top: 12px;
+
+    > .sheetPlay {
+      top: 16px;
+      right: 16px;
+    }
+
+    #editable-title-block.editable-title--compact {
+      padding-block: 3px 7px;
+    }
+
+    // Keep the handle clear of Rename and Delete, even on a narrow phone.
+    & + .sheetHandle {
+      transform: translateY(-16px);
+      padding-top: calc(#{nav.$sheet-handle-overhang} + 22px);
+    }
+  }
+
+  html.touch-device .panel.sheet.edit.banded #editable-title-block.editable-title--compact {
     padding-block: 5px;
   }
 
   .panel.sheet.edit {
+    // Keep Lock between the destructive action and Play.
+    .compactHead__actions .deleteTipWrap {
+      order: -1;
+    }
+
     // Leave the slot notice clear of the fade at the bottom of the sheet.
     #normalPanel segmented-block + app-panel-notice {
       scroll-margin-bottom: 24px;

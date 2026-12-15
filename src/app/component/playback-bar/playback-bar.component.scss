@@ -198,7 +198,7 @@
     padding: 0;
 
     &.live {
-      background: var(--brand-mid);
+      background-color: var(--brand-mid);
     }
 
     &:disabled {
@@ -1053,9 +1053,9 @@
       // minimum is sized for a card that could hold several.
       min-height: 0;
       gap: 0;
-      padding: 0 calc(4px + env(safe-area-inset-right))
+      padding: 6px calc(6px + env(safe-area-inset-right))
         max(6px, calc(env(safe-area-inset-bottom, 0px) - #{nav.$sheet-lift}))
-        calc(4px + env(safe-area-inset-left));
+        calc(6px + env(safe-area-inset-left));
       // The foot of the floating card wears its bottom corners, and its
       // shadow falls on the drawing only, not up onto the card.
       border-radius: 0 0 nav.$sheet-float-radius nav.$sheet-float-radius;
@@ -1167,11 +1167,26 @@
       height: 44px;
     }
 
+    // Keep the touch target at 44px with a smaller, centered fill.
+    .playButton {
+      box-sizing: border-box;
+      border: 5px solid transparent;
+      background-clip: padding-box;
+      border-radius: 13px;
+
+      mat-icon {
+        width: 22px;
+        height: 22px;
+        font-size: 22px;
+        line-height: 22px;
+      }
+    }
+
     .phoneCard .mechRow {
       flex: 0 0 auto;
-      gap: 1px;
-      padding-top: 2px;
-      padding-bottom: 3px;
+      gap: 2px;
+      padding: 4px 4px 0;
+      border-radius: calc(#{nav.$sheet-radius} - 6px);
     }
 
     .phoneCard .mechChip {
@@ -1183,7 +1198,7 @@
     }
 
     .rowHead {
-      height: 20px;
+      height: 22px;
     }
 
     .rowHead:has(.dirButton, .rowAction) {

@@ -9,8 +9,9 @@
     [lockState]="lockDisplay()"
     [toggleLockAction]="toggleLock.bind(this)"
     [deleteAction]="delete.bind(this)"
-    [deleteDisabled]="permission.menuRefusal('design') !== null"
-    [deleteReason]="permission.menuRefusal('design')?.long"
+    phoneDeleteLabel="Delete Selected"
+    [deleteDisabled]="structureIsFrozen()"
+    [deleteReason]="structureFreezeReason"
   ></editable-title-block>
   <app-edit-banner panelAttached />
 
@@ -259,7 +260,7 @@
     </div>
   </div>
 
-  @if (viewport.isTouch()) {
+  @if (viewport.isTouch() && !viewport.isPhone()) {
     <div class="panelBand phoneDeleteBand" panelFooter>
       <div class="bandBody">
         <button-block

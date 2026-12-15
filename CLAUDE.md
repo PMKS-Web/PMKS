@@ -264,6 +264,9 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   On phones a new link selects its free endpoint so Attach, Grounded and Driven Input
   stay in reach. Tap the grid to deselect. A long press opens no menu. Both Edit and
   analysis use the same Play action to frame the cycle, preserving manual pan and zoom.
+  In Analysis, tapping the handle cycles through the available sheet heights. Edit keeps
+  its two-way tap. Selected parts have Delete in their title row on phones. Whole mechanisms
+  keep a separate Delete action below the content.
   `e2e/mobile.mjs` checks the phone flows.
 - **Arriving.** Three things can greet a reader and exactly one of them does, decided in
   `NewGridComponent.ngOnInit`. `?library` wins outright (see below). Otherwise `WhatsNewService`

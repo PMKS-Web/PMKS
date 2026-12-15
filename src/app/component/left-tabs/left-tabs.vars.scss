@@ -169,7 +169,8 @@ $sheet-handle-overhang: 14px;
  * transport under it, the tutorial's band on it, the grabber -- moves by them.
  */
 $sheet-lift: calc(var(--sheet-float, 0) * #{$card-inset});
-$sheet-float-radius: calc(var(--sheet-float, 0) * var(--card-radius));
+$sheet-radius: 16px;
+$sheet-float-radius: calc(var(--sheet-float, 0) * #{$sheet-radius});
 /**
  * What the keyboard takes from the bottom of the window while a field has
  * focus, the browser's own bars on it included.
