@@ -508,6 +508,7 @@ export const LESSONS: readonly Lesson[] = [
       {
         title: 'Attach a Tracer Point',
         why: 'A tracer point marks a spot on a link so you can follow it.',
+        tip: 'Path, under Show on Drawing, turns a path off and on.',
         tasks: [
           {
             kind: 'tracer',
@@ -527,7 +528,6 @@ export const LESSONS: readonly Lesson[] = [
       {
         title: 'Watch Its Path',
         why: 'Follow E around its loop. Where does it seem to move fastest?',
-        tip: 'Path, under Show on Drawing, turns a path off and on.',
         tasks: [
           play,
           {
@@ -574,11 +574,12 @@ export const LESSONS: readonly Lesson[] = [
             say: 'In Kinematic Analysis, select Joint {E} and read its speed under Velocity.',
           },
         ],
+        observe:
+          'Joint C stops when rocker CD reverses, while E slows to near a local minimum instead of zero because the crank still drives B.',
       },
       {
         title: 'Compare a Change',
         why: 'Does moving C make Joint E faster or slower at its slowest point?',
-        tip: 'Undo puts the design back.',
         tasks: [
           {
             kind: 'select',

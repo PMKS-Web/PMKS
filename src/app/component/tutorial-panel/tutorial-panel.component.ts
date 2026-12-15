@@ -199,6 +199,10 @@ export class TutorialPanelComponent implements DoCheck {
 
   protected close(say = true): void {
     this.cancelAdvance();
+    if (this.tutorial.onSummary()) {
+      this.tutorial.finish();
+      return;
+    }
     this.tutorial.exit();
     if (say) {
       this.notify.success(

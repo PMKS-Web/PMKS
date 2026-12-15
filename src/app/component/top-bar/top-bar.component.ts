@@ -906,7 +906,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     this.closeMenu();
     // An unfinished build stays open if the student only browses. Loading a
     // mechanism closes it through the drawing-replaced event.
-    if (this.tutorial.done) this.tutorial.exit();
+    if (this.tutorial.done) this.tutorial.finish();
     TemplatesComponent.openIn(this.dialog);
   }
 

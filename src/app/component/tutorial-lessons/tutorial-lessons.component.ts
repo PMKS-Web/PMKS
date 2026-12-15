@@ -57,7 +57,10 @@ export class TutorialLessonsComponent {
   }
 
   protected close(): void {
-    if (this.guided.isRunning()) this.guided.exit();
+    if (this.guided.isRunning()) {
+      if (this.guided.onSummary()) this.guided.finish();
+      else this.guided.exit();
+    }
     this.lessons.hide();
   }
 

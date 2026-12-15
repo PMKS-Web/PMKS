@@ -153,6 +153,8 @@ Not suites — import them from one.
 - `drag-perf-harness.mjs` — the drag scenarios (`SCENARIOS`) and the machinery `drag-perf.mjs`
   and `drag-profile.mjs` share: `launch()`, `loadScenario`, `plainDrag`, `harnessFloor` (the
   protocol's own cost, to subtract), `profiledDrag`, and call counters that need a dev build.
+- `tutorial-catalog.mjs` — `chooseLesson(page, id)` opens the catalog topic containing a lesson
+  through its disclosure button and clicks the lesson card.
 
 ## Suites
 

@@ -813,14 +813,8 @@ export class TutorialService {
     this.mechanism.setAllPlaying(false);
     this.settings.animating.next(false);
     this.lesson = lesson;
-    this.held = undefined;
-    this.moments.clear();
-    this.designDrag = undefined;
-    this.firstPeak = this.secondPeak = undefined;
+    this.clearSession();
     this.started = true;
-    this.exited = false;
-    this.done = false;
-    this.replacedAt = undefined;
     if (lesson.start) {
       this.loadingStart = true;
       try {
@@ -833,12 +827,17 @@ export class TutorialService {
     }
     // The entry the clear or the load made. Undo before it is somebody else's drawing.
     this.baseline = this.history.currentEntry();
-    this.knownStep = 1;
-    this.viewedStep = 1;
-    this.furthestViewed = 1;
+    this.knownStep = this.viewedStep = this.furthestViewed = 1;
     this.active.clearPartSelection();
     this.tabs.setTab(TabID.EDIT);
     this.showLetters();
+  }
+
+  private clearSession(): void {
+    this.moments.clear();
+    this.exited = this.done = false;
+    this.held = this.designDrag = this.firstPeak = this.secondPeak = undefined;
+    this.firstPeakKey = this.baseline = this.replacedAt = undefined;
   }
 
   /** The card names joints by letter, and the letters are off by default. */
@@ -849,6 +848,13 @@ export class TutorialService {
   /** Walked out of. The drawing stays exactly as it is. */
   exit(): void {
     this.exited = true;
+    this.remember();
+  }
+
+  /** End a finished lesson so the Edit panel does not offer to resume it. */
+  finish(): void {
+    this.started = false;
+    this.clearSession();
     this.remember();
   }
 

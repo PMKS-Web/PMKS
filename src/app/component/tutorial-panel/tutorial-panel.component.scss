@@ -19,6 +19,8 @@
     .summaryBody {
       flex: 1 1 auto;
       min-height: 0;
+      margin-inline: -15px;
+      padding-inline: 15px;
       overflow-y: auto;
     }
 

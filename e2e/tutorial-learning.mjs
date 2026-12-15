@@ -188,7 +188,8 @@ try {
   await next();
   assert.ok(await card.locator('.learned').isVisible());
   console.log('PASS force comparison and laptop layout');
-  await click(button('Done'));
+  await click(button('Back'));
+  await click(card.locator('close-button button'));
   await click(button('Edit'));
   if (await stop.isEnabled()) await click(stop);
   await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
@@ -211,8 +212,7 @@ try {
   assert.ok(!(await button('Redo').evaluate((el) => el.classList.contains('tutorialHistory'))));
   await checkModePrompt(/^Kinematic Analysis/);
   await assist();
-  await next();
-  await click(button('Done'));
+  await click(card.locator('close-button button'));
   await click(page.locator('.stopButton'));
   await click(button('Edit'));
   await click(joint('C'));
@@ -234,6 +234,10 @@ try {
   assert.ok(await card.locator('.stepAssist').isVisible());
   console.log('PASS missing starter recovery');
   await lesson('kinematic');
+  assert.match(
+    await card.locator('.tipLine').innerText(),
+    /Path, under Show on Drawing, turns a path off and on/
+  );
   await click(card.locator('.stepAssist'));
   assert.equal(await card.locator('.taskList li.done').count(), 1);
   await click(joint('E'));
@@ -244,6 +248,7 @@ try {
   assert.equal(await card.locator('.taskList li.done').count(), 2);
   assert.equal(await velocity.count(), 0);
   await next();
+  assert.equal(await card.locator('.tipLine').count(), 0);
   const kinematic = filmstrip(page, out + '/kinematic-play-and-edit');
   await kinematic.during(70, 9, 'play-and-stop', async () => {
     await click(button('Play'));
@@ -282,8 +287,10 @@ try {
     .getByText(/^Kinematics of Joint E/)
     .first()
     .waitFor();
+  assert.match(await card.locator('.tipLine').innerText(), /local minimum instead of zero/);
   await next();
   assert.match(await card.innerText(), /Compare a Change/);
+  assert.equal(await card.locator('.tipLine').count(), 0);
   console.log('PASS assistance restores the tracer graph from Link BCE');
   const [, beforeY] = await center(joint('C'));
   await kinematic.during(55, 9, 'lower-joint-c', () => assist());
@@ -320,6 +327,18 @@ try {
   assert.match(await card.innerText(), /Step 1 of 6/);
   assert.ok(!(await restart.isVisible()));
   console.log('PASS options and restart');
+  await lesson('scotch-yoke');
+  await assist();
+  await next();
+  await assist();
+  await next();
+  assert.ok(await page.locator('.doneCard').isVisible());
+  await card.locator('.doors action-card button').first().hover();
+  await shot('summary-hover');
+  await click(button('Done'));
+  await click(button('Edit'));
+  assert.equal(await page.locator('.resumeCard').count(), 0);
+  console.log('PASS Done finishes the tutorial with no resume card left behind');
   assert.deepEqual(errors, []);
 } catch (e) {
   await shot('failure').catch(() => {});
