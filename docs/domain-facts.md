@@ -341,7 +341,9 @@ the frames of it failed a second in which `evenestSolution` takes the minimum-no
 *every* frame -- the ones the first pass happened to solve included. A cycle read half from the
 exact answer of a nearly dependent system and half from the even split of a dependent one
 alternates between two curves, and the chart draws a solid band where there should be a line;
-one rule for the whole cycle is what keeps it a line.
+one rule for the whole cycle is what keeps it a line. (Until #335 the second pass still tried the
+ordinary solve first and fell back only where it failed, so it drew the very band it was written to
+prevent; `frame-body-forces.spec.ts` now drifts a slot through square to guard that.)
 
 The split itself is the normal equations with a ridge, refined three times against the original
 system (`EVENEST_REFINEMENTS`). The ridge is sized to `SINGULAR_PIVOT_TOLERANCE` on rows scaled to
