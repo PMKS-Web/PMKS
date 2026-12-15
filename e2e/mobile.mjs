@@ -241,7 +241,7 @@ record('with a grabber on its top edge', small.grabberInset >= 0 && small.grabbe
 record('floating at Small, the gap off each edge', small.left === 12 && small.right === 12, small);
 record(
   'a card with rounded corners and no rule along the top',
-  small.radius === '16px' && small.bottomRadius === small.radius && small.rule === '0px',
+  small.radius === '20px' && small.bottomRadius === small.radius && small.rule === '0px',
   small
 );
 record('standing the same gap off the bottom of the window in Edit', small.gap === 12, small);
@@ -273,7 +273,7 @@ record(
   full.left === 0 &&
     full.right === 0 &&
     full.gap === 0 &&
-    full.radius === '16px' &&
+    full.radius === small.radius &&
     full.bottomRadius === '0px',
   full
 );
@@ -483,6 +483,8 @@ const railStyle = await page.evaluate(() => {
   return {
     padding: [card.paddingTop, card.paddingRight, card.paddingBottom, card.paddingLeft],
     radius: card.borderBottomRightRadius,
+    innerRadius: getComputedStyle(document.querySelector('.phoneCard .mechRow'))
+      .borderBottomRightRadius,
     hit: parseFloat(play.width),
     fill: parseFloat(play.width) - 2 * parseFloat(play.borderLeftWidth),
     clip: play.backgroundClip,
@@ -492,6 +494,8 @@ record(
   'the transport has equal insets and a smaller Play fill inside its touch target',
   railStyle.padding.every((value) => value === railStyle.padding[0]) &&
     railStyle.radius === sheet.radius &&
+    parseFloat(railStyle.innerRadius) + parseFloat(railStyle.padding[0]) ===
+      parseFloat(railStyle.radius) &&
     railStyle.hit >= 44 &&
     railStyle.fill <= 36 &&
     railStyle.clip === 'padding-box',
@@ -655,6 +659,37 @@ record(
 record(
   'drawing AB leaves B ready to extend',
   /Joint B/.test(await tipPanel.innerText()) && (await attach.isVisible())
+);
+const jointCorners = await tipPanel.evaluate((panel) => {
+  const card = panel.getBoundingClientRect();
+  const states = [...panel.querySelectorAll('.statePrimaryGroup .stateItem')];
+  const buttons = [...panel.querySelectorAll('.jointAttach .compactAttachStrip #button-block')];
+  return buttons.map((button, i) => {
+    const corner = i === 0 ? 'borderBottomLeftRadius' : 'borderBottomRightRadius';
+    const row = states[i].getBoundingClientRect();
+    const r = button.getBoundingClientRect();
+    return {
+      inset:
+        parseFloat(getComputedStyle(panel)[corner]) - parseFloat(getComputedStyle(button)[corner]),
+      side: i === 0 ? r.left - card.left : card.right - r.right,
+      bottom: card.bottom - r.bottom,
+      aligned: Math.abs(row.left - r.left) < 1 && Math.abs(row.width - r.width) < 1,
+      height: r.height,
+    };
+  });
+});
+record(
+  'each switch aligns with its action and both bottom corners are concentric',
+  jointCorners.length === 2 &&
+    jointCorners.every(
+      ({ inset, side, bottom, aligned, height }) =>
+        inset === 12 &&
+        Math.abs(side - inset) < 1 &&
+        Math.abs(bottom - inset) < 1 &&
+        aligned &&
+        height >= 44
+    ),
+  jointCorners
 );
 await attach.tap();
 await page.waitForTimeout(450);
@@ -1563,6 +1598,10 @@ const screenOf = (id) =>
     const trash = rect('.compactHead button[aria-label="Delete Joint"]');
     const lock = rect('.compactHead button[aria-label="Lock"]');
     return {
+      playCenter:
+        play.top -
+        panel.top +
+        parseFloat(getComputedStyle(document.querySelector('.sheetPlay')).borderTopRightRadius),
       insetDiff: Math.abs(play.top - panel.top - (panel.right - play.right)),
       between: drive.left - ground.right,
       outer: ground.left - panel.left,
@@ -1572,7 +1611,8 @@ const screenOf = (id) =>
   });
   record(
     'the joint title keeps Delete apart from Play and groups the switches evenly',
-    jointLayout.insetDiff < 2 &&
+    jointLayout.insetDiff < 1 &&
+      Math.abs(jointLayout.playCenter - parseFloat(small.radius)) < 1 &&
       jointLayout.separate &&
       !jointLayout.footer &&
       jointLayout.between > 8 &&
@@ -1711,13 +1751,29 @@ const screenOf = (id) =>
     const panel = document.querySelector('app-left-tabs .panel');
     const rect = panel.getBoundingClientRect();
     const noPeek = !!panel.querySelector('[data-sheet-no-peek]');
-    return { height: Math.round(rect.height), noPeek };
+    const banner = panel.querySelector('.editBanner');
+    const reset = banner.querySelector('.bannerAction button');
+    return {
+      height: Math.round(rect.height),
+      noPeek,
+      background: getComputedStyle(banner).backgroundColor,
+      border: getComputedStyle(reset).borderTopWidth,
+      target: reset.getBoundingClientRect().height,
+    };
   });
   await sPage.locator('app-left-tabs .sheetPlay').click();
   await sPage.waitForTimeout(400);
   record(
     'playing with a link selected keeps the collapsed sheet compact without Geometry peeking',
     playingSmall.noPeek && playingSmall.height <= 190,
+    playingSmall
+  );
+
+  record(
+    'Return to Start is an unboxed text action with a full touch target',
+    playingSmall.background === 'rgba(0, 0, 0, 0)' &&
+      playingSmall.border === '0px' &&
+      playingSmall.target >= 44,
     playingSmall
   );
 

@@ -13,26 +13,23 @@
       <div class="chooser__body">
         <div class="chooser__prompt">What are you synthesizing?</div>
 
-        <button
-          type="button"
-          class="kindCard kindCard--on"
-          data-sheet-primary
-          (click)="startMotionSynthesis()"
-        >
-          <span class="kindCard__icon">
-            <mat-icon svgIcon="synthesis"></mat-icon>
-          </span>
-          <span class="kindCard__text">
-            <span class="kindCard__row">
-              <span class="kindCard__name">Motion &mdash; 3 Positions</span>
-              <chip-block size="small" kind="on">Four-bar or six-bar</chip-block>
+        <div class="chooser__primary" data-sheet-primary>
+          <button type="button" class="kindCard kindCard--on" (click)="startMotionSynthesis()">
+            <span class="kindCard__icon">
+              <mat-icon svgIcon="synthesis"></mat-icon>
             </span>
-            <span class="kindCard__detail">
-              Place an end-effector link in three positions, then compare candidate four-bars that
-              guide it through them.
+            <span class="kindCard__text">
+              <span class="kindCard__row">
+                <span class="kindCard__name">Motion &mdash; 3 Positions</span>
+                <chip-block size="small" kind="on">Four-bar or six-bar</chip-block>
+              </span>
+              <span class="kindCard__detail">
+                Place an end-effector link in three positions, then compare candidate four-bars that
+                guide it through them.
+              </span>
             </span>
-          </span>
-        </button>
+          </button>
+        </div>
 
         <div class="kindCard kindCard--off">
           <span class="kindCard__icon"><mat-icon>show_chart</mat-icon></span>

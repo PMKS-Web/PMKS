@@ -726,7 +726,7 @@
       gap: 8px;
 
       .tabCard {
-        padding-inline: 3px;
+        padding-inline: 4px;
       }
 
       .tabStrip {
@@ -737,6 +737,7 @@
       .activeTabPill {
         top: 4px;
         height: 40px;
+        border-radius: calc(var(--card-radius) - 4px);
       }
 
       .tabButton {
@@ -842,7 +843,6 @@
       .tabCard {
         flex: 1 1 auto;
         overflow: hidden;
-        padding-inline: 2px;
       }
 
       .tabButton {

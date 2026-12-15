@@ -1053,9 +1053,9 @@
       // minimum is sized for a card that could hold several.
       min-height: 0;
       gap: 0;
-      padding: 6px calc(6px + env(safe-area-inset-right))
-        max(6px, calc(env(safe-area-inset-bottom, 0px) - #{nav.$sheet-lift}))
-        calc(6px + env(safe-area-inset-left));
+      padding: nav.$transport-inset calc(#{nav.$transport-inset} + env(safe-area-inset-right))
+        max(#{nav.$transport-inset}, calc(env(safe-area-inset-bottom, 0px) - #{nav.$sheet-lift}))
+        calc(#{nav.$transport-inset} + env(safe-area-inset-left));
       // The foot of the floating card wears its bottom corners, and its
       // shadow falls on the drawing only, not up onto the card.
       border-radius: 0 0 nav.$sheet-float-radius nav.$sheet-float-radius;
@@ -1186,7 +1186,7 @@
       flex: 0 0 auto;
       gap: 2px;
       padding: 4px 4px 0;
-      border-radius: calc(#{nav.$sheet-radius} - 6px);
+      border-radius: nav.$sheet-radius - nav.$transport-inset;
     }
 
     .phoneCard .mechChip {

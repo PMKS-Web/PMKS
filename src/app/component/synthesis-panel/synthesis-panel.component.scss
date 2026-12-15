@@ -88,6 +88,10 @@ $red: var(--danger);
       border-top: 1px solid $rule;
     }
 
+    .chooser__primary {
+      display: contents;
+    }
+
     .chooser__prompt {
       font-size: 14px;
       font-weight: 500;
@@ -479,6 +483,34 @@ $red: var(--danger);
     }
 
     @media (max-width: nav.$phone-max-width) {
+      .chooser__head,
+      .chooser__body {
+        padding-inline: nav.$sheet-inset;
+      }
+
+      .chooser__body {
+        gap: 0;
+      }
+
+      .chooser__prompt {
+        margin-bottom: nav.$sheet-inset;
+      }
+
+      // Include the gap in the measured row, outside the button.
+      .chooser__primary {
+        display: grid;
+        padding-bottom: nav.$sheet-inset;
+      }
+
+      .kindCard,
+      .foot__buttons button {
+        border-radius: nav.$sheet-inner-radius;
+      }
+
+      .foot__buttons:last-child {
+        padding-bottom: nav.$sheet-inset - 8px;
+      }
+
       .field--wide,
       .seg {
         width: auto;

@@ -117,6 +117,137 @@
     }
   }
 
+  // On phones each switch is centered over its corresponding action
+  // column. Keep the same grid when the sheet opens or a tool is armed.
+  .panel.sheet.edit #editWrapper {
+    // Playback guidance shares the sheet surface. Keep the reset action
+    // visually light without shrinking its touch target.
+    .editBanner {
+      margin: 0;
+      padding: 4px 5px 4px nav.$sheet-inset;
+      min-height: 52px;
+      background: transparent;
+      color: var(--text-secondary);
+      justify-content: space-between;
+      gap: 8px;
+
+      &::before {
+        display: none;
+      }
+
+      .bannerText {
+        text-wrap: balance;
+      }
+
+      .bannerAction #button-block {
+        height: 44px;
+        padding: 0 7px;
+        border: 0;
+        background: transparent;
+        font-size: 12px;
+
+        mat-icon {
+          font-size: 16px;
+          margin-right: 3px;
+        }
+      }
+    }
+
+    .compactAttachStrip {
+      gap: nav.$sheet-inset;
+
+      #button-block {
+        height: 44px;
+        border-radius: nav.$sheet-inner-radius;
+      }
+
+      &--three {
+        gap: 8px;
+      }
+    }
+
+    #normalPanel {
+      overscroll-behavior-y: none;
+
+      .panelBand {
+        padding-inline: nav.$sheet-inset;
+      }
+
+      .jointState,
+      .jointAttach {
+        border-top: 0;
+        padding-top: 0;
+
+        > .bandOverline {
+          display: none;
+        }
+      }
+
+      .jointState {
+        padding-bottom: 0;
+      }
+
+      .jointAttach,
+      .phoneSmallOnlyNotice,
+      .panelBand[data-sheet-primary] {
+        padding-bottom: nav.$sheet-inset;
+      }
+
+      .phoneSmallOnlyNotice .panelNotice {
+        border-radius: nav.$sheet-inner-radius;
+      }
+
+      .statePrimaryGroup {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: nav.$sheet-inset;
+        align-items: center;
+        min-height: 52px;
+
+        &:has(.stateItem + .stateItem)::after {
+          content: '';
+          position: absolute;
+          left: 50%;
+          height: 24px;
+          width: 1px;
+          background: var(--border-rule);
+        }
+
+        .stateItem {
+          min-width: 0;
+          padding-inline: clamp(2px, 8vw - 20px, 11px);
+        }
+
+        .stateItem:only-child {
+          grid-column: 1 / -1;
+          justify-self: center;
+        }
+
+        .label-help,
+        .spacer {
+          display: none;
+        }
+
+        .nativeSwitchRow,
+        #toggle-block .row {
+          justify-content: space-between;
+          gap: 4px;
+        }
+
+        .nativeSwitchRow__label,
+        #toggle-block .label {
+          font-size: clamp(12px, 3.5vw, 14px);
+          font-weight: 500;
+        }
+      }
+
+      .mat-mdc-text-field-wrapper.mdc-text-field--filled {
+        border-radius: nav.$sheet-inner-radius;
+      }
+    }
+  }
+
   // Input Settings appears the moment a joint becomes the input, so it eases in
   // rather than popping the sections below it down the panel.
   .inputSettings {
@@ -745,49 +876,6 @@ html.touch-device {
 
     #input-block:not(.cell) .customInputForm .mat-mdc-form-field-infix {
       min-height: 36px;
-    }
-  }
-}
-
-// The phone needs the two joint switches and both Attach actions at once.
-// Keep their positions when arming a tool so the next endpoint stays clear.
-@media (max-width: nav.$phone-max-width) {
-  .panel.sheet.edit #normalPanel {
-    overscroll-behavior-y: none;
-
-    .jointState,
-    .jointAttach {
-      padding-block: 4px 6px;
-
-      > .bandOverline {
-        display: none;
-      }
-    }
-
-    .jointState .statePrimaryGroup {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-evenly;
-      gap: 8px;
-
-      .stateItem {
-        min-width: 0;
-      }
-
-      .label-help,
-      .spacer {
-        display: none;
-      }
-
-      .nativeSwitchRow,
-      #toggle-block .row {
-        gap: 8px;
-      }
-
-      .nativeSwitchRow__label,
-      #toggle-block .label {
-        font-size: 13px;
-      }
     }
   }
 }

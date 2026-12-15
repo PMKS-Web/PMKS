@@ -378,7 +378,7 @@
       background: var(--card-surface);
       // A sheet over the drawing, the way a map app's is: soft shadow and
       // rounded top corners in every detent (Small floats with all four corners
-      // rounded; Half/Full keep 16px top corners).
+      // rounded; Half/Full keep the top corners).
       border-top: 0;
       border-radius: nav.$sheet-radius nav.$sheet-radius #{nav.$sheet-float-radius}
         #{nav.$sheet-float-radius};
@@ -424,8 +424,8 @@
           display: none;
         }
 
-        [data-sheet-primary]:not([data-sheet-no-peek]) {
-          padding-bottom: 10px;
+        [data-sheet-primary]:not([data-sheet-no-peek], .statePrimaryGroup) {
+          padding-bottom: nav.$sheet-inset;
         }
       }
 
@@ -535,8 +535,8 @@
           > .createActions {
             margin-top: 0;
             padding-top: 10px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid var(--border-rule);
+            padding-bottom: nav.$sheet-inset;
+            padding-inline: nav.$sheet-inset;
           }
         }
 
@@ -699,7 +699,7 @@
   .panel.sheet > .sheetPlay {
     position: absolute;
     top: calc(#{nav.$sheet-grab-room} + 6px);
-    right: 15px;
+    right: nav.$sheet-inset;
     z-index: 4;
     display: flex;
     align-items: center;
@@ -708,7 +708,7 @@
     height: 36px;
     padding: 0;
     border: none;
-    border-radius: 8px;
+    border-radius: nav.$sheet-inner-radius;
     background: var(--surface-disabled);
     color: var(--text-on-accent);
     cursor: pointer;
@@ -732,24 +732,50 @@
     }
   }
 
-  // Center a 38px title and a 36px Play button on the same line. The
-  // visible button sits 16px from both outside edges.
-  .panel.sheet.edit:not(.banded):has(.compactHead) {
-    padding-top: 12px;
+  // The title, actions and Play share a center 30px from the top. Keep
+  // the grabber above the touch targets on the title row.
+  .panel.sheet.edit:not(.banded) {
+    padding-top: 11px;
 
     > .sheetPlay {
-      top: 16px;
-      right: 16px;
+      top: nav.$sheet-inset;
     }
 
     #editable-title-block.editable-title--compact {
-      padding-block: 3px 7px;
+      padding: 0 nav.$sheet-inset 10px;
     }
 
-    // Keep the handle clear of Rename and Delete, even on a narrow phone.
-    & + .sheetHandle {
-      transform: translateY(-16px);
-      padding-top: calc(#{nav.$sheet-handle-overhang} + 22px);
+    .compactHead {
+      align-items: center;
+      min-height: 38px;
+    }
+
+    .helpPanel {
+      padding: 7px nav.$sheet-inset nav.$sheet-inset;
+
+      // The tool prompt replaces the title and ends at the 60px header rule.
+      .createActions {
+        margin-top: 24px;
+      }
+
+      .helpRule {
+        margin-inline: -#{nav.$sheet-inset};
+      }
+    }
+
+    .mechanismPanel > .mechHead {
+      padding-top: 7px;
+      padding-left: nav.$sheet-inset;
+    }
+
+    > .sheetPrompt {
+      top: 11px;
+      min-height: 49px;
+    }
+
+    &:has(.compactHead) + .sheetHandle {
+      transform: translateY(-20px);
+      padding-top: calc(#{nav.$sheet-handle-overhang} + 26px);
     }
   }
 
@@ -800,7 +826,7 @@
     align-items: center;
     gap: 8px;
     min-height: 46px;
-    padding: 0 8px 0 16px;
+    padding: 0 0 0 nav.$sheet-inset;
     box-sizing: border-box;
     background: var(--card-surface);
     border-bottom: 1px solid var(--border-divider);

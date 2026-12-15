@@ -169,7 +169,11 @@ $sheet-handle-overhang: 14px;
  * transport under it, the tutorial's band on it, the grabber -- moves by them.
  */
 $sheet-lift: calc(var(--sheet-float, 0) * #{$card-inset});
-$sheet-radius: 16px;
+// Nested corners share a center when the inner radius loses the inset.
+$sheet-radius: 20px;
+$sheet-inset: 12px;
+$sheet-inner-radius: $sheet-radius - $sheet-inset;
+$transport-inset: 6px;
 $sheet-float-radius: calc(var(--sheet-float, 0) * #{$sheet-radius});
 /**
  * What the keyboard takes from the bottom of the window while a field has

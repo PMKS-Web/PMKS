@@ -329,7 +329,7 @@
       background: var(--card-surface);
       // Match the mode bottom sheet with soft top corners and elevation.
       border-top: 0;
-      border-radius: 16px 16px 0 0;
+      border-radius: nav.$sheet-radius nav.$sheet-radius 0 0;
       overflow: hidden;
       box-shadow: var(--sheet-shadow);
       z-index: var(--layer-sheet-handle);
