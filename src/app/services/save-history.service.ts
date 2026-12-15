@@ -91,6 +91,11 @@ export class SaveHistoryService {
     this.remember();
   }
 
+  /** The state the drawing is standing on, if anything has been recorded. */
+  currentState(): string | undefined {
+    return this.index >= 0 ? this.history[this.index] : undefined;
+  }
+
   /** The name of the entry the drawing is standing on, if there is one. */
   currentEntry(): number | undefined {
     return this.index >= 0 ? this.ids[this.index] : undefined;

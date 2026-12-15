@@ -943,11 +943,11 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
       this.loading
         .during(
           'Opening mechanism…',
-          () => this.urlProcessor.updateFromURL(reader.result as string),
+          () => this.urlProcessor.openFile(reader.result as string),
           // Up until the drawing is framed, as a template's open is.
           () => this.svgGrid.nextFramed()
         )
-        .then(() => this.afterUpload(input))
+        .then((opened) => this.afterUpload(input, opened))
         // The cover comes down in `during`'s own `finally`; this is only so a
         // failed open is a console error rather than an unhandled rejection.
         .catch((error) => console.error('Unable to open the file', error));
@@ -956,18 +956,20 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   }
 
   /** What a finished upload says and tidies, once the drawing is actually in. */
-  private afterUpload(input: HTMLInputElement): void {
-    // After the decode, and only if it worked. Said first, a corrupt or
-    // old-format file got a green "Mechanism loaded." followed by the
-    // decoder's own sticky failure, over a drawing that had not changed.
-    //
-    // The decoder raises that failure a tick late -- it can run inside its
-    // own constructor, before there is an overlay to open into -- so this
-    // waits the same tick and then asks whether it is on screen.
-    setTimeout(() => {
-      if (this.notify.live.some((one) => one.id === 'url.undecodable')) return;
+  private afterUpload(input: HTMLInputElement, opened: boolean): void {
+    // Only if it worked, by the open's own answer. Guessed from whether the
+    // decoder's failure was on screen, a file that was never a mechanism at
+    // all raised no failure and was told "Mechanism loaded." over a drawing
+    // that had not changed. A corrupt file still gets the decoder's own
+    // failure, which it raises a tick late.
+    if (opened) {
       this.notify.success('file.loaded', 'Mechanism loaded.');
-    });
+    } else {
+      setTimeout(() => {
+        if (this.notify.live.some((one) => one.id === 'url.undecodable')) return;
+        this.notify.failure('file.unreadable', 'That file is not a PMKS mechanism.');
+      });
+    }
     // Reset the input so the same file can be opened again.
     input.value = '';
   }

@@ -15,6 +15,7 @@ import { applySynthesisDesign } from './synthesis/synthesis-url';
 import { SynthesisSolutionService } from './synthesis/synthesis-solution.service';
 import { AnalyticsService } from './analytics.service';
 import { AppEntry } from '../model/analytics-events';
+import { SaveHistoryService } from './save-history.service';
 
 /** The one query that names a screen instead of describing a mechanism. */
 const LIBRARY_QUERY = 'library';
@@ -241,7 +242,7 @@ export class UrlProcessorService {
      * loading a template and the initial URL decode do not.
      */
     continuingHistory: boolean = false
-  ) {
+  ): boolean {
     // A different drawing arriving is not the reader building one, so a
     // template that runs is not reported as a mechanism they made run.
     const mechanismSrv = this.injector.get(MechanismService);
@@ -257,6 +258,29 @@ export class UrlProcessorService {
       // A file that would not open left the drawing where it was.
       if (!continuingHistory && replaced) this.drawingReplaced.next();
     }
+    return replaced;
+  }
+
+  /**
+   * Open the contents of a `.pmks` file as one undo entry, or not at all.
+   *
+   * A decode that fails can already have reached the drawing -- the builder
+   * hands its joints over before it re-arms locks and holds, and either can
+   * throw -- so a failed open puts back the state the history stands on
+   * rather than trusting what was left. Nothing is saved for a failure, so
+   * undo, redo and the next refresh all still find the reader's drawing.
+   */
+  openFile(contents: string): boolean {
+    const standing = this.injector.get(SaveHistoryService).currentState();
+    let opened = false;
+    try {
+      opened = this.updateFromURL(contents.trim(), true, true, true);
+    } finally {
+      if (!opened && standing !== undefined) {
+        this.updateFromURL(standing, false, true, false, true);
+      }
+    }
+    return opened;
   }
 
   private decode(
@@ -268,12 +292,6 @@ export class UrlProcessorService {
   ): boolean {
     let replaced = false;
     const mechanismSrv = this.injector.get(MechanismService);
-    // A different mechanism reuses the same joint letters and means something
-    // different by them, so nothing remembered per joint may carry across.
-    // Drawing Style is a local view preference and survives document changes.
-    if (!continuingHistory) {
-      mechanismSrv.forgetSessionPreferences();
-    }
 
     // Rewind before the incoming mechanism takes the joints array over.
     //
@@ -341,6 +359,12 @@ export class UrlProcessorService {
         // history (plan §6.4); neither is the number that names one.
         builder.build(updateSettings, false);
         replaced = true;
+        // A different mechanism reuses the same joint letters and means
+        // something different by them, so nothing remembered per joint may
+        // carry across. Only once it has arrived, so a file that would not
+        // open forgets nothing. Drawing Style is a local view preference and
+        // survives document changes.
+        if (!continuingHistory) mechanismSrv.forgetSessionPreferences();
         // After the mechanism, because a design is about a machine that is not
         // on the grid yet and so has nothing in the build to wait for -- but
         // before the rebuild below, so the panel and the canvas come up
@@ -386,6 +410,9 @@ export class UrlProcessorService {
         // MechanismService before this service is finished being built.
         this.injector.get(SynthesisSolutionService).invalidate();
       } catch (error) {
+        // Whatever the builder managed before it threw is not a drawing that
+        // arrived: it is neither saved nor announced.
+        replaced = false;
         // A query that was never a mechanism is not a broken one. A link
         // decorated by a mailer or a social share arrives as
         // `?utm_source=twitter`, and saying "that shared link could not be
@@ -450,7 +477,11 @@ export class UrlProcessorService {
     // `finishStructuralEdit` threw away the ones it had just taken, and every
     // freshly opened mechanism had no anchor at all until its first edit.
     mechanismSrv.forgetAnchors();
-    mechanismSrv.finishStructuralEdit(save);
+    // Saved only when something arrived. A payload that would not open used to
+    // record whatever the failure left behind, which the next refresh then
+    // brought back in place of the reader's drawing.
+    const arrived = url === null || replaced;
+    mechanismSrv.finishStructuralEdit(save && arrived);
 
     // Undo rewinds. A saved URL stores the drawing at its start pose, so this
     // used to note which sample was showing, rebuild, and jump forward to that
@@ -500,12 +531,13 @@ export class UrlProcessorService {
       }
     }
 
-    if (resetSvgScale) {
+    // A payload that would not open leaves the view where the reader had it.
+    if (arrived && resetSvgScale) {
       // Frame it as soon as it has been drawn, and without the glide: a
       // mechanism that arrives should already be in view, not zoom itself in
       // once a second has passed. `scaleToFitLinkage` waits for the render.
       this.svgGrid.scaleToFitLinkage(false);
-    } else {
+    } else if (arrived) {
       this.svgGrid.compensateForUnitChange(unitBefore, this.settingsSrv.lengthUnit.value);
     }
     return replaced;
