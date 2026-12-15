@@ -155,6 +155,7 @@ describe('the Edit panel and the context menu agree', () => {
         const menu = select(parts.crank);
         expect(panelButton('Attach Link').disabled).toBe(menuRow(menu, 'Link').disabled);
         expect(menuRow(menu, 'Link').disabled).toBe(!state.atStart);
+        expect(panelButton('Attach Cylinder').disabled).toBe(menuRow(menu, 'Cylinder').disabled);
         expect(panelButton('Add Tracer Point').disabled).toBe(
           menuRow(menu, 'Tracer Point').disabled
         );
@@ -168,7 +169,7 @@ describe('the Edit panel and the context menu agree', () => {
         const refusedMenu = select(parts.coupler);
         expect(panelButton('Attach Link').disabled).toBe(true);
         expect(panelButton('Attach Link').disabled).toBe(menuRow(refusedMenu, 'Link').disabled);
-        expect(fixture.componentInstance.linkAttachLinkTooltip()).toBe(
+        expect(fixture.componentInstance.linkAttachTooltip('link')).toBe(
           menuRow(refusedMenu, 'Link').refusal?.long
         );
 
@@ -196,7 +197,7 @@ describe('the Edit panel and the context menu agree', () => {
     const menu = select(parts.crank);
     expect(panelButton('Attach Link').disabled).toBe(true);
     expect(panelButton('Attach Link').disabled).toBe(menuRow(menu, 'Link').disabled);
-    expect(fixture.componentInstance.linkAttachLinkTooltip()).toBe(
+    expect(fixture.componentInstance.linkAttachTooltip('link')).toBe(
       menuRow(menu, 'Link').refusal?.long
     );
   });

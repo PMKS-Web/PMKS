@@ -18,7 +18,14 @@ export class PlacementTargetService {
           joint !== source &&
           !this.mechanism.isPartInert(joint) &&
           !this.mechanism.attachRefusal(joint) &&
-          !(source instanceof RealJoint && joint.links.some((link) => source.links.includes(link)))
+          !(
+            source instanceof RealJoint && joint.links.some((link) => source.links.includes(link))
+          ) &&
+          // A link drawn from a link cannot end on that link's own joints.
+          !(
+            source instanceof Link &&
+            (this.mechanism.rootLinkOwning(source) ?? source).joints.includes(joint)
+          )
       )
       .map((joint) => ({ joint, distance: Math.hypot(joint.x - point.x, joint.y - point.y) }))
       .filter(({ distance }) => distance <= reach)

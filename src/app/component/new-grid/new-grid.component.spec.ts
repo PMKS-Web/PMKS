@@ -1722,4 +1722,26 @@ describe('NewGridComponent Attach Link from a selected link (#406)', () => {
       'This is a welded compound link. Click one of its individual links to choose where to attach.'
     );
   });
+
+  it('refuses a link drawn from a bar back onto one of its own joints', () => {
+    const { mechanism, a, ab, component } = setUpBar();
+    const refusal = vi.spyOn(TestBed.inject(NotificationService), 'refusal');
+    component.beginAttachLink(ab);
+    TestBed.inject(ActiveObjService).selectedJoint = a;
+    component.setLastLeftClick(a, new MouseEvent('pointerdown', { button: 0 }));
+    component.mouseDown(new MouseEvent('mousedown', { button: 0 }));
+
+    expect(refusal).toHaveBeenCalledWith('link.already-joined', 'A is already on this link.');
+    expect(mechanism.links.length).toBe(1);
+    expect(ab.joints.length).toBe(2);
+  });
+
+  it('arms Attach Cylinder from the link at its center of mass', () => {
+    const { ab, component } = setUpBar();
+    component.beginAttachCylinder(ab);
+    expect(component.armedCanvasTool()).toBe('attachCylinder');
+    expect(TestBed.inject(DragStateService).grid).toBe(gridStates.createCylinder);
+    expect(component['cylinderCreateOn']).toBe(ab);
+    expect(component['cylinderCreateStart']?.x).toBeCloseTo(2 * MODEL_SCALE, 6);
+  });
 });

@@ -3918,17 +3918,52 @@ export class NewGridComponent implements OnDestroy {
     this.dragState.beginPickingCylinderStart();
   }
 
+  /**
+   * Commit a link drawn from a link: from a new joint grafted onto that link,
+   * to a new joint at the landing or to the joint `onto` that was clicked. A
+   * joint of the link's own body is refused, since two links between two
+   * points of one rigid body move nothing and over-constrain it.
+   */
+  private commitLinkFromLink(onto?: RealJoint): void {
+    const from =
+      this.linkCreateFrom instanceof RealLink
+        ? this.linkCreateFrom
+        : this.activeObjService.selectedLink;
+    if (onto && (this.mechanismSrv.rootLinkOwning(from) ?? from).joints.includes(onto)) {
+      this.endLinkCreation();
+      return this.notify.refusal('link.already-joined', `${onto.id} is already on this link.`);
+    }
+    const [start, end] = [this.linkGestureStart(), this.creationLanding()];
+    const joint1 = this.mechanismSrv.createRevJoint(start.x.toString(), start.y.toString());
+    const joint2 =
+      onto ?? this.mechanismSrv.createRevJoint(end.x.toString(), end.y.toString(), joint1.id);
+    joint1.connectedJoints.push(joint2);
+    joint2.connectedJoints.push(joint1);
+    const link = this.gridUtils.createRealLink(joint1.id + joint2.id, [joint1, joint2]);
+    joint1.links.push(link);
+    joint2.links.push(link);
+    this.mechanismSrv.graftJointOnto(joint1, from);
+    this.mechanismSrv.mergeToJoints(onto ? [joint1] : [joint1, joint2]);
+    this.mechanismSrv.mergeToLinks([link]);
+    this.mechanismSrv.finishStructuralEdit(true);
+    if (onto) this.popJoint(onto.id);
+    this.endLinkCreation();
+  }
+
+  /** Ready a panel attach gesture on a link, or say why it is refused. */
+  private armOnLink(target: RealLink): boolean {
+    const refused = this.permission.linkAttachmentRefusal(target, 'create');
+    if (refused) this.notify.refusal('link.attach', refused.long);
+    if (refused || this.isCylinderMemberLink(target)) return false;
+    this.letGoOfEverything(true);
+    this.fitObjectScaleToFirstPart();
+    this.activeObjService.updateSelectedObj(target);
+    return true;
+  }
+
   beginAttachLink(target: RealJoint | RealLink): void {
     if (target instanceof RealLink) {
-      const refused = this.permission.linkAttachmentRefusal(target, 'create');
-      if (refused) {
-        this.notify.refusal('link.attach', refused.long);
-        return;
-      }
-      if (this.isCylinderMemberLink(target)) return;
-      this.letGoOfEverything(true);
-      this.fitObjectScaleToFirstPart();
-      this.activeObjService.updateSelectedObj(target);
+      if (!this.armOnLink(target)) return;
       this.linkCreateStart = linkAttachStartPoint(target);
       this.linkCreateFrom = target;
       this.panelArmedTool = 'attachLink';
@@ -3950,7 +3985,14 @@ export class NewGridComponent implements OnDestroy {
     this.dragState.beginCreatingLinkFromJoint();
   }
 
-  beginAttachCylinder(joint: RealJoint): void {
+  beginAttachCylinder(joint: RealJoint | RealLink): void {
+    if (joint instanceof RealLink) {
+      if (!this.armOnLink(joint)) return;
+      [this.cylinderCreateOn, this.cylinderCreateAt] = [joint, undefined];
+      this.cylinderCreateStart = linkAttachStartPoint(joint);
+      this.panelArmedTool = 'attachCylinder';
+      return this.dragState.beginCreatingCylinder();
+    }
     if (!this.permission.may('create')) return;
     const closed = this.mechanismSrv.attachRefusal(joint);
     if (closed) {
@@ -4422,29 +4464,7 @@ export class NewGridComponent implements OnDestroy {
                 //This is werid bug, ensures that when you use a context menu it always counts as a real click instead of a mis-drag
                 this.startY = 9999999;
                 this.startX = 9999999;
-                const sourceLink =
-                  this.linkCreateFrom instanceof RealLink
-                    ? this.linkCreateFrom
-                    : this.activeObjService.selectedLink;
-                joint1 = this.mechanismSrv.createRevJoint(
-                  this.linkGestureStart().x.toString(),
-                  this.linkGestureStart().y.toString()
-                );
-                joint2 = this.mechanismSrv.createRevJoint(
-                  this.creationLanding().x.toString(),
-                  this.creationLanding().y.toString(),
-                  joint1.id
-                );
-                joint1.connectedJoints.push(joint2);
-                joint2.connectedJoints.push(joint1);
-                link = this.gridUtils.createRealLink(joint1.id + joint2.id, [joint1, joint2]);
-                joint1.links.push(link);
-                joint2.links.push(link);
-                this.mechanismSrv.graftJointOnto(joint1, sourceLink);
-                this.mechanismSrv.mergeToJoints([joint1, joint2]);
-                this.mechanismSrv.mergeToLinks([link]);
-                this.mechanismSrv.finishStructuralEdit(true);
-                this.endLinkCreation();
+                this.commitLinkFromLink();
                 break;
               }
             }
@@ -4518,29 +4538,9 @@ export class NewGridComponent implements OnDestroy {
                 this.endLinkCreation();
                 break;
               }
-              case gridStates.createJointFromLink: {
-                const sourceLink =
-                  this.linkCreateFrom instanceof RealLink
-                    ? this.linkCreateFrom
-                    : this.activeObjService.selectedLink;
-                joint1 = this.mechanismSrv.createRevJoint(
-                  this.linkGestureStart().x.toString(),
-                  this.linkGestureStart().y.toString()
-                );
-                joint2 = this.activeObjService.selectedJoint;
-                joint1.connectedJoints.push(joint2);
-                joint2.connectedJoints.push(joint1);
-                link = this.gridUtils.createRealLink(joint1.id + joint2.id, [joint1, joint2]);
-                joint1.links.push(link);
-                joint2.links.push(link);
-                this.mechanismSrv.graftJointOnto(joint1, sourceLink);
-                this.mechanismSrv.mergeToJoints([joint1]);
-                this.mechanismSrv.mergeToLinks([link]);
-                this.mechanismSrv.finishStructuralEdit(true);
-                this.popJoint(joint2.id);
-                this.endLinkCreation();
+              case gridStates.createJointFromLink:
+                this.commitLinkFromLink(this.activeObjService.selectedJoint);
                 break;
-              }
             }
             switch (this.dragState.joint) {
               case jointStates.waiting: {

@@ -111,7 +111,8 @@ export class EditPermissionService {
     link: RealLink,
     policy: 'annotation' | 'create' = 'annotation'
   ): { short: string; long: string } | undefined {
-    return compoundAttachmentRefusal(link) ?? this.menuRefusal(policy) ?? undefined;
+    const member = (bar: RealLink) => !!this.mechanism.cylinderAt(bar);
+    return compoundAttachmentRefusal(link, member) ?? this.menuRefusal(policy) ?? undefined;
   }
 
   /**

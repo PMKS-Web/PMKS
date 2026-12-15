@@ -362,28 +362,31 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     else canvasHandle()?.beginAttachLink(joint);
   };
 
-  toggleAttachLinkFromLink = (): void => {
+  /** Draw a new link or cylinder from the selected link, the menu's Attach rows from the panel. */
+  toggleAttachFromLink = (kind: 'link' | 'cylinder'): void => {
     const link = this.activeSrv.selectedLink;
     if (!link) return;
-    if (this.isArmedTool('attachLink')) canvasHandle()?.cancelCanvasTool();
-    else if (!this.permission.linkAttachmentRefusal(link, 'create')) {
-      canvasHandle()?.beginAttachLink(link);
+    if (this.isArmedTool(kind === 'link' ? 'attachLink' : 'attachCylinder')) {
+      canvasHandle()?.cancelCanvasTool();
+    } else if (!this.permission.linkAttachmentRefusal(link, 'create')) {
+      if (kind === 'link') canvasHandle()?.beginAttachLink(link);
+      else canvasHandle()?.beginAttachCylinder(link);
     }
   };
 
-  linkAttachLinkDisabled(): boolean {
+  linkAttachDisabled(): boolean {
     const link = this.activeSrv.selectedLink;
     return !link || !!this.permission.linkAttachmentRefusal(link, 'create');
   }
 
-  linkAttachLinkTooltip(): string {
+  linkAttachTooltip(kind: 'link' | 'cylinder'): string {
     const link = this.activeSrv.selectedLink;
     const refused = link ? this.permission.linkAttachmentRefusal(link, 'create')?.long : undefined;
     if (refused) return refused;
-    if (this.isArmedTool('attachLink')) {
+    if (this.isArmedTool(kind === 'link' ? 'attachLink' : 'attachCylinder')) {
       return 'Click where the far end goes, or press again to cancel.';
     }
-    return 'Draw a new link starting at this link’s center of mass.';
+    return `Draw a new ${kind} starting at this link’s center of mass.`;
   }
 
   toggleAttachCylinder = (): void => {

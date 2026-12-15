@@ -46,4 +46,34 @@ describe('link-attachment', () => {
     expect(start.x).toBeCloseTo(2 * S, 6);
     expect(start.y).toBeCloseTo(0, 6);
   });
+
+  it('never anchors on an existing joint, so a second Link press does not stack one', () => {
+    const a = new RevJoint('A', 0, 0);
+    const b = new RevJoint('B', 4 * S, 0);
+    const c = new RevJoint('C', 2 * S, 0);
+    const bar = new RealLink('ABC', [a, b, c], 1, 1);
+    bar.CoM = new Coord(2 * S, 0);
+
+    const start = linkAttachStartPoint(bar);
+    for (const joint of [a, b, c]) {
+      expect(Math.hypot(joint.x - start.x, joint.y - start.y)).toBeGreaterThan(1e-6);
+    }
+    expect(start.y).toBeCloseTo(0, 6);
+  });
+
+  it('refuses a picked sub-link that is a cylinder member', () => {
+    const a = new RevJoint('A', 0, 0);
+    const b = new RevJoint('B', 4 * S, 0);
+    const c = new RevJoint('C', 4 * S, 4 * S);
+    const barrel = new RealLink('AB', [a, b], 1, 1);
+    const bracket = new RealLink('BC', [b, c], 1, 1);
+    const compound = new RealLink('ABC', [a, b, c], 2, 1);
+    compound.subset = [barrel, bracket];
+    const member = (link: RealLink) => link === barrel;
+
+    compound.lastSelectedSublink = barrel;
+    expect(compoundAttachmentRefusal(compound, member)?.short).toBe('part of a cylinder');
+    compound.lastSelectedSublink = bracket;
+    expect(compoundAttachmentRefusal(compound, member)).toBeUndefined();
+  });
 });
