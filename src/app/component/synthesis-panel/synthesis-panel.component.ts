@@ -76,7 +76,7 @@ const HELP = {
   ref: 'The point the coordinates describe and rotate around.',
   duplicate: 'Copies the last position, slightly offset.',
   branch: 'Often only one of the two assemblies reaches all three positions.',
-  pin: 'If it won’t turn from one ground pin, try the other.',
+  pin: 'If it won’t turn from one grounded joint, try the other.',
   driver: 'Adds a crank so one turn runs through all three positions.',
 };
 
@@ -715,8 +715,7 @@ export class SynthesisPanelComponent implements OnInit, DoCheck, OnDestroy {
     }
     if (ok) return 'The chosen solution passes through this position on its own assembly.';
     return this.solution.settledForTwo
-      ? 'No four-bar reaches all three positions continuously, so this position is skipped—the ' +
-          'mechanism would need reassembly to reach it.'
+      ? 'Skipped: no four-bar reaches all three positions without reassembly.'
       : 'The chosen solution reaches this position only on its other assembly—a branch defect.';
   }
 

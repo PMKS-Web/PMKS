@@ -68,7 +68,7 @@ export function projectPlaybackMarkers(
 function markerTooltip(point: PlaybackPoint, nup: NumberUnitParserService): string {
   const time = nup.formatValueAndUnit(point.timeSeconds, TimeUnit.SECOND);
   if (point.kind === 'branch') {
-    return `Branch point at ${time}: the assembly can switch here.`;
+    return `Branch point at ${time}: the mechanism can switch branches.`;
   }
   if (point.kind === 'toggle') {
     return `Toggle position at ${time}: links align and the output reverses.`;

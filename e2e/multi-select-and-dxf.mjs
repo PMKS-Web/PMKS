@@ -695,7 +695,7 @@ if (tracedBlocked) {
   const tip = await page.locator('.mat-mdc-tooltip').allInnerTexts();
   check(
     'the grayed Traced paths row actually shows its reason on hover',
-    tip.join(' ').includes('No joint is tracing a path'),
+    tip.join(' ').includes('Turn on Trace Path for a joint'),
     JSON.stringify(tip)
   );
   await page.screenshot({ path: `${OUT}/dxf-blocked-tooltip.png` });

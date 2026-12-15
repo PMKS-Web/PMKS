@@ -192,7 +192,8 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   protected readonly nowhereToSlide = NOWHERE_TO_SLIDE;
   protected readonly orphanedJoint = ORPHANED_JOINT;
   /** The CoM frame choice does two jobs, and its help mark names both. */
-  protected readonly comFrameHelp = 'X and Y are measured from, and held relative to, this point.';
+  protected readonly comFrameHelp =
+    'X and Y are measured from this point, and the center of mass keeps its place against it.';
   protected jointIsOrphaned(): boolean {
     return isOrphanedJoint(this.activeSrv.selectedJoint);
   }
@@ -1251,10 +1252,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   get inputSpeedHelp(): string {
     const kind = this.inputDriveKind;
     if (kind === 'pin') return 'Negative reverses the direction.';
-    const choose = `The direction button chooses ${driveDirectionPair(kind)}.`;
-    return kind === 'cylinder'
-      ? `How fast the rod travels. ${choose}`
-      : `How fast this block slides. ${choose}`;
+    return `The direction button chooses ${driveDirectionPair(kind)}.`;
   }
 
   /** Length per second, in whatever length unit the mechanism is drawn in. */
@@ -2295,7 +2293,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     if (grounded.length > 1) {
       return `${held} disc needs exactly one grounded joint.`;
     }
-    return `${held} disc needs a grounded pin, not a slider.`;
+    return `${held} disc needs a grounded revolute joint, not a slider.`;
   }
 
   /**

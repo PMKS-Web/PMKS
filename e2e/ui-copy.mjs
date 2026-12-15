@@ -213,9 +213,11 @@ screen('Settings', settingsTips);
 record(
   'the alignment-snap tooltip parses as a sentence',
   settingsTips.some((t) =>
-    /^Snaps a dragged joint into horizontal or vertical alignment with nearby joints\./.test(t)
+    /^Aligns a dragged joint horizontally or vertically with nearby joints; hold .+ to bypass\.$/.test(
+      t
+    )
   ),
-  settingsTips.filter((t) => t.startsWith('Snaps a dragged joint'))
+  settingsTips.filter((t) => t.startsWith('Aligns a dragged joint'))
 );
 
 // --- the view switches -------------------------------------------------------

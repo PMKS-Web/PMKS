@@ -437,7 +437,7 @@
             <input-block
               [formGroup]="jointForm"
               _formControl="sliderMass"
-              tooltip="The sliding body’s mass, acting at this pin."
+              tooltip="The sliding body’s mass, acting at this joint."
               >Sliding Body</input-block
             >
           </collapsible-subsection>
@@ -585,7 +585,7 @@
                 [formGroup]="linkForm"
                 _formControl="drawAsDisc"
                 [disabled]="!canDrawAsDisc()"
-                tooltip="Draws this link as a disc around its fixed pin."
+                tooltip="Draws and weighs this link as a disc around its grounded joint."
               >
                 Draw as a Disc
               </toggle-block>
@@ -738,7 +738,7 @@
                 [formGroup]="linkForm"
                 _formControl="massMoI"
                 class="moiBlock"
-                tooltip="About the center of mass; derived from the shape until typed."
+                tooltip="Mass moment of inertia about the center of mass, derived from the shape until typed."
                 [class.derived]="!activeSrv.selectedLink.moiIsCustom"
                 >Inertia
                 <span fieldSuffix class="stateSuffix">
@@ -814,9 +814,7 @@
               [formGroup]="forceForm"
               [locked1]="!!activeSrv.selectedForce.locked"
               [locked2]="!!activeSrv.selectedForce.locked"
-              tooltip="Components along the global grid X and Y axes, in {{
-                forceUnitLabel
-              }}, regardless of the Reference Frame above."
+              tooltip="Always along the grid’s X and Y axes, whatever the Reference Frame."
             >
               Force Components
             </dual-input-block>

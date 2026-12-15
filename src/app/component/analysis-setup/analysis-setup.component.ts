@@ -51,7 +51,7 @@ export interface MassGroup {
 }
 
 /** Why a slider's inertia cell is empty, said where the reader points at it. */
-export const POINT_MASS_NOTE = 'A slider is a point mass, with no inertia.';
+export const POINT_MASS_NOTE = 'A slider is a point mass, so it has no mass moment of inertia.';
 
 /**
  * What stands between this drawing and its animation, mechanism by mechanism.

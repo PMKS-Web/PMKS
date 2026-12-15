@@ -165,7 +165,7 @@ record('Parallelogram shows 2 branch markers in Edit mode', paraBranches === 2, 
 const paraTooltip = await hoverTooltip(page.locator('.poiMarker[data-poi-kind="branch"]').first());
 record(
   'Parallelogram marker tooltip describes a branch point in complete sentences',
-  /^Branch point at .+: the assembly can switch here\.$/.test(paraTooltip),
+  /^Branch point at .+: the mechanism can switch branches\.$/.test(paraTooltip),
   { paraTooltip }
 );
 await shotBar('02b-parallelogram-branch-tooltip.png');
