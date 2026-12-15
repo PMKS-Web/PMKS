@@ -166,15 +166,20 @@ const options = card.locator('.cardOptions');
 await page.waitForTimeout(2200);
 check('opening options pauses automatic advancement', (await stepCount()) === 'Step 1 of 6');
 const optionSwitch = options.getByRole('switch', { name: 'Move On Automatically' });
+check(
+  'Move On Automatically is the only tutorial switch',
+  (await options.getByRole('switch').count()) === 1
+);
 const optionSpacing = await options
   .locator('.label')
+  .first()
   .evaluate(
     (label) =>
       label.parentElement.querySelector('mat-slide-toggle').getBoundingClientRect().left -
       label.getBoundingClientRect().right
   );
 check('the auto-advance switch sits next to its label and help', optionSpacing < 44);
-await options.locator('.label-help').hover();
+await options.locator('.label-help').first().hover();
 const optionTip = page.locator('.mdc-tooltip__surface', { hasText: 'Go to the next step shortly' });
 check(
   'auto-advance explains itself on hover',
@@ -187,7 +192,8 @@ await page.screenshot({ path: `${OUT}/02-options.png` });
 const tipBox = await optionTip.boundingBox();
 check(
   'the help text stays above the toggle and Restart Tutorial',
-  tipBox && tipBox.y + tipBox.height <= (await options.locator('toggle-block').boundingBox()).y
+  tipBox &&
+    tipBox.y + tipBox.height <= (await options.locator('toggle-block').first().boundingBox()).y
 );
 await optionSwitch.click();
 await settle();
@@ -209,12 +215,27 @@ if ((await stepCount()) === 'Step 1 of 6') {
 }
 check('Next moves on', (await stepCount()) === 'Step 2 of 6');
 
-// ---- Do this step for me builds the whole chain in one press ----
+// ---- Each press builds one link in the chain ----
 
 await page.screenshot({ path: `${OUT}/02-step2.png` });
-await card.getByRole('button', { name: 'Do this step for me' }).click();
-await settle();
-check('one assist finishes the chain', await card.locator('.nextButton').isVisible());
+const assisted = filmstrip(page, OUT + '/assisted-checklist');
+await assisted.during(125, 14, 'chain', async () => {
+  await assist.click();
+  await card.locator('.taskList li.done').first().waitFor();
+  await page.waitForTimeout(1250);
+  check(
+    'one click checks the first item and waits for another click',
+    (await card.locator('.taskList li.done').count()) === 1 &&
+      (await assist.isEnabled()) &&
+      !(await card.locator('.nextButton').isVisible())
+  );
+  await assist.click();
+  await card.locator('.nextButton').waitFor();
+});
+check(
+  'the second assist finishes the chain',
+  (await card.locator('.taskList li.done').count()) === 2
+);
 await page.screenshot({ path: `${OUT}/02-chain.png` });
 check(
   'every joint the assist placed is in the clear part of the canvas',
@@ -301,6 +322,10 @@ await card.getByRole('button', { name: 'Do this step for me' }).click();
 await card.getByRole('button', { name: 'Next' }).click();
 await page.locator('#joint_A').click();
 await page.getByRole('switch', { name: 'Driven Input', exact: true }).click();
+check(
+  'Step 4 asks for Driven Input, Play, and Stop',
+  (await tasks.count()) === 3 && (await card.locator('.taskList li.done').count()) === 1
+);
 const play = page.locator('.playButton.tutorialPlay');
 check(
   'Play keeps its usual fill and gets a yellow ring during the tutorial',
@@ -318,7 +343,19 @@ const beforePlay = await preview.innerHTML();
 const playback = filmstrip(page, `${OUT}/frozen-playback`);
 await playback.during(50, 8, 'play', () => play.click());
 check('playback leaves the preview frozen', (await preview.innerHTML()) === beforePlay);
-await page.locator('.stopButton').click();
+check(
+  'Play leaves Stop as the next task',
+  (await card.locator('.taskList li.done').count()) === 2 &&
+    (await page.locator('.stopButton.tutorialStop').isEnabled())
+);
+await playback.during(55, 7, 'stop', () => page.locator('.stopButton.tutorialStop').click());
+check(
+  'Stop completes the step and returns to the start',
+  (await card.locator('.taskList li.done').count()) === 3 &&
+    (await page.evaluate(() =>
+      ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.isAtStartPose()
+    ))
+);
 await contactSheet(`${OUT}/frozen-playback/*.png`, `${OUT}/frozen-playback.png`, 4, 0.45);
 
 // ---- a phone ----

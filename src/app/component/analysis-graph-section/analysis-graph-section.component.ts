@@ -417,8 +417,10 @@ export class AnalysisGraphSectionComponent {
    * magnitude.
    */
   private chosen?: SeriesMode;
+  private tutorialChoice?: SeriesMode;
 
   get mode(): SeriesMode {
+    if (this.emphasize() === 'y-max') return this.tutorialChoice ?? 'xy';
     if (this.chosen) return this.chosen;
     const fallback = defaultSeriesSelection(this.preview.length, this.analysis());
     return fallback.z && !fallback.x ? 'mag' : 'xy';
@@ -444,7 +446,8 @@ export class AnalysisGraphSectionComponent {
 
   setMode(mode: SeriesMode): void {
     if (this.mode === mode) return;
-    this.chosen = mode;
+    if (this.emphasize() === 'y-max') this.tutorialChoice = mode;
+    else this.chosen = mode;
     this.graph()?.showSeries(this.shownSeries);
   }
 
@@ -455,6 +458,7 @@ export class AnalysisGraphSectionComponent {
    * agrees with the switch must not move it.
    */
   adoptSeries(selection: SeriesSelection): void {
+    if (this.emphasize() === 'y-max') return;
     const mode: SeriesMode = selection.z && !selection.x && !selection.y ? 'mag' : 'xy';
     if (mode !== this.mode) this.chosen = mode;
   }

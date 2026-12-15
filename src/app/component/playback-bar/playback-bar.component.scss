@@ -178,12 +178,6 @@
       background: var(--brand-mid);
     }
 
-    &.live.tutorialPlay {
-      box-shadow:
-        0 0 0 2px var(--surface),
-        0 0 0 4px var(--accent);
-    }
-
     &:disabled {
       cursor: default;
       pointer-events: none;
@@ -200,6 +194,13 @@
   // The same button as the speed control on its other side: forty square, one
   // corner, no fill until it is pointed at. Play is the only filled thing in
   // the cluster, which is what makes it the one you press.
+  .playButton.live.tutorialPlay,
+  .stopButton.tutorialStop:not(:disabled) {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--accent);
+  }
+
   .stopButton {
     display: flex;
     align-items: center;
@@ -434,6 +435,11 @@
 
     &:hover {
       background: var(--press-wash);
+    }
+
+    &.tutorialSetup {
+      background: var(--accent-tint);
+      box-shadow: inset 0 0 0 2px var(--accent);
     }
   }
 
@@ -832,6 +838,16 @@
       background: var(--surface);
       box-shadow: var(--thumb-shadow);
       cursor: inherit;
+    }
+
+    &.tutorialScrub:not(:disabled)::-webkit-slider-thumb {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    &.tutorialScrub:not(:disabled)::-moz-range-thumb {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     &:disabled {

@@ -1173,7 +1173,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // A row's own Play is Play too, when the machines are unsynced.
     if (!this.mechanism.isMechanismPlaying(row.index)) this.analytics.trackOnce('playback_start');
     this.mechanism.toggleMechanismPlaying(row.index);
-    if (this.mechanism.isMechanismPlaying(row.index)) this.tutorial.recordPlayback();
+    if (this.mechanism.isMechanismPlaying(row.index)) this.tutorial.record('play');
   }
 
   /**
@@ -1188,7 +1188,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // start moved, so the row stops carrying it.
     this.mechanism.clearStartMoved();
     const along = Number((event.target as HTMLInputElement).value) / 1000;
-    this.tutorial.record('scrub');
+    if (this.tutorial.lesson.id !== 'four-bar') this.tutorial.record('scrub');
     if (row.index === -1) {
       // The combined row stands for all of them, so all of them go -- led by
       // the longest cycle, which is the one whose frames the handle spans.
@@ -1211,6 +1211,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    */
   settleScrub(row: PlaybackRow, event: Event): void {
     this.settleRelease(row, event.target as HTMLInputElement);
+    if (this.tutorial.lesson.id === 'four-bar') this.tutorial.record('scrub');
   }
 
   /**
@@ -1390,7 +1391,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // and a master button that left them alone showed a pause icon over a
     // drawing standing still.
     this.mechanism.setAllPlaying(!this.mechanism.isPlaying);
-    if (this.mechanism.isPlaying) this.tutorial.recordPlayback();
+    this.tutorial.record(this.mechanism.isPlaying ? 'play' : 'pause');
     this.publishMotion();
   }
 
@@ -1402,7 +1403,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * that says so.
    */
   get canStop(): boolean {
-    return this.canPlay && !this.mechanism.isAtStartPose();
+    return this.canPlay && (!this.mechanism.isAtStartPose() || this.tutorial.eventPrompt('stop'));
   }
 
   /**
@@ -1420,6 +1421,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     this.mechanism.setAllPlaying(false);
     this.settings.animating.next(false);
     this.mechanism.easeToStart();
+    this.tutorial.record('stop');
   }
 
   cycleSpeed(): void {

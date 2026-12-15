@@ -66,7 +66,7 @@ const openTutorial = async () => {
     if (await tutorial.locator('.doneCard').isVisible()) break;
     const next = tutorial.locator('.nextButton button');
     if (await next.isVisible()) await next.click();
-    else await tutorial.locator('.showMe').click();
+    else await tutorial.getByRole('button', { name: 'Do this step for me', exact: true }).click();
     await page.waitForTimeout(300);
   }
   await tutorial.locator('.doneCard').waitFor();

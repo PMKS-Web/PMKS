@@ -26,6 +26,7 @@ export interface LessonDrawing {
   links: readonly RealLink[];
   cylinders: readonly Cylinder[];
   forces: readonly Force[];
+  velocityShown?(joint: RealJoint): boolean;
   rootOf(link: Link): Link | undefined;
 }
 
@@ -76,11 +77,11 @@ export function slotOn(
 }
 
 /**
- * The roles a partly built start drawing already has, found by name.
+ * The roles a partly built start drawing already has, found by fixture ID.
  *
  * Only the roles no task creates: a role a task binds is the learner's to make,
- * and seeding it by name would let a joint that merely happens to carry the
- * letter stand in for the one the step asks for.
+ * and seeding it would let a joint that merely has the letter stand in for
+ * the one the step asks for.
  */
 export function seededRoles(lesson: Lesson, joints: readonly Joint[]): Record<Role, RealJoint> {
   if (!lesson.start) return {};
@@ -95,7 +96,7 @@ export function seededRoles(lesson: Lesson, joints: readonly Joint[]): Record<Ro
   for (const role of Object.keys(lesson.points)) {
     if (made.has(role)) continue;
     const joint = joints.find(
-      (one): one is RealJoint => one instanceof RealJoint && one.name === role
+      (one): one is RealJoint => one instanceof RealJoint && one.id === role
     );
     if (joint) seeds[role] = joint;
   }
@@ -179,6 +180,9 @@ function missingStarter(
       return restore;
   }
   if (lesson.start === 'cylinder-link' && !seeds['A']?.ground) return restore;
+  const slider = seeds['C'];
+  if (lesson.start === 'running-slider-crank' && !(slider instanceof PrisJoint && slider.rotates))
+    return restore;
   if (
     lesson.start === 'scotch-yoke' &&
     !(seeds['B'] instanceof PrisJoint && seeds['B'].isSlotWellFormed)
@@ -310,6 +314,10 @@ function satisfied(task: DrawingTask, roles: Roles, drawing: LessonDrawing): boo
       return !!roles[task.at]?.ground;
     case 'input':
       return !!roles[task.at]?.input;
+    case 'trace-velocity': {
+      const joint = roles[task.at];
+      return !!joint && !!drawing.velocityShown?.(joint);
+    }
     case 'joint-type': {
       const joint = roles[task.at];
       if (task.type === 'welded') return !!joint?.isWelded;
@@ -333,7 +341,7 @@ function satisfied(task: DrawingTask, roles: Roles, drawing: LessonDrawing): boo
         !!link &&
         drawing.forces.some(
           (force) =>
-            onBody(force.link, link, drawing) &&
+            onBody(force.link, link, drawing.rootOf(link)) &&
             (task.kind === 'force' ||
               (task.kind === 'flip-force' ? !force.arrowOutward : Math.abs(force.mag - 2) < 1e-6))
         )
@@ -353,9 +361,8 @@ function linkOf(
 }
 
 /** The same body, whether the force names the leaf or the welded whole. */
-function onBody(target: Link | undefined, leaf: Link, drawing: LessonDrawing): boolean {
-  if (!target) return false;
-  return target === leaf || target === drawing.rootOf(leaf);
+export function onBody(target: Link | undefined, leaf: Link, root?: Link): boolean {
+  return !!target && (target === leaf || target === root);
 }
 
 /**

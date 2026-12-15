@@ -92,7 +92,9 @@
         [mechProp]="mechProp()"
         [mechPart]="mechPart()"
         [displayLabel]="label()"
-        [emphasize]="hasSplit && mode !== 'mag' ? undefined : emphasize()"
+        [emphasize]="
+          hasSplit && mode !== 'mag' && emphasize() !== 'y-max' ? undefined : emphasize()
+        "
         [reactionLinkId]="reactionLinkId()"
         [unit]="unit"
         [initialSeries]="shownSeries"

@@ -388,7 +388,11 @@
         <div class="panelBand">
           <div class="bandOverline">Show on Drawing</div>
           <div class="bandBody">
-            <app-drawing-switches [part]="activeSrv.selectedJoint" [showHeading]="false" />
+            <app-drawing-switches
+              [part]="activeSrv.selectedJoint"
+              [showHeading]="false"
+              [tutorialGuide]="tutorial.editorGuide()"
+            />
           </div>
         </div>
 

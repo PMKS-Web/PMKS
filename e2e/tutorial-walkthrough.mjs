@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chooseLesson } from './tutorial-catalog.mjs';
+import { filmstrip } from './filmstrip.mjs';
 import { waitForReady } from './app-ready.mjs';
 const { chromium } = await import(
   (process.env.PMKS_PLAYWRIGHT_DIR ?? '/tmp/pmks-playwright') + '/node_modules/playwright/index.mjs'
@@ -71,15 +72,16 @@ async function walk(id) {
     await page.mouse.up();
     await pause(420);
   };
-  const moveC = async () => {
+  const moveC = async (dx = 0, dy = 30) => {
     const [x, y] = await pos('C');
-    await drag([x, y], [x, y + 30]);
+    await drag([x, y], [x + dx, y + dy]);
   };
   const scrub = async () => {
     const r = await locate('.rowScrubber').boundingBox();
     await drag([r.x + 12, r.y + r.height / 2], [r.x + r.width * 0.4, r.y + r.height / 2]);
   };
   try {
+    await page.addInitScript(() => localStorage.setItem('tutorialAutoAdvance', 'false'));
     await page.goto(process.env.PMKS_BASE_URL ?? 'http://localhost:4200', {
       waitUntil: 'networkidle',
       timeout: 15000,
@@ -99,10 +101,19 @@ async function walk(id) {
     if (['kinematic', 'six-bar'].includes(id)) {
       await link('B', 'C');
       await edit('Tracer');
+      if (id === 'kinematic') {
+        await select('E');
+        await click(
+          locate('app-edit-panel .velocityCue').getByRole('button', {
+            name: 'Velocity',
+            exact: true,
+          })
+        );
+      }
       await next();
     }
     switch (id) {
-      case 'four-bar':
+      case 'four-bar': {
         await attach('B', 710, 250);
         await attach('C', 805, 470);
         await next();
@@ -111,22 +122,59 @@ async function walk(id) {
         await next();
         await toggle('Driven Input');
         await play();
-        await next();
         await click(locate('.stopButton'));
-        await moveC();
-        await click(button('Undo'));
         await next();
+        const jointPosition = () =>
+          joint('C').evaluate((pin) => {
+            const position = pin.closest('svg');
+            return ['x', 'y'].map(
+              (axis) => Math.round(Number(position.getAttribute(axis)) * 100) / 100
+            );
+          });
+        const beforeMove = await jointPosition();
+        const [jointX, jointY] = await pos('C');
+        await drag([jointX, jointY], [jointX + 1, jointY]);
+        assert.equal(await card.locator('.taskList li.done').count(), 0);
+        const tuning = filmstrip(page, out + '/four-bar-tuning');
+        await tuning.during(55, 9, 'drag-c', () => moveC(65, 0));
+        const afterMove = await jointPosition();
+        assert.notDeepEqual(afterMove, beforeMove);
+        await button('Undo').and(locate('.tutorialHistory')).waitFor();
+        await click(button('Undo'));
+        assert.deepEqual(await jointPosition(), beforeMove);
+        assert.equal(await card.locator('.taskList li').count(), 2);
+        assert.equal(await card.locator('.tipLine').count(), 0);
+        await next();
+        await page.setViewportSize({ width: 900, height: 900 });
         await click(button(/^Kinematic Analysis/));
+        assert.equal(await locate('.rowScrubber.tutorialScrub').count(), 0);
         await select('B');
-        await scrub();
-        assert.equal(await locate('.statsRow .readingCue').count(), 1);
+        assert.ok(
+          await page
+            .getByText(/^Kinematics of Joint B/)
+            .first()
+            .isVisible()
+        );
+        const velocity = locate('app-analysis-graph-section').filter({
+          has: page.getByRole('button', { name: /^Velocity/ }),
+        });
+        await locate('.rowScrubber.tutorialScrub').waitFor();
+        const velocityScrub = filmstrip(page, out + '/four-bar-velocity');
+        await velocityScrub.shot('highlighted-handle');
+        await velocityScrub.during(55, 9, 'scrub', scrub);
+        assert.equal(await locate('.rowScrubber.tutorialScrub').count(), 1);
+        await click(card.getByRole('button', { name: 'Do this step for me', exact: true }));
+        assert.equal(await locate('.rowScrubber.tutorialScrub').count(), 0);
+        assert.equal(await velocity.locator('.statsRow .readingCue').count(), 1);
         assert.match(
-          await locate('.statsRow')
+          await velocity
+            .locator('.statsRow')
             .filter({ has: locate('.readingCue') })
             .innerText(),
           /^Y/
         );
         break;
+      }
       case 'slider-crank':
         await attach('B', 820, 470);
         await next();
@@ -138,14 +186,18 @@ async function walk(id) {
         await toggle('Driven Input');
         await play();
         break;
-      case 'slotted-lever':
+      case 'slotted-lever': {
         await edit('Link');
         await at(770, 430);
         await at(320, 270);
         await next();
-        await select('B');
-        await edit('Place in Slot');
-        await link('C', 'D', 0.64);
+        assert.match(await card.locator('.tipLine').innerText(), /drag Joint B onto Link CD/);
+        const c = await pos('C');
+        const d = await pos('D');
+        const slot = c.map((value, i) => value + (d[i] - value) * 0.64);
+        const pin = await pos('B');
+        const drop = filmstrip(page, out + '/slotted-lever-drop');
+        await drop.during(55, 9, 'drag-joint-b', () => drag(pin, slot));
         await next();
         await ground('A');
         await shot('drive-a');
@@ -155,6 +207,7 @@ async function walk(id) {
         await ground('C');
         await play();
         break;
+      }
       case 'scotch-yoke':
         await select('C');
         await type('Prismatic');
@@ -174,14 +227,23 @@ async function walk(id) {
         await play();
         break;
       }
-      case 'bell-crank':
-        await click(locate('.rowAction'));
+      case 'bell-crank': {
+        const setup = page.locator('app-playback-bar .rowAction', { hasText: 'Analysis Setup' });
+        await setup.and(locate('.tutorialSetup')).waitFor();
+        assert.notEqual(
+          await setup.evaluate((button) => getComputedStyle(button).boxShadow),
+          'none'
+        );
+        await shot('analysis-setup-cue');
+        await click(setup);
+        assert.equal(await setup.and(locate('.tutorialSetup')).count(), 0);
         await next();
         await select('B');
         await type('Welded');
         await next();
         await play();
         break;
+      }
       case 'six-bar': {
         const [x, y] = await pos('E');
         await attach('E', x + 200, y - 210);
@@ -193,13 +255,13 @@ async function walk(id) {
       }
       case 'kinematic':
         await shot('play-cue');
-        const cue = card.locator('.control.iconOnly');
+        const cue = card.locator('.control.iconOnly').first();
         assert.equal(await cue.locator('mat-icon').innerText(), 'play_arrow');
         const color = (el) => el.evaluate((node) => getComputedStyle(node).backgroundColor);
         assert.equal(await color(cue), await color(locate('.playButton')));
         await play();
-        await next();
         await click(locate('.stopButton'));
+        await next();
         await click(button(/^Kinematic Analysis/));
         await select('E');
         await link('B', 'C', 0.3);
@@ -233,6 +295,15 @@ async function walk(id) {
         assert.equal(await speeds.first().innerText(), initial);
         assert.equal(await speeds.first().innerText(), await previous.innerText());
         assert.equal(await speeds.last().innerText(), await minimum.innerText());
+        await click(button('X & Y Components'));
+        await click(button('Magnitude'));
+        assert.equal(await previous.innerText(), initial);
+        await next();
+        await link('B', 'C', 0.3);
+        await page
+          .getByText(/^Kinematics of Link BCE/)
+          .first()
+          .waitFor();
         break;
     }
     await next();

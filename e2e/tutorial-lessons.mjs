@@ -155,9 +155,20 @@ async function walk(id) {
       );
     }
     const next = page.locator('.tutorialCard .nextButton button');
-    const assist = card.getByRole('button', { name: /Do this step for me|Skip this step/ });
+    const assist = card.getByRole('button', { name: 'Do this step for me', exact: true });
     if (await next.isVisible()) await next.click();
-    else if (await assist.isVisible()) await assist.click();
+    else if (await assist.isVisible()) {
+      const changingLoad = id === 'force' && label === 'Step 4 of 6';
+      const stop = page.locator('.stopButton');
+      if (changingLoad)
+        check('force: Step 4 begins away from the start pose', await stop.isEnabled());
+      await assist.click();
+      if (changingLoad)
+        check(
+          'force: assisting Step 4 keeps the mechanism away from the start pose',
+          await stop.isEnabled()
+        );
+    }
     await page.waitForTimeout(500);
   }
   return page.locator('.tutorialCard.doneCard').isVisible();

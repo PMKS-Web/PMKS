@@ -77,7 +77,6 @@ export class TutorialPanelComponent implements DoCheck {
   private readonly comparison = inject(AnalysisCompareService);
   private readonly catalog = inject(TutorialLessonsService);
   protected readonly round = Math.round;
-  /** The card's one setting, out of the way until asked for. */
   protected readonly optionsOpen = signal(false);
   protected readonly preferences = new FormGroup({
     autoAdvance: new FormControl(this.tutorial.autoAdvance(), { nonNullable: true }),
@@ -132,11 +131,13 @@ export class TutorialPanelComponent implements DoCheck {
         second: peaks.second === undefined ? undefined : formatReading(peaks.second),
       };
     }
-    if (this.lesson.id !== 'kinematic' || this.tutorial.viewedStep !== this.tutorial.stepCount())
+    if (
+      !this.stepCopy?.tasks.some((task) => task.kind === 'select' && task.reading === 'speed-min')
+    )
       return;
     const tracer = this.tutorial.roles()['E'];
     const speed = tracer && this.comparison.minimumSpeed(tracer.id);
-    // A skip or Undo has no before curve. Never relabel the current speed as an old one.
+    // Undo clears the before curve. Never relabel the current speed as an old one.
     if (!speed || (speed.before === undefined && this.tutorial.viewingCompleted())) return;
     return {
       title: `Minimum speed of Joint ${tracer.name}`,
@@ -151,12 +152,6 @@ export class TutorialPanelComponent implements DoCheck {
   protected get showPreview(): boolean {
     return this.stepCopy.tasks.some(
       (task) => !['mode', 'select', 'event', 'double-load'].includes(task.kind)
-    );
-  }
-
-  protected get skipGesture(): boolean {
-    return this.stepCopy.tasks.some(
-      (task) => task.kind === 'event' && (task.event === 'drag' || task.event === 'undo')
     );
   }
 
@@ -222,10 +217,7 @@ export class TutorialPanelComponent implements DoCheck {
           : RightPanelComponent.KINEMATIC_SETUP_TAB
       );
       this.tutorial.record('setup-open');
-      return;
-    }
-    // Waiting on a mechanism that cannot run: the setup drawer names the fix.
-    if (!this.tutorial.doThisStepForMe()) {
+    } else if (this.tutorial.assistNextTask() === 'blocked') {
       RightPanelComponent.insistOn(RightPanelComponent.KINEMATIC_SETUP_TAB);
     }
   }

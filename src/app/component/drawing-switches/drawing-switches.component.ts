@@ -3,6 +3,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { RealJoint } from '../../model/joint';
 import { RealLink } from '../../model/link';
+import { guidedVelocity, type TutorialEditorGuide } from '../../model/tutorial-editor-guide';
 import { VECTOR_ICON, VECTOR_INK } from '../../model/vector-trace';
 import {
   ContextMenuBuilderService,
@@ -51,6 +52,8 @@ export class DrawingSwitchesComponent {
   /** Switches this place does not offer, such as Force on a link in Edit. */
   readonly omit = input<DrawingSwitch['key'][]>([]);
   /** Off where a band's overline already names the block. */
+  readonly tutorialGuide = input<TutorialEditorGuide>();
+  protected readonly guidedVelocity = guidedVelocity;
   readonly showHeading = input(true);
   /** The heading's help, when the place it sits in has a more exact one. */
   readonly help = input(

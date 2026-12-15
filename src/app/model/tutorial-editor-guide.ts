@@ -24,6 +24,7 @@ export interface TutorialEditorGuide {
     | 'attach'
     | 'ground'
     | 'input'
+    | 'trace-velocity'
     | 'joint-type'
     | 'slot'
     | 'cylinder'
@@ -54,6 +55,12 @@ export function tutorialRefusal(guide: TutorialEditorGuide): { short: string; lo
     short: 'not this step',
     long: 'Not part of this tutorial step. Follow the card, or close the tutorial to use it.',
   };
+}
+
+export function guidedVelocity(guide: TutorialEditorGuide | undefined, part: unknown): boolean {
+  return (
+    guide?.action === 'trace-velocity' && part instanceof Joint && !!guide.joints?.includes(part)
+  );
 }
 
 export function guidedJointType(guide: TutorialEditorGuide): JointType | undefined {

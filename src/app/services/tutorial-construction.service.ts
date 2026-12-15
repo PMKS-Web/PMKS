@@ -2,12 +2,25 @@ import { Injectable, inject } from '@angular/core';
 import { Coord } from '../model/coord';
 import { Joint, PrisJoint, RealJoint } from '../model/joint';
 import { bodiesUnder } from '../model/link';
+import { cachedPlaybackPointsOf, playbackTimeOf } from '../model/playback-points';
 import { MODEL_SCALE } from '../model/render-scale';
-import type { DrawingTask, Lesson, Role, TaskSpec } from '../model/tutorials/lesson';
-import { linkBetween, slotOn, type Roles } from '../model/tutorials/lesson-progress';
+import type {
+  DrawingTask,
+  Lesson,
+  MomentTask,
+  Role,
+  TaskSpec,
+  TutorialEvent,
+} from '../model/tutorials/lesson';
+import { linkBetween, onBody, slotOn, type Roles } from '../model/tutorials/lesson-progress';
+import { SelectedTabService, TabID } from '../selected-tab.service';
 import { ActiveObjService } from './active-obj.service';
+import { AnalysisCompareService } from './analysis-compare.service';
+import { AnalysisSampleService } from './analysis-sample.service';
 import { MechanismService } from './mechanism.service';
+import { GridUtilsService } from './grid-utils.service';
 import { JointTypeService } from './joint-type.service';
+import { SettingsService } from './settings.service';
 import { SvgGridService } from './svg-grid.service';
 import { ViewportService } from './viewport.service';
 
@@ -23,9 +36,14 @@ import { ViewportService } from './viewport.service';
 @Injectable({ providedIn: 'root' })
 export class TutorialConstructionService {
   private readonly mechanism = inject(MechanismService);
+  private readonly comparison = inject(AnalysisCompareService);
+  private readonly samples = inject(AnalysisSampleService);
   private readonly selection = inject(ActiveObjService);
   private readonly jointTypes = inject(JointTypeService);
+  private readonly gridUtils = inject(GridUtilsService);
   private readonly grid = inject(SvgGridService);
+  private readonly settings = inject(SettingsService);
+  private readonly tabs = inject(SelectedTabService);
   private readonly viewport = inject(ViewportService);
 
   private get links() {
@@ -60,9 +78,176 @@ export class TutorialConstructionService {
     if (outside) this.grid.scaleToFitLinkage();
   }
 
-  private perform(lesson: Lesson, task: TaskSpec, roles: Roles): void {
+  playbackBlocker(index: number): string | undefined {
+    if (this.mechanism.mechanisms[index]?.isMechanismValid()) return undefined;
+    const part =
+      this.mechanism.joints.find((joint) => joint instanceof RealJoint && joint.input) ??
+      this.mechanism.joints[0];
+    const readiness = part && this.mechanism.readinessOfPart(part);
+    return (
+      readiness?.checks.find((check) => check.severity === 'blocker')?.title ??
+      'Check the input and connections'
+    );
+  }
+
+  assistPlayback(event: TutorialEvent, index: number, velocityJoint?: string): boolean {
+    if (event === 'play' || event === 'pause' || event === 'stop') {
+      this.mechanism.setAllPlaying(event === 'play');
+      if (event === 'stop') {
+        this.settings.animating.next(false);
+        this.mechanism.easeToStart();
+      }
+      return true;
+    }
+    if (event !== 'scrub' && event !== 'marker') return false;
+    const machine = this.mechanism.mechanisms[index];
+    if (!machine) return false;
+    this.mechanism.setAllPlaying(false);
+    if (event === 'marker') {
+      const point = cachedPlaybackPointsOf(machine, this.mechanism.driveProfileOf(index))[0];
+      if (!point) return false;
+      this.mechanism.seekMechanism(index, point.timeSeconds);
+    } else if (velocityJoint) {
+      const peak = this.velocityPeakTime(index, velocityJoint);
+      if (peak === undefined) return false;
+      this.mechanism.seekMechanism(index, peak);
+    } else {
+      this.mechanism.seekMechanismTo(index, 0.35);
+    }
+    return true;
+  }
+
+  atVelocityPeak(index: number, jointId?: string): boolean {
+    if (!jointId) return false;
+    const peak = this.velocityPeakTime(index, jointId);
+    if (peak === undefined) return false;
+    const period = this.mechanism.mechanisms[index].cyclePeriod;
+    const distance = Math.abs(this.mechanism.secondsOf(index) - peak);
+    return Math.min(distance, Math.abs(period - distance)) <= period * 0.025;
+  }
+
+  /** The tutorial reports torque in N·cm and the solver reports it in N·m. */
+  peakTorque(index: number): number | undefined {
+    const machine = this.mechanism.mechanisms[index];
+    if (!machine?.isMechanismValid()) return;
+    let peak = -Infinity;
+    for (const frame of machine.getForceAnalysis('static').frames) {
+      if (frame.status === 'ok' && frame.inputEffort?.kind === 'torque')
+        peak = Math.max(peak, frame.inputEffort.valueSI);
+    }
+    return Number.isFinite(peak) ? peak * 100 : undefined;
+  }
+
+  private velocityPeakTime(index: number, jointId: string): number | undefined {
+    const machine = this.mechanism.mechanisms[index];
+    if (!machine?.isMechanismValid()) return;
+    let highest = -Infinity;
+    let sample = 0;
+    machine.joints.forEach((_, i) => {
+      const [, y] = this.samples.sampleAt(
+        machine,
+        i,
+        'kinematic',
+        'loop',
+        'Linear Joint Vel',
+        jointId
+      );
+      if (y > highest) {
+        highest = y;
+        sample = i;
+      }
+    });
+    return Number.isFinite(highest) ? playbackTimeOf(machine, sample) : undefined;
+  }
+
+  private graphPart(task: Extract<MomentTask, { kind: 'select' }>, roles: Roles) {
+    return task.graph === 'link'
+      ? linkBetween(this.links, roles[task.on[0]], roles[task.on[1]])
+      : roles[task.at];
+  }
+
+  isGraphSelected(task: Extract<MomentTask, { kind: 'select' }>, roles: Roles): boolean {
+    const part = this.graphPart(task, roles);
+    if (!part) return false;
+    const force = task.graph === 'torque';
+    if (this.tabs.getCurrentTab() !== (force ? TabID.FORCE : TabID.ANALYZE)) return false;
+    if (task.graph === 'link')
+      return this.selection.graphType === 'Link' && this.selection.graphLink === part;
+    return (
+      (!force || this.settings.forceAnalysisMode.value === 'static') &&
+      this.selection.graphType === 'Joint' &&
+      this.selection.graphJoint === part
+    );
+  }
+
+  assistGraphSelection(task: Extract<MomentTask, { kind: 'select' }>, roles: Roles): void {
+    const part = this.graphPart(task, roles);
+    if (!part) return;
+    if (task.graph === 'torque') this.settings.forceAnalysisMode.next('static');
+    this.tabs.setTab(task.graph === 'torque' ? TabID.FORCE : TabID.ANALYZE);
+    this.selection.updateSelectedObj(part);
+    if (this.viewport.isPhone()) this.tabs.sheetExpanded.set(true);
+  }
+
+  lowerFourBarJoint({ A: a, B: b, C: c, D: d }: Roles): boolean {
+    if (!a || !b || !c || !d) return false;
+    this.mechanism.pauseInPlace();
+    this.settings.animating.next(false);
+    const { x, y } = c;
+    const span = Math.hypot(d.x - a.x, d.y - a.y);
+    const crank = Math.hypot(b.x - a.x, b.y - a.y);
+    const rocker = Math.hypot(x - d.x, y - d.y);
+    const target = [0.45, 0.35, 0.25, 0.15]
+      .map((drop) => new Coord(x, y - rocker * drop))
+      .find((point) => {
+        const coupler = Math.hypot(point.x - b.x, point.y - b.y);
+        const arm = Math.hypot(point.x - d.x, point.y - d.y);
+        // Keep enough reach for the crank to make a full turn after the drag.
+        return coupler + arm > span + crank && Math.abs(coupler - arm) < span - crank;
+      });
+    if (!target || this.gridUtils.frozenJointIds().has(c.id)) return false;
+
+    this.comparison.captureBaseline(`Joint ${c.name}`);
+    const moved = this.mechanism.capturingPose(c, () => {
+      this.gridUtils.dragJoint(c, target, false);
+      if (c.y >= y) return false;
+      this.mechanism.updateMechanism(true);
+      return true;
+    });
+    if (moved) this.mechanism.onMechUpdateState.next(2);
+    return moved;
+  }
+
+  reshapeFourBar({ A: a, B: b, C: c, D: d }: Roles): void {
+    if (!a || !b || !c || !d) return;
     this.mechanism.rewindToStart();
+    const span = Math.hypot(d.x - a.x, d.y - a.y);
+    const crank = Math.hypot(b.x - a.x, b.y - a.y);
+    const rocker = Math.hypot(c.x - d.x, c.y - d.y);
+    const angle = Math.atan2(c.y - d.y, c.x - d.x);
+    const swing = Math.PI / 6;
+    const targets = [-swing, swing, -swing / 2, swing / 2].map(
+      (turn) =>
+        new Coord(d.x + rocker * Math.cos(angle + turn), d.y + rocker * Math.sin(angle + turn))
+    );
+    // Preserve enough reach for the input link to make a full turn.
+    const target = targets.find((point) => {
+      const coupler = Math.hypot(point.x - b.x, point.y - b.y);
+      return coupler + rocker > span + crank && Math.abs(coupler - rocker) < Math.abs(span - crank);
+    });
+    if (!target) return;
+
+    const { x, y } = c;
+    this.gridUtils.dragJoint(c, target, false);
+    if (c.x === x && c.y === y) return;
+    this.selection.updateSelectedObj(c);
+    this.mechanism.updateMechanism(true);
+    this.keepInView();
+  }
+
+  private perform(lesson: Lesson, task: TaskSpec, roles: Roles): void {
     const drawing = task as DrawingTask;
+    if (drawing.kind !== 'double-load') this.mechanism.rewindToStart();
     const joint = 'at' in drawing ? roles[drawing.at] : undefined;
     if (joint && drawing.kind !== 'ground') this.selection.updateSelectedObj(joint);
     const place = this.placement(lesson, roles);
@@ -94,6 +279,15 @@ export class TutorialConstructionService {
         if (!joint || joint.input) return;
         this.mechanism.adjustInput();
         return;
+      case 'trace-velocity':
+        if (
+          joint &&
+          this.mechanism.isPartSimulatable(joint) &&
+          !this.mechanism.isVectorTraceOn(joint, 'velocity')
+        ) {
+          this.mechanism.toggleVectorTrace(joint, 'velocity');
+        }
+        return;
       case 'joint-type':
         if (joint) this.jointTypes.set(joint, drawing.type);
         return;
@@ -116,16 +310,15 @@ export class TutorialConstructionService {
       case 'flip-force':
       case 'double-load': {
         const link = linkBetween(this.links, roles[drawing.on[0]], roles[drawing.on[1]]);
-        const force = this.mechanism.forces.find((one) => one.link === link);
+        const root = link && this.mechanism.rootLinkOwning(link);
+        const force = link && this.mechanism.forces.find((one) => onBody(one.link, link, root));
         if (!force) return;
         this.selection.updateSelectedObj(force);
         if (drawing.kind === 'flip-force') {
           if (force.arrowOutward) this.mechanism.changeForceDirection();
           return;
         }
-        force.setMagnitude(2);
-        this.mechanism.updateMechanism(true);
-        this.mechanism.onMechUpdateState.next(2);
+        this.mechanism.editForcesAtPose([force], () => force.setMagnitude(2));
         return;
       }
     }

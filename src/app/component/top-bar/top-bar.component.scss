@@ -469,6 +469,11 @@
   // The same button the view controls use: no outline, a hover tint, and the
   // icon carrying it. An outlined blue button in the top strip read as the one
   // emphatic thing in a row of quiet ones, which undo is not.
+  .historyButton.tutorialHistory:not(:disabled) {
+    background: var(--accent-tint);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
   .historyButton {
     display: flex;
     align-items: center;

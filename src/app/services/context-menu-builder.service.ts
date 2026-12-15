@@ -46,6 +46,7 @@ import {
   guidedGrounding,
   guidedInput,
   guidedJointType,
+  guidedVelocity,
   tutorialRefusal,
   TutorialEditorGuide,
 } from '../model/tutorial-editor-guide';
@@ -206,6 +207,8 @@ export class ContextMenuBuilderService {
         return row.label === 'Place in Slot';
       case 'ground':
         return row.label === 'Grounded' && !row.checked;
+      case 'trace-velocity':
+        return row.label === VECTOR_LABEL.velocity && !row.checked && guidedVelocity(guide, part);
       case 'input':
         return row.label === 'Driven Input' && !row.checked && !!part;
       default:

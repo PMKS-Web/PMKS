@@ -119,6 +119,24 @@ describe('lesson progress', () => {
     }
   });
 
+  it('keeps the starter role when a joint is renamed', () => {
+    const drawing = drawingOf(tutorialSixBarFixture());
+    const pivot = drawing.joints.find((joint) => joint.id === 'A')!;
+    pivot.name = 'Pivot';
+    const result = progressOfLesson(lesson('six-bar'), drawing);
+    expect(result.roles['A']).toBe(pivot);
+    expect(result.correction).toBeUndefined();
+  });
+
+  it('asks to restore the Force Analysis starter if Joint C is a fixed pivot', () => {
+    const fixture = tutorialSliderCrankFixture();
+    fixture.sliders = [];
+    fixture.joints = fixture.joints.map((joint) =>
+      joint.id === 'C' ? { ...joint, ground: true } : joint
+    );
+    expect(progressOfLesson(lesson('force'), drawingOf(fixture)).correction?.restore).toBe(true);
+  });
+
   it('pairs the sliding joint with its fixed guide in one step', () => {
     for (const [id, index] of [
       ['slider-crank', 2],

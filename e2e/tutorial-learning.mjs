@@ -1,6 +1,7 @@
 /** Exercise the learner's own controls on laptop screens, including recovery after a mistake. */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
+import { filmstrip } from './filmstrip.mjs';
 import { chooseLesson } from './tutorial-catalog.mjs';
 import { waitForReady } from './app-ready.mjs';
 const { chromium } = await import(
@@ -32,7 +33,11 @@ async function checkModePrompt(name) {
     'mode is highlighted on its step'
   );
 }
-const assist = () => click(card.locator('.stepAssist'));
+const assist = async () => {
+  const action = card.locator('.stepAssist');
+  const count = await card.locator('.taskList li').count();
+  for (let i = 0; i < count && (await action.isVisible()); i++) await click(action);
+};
 const joint = (id) => page.locator('#joint_' + id);
 const center = async (locator) => {
   const box = await locator.boundingBox();
@@ -50,7 +55,8 @@ const drag = async (id) => {
 const shot = (name) => page.screenshot({ path: out + '/' + name + '.png' });
 async function lesson(id) {
   await page.goto(process.env.PMKS_BASE_URL ?? 'http://localhost:4200', {
-    waitUntil: 'networkidle',
+    waitUntil: 'domcontentloaded',
+    timeout: 20000,
   });
   await waitForReady(page);
   await click(button('Project menu'));
@@ -95,6 +101,10 @@ try {
   }
   const [bx, by] = await center(joint('B')),
     [cx, cy] = await center(joint('C'));
+  assert.match(
+    await card.locator('.tipLine').innerText(),
+    /Link makes the force rotate[\s\S]*Grid keeps the force pointing in a fixed direction/
+  );
   await page.mouse.click((bx + cx) / 2, (by + cy) / 2);
   await click(
     page.locator('app-edit-panel button-block').filter({ hasText: 'Force' }).locator('button')
@@ -130,6 +140,10 @@ try {
   assert.match(await torqueStats.innerText(), /0.59 N·cm[\s\S]*−0.55 N·cm/);
   await checkModePrompt('Edit');
   assert.equal(await page.locator('.readingCue').count(), 0);
+  const playhead = page.locator('.rowScrubber');
+  const parked = await playhead.inputValue();
+  assert.notEqual(parked, '0');
+  const stop = page.locator('.stopButton');
   await click(button('Edit'));
   await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
   const field = page.getByRole('textbox', { name: /Magnitude and Angle Magnitude/ });
@@ -146,7 +160,14 @@ try {
   await field.fill('2');
   await field.press('Enter');
   assert.equal(await cue.count(), 0);
+  assert.equal(
+    await playhead.inputValue(),
+    parked,
+    'Step 4 keeps the pose from the torque reading'
+  );
+  assert.ok(await stop.isEnabled());
   await checkModePrompt(/^Force Analysis/);
+  assert.match(await card.innerText(), /Step 5 of 5[\s\S]*Compare the Peaks/);
   assert.equal(await cue.getAttribute('data-emphasis'), 'reading');
   await shot('compare-magnitude');
   await click(button(/^Force Analysis/));
@@ -167,17 +188,27 @@ try {
   await next();
   assert.ok(await card.locator('.learned').isVisible());
   console.log('PASS force comparison and laptop layout');
+  await click(button('Done'));
+  await click(button('Edit'));
+  if (await stop.isEnabled()) await click(stop);
+  await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
+  await click(page.getByRole('button', { name: 'Link (BC)', exact: true }));
+  await click(page.locator('.resumeCard'));
+  await card.getByText(/set its magnitude to 1 N to take a fresh reading/).waitFor();
+  assert.equal(await readings.count(), 0);
+  console.log('PASS changing the force reference frame invalidates the torque comparison');
   await lesson('four-bar');
   for (let i = 0; i < 4; i++) {
     await assist();
     await next();
   }
-  await click(page.locator('.stopButton'));
   await drag('B');
   assert.equal(await card.locator('li.done').count(), 0);
   await drag('C');
   assert.equal(await card.locator('li.done').count(), 1);
   await click(button('Undo'));
+  assert.equal(await card.locator('li.done').count(), 2);
+  assert.ok(!(await button('Redo').evaluate((el) => el.classList.contains('tutorialHistory'))));
   await checkModePrompt(/^Kinematic Analysis/);
   await assist();
   await next();
@@ -203,10 +234,42 @@ try {
   assert.ok(await card.locator('.stepAssist').isVisible());
   console.log('PASS missing starter recovery');
   await lesson('kinematic');
-  for (let i = 0; i < 3; i++) {
-    await assist();
-    await next();
-  }
+  await click(card.locator('.stepAssist'));
+  assert.equal(await card.locator('.taskList li.done').count(), 1);
+  await click(joint('E'));
+  const velocity = page
+    .locator('app-edit-panel .velocityCue')
+    .getByRole('button', { name: 'Velocity', exact: true });
+  await click(velocity);
+  assert.equal(await card.locator('.taskList li.done').count(), 2);
+  assert.equal(await velocity.count(), 0);
+  await next();
+  const kinematic = filmstrip(page, out + '/kinematic-play-and-edit');
+  await kinematic.during(70, 9, 'play-and-stop', async () => {
+    await click(button('Play'));
+    assert.ok(await stop.evaluate((el) => el.classList.contains('tutorialStop')));
+    assert.ok(
+      await card.locator('.taskList .iconOnly mat-icon').filter({ hasText: 'stop' }).isVisible()
+    );
+    await click(stop);
+  });
+  assert.equal(await playhead.inputValue(), '0');
+  await next();
+  const scrubCue = playhead.and(page.locator('.tutorialScrub'));
+  assert.equal(await scrubCue.count(), 0);
+  await click(button(/^Kinematic Analysis/));
+  await click(joint('E'));
+  await scrubCue.waitFor();
+  const kinematicRail = await playhead.boundingBox();
+  await kinematic.during(55, 9, 'scrub-highlight', async () => {
+    const y = kinematicRail.y + kinematicRail.height / 2;
+    await page.mouse.move(kinematicRail.x + 12, y);
+    await page.mouse.down();
+    await page.mouse.move(kinematicRail.x + kinematicRail.width * 0.3, y, { steps: 12 });
+    await page.mouse.up();
+  });
+  assert.equal(await scrubCue.count(), 0);
+  await next();
   const start = await center(joint('B'));
   const end = await center(joint('C'));
   await page.mouse.click(...start.map((v, i) => v + (end[i] - v) * 0.3));
@@ -222,6 +285,29 @@ try {
   await next();
   assert.match(await card.innerText(), /Compare a Change/);
   console.log('PASS assistance restores the tracer graph from Link BCE');
+  const [, beforeY] = await center(joint('C'));
+  await kinematic.during(55, 9, 'lower-joint-c', () => assist());
+  assert.ok((await center(joint('C')))[1] - beforeY > 25, 'assistance visibly lowers Joint C');
+  await page
+    .getByText(/^Kinematics of Joint E/)
+    .first()
+    .waitFor();
+  assert.match(await card.locator('.readingComparison dd').last().innerText(), /\d/);
+  await next();
+  assert.match(await card.innerText(), /Step 6 of 6/);
+  assert.match(await card.innerText(), /look at its Angular Velocity graph under Rotation/);
+  assert.equal(await card.locator('.readingComparison').count(), 0);
+  assert.equal(await card.locator('.nextButton').count(), 0);
+  const linkStart = await center(joint('B'));
+  const linkEnd = await center(joint('C'));
+  await page.mouse.click(...linkStart.map((v, i) => v + (linkEnd[i] - v) * 0.3));
+  await page
+    .getByText(/^Kinematics of Link BCE/)
+    .first()
+    .waitFor();
+  assert.match(await card.innerText(), /Selecting a joint shows the motion of that point/);
+  await shot('kinematic-link-graph');
+  console.log('PASS kinematic Stop, visible Joint C move, and link graphs');
   await click(optionsButton);
   await shot('options');
   const restart = button('Restart Tutorial');
@@ -231,12 +317,12 @@ try {
   assert.ok(popover.y + popover.height < (await optionsButton.boundingBox()).y);
   await click(restart);
   await click(button('Replace and Start'));
-  assert.match(await card.innerText(), /Step 1 of 5/);
+  assert.match(await card.innerText(), /Step 1 of 6/);
   assert.ok(!(await restart.isVisible()));
   console.log('PASS options and restart');
   assert.deepEqual(errors, []);
 } catch (e) {
-  await shot('failure');
+  await shot('failure').catch(() => {});
   console.error(errors);
   throw e;
 } finally {

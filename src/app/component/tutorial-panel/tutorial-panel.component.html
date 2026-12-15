@@ -114,7 +114,8 @@
       }
       @if (stepCopy.observe && tutorial.viewingCompleted()) {
         <p class="tipLine">
-          <mat-icon>lightbulb_outline</mat-icon><span>{{ stepCopy.observe }}</span>
+          <mat-icon aria-hidden="true">lightbulb_outline</mat-icon>
+          <span><span class="tipLead">Tip:</span> {{ stepCopy.observe }}</span>
         </p>
       }
       @if (tutorial.tip(); as tip) {
@@ -209,7 +210,7 @@
           color="primary"
           (click)="doThisStepForMe()"
         >
-          {{ skipGesture ? 'Skip this step' : 'Do this step for me' }}
+          Do this step for me
         </button>
       }
       <span class="actionsEnd">

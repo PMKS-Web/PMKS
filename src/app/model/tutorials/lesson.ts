@@ -45,7 +45,8 @@ export interface TaskControl {
  * pressing Play, dragging, undoing. The tutorial watches for it while the step
  * is open and remembers that it happened.
  */
-export type TutorialEvent = 'play' | 'drag' | 'undo' | 'scrub' | 'marker' | 'setup-open';
+export type TutorialEvent =
+  'play' | 'pause' | 'stop' | 'drag' | 'undo' | 'redo' | 'scrub' | 'marker' | 'setup-open';
 
 /** A task the drawing itself answers: done while the drawing says so. */
 export type DrawingTask =
@@ -53,6 +54,7 @@ export type DrawingTask =
   | { kind: 'attach-link'; at: Role; to: Role }
   | { kind: 'ground'; at: Role }
   | { kind: 'input'; at: Role }
+  | { kind: 'trace-velocity'; at: Role }
   | { kind: 'joint-type'; at: Role; type: 'pin-in-slot' | 'prismatic' | 'welded' }
   | { kind: 'place-in-slot'; at: Role; on: readonly [Role, Role] }
   | { kind: 'attach-cylinder'; at: Role; to: Role }
@@ -62,7 +64,7 @@ export type DrawingTask =
   | { kind: 'double-load'; on: readonly [Role, Role] };
 
 /** The graph reading discussed on the current card. */
-export type TutorialReading = 'height-max' | 'speed-max' | 'speed-min' | 'torque-max';
+export type TutorialReading = 'velocity-y-max' | 'speed-max' | 'speed-min' | 'torque-max';
 
 /** A task that happens at a moment, kept once seen while its step is open. */
 export type MomentTask =
@@ -73,7 +75,8 @@ export type MomentTask =
       at: Role;
       graph?: 'position' | 'velocity' | 'torque';
       reading?: TutorialReading;
-    };
+    }
+  | { kind: 'select'; graph: 'link'; on: readonly [Role, Role]; reading?: never };
 
 export type TaskSpec = (DrawingTask | MomentTask) & {
   /** The one direction line the card shows, with `{A}` and `{AB}` filled in. */
@@ -127,4 +130,38 @@ export const MOMENT_KINDS: ReadonlySet<TaskSpec['kind']> = new Set(['event', 'mo
 
 export function isMomentTask(task: TaskSpec): task is MomentTask & TaskSpec {
   return MOMENT_KINDS.has(task.kind);
+}
+
+/** Keep saved checkpoints aligned with the lesson and the history available after reload. */
+export function restoreLessonMoments(
+  lesson: Lesson,
+  moments: Set<string>,
+  layouts: { fourBarStepLayout?: number; forceStepLayout?: number }
+): void {
+  if (lesson.id === 'four-bar' && layouts.fourBarStepLayout !== 2) {
+    const played = moments.delete('3:2');
+    const stopped = moments.delete('3:4');
+    moments.delete('3:3');
+    moments.delete('4:2');
+    if (played) moments.add('3:1');
+    if (stopped) moments.add('3:2');
+  }
+  if (lesson.id === 'force' && layouts.forceStepLayout !== 2) {
+    // Step 5 used to be a drag exercise. Move the saved torque comparison
+    // from Step 6 into its place without carrying over the drag checkpoints.
+    for (let task = 0; task < 4; task++) moments.delete(`4:${task}`);
+    for (let task = 0; task < 2; task++) {
+      if (moments.delete(`5:${task}`)) moments.add(`4:${task}`);
+    }
+  }
+  // Undo history cannot survive a reload, so an unfinished exercise needs a fresh edit.
+  lesson.steps.forEach((step, index) => {
+    const awaitingHistory = step.tasks.some(
+      (task, at) =>
+        task.kind === 'event' &&
+        (task.event === 'undo' || task.event === 'redo') &&
+        !moments.has(`${index}:${at}`)
+    );
+    if (awaitingHistory) step.tasks.forEach((_, at) => moments.delete(`${index}:${at}`));
+  });
 }

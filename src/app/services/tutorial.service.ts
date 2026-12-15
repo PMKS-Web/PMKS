@@ -1,5 +1,4 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { cachedPlaybackPointsOf, playbackTimeOf } from '../model/playback-points';
 import { canvasHandle } from './canvas-handle';
 import { TutorialLessonsService } from './tutorial-lessons.service';
 import { TutorialConstructionService } from './tutorial-construction.service';
@@ -8,6 +7,7 @@ import { Joint, RealJoint } from '../model/joint';
 import { Link, bodiesUnder } from '../model/link';
 import { MechanismService } from './mechanism.service';
 import { ActiveObjService } from './active-obj.service';
+import { DragStateService } from './drag-state.service';
 import { PanelFoldStateService } from './panel-fold-state.service';
 import { KeyboardShortcutsService } from './keyboard-shortcuts.service';
 import { ViewportService } from './viewport.service';
@@ -25,6 +25,7 @@ import {
   type TaskSpec,
   type TutorialEvent,
   type TutorialReading,
+  restoreLessonMoments,
 } from '../model/tutorials/lesson';
 import { lessonById } from '../model/tutorials/lessons';
 import {
@@ -80,6 +81,7 @@ export class TutorialService {
   private readonly analytics = inject(AnalyticsService);
   private readonly tabs = inject(SelectedTabService);
   private readonly active = inject(ActiveObjService);
+  private readonly drag = inject(DragStateService);
   private readonly panelFolds = inject(PanelFoldStateService);
   private readonly history = inject(SaveHistoryService);
   private readonly urlProcessor = inject(UrlProcessorService);
@@ -105,6 +107,7 @@ export class TutorialService {
 
   /** Moments seen, keyed `step:task` (both from 0). Kept until the drawing goes back past them. */
   private readonly moments = new Set<string>();
+  private designDrag?: { before: number; after: number };
 
   private seen = local_storage_available() && localStorage.getItem(SEEN_KEY) === 'true';
 
@@ -122,23 +125,32 @@ export class TutorialService {
   private knownStep = 1;
   private syncPending = false;
   private firstPeak?: number;
+  private firstPeakKey?: string;
   private secondPeak?: number;
 
-  /** The starter uses centimeters. The force solver reports torque in newton-meters. */
-  private peakTorque(): number | undefined {
-    const machine = this.mechanism.mechanisms[this.machineIndex()];
-    if (!machine?.isMechanismValid()) return;
-    let peak = -Infinity;
-    for (const frame of machine.getForceAnalysis('static').frames) {
-      if (frame.status === 'ok' && frame.inputEffort?.kind === 'torque')
-        peak = Math.max(peak, frame.inputEffort.valueSI);
-    }
-    return Number.isFinite(peak) ? peak * 100 : undefined;
+  private torqueKey(): string | undefined {
+    const force = this.mechanism.forces[0];
+    return force && this.mechanism.torqueComparisonKey(this.machineIndex(), force.id);
+  }
+
+  private torqueInputsChanged(): boolean {
+    return (
+      this.firstPeak !== undefined && (!this.firstPeakKey || this.torqueKey() !== this.firstPeakKey)
+    );
   }
 
   torqueComparison(): { first: number; second?: number } | undefined {
-    if (this.lesson.id !== 'force' || this.firstPeak === undefined || this.viewedStep < 3) return;
-    return { first: this.firstPeak, second: this.viewedStep >= 5 ? this.secondPeak : undefined };
+    if (
+      this.lesson.id !== 'force' ||
+      this.firstPeak === undefined ||
+      this.viewedStep < 3 ||
+      this.torqueInputsChanged()
+    )
+      return;
+    return {
+      first: this.firstPeak,
+      second: this.viewedStep >= this.stepCount() ? this.secondPeak : undefined,
+    };
   }
 
   constructor() {
@@ -164,6 +176,7 @@ export class TutorialService {
       );
     });
     this.history.undone.subscribe(() => this.record('undo'));
+    this.history.redone.subscribe(() => this.record('redo'));
     this.pickUpAfterReload();
     window.addEventListener('pagehide', () => this.keepForReload());
   }
@@ -188,6 +201,7 @@ export class TutorialService {
       ),
       cylinders: this.mechanism.sealedStructures(),
       forces: this.mechanism.forces,
+      velocityShown: (joint) => this.mechanism.isVectorTraceOn(joint, 'velocity'),
       rootOf: (link) => this.mechanism.rootLinkOwning(link),
     };
   }
@@ -198,6 +212,7 @@ export class TutorialService {
       this.mechanism.drawingRevision,
       this.history.currentEntry(),
       this.mechanism.forces.length,
+      this.mechanism.vectorTraceVersion,
     ].join('|');
     if (this.held?.key === key && this.held.lesson === this.lesson) return this.held.progress;
     const progress = progressOfLesson(this.lesson, this.drawing());
@@ -265,13 +280,12 @@ export class TutorialService {
     const roles = this.roles();
     const links = this.drawing().links;
     return (this.lesson.steps[step - 1]?.tasks ?? []).map((spec, index) => {
-      const text = fillNames(spec.say, roles, links);
       const label = spec.control?.label;
-      const at = label ? text.indexOf(label) : -1;
+      const at = label ? spec.say.indexOf(label) : -1;
       return {
         spec,
-        before: at < 0 ? text : text.slice(0, at),
-        after: at < 0 ? '' : text.slice(at + label!.length),
+        before: fillNames(at < 0 ? spec.say : spec.say.slice(0, at), roles, links),
+        after: at < 0 ? '' : fillNames(spec.say.slice(at + label!.length), roles, links),
         done: this.taskDone(step - 1, index),
       };
     });
@@ -310,7 +324,8 @@ export class TutorialService {
       this.mechanism.forces[0].mag !== 1
     ) {
       return {
-        message: 'Select the arrow in Edit and set its magnitude to 1 N for the first reading.',
+        message:
+          'Select the arrow in Edit and set its magnitude to 1 N to take a fresh reading before comparing peaks.',
       };
     }
     return this.progress().correction;
@@ -327,20 +342,55 @@ export class TutorialService {
     if (!this.watching()) return;
     const step = this.step();
     if (step > this.stepCount()) return;
+    if (event === 'play' && !this.mechanism.isMechanismPlaying(this.machineIndex())) return;
+    if (event === 'pause' && this.mechanism.isMechanismPlaying(this.machineIndex())) return;
+    if (
+      event === 'scrub' &&
+      this.lesson.id === 'four-bar' &&
+      !this.construction.atVelocityPeak(this.machineIndex(), this.roles()['B']?.id)
+    )
+      return;
+    if (event === 'undo' || event === 'redo') {
+      const expected = event === 'undo' ? this.designDrag?.before : this.designDrag?.after;
+      if (expected === undefined || this.history.currentEntry() !== expected) return;
+    }
     this.lesson.steps[step - 1].tasks.forEach((task, index) => {
       if (task.kind !== 'event' || task.event !== event) return;
       if (!this.earlierTasksDone(step - 1, index)) return;
       if (task.target && this.roles()[task.target] !== target) return;
-      if (event === 'scrub' && this.lesson.id === 'force') this.firstPeak = this.peakTorque();
-      if (event === 'play' && !this.anyPlaying()) return;
+      if (event === 'scrub' && this.lesson.id === 'force') {
+        this.firstPeak = this.construction.peakTorque(this.machineIndex());
+        this.firstPeakKey = this.torqueKey();
+        if (this.firstPeak === undefined || !this.firstPeakKey) return;
+      }
       this.moments.add(`${step - 1}:${index}`);
     });
     this.noticeStep();
   }
 
-  /** Playback started on the tutorial's drawing. */
-  recordPlayback(): void {
-    this.record('play');
+  recordFourBarDrag(target: unknown, before: number | undefined): void {
+    const after = this.history.currentEntry();
+    const step = this.viewedStep;
+    if (
+      this.lesson.id !== 'four-bar' ||
+      !this.watching() ||
+      step !== this.step() ||
+      target !== this.roles()['C'] ||
+      before === undefined ||
+      after === undefined ||
+      before === after ||
+      !this.lesson.steps[step - 1]?.tasks.some(
+        (task) => task.kind === 'event' && task.event === 'drag'
+      )
+    )
+      return;
+
+    this.designDrag = { before, after };
+    this.lesson.steps[step - 1].tasks.forEach((task, index) => {
+      if (task.kind === 'event' && (task.event === 'undo' || task.event === 'redo'))
+        this.moments.delete(String(step - 1) + ':' + index);
+    });
+    this.record('drag', target);
   }
 
   private earlierTasksDone(step: number, index: number): boolean {
@@ -349,24 +399,9 @@ export class TutorialService {
       .every((_, before) => this.taskDone(step, before));
   }
 
-  private anyPlaying(): boolean {
-    return this.mechanism.isMechanismPlaying(this.machineIndex());
-  }
-
   private machineIndex(): number {
     const joint = this.roles()['A'];
     return joint ? this.mechanism.indexOfMechanismContaining(joint) : -1;
-  }
-
-  private graphSelected(role: string): boolean {
-    const force = this.lesson.id === 'force';
-    return (
-      this.tabs.getCurrentTab() === (force ? TabID.FORCE : TabID.ANALYZE) &&
-      (!force || this.settings.forceAnalysisMode.value === 'static') &&
-      this.active.graphType === 'Joint' &&
-      !!this.roles()[role] &&
-      this.active.graphJoint === this.roles()[role]
-    );
   }
 
   private watching(): boolean {
@@ -392,13 +427,13 @@ export class TutorialService {
       this.moments.add(id);
       const [step, index] = id.split(':').map(Number);
       const task = this.lesson.steps[step].tasks[index];
-      if (task.kind === 'select' && task.graph) {
+      if (task.kind === 'select' && task.graph && task.graph !== 'link') {
         const key = { position: 'JPos', velocity: 'JVel', torque: 'static:JInputForce' }[
           task.graph
         ];
         this.panelFolds.analysisGraphs[key] = true;
         if (task.graph === 'torque' && step === this.stepCount() - 1)
-          this.secondPeak = this.peakTorque();
+          this.secondPeak = this.construction.peakTorque(this.machineIndex());
       }
     }
   }
@@ -416,7 +451,7 @@ export class TutorialService {
               : TabID.FORCE)
         );
       case 'select':
-        return !!roles[task.at] && this.graphSelected(task.at);
+        return this.construction.isGraphSelected(task, roles);
       default:
         return false;
     }
@@ -435,6 +470,11 @@ export class TutorialService {
     queueMicrotask(() => {
       this.syncPending = false;
       if (!this.watching()) return;
+      if (!this.drag.isPointerDown && this.torqueInputsChanged()) {
+        this.firstPeak = undefined;
+        this.secondPeak = undefined;
+        for (const id of this.moments) if (Number(id.split(':')[0]) >= 2) this.moments.delete(id);
+      }
       this.observeStates();
       this.syncStep();
     });
@@ -450,6 +490,7 @@ export class TutorialService {
     return (
       now !== this.knownStep ||
       (!this.done && now > this.stepCount()) ||
+      (!this.drag.isPointerDown && this.torqueInputsChanged()) ||
       this.heldStates().length > 0
     );
   }
@@ -571,7 +612,8 @@ export class TutorialService {
       case 'ground':
         return { action: 'ground', joints: jointsOf('ground') };
       case 'input':
-        return { action: 'input', joints: jointsOf('input') };
+      case 'trace-velocity':
+        return { action: first.kind, joints: jointsOf(first.kind) };
       case 'joint-type':
         return { action: 'joint-type', jointType: first.type, joints: jointsOf('joint-type') };
       case 'place-in-slot':
@@ -629,22 +671,16 @@ export class TutorialService {
     const open = this.openTask();
     if (!open || open.task.kind !== 'event' || open.task.event !== 'play') return undefined;
     if (this.viewedStep !== open.step || this.progress().correction) return undefined;
-    if (this.mechanism.mechanisms[this.machineIndex()]?.isMechanismValid()) return undefined;
-    const part =
-      this.mechanism.joints.find((joint) => joint instanceof RealJoint && joint.input) ??
-      this.mechanism.joints[0];
-    const readiness = part && this.mechanism.readinessOfPart(part);
-    const blocker = readiness?.checks.find((check) => check.severity === 'blocker');
-    return blocker ? blocker.title : 'Check the input and connections';
+    return this.construction.playbackBlocker(this.machineIndex());
   }
 
-  /** The Play button wears the tutorial's highlight when Play is what the step wants. */
-  playbackPrompt(): boolean {
+  /** Highlight the control requested by the visible step. */
+  eventPrompt(event: TutorialEvent): boolean {
     const open = this.openTask();
     return (
       this.watching() &&
       open?.task.kind === 'event' &&
-      open.task.event === 'play' &&
+      open.task.event === event &&
       this.viewedStep === open.step &&
       !this.stuckReason()
     );
@@ -668,7 +704,7 @@ export class TutorialService {
     const task = this.lesson.steps[this.viewedStep - 1].tasks.find(
       (one) => one.kind === 'select' && one.reading
     );
-    if (task?.kind !== 'select' || !this.graphSelected(task.at)) return;
+    if (task?.kind !== 'select' || !this.construction.isGraphSelected(task, this.roles())) return;
     // Back can show the 1 N measurement while the drawing still carries 2 N.
     if (
       task.reading === 'torque-max' &&
@@ -699,8 +735,12 @@ export class TutorialService {
 
   /** The open step is read in an analysis panel, so the drawer must leave it room. */
   analysisStep(): boolean {
-    const open = this.openTask();
-    return !!open && this.watching() && isMomentTask(open.task) && open.task.kind !== 'event';
+    return (
+      this.watching() &&
+      !!this.lesson.steps[this.viewedStep - 1]?.tasks.some(
+        (task) => task.kind === 'select' || (task.kind === 'mode' && task.tab !== 'edit')
+      )
+    );
   }
 
   // ---------- entering and leaving ----------
@@ -775,6 +815,7 @@ export class TutorialService {
     this.lesson = lesson;
     this.held = undefined;
     this.moments.clear();
+    this.designDrag = undefined;
     this.firstPeak = this.secondPeak = undefined;
     this.started = true;
     this.exited = false;
@@ -840,62 +881,43 @@ export class TutorialService {
   }
 
   /**
-   * Finish the displayed step through the same calls the Edit panel uses.
+   * Perform the next unchecked action on the displayed step.
    * If Play is blocked, the caller opens the setup drawer that names the fix.
    */
-  doThisStepForMe(): boolean {
+  assistNextTask(): 'blocked' | void {
     canvasHandle()?.abandonGesture();
-    const step = this.viewedStep;
-    for (let open = this.openTask(); open?.step === step; open = this.openTask()) {
-      if (this.progress().correction) break;
-      if (this.stuckReason()) return false;
-      const { index, task } = open;
-      if (isMomentTask(task)) {
-        this.performMoment(task);
-        // A skipped drag is explicit. Never undo an unrelated edit.
-        if (task.kind === 'event' && (task.event === 'drag' || task.event === 'undo'))
-          this.moments.add(`${step - 1}:${index}`);
-        this.observeStates();
-      } else {
-        this.construction.assist(this.lesson, task, this.roles());
-      }
-      if (!this.taskDone(step - 1, index)) break;
+    const open = this.openTask();
+    if (open?.step !== this.viewedStep || this.progress().correction) return;
+    if (this.stuckReason()) return 'blocked';
+    const { task } = open;
+    if (isMomentTask(task)) {
+      this.performMoment(task);
+      this.observeStates();
+    } else {
+      this.construction.assist(this.lesson, task, this.roles());
     }
     this.noticeStep();
-    return true;
   }
 
   private performMoment(task: TaskSpec): void {
     const roles = this.roles();
     switch (task.kind) {
       case 'event':
-        if (task.event === 'play') {
-          this.mechanism.setAllPlaying(true);
-          this.record('play');
-        } else if (task.event === 'scrub' || task.event === 'marker') {
-          const index = this.machineIndex();
-          const machine = this.mechanism.mechanisms[index];
-          if (!machine) return;
-          this.mechanism.setAllPlaying(false);
-          if (task.event === 'marker') {
-            const point = cachedPlaybackPointsOf(machine, this.mechanism.driveProfileOf(index))[0];
-            if (!point) return;
-            this.mechanism.seekMechanism(index, point.timeSeconds);
-          } else if (this.lesson.id === 'four-bar') {
-            const id = roles['B']?.id;
-            let highest = -Infinity,
-              sample = 0;
-            machine.joints.forEach((pose, i) => {
-              const joint = pose.find((one) => one.id === id);
-              if (joint && joint.y > highest) {
-                highest = joint.y;
-                sample = i;
-              }
-            });
-            this.mechanism.seekMechanism(index, playbackTimeOf(machine, sample));
-          } else {
-            this.mechanism.seekMechanismTo(index, 0.35);
-          }
+        if (task.event === 'drag' && this.lesson.id === 'four-bar') {
+          const entry = this.history.currentEntry();
+          this.construction.reshapeFourBar(roles);
+          this.recordFourBarDrag(roles[task.target ?? ''], entry);
+        } else if (task.event === 'drag' && this.construction.lowerFourBarJoint(roles)) {
+          this.record('drag', roles[task.target ?? '']);
+        } else if (task.event === 'undo' || task.event === 'redo') {
+          this.history.replayEdit(task.event, this.designDrag);
+        } else if (
+          this.construction.assistPlayback(
+            task.event,
+            this.machineIndex(),
+            this.lesson.id === 'four-bar' ? roles['B']?.id : undefined
+          )
+        ) {
           this.record(task.event);
         }
         return;
@@ -904,15 +926,9 @@ export class TutorialService {
           task.tab === 'kinematic' ? TabID.ANALYZE : task.tab === 'edit' ? TabID.EDIT : TabID.FORCE
         );
         return;
-      case 'select': {
-        const joint = roles[task.at];
-        if (!joint) return;
-        if (task.graph === 'torque') this.settings.forceAnalysisMode.next('static');
-        this.tabs.setTab(task.graph === 'torque' ? TabID.FORCE : TabID.ANALYZE);
-        this.active.updateSelectedObj(joint);
-        if (this.viewport.isPhone()) this.tabs.sheetExpanded.set(true);
+      case 'select':
+        this.construction.assistGraphSelection(task, roles);
         return;
-      }
     }
   }
 
@@ -924,7 +940,10 @@ export class TutorialService {
           lesson?: LessonId;
           exited?: boolean;
           moments?: string[];
+          fourBarStepLayout?: number;
+          forceStepLayout?: number;
           firstPeak?: number;
+          firstPeakKey?: string;
           secondPeak?: number;
           card?: number;
           furthest?: number;
@@ -943,8 +962,10 @@ export class TutorialService {
     this.exited = kept.exited === true;
     this.baseline = this.history.currentEntry();
     this.firstPeak = kept.firstPeak;
+    this.firstPeakKey = kept.firstPeakKey;
     this.secondPeak = kept.secondPeak;
     kept.moments?.forEach((id) => this.moments.add(id));
+    restoreLessonMoments(this.lesson, this.moments, kept);
     this.knownStep = this.step();
     this.done = this.knownStep > this.stepCount();
     if (this.done) this.lessons.markCompleted(this.lesson.id);
@@ -963,7 +984,10 @@ export class TutorialService {
             lesson: this.lesson.id,
             exited: this.exited,
             moments: [...this.moments],
+            fourBarStepLayout: 2,
+            forceStepLayout: 2,
             firstPeak: this.firstPeak,
+            firstPeakKey: this.firstPeakKey,
             secondPeak: this.secondPeak,
             card: this.viewedStep,
             furthest: this.furthestViewed,

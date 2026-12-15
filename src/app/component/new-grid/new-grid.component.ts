@@ -2917,27 +2917,28 @@ export class NewGridComponent implements OnDestroy {
     // was only passing, made a running linkage unsolvable with no way to see
     // it coming. Read as Alt held: no target, no slot, the joint goes where
     // the hand is.
-    // During a tutorial a drop never merges or cuts a slot either: the lessons
-    // teach Place in Slot for that, and a merge nobody asked for closes a chain
-    // into a triangle. The drag itself still goes wherever the hand takes it.
-    const structural = altHeld || this.tabService.isAnalysisMode() || !!this.tutorial.editorGuide();
-    const candidate = structural
-      ? undefined
-      : resolveDropCandidate(
-          this.activeObjService.selectedJoint,
-          mousePos.x,
-          mousePos.y,
-          // The buried barrel end is not on the grid at all, so it cannot be
-          // pointed at. The seal can be — it is a square with a hitbox — and it
-          // stays in the list so that aiming at it is marked red and says why,
-          // rather than the drag silently finding the next joint along.
-          this.mechanismSrv.joints.filter((joint) => !this.isCylinderInner(joint)),
-          this.snapRadius(),
-          // The full structural picture rides along separately: the filtered
-          // list above cannot answer mount questions (the pins are gone), and
-          // this is the cached list, not a per-move derivation.
-          this.mechanismSrv.sealedStructures()
-        );
+    // Tutorial drags never merge joints. A slot step also accepts a drop of
+    // its requested joint onto its requested link.
+    const guide = this.tutorial.editorGuide();
+    const structuralRefused = altHeld || this.tabService.isAnalysisMode();
+    const candidate =
+      structuralRefused || guide
+        ? undefined
+        : resolveDropCandidate(
+            this.activeObjService.selectedJoint,
+            mousePos.x,
+            mousePos.y,
+            // The buried barrel end is not on the grid at all, so it cannot be
+            // pointed at. The seal can be — it is a square with a hitbox — and it
+            // stays in the list so that aiming at it is marked red and says why,
+            // rather than the drag silently finding the next joint along.
+            this.mechanismSrv.joints.filter((joint) => !this.isCylinderInner(joint)),
+            this.snapRadius(),
+            // The full structural picture rides along separately: the filtered
+            // list above cannot answer mount questions (the pins are gone), and
+            // this is the cached list, not a per-move derivation.
+            this.mechanismSrv.sealedStructures()
+          );
     this.setDropCandidate(candidate);
 
     // Joint snap wins outright when both are in range (§4.3). A joint is the
@@ -2962,7 +2963,11 @@ export class NewGridComponent implements OnDestroy {
         Math.hypot(joint.x - mousePos.x, joint.y - mousePos.y) < this.snapRadius()
     );
     this.slotCandidate =
-      structural || candidate || overAJoint
+      structuralRefused ||
+      candidate ||
+      overAJoint ||
+      (guide &&
+        (guide.action !== 'slot' || guide.slotJoint !== this.activeObjService.selectedJoint))
         ? undefined
         : resolveSlotDropTarget(
             this.activeObjService.selectedJoint,
@@ -2971,7 +2976,10 @@ export class NewGridComponent implements OnDestroy {
             // No slot is ever cut into a sealed cylinder's members: the
             // barrel's one slot is the part's own bore.
             this.mechanismSrv.links.filter(
-              (link) => link instanceof RealLink && !this.isCylinderMemberLink(link)
+              (link) =>
+                link instanceof RealLink &&
+                !this.isCylinderMemberLink(link) &&
+                (!guide || guide.slotLink === link)
             ),
             this.slotDropRadius(),
             // The mount rules are only legible against the whole drawing, and
@@ -3646,7 +3654,8 @@ export class NewGridComponent implements OnDestroy {
   }
 
   private finishMechanismDragNow($event: MouseEvent): void {
-    if (this.dragState.travelled) this.tutorial.record('drag', this.lastLeftClick);
+    const target = this.lastLeftClick;
+    const entry = this.saveHistoryService.currentEntry();
     // Resolve the drop before releasing: the snap target is only meaningful
     // while the drag it belongs to is still in flight.
     const merged = this.completePendingJointMerge($event);
@@ -3684,6 +3693,10 @@ export class NewGridComponent implements OnDestroy {
     // from the rebuild that made the anchored pose t = 0.
     if ((outcome.save || merged) && !this.posedEditSaved) {
       this.mechanismSrv.save();
+    }
+    if (outcome.save && entry !== this.saveHistoryService.currentEntry()) {
+      if (this.tutorial.lesson.id === 'four-bar') this.tutorial.recordFourBarDrag(target, entry);
+      else this.tutorial.record('drag', target);
     }
     this.posedEditSaved = false;
     this.beforeDrag = undefined;

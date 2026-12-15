@@ -35,8 +35,9 @@ export function fourBarProgress(lesson: Lesson, drawing: LessonDrawing): Drawing
     groundA: !!roles['A']?.ground && ends.includes(roles['A']),
     groundD: !!roles['D']?.ground && ends.includes(roles['D']),
     input: driven,
+    pathB: roles['B']?.showCurve === true,
   };
-  const order = [['link'], ['second', 'third'], ['groundA', 'groundD'], ['input']];
+  const order = [['link'], ['second', 'third'], ['groundA', 'groundD'], ['input', 'pathB']];
   const done = lesson.steps.map((step, stepIndex) =>
     step.tasks.map((_, index) => flags[order[stepIndex]?.[index] ?? ''] === true)
   );

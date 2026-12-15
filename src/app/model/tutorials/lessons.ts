@@ -22,6 +22,7 @@ const control = {
   force: { icon: 'add_force', label: 'Force' },
 
   play: { icon: 'play_arrow', label: 'Play', font: true, iconOnly: true },
+  stop: { icon: 'stop', label: 'Stop', font: true, iconOnly: true },
   undo: { icon: 'undo', label: 'Undo', font: true },
   kinematic: { icon: 'query_stats', label: 'Kinematic Analysis', font: true },
   flip: { icon: 'switch_force_dir', label: 'Flip Force' },
@@ -129,14 +130,27 @@ export const LESSONS: readonly Lesson[] = [
         title: 'Add Input and Play',
         why: 'The motor turns the first link. Watch how the other two follow.',
         tip: 'Input Speed, under Driven Input in the Edit panel, sets how fast it turns.',
-        tasks: [input('A'), play],
+        tasks: [
+          input('A'),
+          play,
+          {
+            kind: 'event',
+            event: 'stop',
+            say: 'Press Stop to return to the start pose.',
+            control: control.stop,
+          },
+        ],
       },
       {
         title: 'Change the Design',
-        why: 'You can reshape a mechanism at any time, and Undo puts it back.',
-        tip: 'Dragging a moving part pauses it at that pose.',
+        why: 'Change the shape of the mechanism, then use Undo to restore it.',
         tasks: [
-          { kind: 'event', event: 'drag', target: 'C', say: 'Drag Joint {C} to a new place.' },
+          {
+            kind: 'event',
+            event: 'drag',
+            target: 'C',
+            say: 'Drag Joint {C} farther from Joint {B}.',
+          },
           {
             kind: 'event',
             event: 'undo',
@@ -147,7 +161,7 @@ export const LESSONS: readonly Lesson[] = [
       },
       {
         title: 'See the Motion',
-        why: 'Position shows horizontal distance (X) and height (Y) over time.',
+        why: 'The red Y curve shows how fast Joint B moves up or down.',
         tasks: [
           {
             kind: 'mode',
@@ -158,14 +172,14 @@ export const LESSONS: readonly Lesson[] = [
           {
             kind: 'select',
             at: 'B',
-            graph: 'position',
-            reading: 'height-max',
-            say: 'Select Joint {B} and find its Position graph.',
+            graph: 'velocity',
+            reading: 'velocity-y-max',
+            say: 'Select Joint {B} and find its Velocity graph. Use X & Y Components.',
           },
           {
             kind: 'event',
             event: 'scrub',
-            say: 'Drag the playback handle to the highest point on the red Y curve. Where is the joint?',
+            say: 'Drag the playback handle to the highest velocity on the red Y curve.',
           },
         ],
       },
@@ -174,7 +188,7 @@ export const LESSONS: readonly Lesson[] = [
       'Build a four-bar with the frame as the fourth link',
       'Ground joints and add an input',
       'Play, drag and undo',
-      'Read a Position graph',
+      'Read a Velocity graph',
     ],
   },
   {
@@ -282,6 +296,7 @@ export const LESSONS: readonly Lesson[] = [
       {
         title: 'Place B in a Slot',
         why: 'Place in Slot cuts a slot in a link for the selected joint.',
+        tip: 'You can also drag Joint {B} onto Link {CD} to place it in the slot.',
         tasks: [
           {
             kind: 'place-in-slot',
@@ -501,13 +516,27 @@ export const LESSONS: readonly Lesson[] = [
             say: 'Select Link {BC} and choose Tracer under Attach.',
             control: control.tracer,
           },
+          {
+            kind: 'trace-velocity',
+            at: 'E',
+            say: 'Select Joint {E} and turn on Velocity under Show on Drawing.',
+            control: { icon: 'vector_velocity', label: 'Velocity' },
+          },
         ],
       },
       {
         title: 'Watch Its Path',
         why: 'Follow E around its loop. Where does it seem to move fastest?',
         tip: 'Path, under Show on Drawing, turns a path off and on.',
-        tasks: [play],
+        tasks: [
+          play,
+          {
+            kind: 'event',
+            event: 'stop',
+            say: 'Press Stop to return to the start pose.',
+            control: control.stop,
+          },
+        ],
       },
       {
         title: 'Read Its Velocity',
@@ -562,18 +591,38 @@ export const LESSONS: readonly Lesson[] = [
             kind: 'event',
             event: 'drag',
             target: 'C',
-            say: 'Drag Joint {C} downward. Watch Magnitude under Velocity.',
+            say: 'Drag Joint {C} farther down. Watch Magnitude under Velocity.',
           },
         ],
       },
+      {
+        title: 'Compare Joint and Link Graphs',
+        why: 'Switch from following a single point to seeing how a whole link moves.',
+        tasks: [
+          {
+            kind: 'select',
+            at: 'E',
+            graph: 'velocity',
+            say: 'Select Joint {E} and look at its Velocity graph.',
+          },
+          {
+            kind: 'select',
+            on: ['B', 'C'],
+            graph: 'link',
+            say: 'Select Link {BC} and look at its Angular Velocity graph under Rotation.',
+          },
+        ],
+        observe:
+          'Selecting a joint shows the motion of that point. Selecting a link shows how it rotates and how its center of mass moves.',
+      },
     ],
-    learned: ['Tracer points and paths', 'Velocity graphs', 'Scrubbing and key poses'],
+    learned: ['Tracer points and paths', 'Joint and link graphs', 'Scrubbing and key poses'],
   },
   {
     id: 'force',
     title: 'Force Analysis',
     section: 'analysis',
-    blurb: 'Double a load and compare the torque the motor needs.',
+    blurb: 'Place a load, double it, and compare the torque the motor needs.',
     minutes: 4,
     start: 'running-slider-crank',
     points: { A: [-2, 0], B: [-2, 1], C: [2, 0] },
@@ -598,6 +647,7 @@ export const LESSONS: readonly Lesson[] = [
       {
         title: 'Apply a Force',
         why: 'Apply a 1 N load that pushes down on the rod.',
+        tip: 'In Reference Frame, Link makes the force rotate with the link. Grid keeps the force pointing in a fixed direction as the link turns.',
         tasks: [
           {
             kind: 'force',
@@ -643,7 +693,7 @@ export const LESSONS: readonly Lesson[] = [
         why: 'Find MAX under Input Torque again. How does it compare with the 1 N result?',
         tasks: readTorque,
         observe:
-          'With this single load, doubling the force doubles the torque at every crank angle, in both directions.',
+          'Doubling the load doubles the torque at each crank angle when the force acts at the same spot and in the same direction.',
       },
     ],
     learned: [

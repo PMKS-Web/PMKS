@@ -239,7 +239,6 @@
             analysis="kinematic"
             analysisType="loop"
             mechProp="Linear Joint Pos"
-            [emphasize]="tutorialReading() === 'height-max' ? 'y-max' : undefined"
             mechPart="{{ shownJoint.id }}"
             [expanded]="isExpanded('JPos')"
             (expandedChange)="setExpanded('JPos', $event)"
@@ -255,7 +254,9 @@
                 ? 'max'
                 : tutorialReading() === 'speed-min'
                   ? 'min'
-                  : undefined
+                  : tutorialReading() === 'velocity-y-max'
+                    ? 'y-max'
+                    : undefined
             "
             mechPart="{{ shownJoint.id }}"
             [expanded]="isExpanded('JVel', true)"

@@ -122,7 +122,7 @@ export class MultiEditPanelComponent implements OnInit, DoCheck {
             : ['forceAngle', 'isGlobal'].includes(name)
               ? forceFrozen
               : safeFrozen;
-      const off = frozen || held || (guiding && name !== 'ground');
+      const off = frozen || held || (guiding && ['trace', 'locked', 'isGlobal'].includes(name));
       if (off === control.disabled) return;
       if (off) control.disable({ emitEvent: false });
       else control.enable({ emitEvent: false });

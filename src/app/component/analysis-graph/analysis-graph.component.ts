@@ -899,15 +899,20 @@ export class AnalysisGraphComponent
 
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes || !this.analysis || !this.mechProp || !this.mechPart) return;
+    const emphasis = changes['emphasize'];
+    if (
+      this.initialSeries &&
+      (emphasis?.currentValue === 'y-max' || emphasis?.previousValue === 'y-max')
+    ) {
+      this.seriesCheckboxForm.patchValue(this.initialSeries, { emitEvent: false });
+      this.applySeriesVisibility();
+    }
     // A different part, or a different quantity, is a different question -- and
     // a "before" curve from the last one would be a comparison between two
     // things that were never compared.
-    if (Object.keys(changes).some((name) => name !== 'initialSeries')) {
-      this.baseline = undefined;
-    }
-    // The legend handing back what it remembers is not a change to what is
-    // plotted, and rebuilding the chart for it would be a rebuild per click.
-    if (Object.keys(changes).every((name) => name === 'initialSeries')) return;
+    if (Object.keys(changes).every((name) => name === 'initialSeries' || name === 'emphasize'))
+      return;
+    this.baseline = undefined;
     this.updateChartData();
   }
 
