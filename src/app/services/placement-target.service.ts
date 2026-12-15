@@ -46,6 +46,11 @@ export class PlacementTargetService {
     placingEnd: boolean;
     snapSuspended: boolean;
   }): CreationPlacement {
+    // Picking a start on a joint or a link starts from that part, not from the
+    // grid, so guides there would promise a landing the click never makes.
+    if (!opts.placingEnd && this.hoveringAPart()) {
+      return { point: this.svgGrid.snapToGrid(opts.cursor, opts.snapSuspended), guides: [] };
+    }
     const mergeTarget = opts.placingEnd ? this.target(opts.cursor, opts.source) : undefined;
     const references = this.mechanism
       .visibleJoints()
@@ -73,6 +78,12 @@ export class PlacementTargetService {
     return { point: new Coord(snapped.point.x, snapped.point.y), guides: snapped.guides };
   }
 
+  /** Whether the pointer is over a joint or a link, which a start click would pick. */
+  private hoveringAPart(): boolean {
+    const parts = [...this.mechanism.getJoints(), ...this.mechanism.getLinks()];
+    return parts.some((part) => part.showHighlight);
+  }
+
   /** The far end of every plain two-joint bar `joint` is on: what Option squares its bearing to. */
   private binaryPartners(joint: Joint): Coord[] {
     return this.mechanism
@@ -97,9 +108,11 @@ export class PlacementTargetService {
     wanted: Coord,
     snapSuspended: boolean
   ): CreationPlacement {
-    if (!this.settings.isSnapToAlignment.value || snapSuspended) {
-      return { point: wanted, guides: [] };
+    if (snapSuspended) {
+      const partners = dragged ? this.binaryPartners(dragged) : [];
+      return { point: jointBearingSnap(wanted, partners), guides: [] };
     }
+    if (!this.settings.isSnapToAlignment.value) return { point: wanted, guides: [] };
     const memberIds = new Set(cylinderJoints(sealed).map((joint) => joint.id));
     const opposite = dragged?.id === sealed.mountA.id ? sealed.mountB : sealed.mountA;
     memberIds.delete(opposite.id);
