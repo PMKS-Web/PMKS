@@ -3,12 +3,15 @@
 import '../../app/model/joint';
 import { PrisJoint, RealJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
-import { LEGACY_TEMPLATE_PAYLOADS } from '../../test-data/legacy-payloads';
+import { LEGACY_TEMPLATE_PAYLOADS, MAIN_RELEASE_PAYLOADS } from '../../test-data/legacy-payloads';
 import { TEMPLATE_LINKAGES } from '../../app/component/MODALS/templates/template-linkages';
-import { buildMechanismFixture } from '../fixtures/mechanism-fixtures';
+import { buildMechanismFixture, MechanismFixture } from '../fixtures/mechanism-fixtures';
 import { MODEL_SCALE } from '../../app/model/render-scale';
 import { MechanismService } from '../../app/services/mechanism.service';
 import { LIBRARY_TEMPLATE_SIZES } from '../../test-utils/verification/template-fixtures';
+import { AngleUnit, ForceUnit, LengthUnit } from '../../app/model/unit-enums';
+import { payloadOfAddress } from '../../app/services/url-processor.service';
+import { urlGeneratorFor } from '../../test-utils/url-encoding';
 
 /**
  * The seventeen payloads a shipped release emitted, against the seventeen the
@@ -119,6 +122,196 @@ describe('the payloads a release before Stage 1 actually shipped', () => {
       // folding would show up here as a joint count that does not match.
       expect(was.joints.length, 'same joints').toBe(now.joints.length);
       expect(was).toEqual(now);
+    });
+  }
+});
+
+/**
+ * What a reader of a version 2 document has to find in it, written as that
+ * release held it in memory -- not as anything today's encoder writes -- at
+ * the URL's storage grain of thousandths of a user unit.
+ */
+interface ReleaseMeaning {
+  length: LengthUnit;
+  angle: AngleUnit;
+  force: ForceUnit;
+  /** Signed rpm, counter-clockwise positive: the document-wide speed and direction. */
+  drive: number;
+  joints: string[];
+  links: string[];
+  forces: string[];
+  /** After the crank has turned 30 degrees, where `joint` stood in that release's own solve. */
+  at30: { joint: string; x: number; y: number };
+  /** What every sample pose must keep, worked out from the stored geometry alone. */
+  invariant: (positions: (id: string) => { x: number; y: number }[]) => void;
+}
+
+const grain = (value: number) => (value / MODEL_SCALE).toFixed(3);
+
+function meaningOf(fixture: MechanismFixture) {
+  const service = fixture.service;
+  const joints = service.joints.map((joint) => {
+    const real = joint as RealJoint;
+    const slot =
+      joint instanceof PrisJoint
+        ? ` slot m=${joint.mass} rotates=${joint.rotates} angle=${joint.angle_rad}`
+        : '';
+    const flags = (['ground', 'input', 'isWelded'] as const)
+      .filter((flag) => real[flag])
+      .map((flag) => ` ${flag === 'isWelded' ? 'welded' : flag}`);
+    // Zero is "follow the document's speed", which is all a version 2 URL can say.
+    return `${joint.id} (${grain(joint.x)}, ${grain(joint.y)})${slot}${flags.join('')}, own speed ${real.driveSpeed}`;
+  });
+  const link = (body: RealLink): string =>
+    `${body.id} m=${body.mass} I=${body.massMoI}` +
+    (body.subset.length
+      ? ` [${body.subset.map((part) => link(part as RealLink)).join(' | ')}]`
+      : '');
+  const links = service.links.map((body) => link(body as RealLink));
+  const forces = service.forces.map(
+    (force) =>
+      `${force.id} on ${force.link.id}: ${force.mag} ${force.local ? 'local' : 'grid'} at ` +
+      `(${grain(force.startCoord.x)}, ${grain(force.startCoord.y)}) toward ` +
+      `${Math.round((force.angleRad * 180) / Math.PI)} deg`
+  );
+  const input = service.joints.find((joint) => (joint as RealJoint).input) as RealJoint;
+  return { joints, links, forces, drive: service.driveSpeedOf(input) };
+}
+
+/** Every sample's position of one joint, in user units. */
+function positionsIn(fixture: MechanismFixture) {
+  return (id: string) =>
+    fixture.mechanism.joints.map((pose) => {
+      const joint = pose.find((one) => one.id === id)!;
+      return { x: joint.x / MODEL_SCALE, y: joint.y / MODEL_SCALE };
+    });
+}
+
+/** The sample at which crank AB has turned 30 degrees the way the drive says. */
+function sampleAt30Degrees(fixture: MechanismFixture, drive: number): number {
+  const a = positionsIn(fixture)('A')[0];
+  const b = positionsIn(fixture)('B');
+  const turn = (Math.sign(drive) * Math.PI) / 6;
+  const target = {
+    x: a.x + (b[0].x - a.x) * Math.cos(turn) - (b[0].y - a.y) * Math.sin(turn),
+    y: a.y + (b[0].x - a.x) * Math.sin(turn) + (b[0].y - a.y) * Math.cos(turn),
+  };
+  const miss = b.map((at) => Math.hypot(at.x - target.x, at.y - target.y));
+  const best = miss.indexOf(Math.min(...miss));
+  expect(miss[best], 'a sample 30 degrees on').toBeLessThan(1e-3);
+  // A whole turn passes every angle, so only an early sample shows which way it went.
+  expect(best, 'reached by turning the way the drive says').toBeLessThan(b.length / 4);
+  return best;
+}
+
+const distance = (p: { x: number; y: number }, q: { x: number; y: number }) =>
+  Math.hypot(p.x - q.x, p.y - q.y);
+
+const RELEASE_CASES: { name: string; payload: string; expected: ReleaseMeaning }[] = [
+  {
+    name: 'a slider-crank saved as a file in inches, turning 37 rpm counter-clockwise',
+    payload: MAIN_RELEASE_PAYLOADS.file,
+    expected: {
+      length: LengthUnit.INCH,
+      angle: AngleUnit.RADIAN,
+      force: ForceUnit.LBF,
+      drive: 37,
+      // The release's slider was three records: prismatic D, the pin C over it
+      // and a piston CD carrying the block's 1.25 lbm. It folds to one slider
+      // that keeps the pin's letter and the piston's mass.
+      joints: [
+        'A (-1.213, -0.015) ground input, own speed 0',
+        'B (-0.878, 0.940), own speed 0',
+        'C (1.127, 0.453) slot m=1.25 rotates=true angle=0 ground, own speed 0',
+      ],
+      // AB's 0.002 is the template's 1 g converted to lbm, as that release stored it.
+      links: ['AB m=0.002 I=0.342', 'BC m=2.5 I=0.75'],
+      forces: ['F1 on BC: 15 grid at (0.124, 0.697) toward -90 deg'],
+      at30: { joint: 'C', x: 0.5945, y: 0.4531 },
+      invariant: (at) => {
+        // Stroke of an offset slider-crank, from the stored lengths alone:
+        // r = |AB|, l = |BC|, offset e = 0.468 between A and the slide line.
+        const [r, l, e] = [Math.hypot(0.335, 0.955), Math.hypot(2.005, 0.487), 0.468];
+        const xs = at('C').map((p) => p.x);
+        expect(Math.max(...xs)).toBeCloseTo(-1.213 + Math.sqrt((l + r) ** 2 - e * e), 3);
+        expect(Math.min(...xs)).toBeCloseTo(-1.213 + Math.sqrt((l - r) ** 2 - e * e), 3);
+        at('C').forEach((p) => expect(p.y).toBeCloseTo(0.453, 6));
+      },
+    },
+  },
+  {
+    name: 'a welded four-bar shared as a link in meters, turning 12 rpm clockwise',
+    payload: payloadOfAddress(MAIN_RELEASE_PAYLOADS.url)!,
+    expected: {
+      length: LengthUnit.METER,
+      angle: AngleUnit.DEGREE,
+      force: ForceUnit.NEWTON,
+      drive: -12,
+      joints: [
+        'A (0.000, 0.000) ground input, own speed 0',
+        'B (0.000, 0.200), own speed 0',
+        'C (0.550, 0.450), own speed 0',
+        'D (0.600, 0.000) ground, own speed 0',
+        'E (0.300, 0.550) welded, own speed 0',
+        'F (0.500, 0.750), own speed 0',
+      ],
+      // That release stored 0.0001 kg·m² as 0 at its three-decimal grain.
+      links: [
+        'AB m=0.35 I=0',
+        'CD m=0.001 I=0',
+        'BCEF m=0.8 I=0.004 [BCE m=0.001 I=0 | FE m=1 I=1]',
+      ],
+      // Local and flipped: drawn downward from F, it pushes up.
+      forces: ['F1 on BCEF: 42 local at (0.500, 0.750) toward 90 deg'],
+      at30: { joint: 'F', x: 0.5709, y: 0.7483 },
+      invariant: (at) => {
+        // The weld makes B, C, E and F one body, so every pose keeps their spacing.
+        const [b, c, e, f] = ['B', 'C', 'E', 'F'].map(at);
+        b.forEach((_, i) => {
+          expect(distance(b[i], f[i])).toBeCloseTo(Math.hypot(0.5, 0.55), 6);
+          expect(distance(c[i], f[i])).toBeCloseTo(Math.hypot(0.05, 0.3), 6);
+          expect(distance(e[i], f[i])).toBeCloseTo(Math.hypot(0.2, 0.2), 6);
+        });
+      },
+    },
+  },
+];
+
+describe('the documents the version 2 release on main wrote', () => {
+  for (const { name, payload, expected } of RELEASE_CASES) {
+    it(`${name} opens, and saves and reopens, meaning what it meant`, () => {
+      const opened = buildMechanismFixture(payload);
+      const resaved = urlGeneratorFor(opened.service, opened.settings).generateUrlQuery();
+      const reopened = buildMechanismFixture(resaved);
+
+      for (const [when, fixture] of [
+        ['opened', opened],
+        ['reopened', reopened],
+      ] as const) {
+        const { settings } = fixture;
+        expect(
+          [settings.lengthUnit.value, settings.angleUnit.value, settings.forceUnit.value],
+          `${when} units`
+        ).toEqual([expected.length, expected.angle, expected.force]);
+        const meaning = meaningOf(fixture);
+        expect(meaning.drive, `${when} drive`).toBe(expected.drive);
+        expect(meaning.joints, `${when} joints`).toEqual(expected.joints);
+        expect(meaning.links, `${when} links`).toEqual(expected.links);
+        expect(meaning.forces, `${when} loads`).toEqual(expected.forces);
+
+        expect(fixture.mechanism.isMechanismValid(), `${when} runs`).toBe(true);
+        const step = sampleAt30Degrees(fixture, expected.drive);
+        const there = positionsIn(fixture)(expected.at30.joint)[step];
+        expect(there.x, `${when} ${expected.at30.joint}.x at 30 degrees`).toBeCloseTo(
+          expected.at30.x,
+          3
+        );
+        expect(there.y, `${when} ${expected.at30.joint}.y at 30 degrees`).toBeCloseTo(
+          expected.at30.y,
+          3
+        );
+        expected.invariant(positionsIn(fixture));
+      }
     });
   }
 });

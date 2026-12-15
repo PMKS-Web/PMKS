@@ -10,8 +10,9 @@
  * Kept as strings rather than rebuilt from fixtures on purpose.
  * `transcoding/url-slider-fold.spec.ts` builds its legacy trio and encodes it,
  * which is the right way to test the fold in the abstract and cannot catch a
- * byte the old *writer* produced that the new reader mis-parses. Nothing else
- * in the suite decodes a payload a shipped release emitted.
+ * byte the old *writer* produced that the new reader mis-parses. These and
+ * `MAIN_RELEASE_PAYLOADS` below are the payloads in the suite that a shipped
+ * release emitted.
  *
  * Copied out of `template-linkages.ts` at commit `af69ff98^`, the commit before
  * the regeneration. They are frozen: regenerating the templates must never
@@ -54,3 +55,33 @@ export const LEGACY_TEMPLATE_PAYLOADS: Readonly<Record<string, string>> = {
   Whitworth_Quick_Return:
     '2v.Ay,1E8.A,0.1011.6A,A,0,0,0.0B,B,0,ku,0.4C,C,Fe,0,0.0D,D,095,1A7,0.1P,P,0,ku,0,CD,C,D..YRAB,AB,0,0,0,NS,303e9f,A,B,,.YRCD,CD,0,0,3H,b4,0d125a,C,D,,.YPBP,BP,0,0,0,0,,B,P,,...N_r*4EPIoh',
 };
+
+/**
+ * Two documents as the version 2 release on `main` (2.0.3, commit 23f90017)
+ * wrote them: one saved file and one copied link.
+ *
+ * The templates above never leave their defaults (centimeters, degrees, 20 rpm
+ * clockwise, no loads), so they cannot show whether a unit, a speed, a
+ * direction, a load or a weld that a student set still means what it meant.
+ * These two do. Both were made in a local build of that commit, through its own
+ * services, the way its panels make them: open a template, change Global Units,
+ * type masses, add a load, set the speed. Nothing was spelled by hand.
+ *
+ * - `file`: the Slider Crank template switched to inches and radians, coupler
+ *   BC given 2.5 lbm and 0.75 lbm·in², the piston 1.25 lbm, a 15 lbf load
+ *   hanging from the middle of BC, and the drive set to 37 rpm
+ *   counter-clockwise. The bytes `downloadLinkage` saved to the .pmks file.
+ * - `url`: the 4-Bar template switched to meters, its joints retyped
+ *   (A 0,0 · B 0,0.2 · C 0.55,0.45 · D 0.6,0), a coupler point E added at
+ *   0.3,0.55, an arm from E to a new joint F at 0.5,0.75, E welded so the
+ *   coupler and arm are one 0.8 kg body, a 42 N load on F switched to Local and
+ *   flipped to point up, the crank given 0.35 kg, and the drive set to 12 rpm
+ *   while staying clockwise. What `generateFullUrl` copied, with the build's
+ *   localhost origin swapped for app.pmksplus.com; nothing else in it changed.
+ *
+ * Frozen like the templates above: these are what was shipped.
+ */
+export const MAIN_RELEASE_PAYLOADS = {
+  file: '2O.Be.b,0.0100.MA,A,0Iz,0F,0.GB,B,0Dk,Ei,0.GC,C,Hd,75,0.LD,D,Hd,75,0..YRAB,AB,2,5M,0GM,7F,c5cae9,A,B,,.YRBC,BC,d4,Bk,1y,Au,303e9f,B,C,,.YPCD,CD,JY,0,0,0,,C,D,,..2F1,BC,F1,1y,Av,1y,04l,3gO..LBC6',
+  url: 'https://app.pmksplus.com/?2P.J.C,0.2012.MA,A,0,0,0.GB,B,0,38,0.GC,C,8c,72,0.KD,D,9O,0,0.OE,E,4i,8c,0.GF,F,7q,Bk,0..YRAB,AB,5U,0,0,1a,c5cae9,A,B,,.YRCD,CD,1,0,8-,3X,0d125a,C,D,,.YRBCEF,BCEF,CW,4,6G,AA,303e9f,B,C,E,F,,BCE,FE.NRBCE,BC,1,0,4J,55,303e9f,B,C,E,,.NRFE,FE,Fe,Fe,6G,AA,0d125a,F,E,,..3F1,BCEF,F1,7q,Bk,7q,DI,AGG..JCm',
+} as const;
