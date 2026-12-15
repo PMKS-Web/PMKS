@@ -1660,81 +1660,34 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
       })
     );
 
-    this.onDestroySubscriptions.push(
-      this.jointForm.controls['xPos'].valueChanges.subscribe((val) => {
-        if (this.editingRefused()) return;
-        const [success, value] = this.nup.parseModelLengthString(
-          val!,
-          this.settingsService.lengthUnit.getValue()
-        );
-        if (!success) {
-          this.notify.refusal('value.length', NOT_A.length);
-          this.jointForm.patchValue({
-            xPos: this.nup.formatModelLength(
-              this.activeSrv.selectedJoint.x,
-              this.settingsService.lengthUnit.getValue()
-            ),
-          });
-        } else {
-          this.activeSrv.selectedJoint.x = value;
-          this.gridUtils.dragJoint(
-            this.activeSrv.selectedJoint,
-            new Coord(this.activeSrv.selectedJoint.x, this.activeSrv.selectedJoint.y)
-          );
+    for (const axis of ['xPos', 'yPos'] as const) {
+      this.onDestroySubscriptions.push(
+        this.jointForm.controls[axis].valueChanges.subscribe((val) => {
+          if (this.editingRefused()) return;
+          const joint = this.activeSrv.selectedJoint;
+          const unit = this.settingsService.lengthUnit.getValue();
+          const [valid, value] = this.nup.parseModelLengthString(val ?? '', unit);
+          if (valid) {
+            // heldBars measures its constraints from the current endpoints.
+            // Pass the goal separately so the old length and angle survive.
+            const goal = axis === 'xPos' ? new Coord(value, joint.y) : new Coord(joint.x, value);
+            this.gridUtils.dragJoint(joint, goal);
+            this.mechanismService.onMechUpdateState.next(2);
+            this.mechanismService.save();
+          } else {
+            this.notify.refusal('value.length', NOT_A.length);
+          }
+          // A hold may have moved both coordinates or refused the request.
           this.jointForm.patchValue(
             {
-              xPos: this.nup.formatModelLength(value, this.settingsService.lengthUnit.getValue()),
+              xPos: this.nup.formatModelLength(joint.x, unit),
+              yPos: this.nup.formatModelLength(joint.y, unit),
             },
             { emitEvent: false }
           );
-          this.mechanismService.onMechUpdateState.next(2);
-          // One committed edit, one undo step. Some fields in this panel
-          // reached `updateMechanism(true)` and entered the history; the ones
-          // that re-pose through a drag did not, so typing a coordinate and
-          // pressing Undo took back the gesture before it -- on a freshly
-          // opened template, the template.
-          this.mechanismService.save();
-        }
-      })
-    );
-
-    this.onDestroySubscriptions.push(
-      this.jointForm.controls['yPos'].valueChanges.subscribe((val) => {
-        if (this.editingRefused()) return;
-        const [success, value] = this.nup.parseModelLengthString(
-          val!,
-          this.settingsService.lengthUnit.getValue()
-        );
-        if (!success) {
-          this.notify.refusal('value.length', NOT_A.length);
-          this.jointForm.patchValue({
-            yPos: this.nup.formatModelLength(
-              this.activeSrv.selectedJoint.y,
-              this.settingsService.lengthUnit.getValue()
-            ),
-          });
-        } else {
-          this.activeSrv.selectedJoint.y = value;
-          this.gridUtils.dragJoint(
-            this.activeSrv.selectedJoint,
-            new Coord(this.activeSrv.selectedJoint.x, this.activeSrv.selectedJoint.y)
-          );
-          this.jointForm.patchValue(
-            {
-              yPos: this.nup.formatModelLength(value, this.settingsService.lengthUnit.getValue()),
-            },
-            { emitEvent: false }
-          );
-          this.mechanismService.onMechUpdateState.next(2);
-          // One committed edit, one undo step. Some fields in this panel
-          // reached `updateMechanism(true)` and entered the history; the ones
-          // that re-pose through a drag did not, so typing a coordinate and
-          // pressing Undo took back the gesture before it -- on a freshly
-          // opened template, the template.
-          this.mechanismService.save();
-        }
-      })
-    );
+        })
+      );
+    }
 
     this.onDestroySubscriptions.push(
       this.jointForm.controls['prisAngle'].valueChanges.subscribe((val) => {
