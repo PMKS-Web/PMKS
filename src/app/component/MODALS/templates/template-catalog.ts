@@ -536,7 +536,7 @@ export const TEMPLATE_CARDS: readonly TemplateCard[] = [
     name: 'Stephenson II',
     category: 'sixbar',
     description:
-      'The Stephenson chain grounded on a bar of its five-bar loop instead: one triangle turns on the ground, the other floats.',
+      'The Stephenson chain grounded instead on one of two bars in series between the triangles: one turns on the ground, one floats.',
     thumbnail: 'assets/gifs/stephenson-ii.png',
     animation: 'assets/gifs/stephenson-ii.gif',
   },
