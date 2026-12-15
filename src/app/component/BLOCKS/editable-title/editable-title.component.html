@@ -114,6 +114,7 @@
                 type="button"
                 class="compactIconBtn compactIconBtn--rename"
                 matTooltip="Rename"
+                [matTooltipDisabled]="viewport.isPhone()"
                 [matTooltipShowDelay]="500"
                 aria-label="Rename"
                 (click)="gotoEditMode()"

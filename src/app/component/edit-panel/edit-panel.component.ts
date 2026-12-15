@@ -488,6 +488,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   }
 
   attachTooltip(kind: 'link' | 'cylinder'): string {
+    if (this.viewport.isPhone() && this.backToStartHelps()) return '';
     const createWhy = this.permission.refusal('create')?.long;
     if (createWhy) return createWhy;
     const joint = this.activeSrv.selectedJoint;
@@ -496,6 +497,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     const why = this.tutorialReason();
     if (why && !this.tutorialAttachActive(kind)) return why;
     const armed = this.isArmedTool(kind === 'link' ? 'attachLink' : 'attachCylinder');
+    if (this.viewport.isPhone()) return '';
     if (armed) return 'Click where the far end goes, or press again to cancel.';
     return kind === 'link'
       ? 'Draw a new link starting at this joint.'
@@ -1539,6 +1541,14 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     // The type decides which rows the panel has -- Slider Angle, Mass
     // Settings -- and what they read, so the form is patched again.
     this.activeSrv.fakeUpdateSelectedObj();
+    if (this.viewport.isPhone() && this.jointTypeChoice?.invalid) {
+      requestAnimationFrame(() => {
+        if (this.activeSrv.selectedJoint?.id !== joint.id) return;
+        document
+          .querySelector('.panel.sheet #editWrapper segmented-block + app-panel-notice')
+          ?.scrollIntoView({ block: 'nearest' });
+      });
+    }
   }
 
   disableAndEnableLinkFields(): void {

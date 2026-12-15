@@ -963,6 +963,39 @@
     }
   }
 
+  // On touch screens the scrubber spans the space between the two outer
+  // cards until the panel can stand beside them. Keep the same outer edges
+  // when the scrubber wraps onto its own line.
+  @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: nav.$cluster-wraps) {
+    html.touch-device .playbackRow .transportCard {
+      margin-right: auto;
+    }
+  }
+
+  @media (min-width: #{nav.$cluster-wraps + 1px}) and (max-width: #{nav.$cluster-clears-panel - 1px}) {
+    html.touch-device .playbackRow .scrubCard {
+      flex-grow: 1;
+    }
+  }
+
+  // Match a single machine's two-line readout, but never grow the buttons
+  // to the height of a stack of machines.
+  @media (min-width: #{nav.$cluster-wraps + 1px}) {
+    html.touch-device .playbackRow:has(.scrubCard > .mechRow:only-child) {
+      align-items: stretch;
+
+      app-view-controls {
+        display: flex;
+      }
+
+      .transportCard,
+      .viewControls {
+        height: auto;
+        min-height: 60px;
+      }
+    }
+  }
+
   // The phone's own spacing, at the width the view controls tighten up at, so
   // the two cards on the lower line change together.
   @media (max-width: nav.$lower-line-tightens) {
@@ -1039,7 +1072,7 @@
       gap: 2px;
       min-height: 44px;
       flex: 0 0 auto;
-      padding: 0 2px;
+      padding: 5px 2px 3px;
 
       .phoneSync {
         margin: 0 0 0 auto;

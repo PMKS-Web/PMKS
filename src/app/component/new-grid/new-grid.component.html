@@ -2115,13 +2115,15 @@
           @for (chip of synthCanvas.poseChips(); track chip.id) {
             <!-- Placed in model coordinates, then flipped back so the words read
                  the right way up inside the grid's own y-flip. -->
+            @let compact = viewport.isPhone() && chip.reached && !chip.selected;
             <g
               canvasPill
               class="synthChip"
               align="center"
               [upright]="chip"
-              [label]="chip.text"
-              [badge]="chip.badge"
+              [attr.aria-label]="'Position ' + chip.id + ' ' + chip.text"
+              [label]="compact ? chip.id.toString() : chip.text"
+              [badge]="compact ? undefined : chip.badge"
               [tone]="chip.selected ? 'selected' : 'readout'"
             ></g>
           }

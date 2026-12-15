@@ -3,10 +3,10 @@ import { ViewportService } from './viewport.service';
 import { SelectedTabService, TabID } from '../selected-tab.service';
 import { AnalysisPanelStateService } from './analysis-panel-state.service';
 
-/** A phone's split-view Kinematic plot: fits cleanly with both axes and stats in Half. */
-export const PHONE_PLOT_HEIGHT = 122;
+/** A phone's split-view Kinematic plot: keeps both axes visible in Half. */
+export const PHONE_PLOT_HEIGHT = 116;
 /** A phone's expanded Kinematic plot when the Analysis sheet is raised to Full. */
-export const PHONE_PLOT_FULL_HEIGHT = 164;
+export const PHONE_PLOT_FULL_HEIGHT = 156;
 /** Force Analysis carries Static/In-motion tabs plus an accordion header above the plot. */
 export const PHONE_FORCE_PLOT_HEIGHT = 108;
 export const PHONE_FORCE_PLOT_FULL_HEIGHT = 144;

@@ -723,7 +723,7 @@
     // four mode tabs so every destination is self-describing at both 390px and
     // 360px without shifting width when switching modes.
     .topStrip.fit0 {
-      gap: 4px;
+      gap: 8px;
 
       .tabCard {
         padding-inline: 3px;
@@ -793,6 +793,11 @@
         }
       }
 
+      // A two-digit count needs the upper right corner clear of the icon.
+      .tabButton:has(.wideCount) > mat-icon {
+        transform: translateX(-4px);
+      }
+
       .tabStatusDot {
         top: 2px;
         right: 4px;
@@ -816,7 +821,7 @@
   // zero overlap or clipping.
   @media (max-width: nav.$narrow-phone) {
     .topStrip.fit0 {
-      gap: 4px;
+      gap: 6px;
 
       .brandCard {
         padding: 0 2px;

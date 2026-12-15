@@ -43,9 +43,11 @@
             [disabled]="!permission.may('create')"
             [tooltip]="
               createRefusal() ??
-              (isArmedTool('addLink')
-                ? 'Drag across the grid to draw a link, or click its two ends. Press again to cancel.'
-                : 'Drag across the grid to draw a link, or click its two ends.')
+              (viewport.isPhone()
+                ? ''
+                : isArmedTool('addLink')
+                  ? 'Drag across the grid to draw a link, or click its two ends. Press again to cancel.'
+                  : 'Drag across the grid to draw a link, or click its two ends.')
             "
             ariaLabel="Add Link"
             [click]="toggleAddLink"
@@ -58,9 +60,11 @@
             [disabled]="!permission.may('create')"
             [tooltip]="
               createRefusal() ??
-              (isArmedTool('addCylinder')
-                ? 'Drag across the grid to place a cylinder, or click its two ends. Press again to cancel.'
-                : 'Drag across the grid to place a cylinder, or click its two ends.')
+              (viewport.isPhone()
+                ? ''
+                : isArmedTool('addCylinder')
+                  ? 'Drag across the grid to place a cylinder, or click its two ends. Press again to cancel.'
+                  : 'Drag across the grid to place a cylinder, or click its two ends.')
             "
             ariaLabel="Add Cylinder"
             [click]="toggleAddCylinder"
@@ -419,7 +423,9 @@
                 <button-block
                   [icon]="inputDirectionIcon"
                   [disabled]="cylinderDirectionForced || driveIsFrozen()"
-                  [tooltip]="inputDirectionTooltip()"
+                  [tooltip]="
+                    viewport.isPhone() && backToStartHelps() ? '' : inputDirectionTooltip()
+                  "
                   [click]="flipInputDirection.bind(this)"
                   >{{ inputDirectionLabel }}
                 </button-block>

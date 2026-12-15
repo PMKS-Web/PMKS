@@ -3735,7 +3735,12 @@ These cases come from iPhone testing at `390×664` (#396).
   in Edit, the playback/return banner carries `data-sheet-no-peek`, which suppresses the one-section
   preview below it so disabled Geometry fields never peek into the collapsed card.
 - **Expandable Analysis plots** keep three stops. Small shows the sparkline. Half targets 55%
-  of the screen including transport, allowing up to 396px on short screens for the time axis
-  when space permits. Full reserves 21% of the screen for the drawing below the top strip.
+  of the screen including transport, allowing up to 416px on short screens for the time axis
+  when space permits. Full reserves 21% for the drawing below the top strip, or 17% on short screens.
   Both Play controls check the full motion cycle so the crank stays above the sheet.
   A manual pan or pinch opts out of that automatic fit.
+- **Arming Link or Cylinder on an empty phone canvas** removes the hints. Use the small sheet
+  height immediately. Reusing the previous content height opens the sheet for a few frames before
+  it settles. The mobile suite samples the entire transition to catch that jump.
+- **Pin-in-slot validation** can replace the selected joint object. Check its ID before scrolling
+  the corrective action into view on the next frame.

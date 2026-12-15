@@ -105,6 +105,12 @@
   .panel.sheet #analysisWrapper {
     gap: 2px;
 
+    // The tab body already has end padding. Extra space on its parent
+    // lifts the scroll fade off the divider and over the time axis.
+    .tabbedAnalysis #normalPanel {
+      padding-bottom: 0;
+    }
+
     .panelHead {
       padding: 2px 15px 6px;
     }
@@ -121,8 +127,13 @@
       min-height: 28px;
     }
 
-    .phoneGraphTabs {
-      margin-top: 0;
+    // A joint's title supplies the gutter. A tabbed link title spans the panel.
+    .phoneGraphTabs .panelTabs {
+      margin: 4px 0;
+    }
+
+    .tabbedHead .phoneGraphTabs .panelTabs {
+      margin-inline: 15px;
     }
 
     .panelTab {
@@ -140,6 +151,16 @@
 
     .seriesSplit {
       margin: 1px 0 3px;
+
+      // Distinguish the series selector from the graph tabs above it.
+      .segmented {
+        background: transparent;
+      }
+
+      .thumb {
+        background: var(--selection);
+        box-shadow: none;
+      }
     }
 
     .analysisAttachStrip button {

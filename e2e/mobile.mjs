@@ -585,8 +585,24 @@ await page.waitForTimeout(700);
 const before = await page.evaluate(
   () => window.ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.joints.length
 );
+const emptyHeight = (await sheetBox()).h;
 await page.locator('app-left-tabs .panel').getByRole('button', { name: 'Add Link' }).first().tap();
-await page.waitForTimeout(500);
+// A stale measurement briefly grew the armed sheet, then shrank it back.
+// Measure through the transition since the settled height missed the jump.
+const armedHeight = await page.evaluate(async () => {
+  const panel = document.querySelector('app-left-tabs .panel');
+  const start = performance.now();
+  let peak = 0;
+  do {
+    await new Promise(requestAnimationFrame);
+    peak = Math.max(peak, panel.getBoundingClientRect().height);
+  } while (performance.now() - start < 500);
+  return peak;
+});
+record('arming Link leaves the drawing area steady', armedHeight <= emptyHeight + 2, {
+  emptyHeight,
+  armedHeight,
+});
 // Both ends are set by a press each, above the sheet.
 await tap(130, 200);
 await tap(260, 300);
@@ -605,6 +621,17 @@ record('and the canvas is not left holding the gesture', await gestureIdle());
 const tipPanel = page.locator('app-left-tabs .panel');
 const attach = tipPanel.getByRole('button', { name: 'Attach Link', exact: true });
 const atB = await sheetBox();
+const titleCenters = await tipPanel.evaluate((panel) =>
+  ['.compactHead', '.sheetPlay'].map((selector) => {
+    const r = panel.querySelector(selector).getBoundingClientRect();
+    return r.y + r.height / 2;
+  })
+);
+record(
+  'Play lines up with the selected joint title',
+  Math.abs(titleCenters[0] - titleCenters[1]) < 2,
+  titleCenters
+);
 record(
   'drawing AB leaves B ready to extend',
   /Joint B/.test(await tipPanel.innerText()) && (await attach.isVisible())
@@ -1504,6 +1531,29 @@ const screenOf = (id) =>
   await waitForReady(sPage).catch(() => undefined);
   await sPage.waitForTimeout(900);
 
+  // The invalid choice sits near the bottom of the sheet. Its explanation
+  // and corrective action must arrive together without another swipe.
+  await sPage.locator('#joint_C').tap({ force: true });
+  await sPage.waitForTimeout(600);
+  await sPage.locator('.sheetHandle').tap();
+  await sPage.waitForTimeout(650);
+  await sPage
+    .locator('#editWrapper segmented-block button', { hasText: 'Pin-in-slot' })
+    .first()
+    .tap();
+  const notice = sPage.locator('#editWrapper segmented-block + app-panel-notice');
+  await notice.waitFor({ state: 'visible' });
+  await sPage.waitForTimeout(350);
+  const noticeBox = await notice.boundingBox();
+  record(
+    'the slot warning and its fix are fully visible',
+    noticeBox && noticeBox.y + noticeBox.height <= 664,
+    noticeBox
+  );
+  await sPage.goto(`${BASE}/?${payloads['4-Bar']}`, { waitUntil: 'domcontentloaded' });
+  await waitForReady(sPage);
+  await sPage.waitForTimeout(900);
+
   // A visible starting pose says nothing about the far side of the
   // crank's circle. Sample a full 10 RPM cycle after the panel settles.
   const playEdit = sPage.locator('.sheetPlay');
@@ -1730,11 +1780,19 @@ record('nothing threw', errors.length === 0, errors.slice(0, 3));
 {
   const newcomer = await browser.newContext({ ...devices['iPhone 13'] });
   const firstTime = await newcomer.newPage();
+  await firstTime.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort());
   await firstTime.goto(BASE, { waitUntil: 'domcontentloaded' });
   await firstTime.waitForTimeout(3000);
   record(
     'a first visit leaves the tutorial closed',
     (await firstTime.locator('app-tutorial-panel').count()) === 0
+  );
+  record(
+    'toolbar icons load even without Google Fonts',
+    await firstTime.evaluate(async () => {
+      const icons = await document.fonts.load('24px "Material Icons"');
+      return icons.length > 0 && icons.every((font) => font.status === 'loaded');
+    })
   );
   await firstTime.close();
 

@@ -35,6 +35,7 @@ export interface PoseChip {
   text: string;
   /** The position's number, once the words are about something else. */
   badge?: number;
+  reached?: boolean;
   selected: boolean;
 }
 
@@ -268,6 +269,7 @@ export class SynthesisCanvasService {
         y: Math.max(pose.posBack.y, pose.posFront.y) + yPad,
         text,
         badge: reached === undefined ? undefined : pose.id,
+        reached,
         selected,
       };
     });

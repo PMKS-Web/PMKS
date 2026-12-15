@@ -417,7 +417,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     const transport = Math.max(0, Math.round(window.innerHeight - frame.bottom));
     let analysisOverrides: Partial<SheetMetrics> = {};
     if (analysisGraphs) {
-      const drawingShare = 0.21;
+      const drawingShare = this.viewport.isShort() ? 0.17 : 0.21;
       const minGap = 40;
       const fullCap = Math.round(
         window.innerHeight - STRIP_BOTTOM_PX - drawingShare * window.innerHeight - transport
@@ -425,7 +425,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       const minHalf = Math.round(window.innerHeight * 0.44 - transport);
       // Aim for 55% including transport. On short screens allow enough
       // room for the plot and its time axis before handing off to Full.
-      const splitBudget = Math.max(396, window.innerHeight * 0.55);
+      const splitBudget = Math.max(416, window.innerHeight * 0.55);
       const maxHalf = Math.max(
         minHalf,
         Math.min(Math.round(splitBudget - transport), fullCap - minGap - 4)
@@ -433,7 +433,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       const graphBottom = this.analysisHalfBottom(scroller, box, frame, maxHalf);
       const halfPx =
         graphBottom !== null
-          ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 14)))
+          ? Math.min(maxHalf, Math.max(minHalf, Math.ceil(graphBottom + 12)))
           : Math.min(maxHalf, Math.round(window.innerHeight * 0.56 - transport));
       analysisOverrides = {
         drawingShare,
@@ -455,7 +455,9 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       band: band > 0 ? (bandManualFold ? band : (this.bandWhole ?? band)) : 0,
       bandFolded: band > 0 ? (this.bandFolded ?? BAND_FOLDED_PX) : 0,
       transport,
-      natural,
+      // The empty Edit panel removes its hints while a tool is active.
+      // Its old height would briefly reopen the sheet over the canvas.
+      natural: this.toolArmed && primary?.closest('.helpPanel') ? small : natural,
       small,
       ...analysisOverrides,
     };

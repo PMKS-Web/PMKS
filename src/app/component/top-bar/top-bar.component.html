@@ -94,6 +94,7 @@
           <span
             class="tabStatusDot tabStatusDot--{{ statusOf(TabID.ANALYZE).kind }}"
             [class.hasCount]="!!kinCount"
+            [class.wideCount]="kinCount.length > 1"
             aria-hidden="true"
             >{{ kinCount }}</span
           >
@@ -127,6 +128,7 @@
           <span
             class="tabStatusDot tabStatusDot--{{ statusOf(TabID.FORCE).kind }}"
             [class.hasCount]="!!forceCount"
+            [class.wideCount]="forceCount.length > 1"
             aria-hidden="true"
             >{{ forceCount }}</span
           >

@@ -60,7 +60,11 @@
               "src/manifest.webmanifest",
               "src/_headers"
             ],
-            "styles": ["src/mytheme.scss", "src/styles.scss"],
+            "styles": [
+              "node_modules/material-icons/iconfont/filled.css",
+              "src/mytheme.scss",
+              "src/styles.scss"
+            ],
             "scripts": ["node_modules/apexcharts/dist/apexcharts.min.js"],
             "browser": "src/main.ts",
             "stylePreprocessorOptions": {

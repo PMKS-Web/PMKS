@@ -1469,10 +1469,12 @@ export class NewGridComponent implements OnDestroy {
   /** The drawn box: the parts' own bounds, held off by the inset. */
   selectionBox(bounds: SelectionBounds): SelectionBounds {
     const inset = this.selectionInset();
+    // Leave room for names beside the joints without moving the rotate grip up into the toolbar.
+    const side = this.viewport.isTouch() ? inset * 2 : inset;
     return {
-      minX: bounds.minX - inset,
+      minX: bounds.minX - side,
       minY: bounds.minY - inset,
-      maxX: bounds.maxX + inset,
+      maxX: bounds.maxX + side,
       maxY: bounds.maxY + inset,
     };
   }

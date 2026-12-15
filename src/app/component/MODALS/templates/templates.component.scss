@@ -40,6 +40,30 @@
     }
   }
 
+  // Leave space for a second column beside the category rail on portrait tablets.
+  @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: 960px) {
+    .libraryDialog {
+      width: calc(100vw - 32px) !important;
+      max-width: calc(100vw - 32px) !important;
+    }
+
+    .libraryDialog #templates {
+      .split {
+        grid-template-columns: 218px minmax(0, 1fr);
+      }
+
+      .templateGrid {
+        grid-template-columns: repeat(auto-fill, minmax(214px, 1fr));
+        gap: 12px;
+      }
+
+      .sectionHeading,
+      .templateGrid {
+        padding-inline: 16px;
+      }
+    }
+  }
+
   // On a phone the library is the whole window. In the stylesheet rather than
   // in `openIn`, because the pane's size is inline style set once, and a phone
   // turned on its side crosses the line with the library already open.
@@ -1276,7 +1300,16 @@
 
       .suggestForm {
         overflow: visible;
-        padding-right: 24px;
+        padding-inline: 24px;
+
+        .formRow,
+        .field,
+        .source,
+        .srcNote,
+        .check,
+        .warnNote {
+          max-width: none;
+        }
       }
 
       .previewColumn {
