@@ -82,10 +82,10 @@ and centered wrapped text starts every line at a different place, which is the h
 it. Material's own default is centered at 200px, which made a two-sentence tooltip five ragged
 lines.
 
-**A tooltip is at most two sentences and 140 characters**, about three lines at that width. The
-writing rules, and what not to spend one on, are in
-[ui-vocabulary.md](ui-vocabulary.md#voice). Longer than that, and the control needs a
-better label, or the text belongs in the panel where it can stay.
+**A tooltip is one sentence, in as few words as it takes** (#402). Two sentences and 140
+characters is the ceiling for the rare exception, not the target. The writing rules, and what not
+to spend one on, are in [ui-vocabulary.md](ui-vocabulary.md#voice). Longer than that, and the
+control needs a better label, or the text belongs in the panel where it can stay.
 
 ### One undo per gesture
 

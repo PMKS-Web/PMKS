@@ -226,9 +226,7 @@ describe('PlaybackBarComponent points of interest', () => {
     const limits = markers.filter((m) => m.point.kind === 'limit');
     expect(limits).toHaveLength(2);
     expect(markers.filter((m) => m.point.kind === 'toggle')).toHaveLength(0);
-    expect(limits[0].tooltip).toMatch(
-      /^Limit position at .+, where output motion stops and reverses\. Click to jump here\.$/
-    );
+    expect(limits[0].tooltip).toMatch(/^Limit position at .+: the output stops and reverses\.$/);
   });
 
   it('omits markers on the combined All row when synced and shows them per row when unsynced', async () => {

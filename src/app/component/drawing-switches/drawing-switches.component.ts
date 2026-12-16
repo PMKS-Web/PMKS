@@ -56,9 +56,7 @@ export class DrawingSwitchesComponent {
   protected readonly guidedVelocity = guidedVelocity;
   readonly showHeading = input(true);
   /** The heading's help, when the place it sits in has a more exact one. */
-  readonly help = input(
-    'Draws this part’s path, and its velocity, acceleration or reaction force vectors, on the mechanism.'
-  );
+  readonly help = input('Draws this part’s path and vectors on the mechanism.');
 
   private readonly mechanism = inject(MechanismService);
   private readonly settings = inject(SettingsService);
