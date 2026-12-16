@@ -107,6 +107,7 @@
   // only one answer keeps getting asked.
   .offerButtons {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
     margin-top: 11px;
@@ -259,6 +260,15 @@
       );
     }
 
+    // The shadow gutter can lie over a highlighted joint beside the graph.
+    &.analysis:not(.sheet) {
+      pointer-events: none;
+
+      > .page3 {
+        pointer-events: auto;
+      }
+    }
+
     // Hand the height down to the card, which is what scrolls. Each step needs
     // `min-height: 0` or a flex item refuses to shrink below its content and
     // the cap never reaches the bottom of the chain.
@@ -380,6 +390,11 @@
       // handle that means the same thing in both states.
       z-index: var(--layer-sheet);
 
+      // The open Edit sheet must stay reachable if it overlaps a tutorial.
+      &.guidedEdit:not(.collapsed) {
+        z-index: calc(var(--layer-drawer) + 1);
+      }
+
       // Shut, the sheet is just its handle and a sliver of the card behind it,
       // so the drawing has the window. The height is a cap rather than a fixed
       // height so a short panel still only takes what it needs.
@@ -493,6 +508,18 @@
     padding: 0;
     background: transparent;
     z-index: var(--layer-sheet-handle);
+
+    &.guidedEdit {
+      z-index: calc(var(--layer-drawer) + 2);
+      right: auto;
+      width: 64px + 2 * nav.$card-inset;
+      justify-content: flex-start;
+      padding-left: nav.$card-inset;
+
+      .sheetGrip {
+        min-width: 64px;
+      }
+    }
     cursor: pointer;
     // Only the pill itself takes presses, so the canvas either side of it is
     // still canvas.

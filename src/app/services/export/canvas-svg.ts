@@ -19,6 +19,23 @@ import { inlineCanvasAssetDataUrl } from './canvas-asset-svgs';
 /** Layers that are the paper and the tools, not the machine. */
 const DROPPED = ['backgroundAndGrid', 'backgroundImageHandles'];
 
+/** The drawn parts and their labels, in the order the canvas paints them. */
+const TUTORIAL_LAYERS = [
+  'jointBGHolder',
+  'railHolder',
+  'motorHolder',
+  'linkHolder',
+  'sliderHolder',
+  'motorArrowHolder',
+  'jointHolder',
+  'pathsHolder',
+  'vectorTraceHolder',
+  'forcesHolder',
+  'jointTagHolder',
+  'linkTagHolder',
+  'forceTagHolder',
+];
+
 /**
  * The properties that decide what a shape looks like.
  *
@@ -43,6 +60,9 @@ const COPIED = [
   'font-weight',
   'font-style',
   'text-anchor',
+  'dominant-baseline',
+  'paint-order',
+  'vector-effect',
   'letter-spacing',
   'display',
   'visibility',
@@ -93,6 +113,29 @@ export function canvasSnapshot(
   clone.removeAttribute('class');
   clone.removeAttribute('style');
   return new XMLSerializer().serializeToString(clone);
+}
+
+/**
+ * A tutorial still uses the live renderer's layers, with the tutorial's own
+ * model-coordinate frame instead of the main canvas's current pan and zoom.
+ */
+export function tutorialCanvasSnapshot(viewBox: string): string | undefined {
+  const canvas = document.querySelector('svg#canvas');
+  if (!canvas) return undefined;
+
+  const still = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  still.setAttribute('viewBox', viewBox);
+  const layers = canvas.querySelectorAll(
+    [':scope > defs', ...TUTORIAL_LAYERS.map((id) => `#${id}`)].join(',')
+  );
+  for (const layer of layers) {
+    const copy = layer.cloneNode(true) as Element;
+    inlineStyles(layer, copy);
+    still.append(copy);
+  }
+  absolutiseHrefs(still);
+  const svg = new XMLSerializer().serializeToString(still);
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 /**
@@ -208,10 +251,16 @@ function inlineStyles(source: Element, clone: Element): void {
       const value = computed.getPropertyValue(property);
       if (!value || value === 'normal') return;
       if (value === 'none' && !NONE_IS_A_VALUE.has(property)) return;
-      target.style.setProperty(property, value);
+      target.style.setProperty(property, localPaintReference(value));
     });
     // Nothing in a printed picture answers a pointer, and the attributes that
     // said so are noise in the file.
     target.removeAttribute('pointer-events');
   }
+}
+
+function localPaintReference(value: string): string {
+  if (!value.startsWith('url("')) return value;
+  const documentUrl = document.URL.split('#')[0];
+  return value.replaceAll(`url("${documentUrl}#`, 'url("#');
 }

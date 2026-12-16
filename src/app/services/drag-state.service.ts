@@ -259,7 +259,7 @@ export class DragStateService {
    */
   release(): GestureOutcome {
     const outcome: GestureOutcome = {
-      rebuild: this._force !== forceStates.waiting,
+      rebuild: this._force !== forceStates.waiting && this.mechanismModified,
       save: this.pointerMoved && this.mechanismModified,
       // Whether the gesture was a drag rather than a click, which is a
       // different question from whether it changed anything: a drag that got

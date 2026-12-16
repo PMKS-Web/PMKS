@@ -122,6 +122,7 @@ import { SPLIT_JOINT_GALLERY } from './split-joint-gallery';
 import { JOINT_TYPE_GALLERY } from './joint-type-gallery';
 import { PART2_LIBRARY_GALLERY } from './part2-library-gallery';
 import { LIBRARY_CARD_GALLERY } from './library-card-gallery';
+import { TUTORIAL_GALLERY } from './tutorial-gallery';
 
 export interface GalleryEntry {
   name: string;
@@ -171,6 +172,7 @@ const LIBRARY_RPM = 10;
 export const FIXTURE_GALLERY: GalleryEntry[] = [
   ...PART2_LIBRARY_GALLERY,
   ...LIBRARY_CARD_GALLERY,
+  ...TUTORIAL_GALLERY,
   {
     name: 'Punch press',
     purpose:

@@ -99,10 +99,16 @@ describe('DragStateService', () => {
 
   // A force endpoint is dragged on the editable pose only; the solved timesteps
   // that depend on it are stale until the mechanism is rebuilt.
-  it('asks for a rebuild only when a force was in flight', () => {
+  it('asks for a rebuild only when a force actually changed', () => {
     const state = new DragStateService();
     state.press();
     state.beginDraggingForceStart();
+    expect(state.release().rebuild).toBe(false);
+
+    state.press();
+    state.beginDraggingForceStart();
+    state.notePointerMoved();
+    state.noteMechanismModified();
     expect(state.release().rebuild).toBe(true);
 
     state.press();

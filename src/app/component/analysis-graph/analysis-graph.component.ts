@@ -45,6 +45,8 @@ import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
 import { AnalysisPlotHeightService } from '../../services/analysis-plot-height.service';
 import { AXIS_FONT, plotPadding, yAxisGutter } from './plot-gutters';
 
+export type GraphEmphasis = 'max' | 'min' | 'y-max';
+
 export type ChartOptions = {
   annotations: ApexAnnotations;
   series: ApexAxisChartSeries;
@@ -485,6 +487,7 @@ export class AnalysisGraphComponent
   @Input() reactionLinkId: string = '';
   /** The same quantity name the visible section uses, without solver IDs. */
   @Input() displayLabel: string = '';
+  @Input() emphasize?: GraphEmphasis;
   /** What the numbers are in, as the row above already spells it. */
   @Input() unit: string = '';
 
@@ -787,6 +790,16 @@ export class AnalysisGraphComponent
     return !!this.baseline;
   }
 
+  /** Magnitude is the Z series. Neither component alone gives the speed. */
+  minimumSpeed(jointId: string) {
+    if (this.mechProp !== 'Linear Joint Vel' || this.mechPart !== jointId) return;
+    const magnitude = this.liveSeries.findIndex((series) => series.name === 'Z');
+    if (magnitude < 0) return;
+    const stat = this.stats[magnitude];
+    if (!stat || stat.min === '—') return;
+    return { current: stat.min, before: stat.before?.min, unit: this.unit };
+  }
+
   private statsCache?: {
     series: ApexAxisChartSeries;
     held: unknown;
@@ -886,15 +899,20 @@ export class AnalysisGraphComponent
 
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes || !this.analysis || !this.mechProp || !this.mechPart) return;
+    const emphasis = changes['emphasize'];
+    if (
+      this.initialSeries &&
+      (emphasis?.currentValue === 'y-max' || emphasis?.previousValue === 'y-max')
+    ) {
+      this.seriesCheckboxForm.patchValue(this.initialSeries, { emitEvent: false });
+      this.applySeriesVisibility();
+    }
     // A different part, or a different quantity, is a different question -- and
     // a "before" curve from the last one would be a comparison between two
     // things that were never compared.
-    if (Object.keys(changes).some((name) => name !== 'initialSeries')) {
-      this.baseline = undefined;
-    }
-    // The legend handing back what it remembers is not a change to what is
-    // plotted, and rebuilding the chart for it would be a rebuild per click.
-    if (Object.keys(changes).every((name) => name === 'initialSeries')) return;
+    if (Object.keys(changes).every((name) => name === 'initialSeries' || name === 'emphasize'))
+      return;
+    this.baseline = undefined;
     this.updateChartData();
   }
 

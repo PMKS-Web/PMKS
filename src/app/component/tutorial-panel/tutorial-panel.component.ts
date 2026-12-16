@@ -1,28 +1,42 @@
-import { ChangeDetectionStrategy, Component, DoCheck, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  DoCheck,
+  inject,
+  signal,
+} from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
+import { FormControl, FormGroup } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
-import { PanelNoticeComponent } from '../BLOCKS/panel-notice/panel-notice.component';
-import { ChipComponent } from '../BLOCKS/chip/chip.component';
+import { formatReading } from '../../model/analysis-series';
+import { AnalysisCompareService } from '../../services/analysis-compare.service';
+import type { Lesson } from '../../model/tutorials/lesson';
 import { TutorialService } from '../../services/tutorial.service';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
-import { MechanismService } from '../../services/mechanism.service';
-import { UrlGenerationService } from '../../services/url-generation.service';
+import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
 import { NotificationService } from '../../services/notification.service';
-import { ExportFlowService } from '../../services/export/export-flow.service';
+import { ActionCardComponent } from '../BLOCKS/action-card/action-card.component';
+import { BackLinkComponent } from '../BLOCKS/back-link/back-link.component';
+import { ButtonComponent } from '../BLOCKS/button/button.component';
+import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.component';
+import { PanelNoticeComponent } from '../BLOCKS/panel-notice/panel-notice.component';
+import { ToggleComponent } from '../BLOCKS/toggle/toggle.component';
 import { TemplatesComponent } from '../MODALS/templates/templates.component';
 import { RightPanelComponent } from '../right-panel/right-panel.component';
-import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.component';
+import { TutorialPreviewComponent } from '../tutorial-preview/tutorial-preview.component';
 
 /**
- * The tutorial, as a drawer page.
+ * The tutorial card, as a drawer page: one lesson, one step at a time.
  *
- * In the drawer rather than the left column because the left column is already
- * that mode's own panel — it says what the selected part is, and the analysis
- * page fills it with graph cards the last step is pointing at. The drawer is
- * where the app already keeps things that run alongside the drawing instead of
- * describing a selection.
+ * In the drawer rather than the left column because the left column is that
+ * mode's own panel -- it says what the selected part is, and the steps point
+ * at it. Everything the card says is read from `TutorialService`; the card
+ * owns only the pause before a finished step moves on.
  */
 @Component({
   selector: 'app-tutorial-panel',
@@ -30,152 +44,228 @@ import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.compon
   styleUrls: ['./tutorial-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   animations: [
-    // One step leaving as the next arrives, in the direction of travel. The
-    // card used to cut from one step to the next in a single frame, at the
-    // moment the student finished the move it was describing -- so the thing
-    // they were reading was replaced by a thing they had not asked for, and
-    // the only cue that anything had happened was that the words were now
-    // different.
+    // The step that arrives comes in from the side it came from, so moving on
+    // reads as a movement rather than the words silently changing.
     trigger('stepSwap', [
       transition(':increment', arrive(26)),
       transition(':decrement', arrive(-26)),
     ]),
   ],
-  imports: [MatIcon, MatTooltip, ChipComponent, CloseButtonComponent, PanelNoticeComponent],
+  imports: [
+    MatIcon,
+    MatButton,
+    MatTooltip,
+    ButtonComponent,
+    ToggleComponent,
+    PanelNoticeComponent,
+    CloseButtonComponent,
+    BackLinkComponent,
+    ActionCardComponent,
+    TutorialPreviewComponent,
+  ],
 })
 export class TutorialPanelComponent implements DoCheck {
-  tutorial = inject(TutorialService);
-  private mechanism = inject(MechanismService);
-  private urlGeneration = inject(UrlGenerationService);
-  private notify = inject(NotificationService);
-  private exportFlow = inject(ExportFlowService);
-  private dialog = inject(MatDialog);
-  private entry = inject(TutorialEntryService);
+  /** Long enough to see the tick land and read the step's last line. */
+  private static readonly SETTLE_MS = 2000;
+  private readonly destroy = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
+  private readonly notify = inject(NotificationService);
+  private pending?: { page: number; timer: ReturnType<typeof setTimeout> };
+
+  protected readonly tutorial = inject(TutorialService);
+  protected readonly entry = inject(TutorialEntryService);
+  private readonly comparison = inject(AnalysisCompareService);
+  private readonly catalog = inject(TutorialLessonsService);
+  protected readonly round = Math.round;
+  protected readonly optionsOpen = signal(false);
+  protected readonly preferences = new FormGroup({
+    autoAdvance: new FormControl(this.tutorial.autoAdvance(), { nonNullable: true }),
+  });
+
+  constructor() {
+    this.destroy.onDestroy(() => this.cancelAdvance());
+    this.preferences.controls.autoAdvance.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((enabled) => this.tutorial.setAutoAdvance(enabled));
+  }
 
   /**
-   * Ask the drawing whether the step has changed, once per cycle.
-   *
-   * A subscription would be tidier, and there is nothing to subscribe to: an
-   * edit ends in `updateMechanism`, which publishes on nothing this could
-   * listen to. Change detection runs after every gesture that could move the
-   * tutorial on, which makes it the honest place to ask.
+   * Ask the drawing whether the step has changed, once per cycle. An edit ends
+   * in `updateMechanism`, which publishes on nothing the card could listen to;
+   * change detection runs after every gesture that could move the tutorial on.
    */
   ngDoCheck(): void {
     this.tutorial.noticeStep();
+    this.scheduleAdvance();
   }
 
-  /**
-   * One segment per step: filled behind the student, hollow ahead, and only
-   * pressable as far as the drawing has actually got.
-   */
-  get bars(): { done: boolean; here: boolean; reachable: boolean }[] {
-    const viewed = this.tutorial.viewedStep;
-    const reached = this.tutorial.step();
-    return Array.from({ length: this.tutorial.stepCount() }, (_, index) => ({
-      done: index + 1 < reached,
-      here: index + 1 === viewed,
-      reachable: index + 1 <= reached,
-    }));
+  protected get lesson(): Lesson {
+    return this.tutorial.lesson;
   }
 
-  get lead(): string {
-    return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}. Build a four-bar and read a velocity.`;
+  /** How far through the lesson the drawing is, as a fraction of its steps. */
+  protected get progress(): number {
+    const count = this.tutorial.stepCount();
+    const done = Math.min(this.tutorial.step() - 1, count);
+    return count ? done / count : 0;
   }
 
-  /**
-   * What the Kinematic Analysis chip says right now, quoted rather than
-   * retyped.
-   *
-   * The mock spelled it "1 to set", which is the *Force* chip's wording — the
-   * kinematic one counts fixes. Reading the real number is the only way the
-   * sentence cannot drift from the control it is teaching.
-   */
-  get chipText(): string {
-    const blockers = this.mechanism.blockerCount();
-    return blockers === 0 ? 'Ready' : `${blockers} ${blockers === 1 ? 'fix' : 'fixes'}`;
+  protected get stepLabel(): string {
+    if (this.tutorial.onSummary()) return 'Complete';
+    return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}`;
   }
 
-  /**
-   * And in the color it is wearing, for the same reason.
-   *
-   * A quotation that reads the right number in the wrong color teaches the
-   * wrong thing about what the color means.
-   */
-  get chipKind(): 'blocker' | 'ok' {
-    return this.mechanism.blockerCount() === 0 ? 'ok' : 'blocker';
+  protected get stepCopy() {
+    return this.lesson.steps[this.tutorial.viewedStep - 1];
   }
 
-  /** Step four is the one lesson about the app rather than about linkages. */
-  get showsChipHint(): boolean {
-    return this.tutorial.viewedStep === 4;
+  protected get readings() {
+    const peaks = this.tutorial.torqueComparison();
+    if (peaks) {
+      return {
+        title: 'Peak input torque',
+        unit: 'N·cm',
+        firstLabel: '1 N load',
+        first: formatReading(peaks.first),
+        secondLabel: '2 N load',
+        second: peaks.second === undefined ? undefined : formatReading(peaks.second),
+      };
+    }
+    if (
+      !this.stepCopy?.tasks.some((task) => task.kind === 'select' && task.reading === 'speed-min')
+    )
+      return;
+    const tracer = this.tutorial.roles()['E'];
+    const speed = tracer && this.comparison.minimumSpeed(tracer.id);
+    // Undo clears the before curve. Never relabel the current speed as an old one.
+    if (!speed || (speed.before === undefined && this.tutorial.viewingCompleted())) return;
+    return {
+      title: `Minimum speed of Joint ${tracer.name}`,
+      unit: speed.unit,
+      firstLabel: 'Before drag',
+      first: speed.before ?? speed.current,
+      secondLabel: 'Current',
+      second: speed.before === undefined ? undefined : speed.current,
+    };
   }
 
-  /**
-   * Closing happens, and then says where the tutorial went.
-   *
-   * A dialog asking permission first was too heavy for a thing that costs
-   * nothing: the drawing is untouched either way, and the only real question —
-   * "how do I get it back?" — is answered better after the fact than as a
-   * question the reader has to dismiss before they can act.
-   */
-  close(): void {
-    this.tutorial.exit();
-    this.notify.success(
-      'tutorial.closed',
-      'Tutorial closed. Reopen it anytime from the top-left project menu.'
+  protected get showPreview(): boolean {
+    return this.stepCopy.tasks.some(
+      (task) => !['mode', 'select', 'event', 'double-load'].includes(task.kind)
     );
   }
 
-  /**
-   * Starting again clears the grid, so it asks — but only where there is
-   * something to lose. A confirmation over an empty drawing is a question with
-   * one answer.
-   */
-  restart(): void {
-    this.entry.restart();
+  protected get showHelp(): boolean {
+    return (
+      !this.tutorial.viewingCompleted() &&
+      this.tutorial.viewedStep === this.tutorial.step() &&
+      this.tutorial.hasNextTask()
+    );
   }
 
-  /**
-   * The last step, on a mechanism that will not run, cannot be done for the
-   * student: there is nothing to read. What can be done is to show them the
-   * list of what is missing, under the card that sent them there.
-   */
-  doStepForMe(): void {
-    if (!this.tutorial.doStepForMe()) {
+  protected get doors(): Lesson[] {
+    return this.catalog.recommendedAfter(this.lesson.id);
+  }
+
+  protected closeIfOutside(event: Event, anchor: HTMLElement): void {
+    if (!anchor.contains(event.target as Node)) this.optionsOpen.set(false);
+  }
+
+  protected dismissOptions(event: Event, button: HTMLButtonElement): void {
+    if (!this.optionsOpen()) return;
+    // Leave any Setup page under the tutorial open on this Escape.
+    event.stopPropagation();
+    this.optionsOpen.set(false);
+    button.focus();
+  }
+
+  protected advance(): void {
+    // The setup exercise has been read. Give its space back to the drawing.
+    if (
+      this.stepCopy.tasks.some((task) => task.kind === 'event' && task.event === 'setup-open') &&
+      [RightPanelComponent.KINEMATIC_SETUP_TAB, RightPanelComponent.FORCE_SETUP_TAB].includes(
+        RightPanelComponent.openTab
+      )
+    ) {
+      RightPanelComponent.dismiss();
+    }
+    this.tutorial.goForward();
+  }
+
+  protected openLibrary(): void {
+    this.close(false);
+    TemplatesComponent.openIn(this.dialog);
+  }
+
+  protected close(say = true): void {
+    this.cancelAdvance();
+    if (this.tutorial.onSummary()) {
+      this.tutorial.finish();
+      return;
+    }
+    this.tutorial.exit();
+    if (say) {
+      this.notify.success(
+        'tutorial.closed',
+        'Your drawing stays on the grid. Choose Tutorials from the Project menu to resume.'
+      );
+    }
+  }
+
+  protected doThisStepForMe(): void {
+    this.cancelAdvance();
+    if (this.tutorial.helpEvent() === 'setup-open') {
+      RightPanelComponent.insistOn(
+        this.lesson.id === 'force'
+          ? RightPanelComponent.FORCE_SETUP_TAB
+          : RightPanelComponent.KINEMATIC_SETUP_TAB
+      );
+      this.tutorial.record('setup-open');
+    } else if (this.tutorial.assistNextTask() === 'blocked') {
       RightPanelComponent.insistOn(RightPanelComponent.KINEMATIC_SETUP_TAB);
     }
   }
 
-  // ---------- the three doors ----------
-
-  openExport(): void {
-    this.exportFlow.reset();
-    RightPanelComponent.insistOn(RightPanelComponent.EXPORT_TAB);
+  private readyToAdvance(): boolean {
+    return (
+      !this.tutorial.onSummary() &&
+      !this.optionsOpen() &&
+      !this.stepCopy.tasks.some(
+        (task) =>
+          task.kind === 'select' ||
+          (task.kind === 'event' && ['setup-open', 'marker', 'play', 'drag'].includes(task.event))
+      ) &&
+      this.tutorial.autoAdvance() &&
+      !this.tutorial.reviewingEarlierStep() &&
+      this.tutorial.isRunning() &&
+      this.tutorial.ownsDrawing() &&
+      this.tutorial.canGoForward()
+    );
   }
 
-  shareProject(): void {
-    this.urlGeneration.copyFullUrl();
-    this.notify.success('share.copied', 'Link copied. It opens this exact mechanism.');
+  private cancelAdvance(): void {
+    if (this.pending) clearTimeout(this.pending.timer);
+    this.pending = undefined;
   }
 
-  openTemplates(): void {
-    // The library takes over the whole task from here. Leaving the completed
-    // tutorial pinned behind its modal made the first template open into a
-    // drawer that was still telling the reader what to do next.
-    this.tutorial.exit();
-    TemplatesComponent.openIn(this.dialog);
+  private scheduleAdvance(): void {
+    const page = this.tutorial.viewedStep;
+    if (!this.readyToAdvance()) {
+      this.cancelAdvance();
+      return;
+    }
+    if (this.pending?.page === page) return;
+    this.cancelAdvance();
+    this.pending = {
+      page,
+      timer: setTimeout(() => {
+        this.pending = undefined;
+        if (this.readyToAdvance() && this.tutorial.viewedStep === page) this.tutorial.goForward();
+      }, TutorialPanelComponent.SETTLE_MS),
+    };
   }
 }
 
-/**
- * The step that has just arrived comes in from the side it came from: forwards
- * from the right, backwards from the left.
- *
- * The element itself is animated rather than the two steps being crossfaded
- * past each other. A crossfade needs both on screen at once, which means either
- * the card jumping to the height of two steps stacked or the outgoing one being
- * torn out of the layout — and neither is worth it for a movement this short.
- */
 function arrive(offset: number) {
   return [
     style({ opacity: 0, transform: `translateX(${offset}px)` }),
