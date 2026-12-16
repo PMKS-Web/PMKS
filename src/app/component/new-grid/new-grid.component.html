@@ -2861,6 +2861,12 @@
       <g canvasPill class="dimensionPill creationPill" [upright]="pill.at" [label]="pill.label"></g>
     </g>
   }
+  <!-- Live angle readout while aiming a force, new or dragged by its free handle. -->
+  @if (forceAim.pill(forceGhost); as pill) {
+    <g modelFrame style="pointer-events: none">
+      <g canvasPill class="dimensionPill creationPill" [upright]="pill.at" [label]="pill.label"></g>
+    </g>
+  }
   <!-- Inline slot-target hint when dragging a joint over a link or using Place in Slot. -->
   @if (slotDropPill; as pill) {
     <g modelFrame style="pointer-events: none">

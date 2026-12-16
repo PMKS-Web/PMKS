@@ -79,3 +79,50 @@ export function resolveCreationPlacement(input: CreationPlacementInput): Creatio
   const guides = snapped.guides.filter((g) => Math.hypot(g.x2 - g.x1, g.y2 - g.y1) > 1e-6);
   return { point, guides };
 }
+
+export interface ForceHeadInput {
+  /** The force's application point, which the arrowhead turns around. */
+  anchor: Coord;
+  /** Where the cursor puts the arrowhead. */
+  wanted: Coord;
+  /** Axis-snap tolerance in model units. */
+  tolerance: number;
+  /** How far, in model units, a guide runs past each end of the arrow. */
+  overshoot: number;
+  /** Whether Snap to Alignment is active (setting enabled and Option not held). */
+  alignAllowed: boolean;
+  /** Whether Option/Alt is held, which asks for a fifteen-degree bearing instead. */
+  snapSuspended: boolean;
+}
+
+/**
+ * Where a force's free handle lands while it is aimed, at creation or in a drag.
+ *
+ * A force has no length worth squaring against other joints: its magnitude is
+ * typed, and only its direction is drawn. So it squares against its own
+ * application point alone -- level or plumb when nearly so -- and Option asks
+ * for a fifteen-degree bearing, exactly as it does for a new link. The guide
+ * runs past both ends of the arrow, because the arrow itself covers the stretch
+ * between them.
+ */
+export function resolveForceHead(input: ForceHeadInput): CreationPlacement {
+  const { anchor, wanted } = input;
+  if (input.snapSuspended) return { point: placementBearing(anchor, wanted, true), guides: [] };
+  const dx = wanted.x - anchor.x;
+  const dy = wanted.y - anchor.y;
+  if (!input.alignAllowed || Math.hypot(dx, dy) < 1e-6) return { point: wanted, guides: [] };
+  const plumb = Math.abs(dx) < input.tolerance && Math.abs(dx) <= Math.abs(dy);
+  const level = !plumb && Math.abs(dy) < input.tolerance;
+  if (!plumb && !level) return { point: wanted, guides: [] };
+  const point = plumb ? new Coord(anchor.x, wanted.y) : new Coord(wanted.x, anchor.y);
+  const span = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+  const ux = (point.x - anchor.x) / span;
+  const uy = (point.y - anchor.y) / span;
+  const guide: SnapGuide = {
+    x1: anchor.x - ux * input.overshoot,
+    y1: anchor.y - uy * input.overshoot,
+    x2: point.x + ux * input.overshoot,
+    y2: point.y + uy * input.overshoot,
+  };
+  return { point, guides: [guide] };
+}

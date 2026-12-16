@@ -324,7 +324,7 @@ export class KeyboardShortcutsService {
     {
       id: 'drag.free',
       label:
-        'Drag without snapping to grid, guides, or merging joints; a link’s joint steps in 15°',
+        'Drag without snapping to grid, guides, or merging joints; a link’s joint or a force’s arrowhead steps in 15°',
       keys: `${this.alt} + drag`,
     },
     {

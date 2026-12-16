@@ -8,6 +8,7 @@ import {
   CreationPlacement,
   jointBearingSnap,
   resolveCreationPlacement,
+  resolveForceHead,
 } from '../model/placement-snap';
 import { MechanismService } from './mechanism.service';
 import { SettingsService } from './settings.service';
@@ -63,6 +64,18 @@ export class PlacementTargetService {
       tolerance: this.svgGrid.scaleWithZoom(8),
       alignAllowed: this.settings.isSnapToAlignment.value && !opts.snapSuspended,
       snapSuspended: opts.snapSuspended,
+    });
+  }
+
+  /** Where a force's free handle lands as it is aimed from `anchor`, and the guide that says why. */
+  snapForceHead(anchor: Coord, wanted: Coord, snapSuspended: boolean): CreationPlacement {
+    return resolveForceHead({
+      anchor,
+      wanted,
+      tolerance: this.svgGrid.scaleWithZoom(8),
+      overshoot: this.svgGrid.scaleWithZoom(40),
+      alignAllowed: this.settings.isSnapToAlignment.value && !snapSuspended,
+      snapSuspended,
     });
   }
 

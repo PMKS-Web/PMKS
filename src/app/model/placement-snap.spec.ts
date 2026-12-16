@@ -1,5 +1,10 @@
 import { Coord } from './coord';
-import { jointBearingSnap, placementBearing, resolveCreationPlacement } from './placement-snap';
+import {
+  jointBearingSnap,
+  placementBearing,
+  resolveCreationPlacement,
+  resolveForceHead,
+} from './placement-snap';
 
 describe('new link, cylinder, and force bearings', () => {
   it('leaves an unstarted or zero-length gesture alone', () => {
@@ -153,5 +158,65 @@ describe('jointBearingSnap', () => {
     const wanted = new Coord(0.005, 0);
     const snapped = jointBearingSnap(wanted, [far, near]);
     expect(degreesFrom(near, snapped)).toBeCloseTo(90, 8);
+  });
+});
+
+describe('resolveForceHead', () => {
+  const anchor = new Coord(1, 1);
+  const base = { anchor, tolerance: 0.1, overshoot: 0.5, alignAllowed: true, snapSuspended: false };
+  const degrees = (p: Coord) => (Math.atan2(p.y - anchor.y, p.x - anchor.x) * 180) / Math.PI;
+
+  it('squares a nearly level arrow and runs its guide past both ends', () => {
+    const { point, guides } = resolveForceHead({ ...base, wanted: new Coord(3, 1.05) });
+    expect(point.x).toBeCloseTo(3);
+    expect(point.y).toBeCloseTo(1);
+    expect(guides.length).toBe(1);
+    expect(guides[0].x1).toBeCloseTo(0.5);
+    expect(guides[0].x2).toBeCloseTo(3.5);
+    expect(guides[0].y1).toBeCloseTo(1);
+    expect(guides[0].y2).toBeCloseTo(1);
+  });
+
+  it('squares a nearly plumb arrow, pointing down as well as up', () => {
+    const { point, guides } = resolveForceHead({ ...base, wanted: new Coord(0.96, -2) });
+    expect(point.x).toBeCloseTo(1);
+    expect(point.y).toBeCloseTo(-2);
+    expect(guides[0].y2).toBeCloseTo(-2.5);
+  });
+
+  it('leaves a clearly slanted arrow where the cursor puts it', () => {
+    const wanted = new Coord(2.3, 1.9);
+    const { point, guides } = resolveForceHead({ ...base, wanted });
+    expect(point).toEqual(wanted);
+    expect(guides).toEqual([]);
+  });
+
+  it('does not square against other joints: the tolerance is about its own anchor', () => {
+    const wanted = new Coord(3, 1.5);
+    expect(resolveForceHead({ ...base, wanted }).point).toEqual(wanted);
+  });
+
+  it('stays exact when Snap to Alignment is off', () => {
+    const wanted = new Coord(3, 1.05);
+    const result = resolveForceHead({ ...base, alignAllowed: false, wanted });
+    expect(result.point).toEqual(wanted);
+    expect(result.guides).toEqual([]);
+  });
+
+  it('steps in fifteen degrees with Option, keeping the length, and draws no guide', () => {
+    const wanted = new Coord(1 + 2 * Math.cos(0.7), 1 + 2 * Math.sin(0.7));
+    const { point, guides } = resolveForceHead({
+      ...base,
+      alignAllowed: false,
+      snapSuspended: true,
+      wanted,
+    });
+    expect(degrees(point)).toBeCloseTo(45);
+    expect(Math.hypot(point.x - 1, point.y - 1)).toBeCloseTo(2);
+    expect(guides).toEqual([]);
+  });
+
+  it('leaves an arrow with no length alone', () => {
+    expect(resolveForceHead({ ...base, wanted: new Coord(1, 1) }).guides).toEqual([]);
   });
 });

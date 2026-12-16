@@ -99,6 +99,49 @@ export function computeCreationDimensionPill(
   };
 }
 
+/**
+ * Live angle readout while a force is aimed, at creation or by dragging its
+ * free handle. The angle is the force's own -- the one its Edit panel shows,
+ * which a flipped force reads half a turn from its handle -- and it sits beside
+ * the arrow's middle on the side away from the floor, as the link readout does.
+ * Stepped off by half its own width as well when the arrow stands upright, or a
+ * plumb arrow runs through the middle of its own label. No length: a force's
+ * arrow is not its magnitude.
+ */
+export function computeForceAnglePill(
+  anchor: Coord,
+  handle: Coord,
+  angleRad: number,
+  opts: {
+    angleUnit: AngleUnit;
+    zoomOffset: number;
+    /** A label's width in model units at the current zoom. */
+    widthOf: (label: string) => number;
+    nup: Pick<NumberUnitParserService, 'formatValueAndUnit'>;
+  }
+): CanvasPill | undefined {
+  const dx = handle.x - anchor.x;
+  const dy = handle.y - anchor.y;
+  const span = Math.hypot(dx, dy);
+  if (span < 1e-6) return undefined;
+  const angleVal = opts.angleUnit === AngleUnit.DEGREE ? radToDeg(angleRad) : angleRad;
+  let nx = -dy / span;
+  let ny = dx / span;
+  if (ny < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const label = opts.nup.formatValueAndUnit(angleVal, opts.angleUnit);
+  const offset = opts.zoomOffset + (Math.abs(nx) * opts.widthOf(label)) / 2;
+  return {
+    label,
+    at: {
+      x: (anchor.x + handle.x) / 2 + nx * offset,
+      y: (anchor.y + handle.y) / 2 + ny * offset,
+    },
+  };
+}
+
 /** What the slot hint says: a click while Place in Slot is armed, a release during a drag. */
 export function slotDropLabel(placing: boolean, bodyName: string): string {
   return placing

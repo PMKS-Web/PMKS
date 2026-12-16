@@ -366,7 +366,11 @@ free by default. Holding Option (`altKey`) rounds the bearing from the start to 
 the nearest fifteen degrees, keeping the cursor's distance. Preview and commit use the same
 rule. An eligible existing joint still takes precedence for link and cylinder placement.
 Option continues to bypass positional grid snapping; it enables the separate angle snap.
-Dragging an existing force's handle remains exact. Dragging a joint of a plain two-joint bar
+Dragging an existing force's free handle follows the same rule as aiming a new one
+(`resolveForceHead`): Option steps it in fifteen degrees around the application point, and
+without Option it squares to level or plumb when within the alignment tolerance, with a dashed
+guide through the arrow and an angle readout beside it. A force squares against its own
+application point only, never another joint, because only its direction is drawn. Dragging a joint of a plain two-joint bar
 with Option held rounds that bar's bearing from its other end the same way (`jointBearingSnap`);
 a joint on several bars takes whichever needs the smallest nudge.
 

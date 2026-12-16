@@ -10,7 +10,7 @@ import {
   placeBarLabel,
 } from '../../model/label-placement';
 import { PlacementTargetService } from '../../services/placement-target.service';
-import { placementBearing } from '../../model/placement-snap';
+import { ForceAimService } from '../../services/force-aim.service';
 import { LinkTraceService } from '../../services/link-trace.service';
 import { VectorTraceService } from '../../services/vector-trace.service';
 import { SvgGridService } from '../../services/svg-grid.service';
@@ -271,6 +271,7 @@ export class NewGridComponent implements OnDestroy {
   saveHistoryService = inject(SaveHistoryService);
   private colorService = inject(ColorService);
   nup = inject(NumberUnitParserService);
+  protected readonly forceAim = inject(ForceAimService);
   dragState = inject(DragStateService);
   viewport = inject(ViewportService);
   sliderMarks = inject(SliderMarkService);
@@ -1979,27 +1980,9 @@ export class NewGridComponent implements OnDestroy {
     else this.dragState.noteMechanismModified();
   }
 
-  /**
-   * The joint a force's anchor is sitting on, if it is sitting on one.
-   *
-   * Derived rather than stored, so a force that arrived in a URL already on a
-   * tracer point reads the same as one just dragged there.
-   */
-  forceSnappedJoint(force: Force): RealJoint | undefined {
-    for (const joint of force.link.joints) {
-      if (!(joint instanceof RealJoint) || refuseForceOnJoint(joint)) continue;
-      if (Math.hypot(joint.x - force.startCoord.x, joint.y - force.startCoord.y) < 1e-6) {
-        return joint;
-      }
-    }
-    return undefined;
-  }
-
   creatingForce($event: MouseEvent) {
-    const mousePos = this.svgGrid.screenToModelFromXY($event.clientX, $event.clientY);
-    const ghost = this.forceGhost;
-    if (ghost)
-      ghost.moveDirectionHandle(placementBearing(ghost.startCoord, mousePos, $event.altKey));
+    const at = this.svgGrid.screenToModelFromXY($event.clientX, $event.clientY);
+    this.axisSnapGuides = this.forceAim.aimHeld(this.forceGhost, at, $event.altKey) ?? [];
   }
 
   startCreatingLink() {
@@ -2317,8 +2300,7 @@ export class NewGridComponent implements OnDestroy {
         if (!this.canEditNow()) {
           return;
         }
-        //The 3rd params could be this.selectedFroceEndPoint == 'startPoint'
-        this.gridUtils.dragForce(this.activeObjService.selectedForce, mousePosInSvg, 'direction');
+        this.axisSnapGuides = this.forceAim.aimSelected(mousePosInSvg, this.snapSuspended);
         //So that the panel values update continously
         this.activeObjService.fakeUpdateSelectedObj();
         this.dragState.noteMechanismModified();
@@ -4333,8 +4315,9 @@ export class NewGridComponent implements OnDestroy {
         if (this.dragState.grid === gridStates.createForce) {
           const start = this.svgGrid.screenToModel(this.lastRightClickCoord);
           // The arrow lands where the preview has been pointing: at the
-          // cursor's bearing, or a fifteen-degree step while Option is held.
-          const end = placementBearing(start, mousePosInSvg, $event.altKey);
+          // cursor's bearing, squared when nearly level or plumb, or a
+          // fifteen-degree step while Option is held.
+          const end = this.forceAim.landing(start, mousePosInSvg, $event.altKey);
           this.mechanismSrv.createForce(start, end, this.forceCreateOn);
           this.dragState.finishCreating();
           this.forceGhost = undefined;
@@ -6092,6 +6075,13 @@ export class NewGridComponent implements OnDestroy {
     if (this.dragState.isAligningCreation) {
       this.snapSuspended = held;
       this.syncCreationGuides();
+      return;
+    }
+    if (this.forceAim.aiming) {
+      this.applyPendingDragMove();
+      this.snapSuspended = held;
+      this.axisSnapGuides = this.forceAim.aimHeld(this.forceGhost, this.mouseLocation, held) ?? [];
+      this.activeObjService.fakeUpdateSelectedObj();
       return;
     }
     if (this.dragState.joint !== jointStates.dragging) return;
