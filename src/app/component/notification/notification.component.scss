@@ -19,12 +19,15 @@ $accent: 5px;
     'failure': var(--danger),
   );
 
-  // On phones, below the top strip (clear of the bottom sheet). On desktop and
-  // tablets, anchored neatly above the bottom playback dock so stacked messages
-  // never cover the mechanism's upper coupler and joints.
+  // On phones, below the top strip (or the top tutorial card when active). On
+  // desktop and tablets, anchored neatly above the bottom playback dock so
+  // stacked messages never cover the mechanism's upper coupler and joints.
   .notificationStack {
     position: fixed;
-    top: nav.$top-strip-bottom + nav.$card-inset;
+    top: calc(
+      var(--tutorial-top-bottom, calc(env(safe-area-inset-top) + #{nav.$top-strip-bottom})) +
+        #{nav.$top-stack-gap}
+    );
     left: 50%;
     transform: translateX(-50%);
     z-index: var(--layer-toast);
@@ -42,8 +45,20 @@ $accent: 5px;
     flex-direction: column;
     gap: 6px;
     width: max-content;
-    max-width: min(680px, 92vw);
+    max-width: calc(
+      100vw - #{nav.$card-inset * 2} - env(safe-area-inset-left) - env(safe-area-inset-right)
+    );
     pointer-events: none;
+
+    @media (max-width: nav.$phone-max-width) {
+      body:has(#rightPanel.soleTutorial) & {
+        left: calc(#{nav.$card-inset} + env(safe-area-inset-left));
+        right: calc(#{nav.$card-inset} + env(safe-area-inset-right));
+        width: auto;
+        max-width: none;
+        transform: none;
+      }
+    }
 
     // Shut while there is nothing to show: the `display` above outweighs the
     // browser's own rule for a popover that is not open.
@@ -189,8 +204,14 @@ $accent: 5px;
     // dismiss icon never orphans onto a second line; two-action toasts wrap
     // both verbs onto their own action row underneath the text.
     @media (max-width: nav.$phone-max-width) {
+      border-radius: $accent var(--card-radius) var(--card-radius) $accent;
       flex-wrap: nowrap;
       row-gap: 4px;
+
+      // 5px accent + 9px padding + half of 20px icon = 24px rail matching the tutorial card.
+      body:has(#rightPanel.soleTutorial) & {
+        padding-left: 9px;
+      }
 
       .notificationText {
         flex: 1 1 0;

@@ -1,34 +1,84 @@
 @let summary = tutorial.onSummary();
 @let phone = viewport.isPhone() && !summary;
-@let foldedOnPhone = phone && (folded() || (tabs.sheetHeight() !== 'small' && !setupOpen));
+@let folded = foldedOnPhone;
 @let compact = phone && !details();
 <div
   class="tutorialCard"
   [class.doneCard]="summary"
-  [class.phoneFolded]="foldedOnPhone"
-  [class.phoneDetails]="phone && details() && !foldedOnPhone"
+  [class.phoneFolded]="folded"
+  [class.phoneFoldedDone]="folded && tutorial.canGoForward()"
+  [class.phoneDetails]="phone && details() && !folded"
 >
-  <back-link label="All Tutorials" (pressed)="entry.browse()"></back-link>
-  <close-button
-    class="closeCard"
-    label="Close Tutorial"
-    tooltip="Your drawing stays on the grid."
-    (pressed)="close()"
-  ></close-button>
-
   @if (phone) {
-    <button
-      type="button"
-      class="stepCount"
-      [attr.aria-expanded]="!foldedOnPhone"
-      (click)="toggleFold()"
-    >
-      <span class="cdk-visually-hidden">{{ lesson.title }}. </span>
-      <span class="stepName">{{ stepCopy.title }}</span>
-      <span aria-live="polite">{{ stepLabel }}</span>
-      <mat-icon aria-hidden="true">{{ foldedOnPhone ? 'expand_less' : 'expand_more' }}</mat-icon>
-    </button>
+    <header class="phoneHead">
+      @if (!folded) {
+        <button
+          type="button"
+          class="backLink"
+          aria-label="Back to All Tutorials"
+          (click)="entry.browse()"
+        >
+          <mat-icon aria-hidden="true">list</mat-icon>
+        </button>
+      }
+      <button type="button" class="stepCount" [attr.aria-expanded]="!folded" (click)="toggleFold()">
+        <span class="cdk-visually-hidden">{{ lesson.title }}. </span>
+        @if (folded) {
+          <span class="foldedStatus" aria-hidden="true">
+            @if (tutorial.viewingCompleted()) {
+              <mat-icon class="foldedDone">check_circle</mat-icon>
+            } @else {
+              <svg class="foldedRing" width="20" height="20" viewBox="0 0 20 20">
+                <circle class="foldedRingTrack" cx="10" cy="10" r="8" />
+                @if (progress > 0) {
+                  <circle
+                    class="foldedRingFill"
+                    cx="10"
+                    cy="10"
+                    r="8"
+                    transform="rotate(-90 10 10)"
+                    [attr.stroke-dasharray]="foldedRingCircumference"
+                    [attr.stroke-dashoffset]="foldedRingCircumference * (1 - progress)"
+                  />
+                }
+              </svg>
+            }
+          </span>
+        }
+        <span class="stepName">{{ stepCopy.title }}</span>
+        <mat-icon class="foldChevron" aria-hidden="true">{{
+          setupOpen
+            ? folded
+              ? 'expand_less'
+              : 'expand_more'
+            : folded
+              ? 'expand_more'
+              : 'expand_less'
+        }}</mat-icon>
+        <span class="stepCounter" aria-live="polite"
+          ><span class="cdk-visually-hidden">Step </span>{{ compactStepCounter }}</span
+        >
+      </button>
+      @if (folded && tutorial.canGoForward()) {
+        <button type="button" class="foldedNext" (click)="advance()">
+          {{ tutorial.viewedStep === tutorial.stepCount() ? 'Finish' : 'Next' }}
+        </button>
+      }
+      <close-button
+        class="closeCard"
+        label="Close Tutorial"
+        tooltip="Your drawing stays on the grid."
+        (pressed)="close()"
+      ></close-button>
+    </header>
   } @else {
+    <back-link label="All Tutorials" (pressed)="entry.browse()"></back-link>
+    <close-button
+      class="closeCard"
+      label="Close Tutorial"
+      tooltip="Your drawing stays on the grid."
+      (pressed)="close()"
+    ></close-button>
     <header class="cardHead">
       <h2 class="cardTitle">{{ lesson.title }}</h2>
       <p class="stepCount" aria-live="polite">{{ stepLabel }}</p>
@@ -199,7 +249,7 @@
             (document:focusin)="closeIfOutside($event, optionsAnchor)"
           >
             <toggle-block
-              [compact]="true"
+              [compact]="!phone"
               [formGroup]="preferences"
               _formControl="autoAdvance"
               ariaLabel="Move On Automatically"
@@ -215,6 +265,7 @@
                 class="restartButton"
                 type="button"
                 aria-label="Restart Tutorial"
+                [matTooltipDisabled]="phone"
                 matTooltip="Restart this tutorial from the beginning."
                 (click)="optionsOpen.set(false); entry.restart()"
               >

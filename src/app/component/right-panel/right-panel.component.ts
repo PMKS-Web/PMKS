@@ -1,7 +1,9 @@
 import { TabID } from '../../selected-tab.service';
 import { CHROME_MOVED } from '../../model/chrome-motion';
 import {
+  AfterViewInit,
   Component,
+  ElementRef,
   inject,
   ChangeDetectionStrategy,
   DestroyRef,
@@ -68,9 +70,29 @@ import { ViewportService } from '../../services/viewport.service';
       // On a phone a page is docked at the bottom like the mode card (#396),
       // so it rises from the bottom edge rather than sliding in from the side.
       state('phoneOpen', style({ transform: 'translateY(0)' })),
+      // An active tutorial step floats directly below the top nav strip so the
+      // bottom mode sheet keeps its normal size and swipe behavior unchanged.
+      state('phoneTopOpen', style({ transform: 'translateY(0)', opacity: 1 })),
       state('phoneClosed', style({ transform: 'translateY(100%)', visibility: 'hidden' })),
       transition('open => openWide', [animate('0.1s ease-in-out')]),
       transition('openWide => open', [animate('0.1s ease-in-out')]),
+      transition('void => phoneTopOpen, phoneClosed => phoneTopOpen', [
+        style({ transform: 'translateY(-14px)', opacity: 0 }),
+        animate(
+          '200ms cubic-bezier(0.22, 1, 0.36, 1)',
+          style({ transform: 'translateY(0)', opacity: 1 })
+        ),
+      ]),
+      transition('phoneOpen => phoneTopOpen', [
+        style({ transform: 'translateY(-10px)', opacity: 0 }),
+        animate(
+          '180ms cubic-bezier(0.22, 1, 0.36, 1)',
+          style({ transform: 'translateY(0)', opacity: 1 })
+        ),
+      ]),
+      transition('phoneTopOpen => phoneClosed', [
+        animate('160ms ease-in', style({ transform: 'translateY(-14px)', opacity: 0 })),
+      ]),
       transition('phoneOpen => phoneClosed', [animate('0.18s ease-in')]),
       transition('* => *', [animate('0.3s ease-in-out')]),
     ]),
@@ -106,7 +128,7 @@ import { ViewportService } from '../../services/viewport.service';
     CloseButtonComponent,
   ],
 })
-export class RightPanelComponent implements DoCheck {
+export class RightPanelComponent implements DoCheck, AfterViewInit {
   activeObjService = inject(ActiveObjService);
   mechanismService = inject(MechanismService);
   settingsService = inject(SettingsService);
@@ -121,8 +143,12 @@ export class RightPanelComponent implements DoCheck {
   private tutorial = inject(TutorialService);
   protected readonly lessons = inject(TutorialLessonsService);
   private readonly lessonPanel = viewChild(TutorialLessonsComponent);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly viewport = inject(ViewportService);
+  private topWatch?: ResizeObserver;
+  private topFrameSettle?: ReturnType<typeof setTimeout>;
+  private lastTutorialTopBottom = 0;
 
   /**
    * Whether the tutorial's card is showing above whatever page is open.
@@ -180,7 +206,42 @@ export class RightPanelComponent implements DoCheck {
     inject(DestroyRef).onDestroy(() => {
       stop();
       sub.unsubscribe();
+      this.topWatch?.disconnect();
+      clearTimeout(this.topFrameSettle);
+      document.documentElement.style.removeProperty('--tutorial-top-bottom');
     });
+  }
+
+  ngAfterViewInit(): void {
+    const frame = this.host.nativeElement.querySelector<HTMLElement>('#rightPanel');
+    if (!frame || typeof ResizeObserver === 'undefined') return;
+    this.topWatch = new ResizeObserver(() => this.publishTopTutorial(frame));
+    this.topWatch.observe(frame);
+    this.publishTopTutorial(frame);
+  }
+
+  private publishTopTutorial(frame: HTMLElement): void {
+    const root = document.documentElement.style;
+    if (!this.isPhoneSoleTutorial() || this.parked) {
+      if (this.lastTutorialTopBottom !== 0) {
+        this.lastTutorialTopBottom = 0;
+        root.removeProperty('--tutorial-top-bottom');
+      }
+      return;
+    }
+    const bottom = Math.round(frame.getBoundingClientRect().bottom);
+    if (bottom <= 0) return;
+    if (bottom !== this.lastTutorialTopBottom) {
+      const had = this.lastTutorialTopBottom > 0;
+      this.lastTutorialTopBottom = bottom;
+      root.setProperty('--tutorial-top-bottom', `${bottom}px`);
+      // Re-frame the canvas when folding/unfolding the top tutorial bar, while
+      // leaving the drawing steady when peeking at Step details.
+      if (had && !frame.querySelector('.phoneDetails')) {
+        clearTimeout(this.topFrameSettle);
+        this.topFrameSettle = setTimeout(() => CHROME_MOVED.next(true), 60);
+      }
+    }
   }
 
   static openTab = 0; //Default open tab to "Edit" /
@@ -289,6 +350,8 @@ export class RightPanelComponent implements DoCheck {
     const shape = this.drawerShape();
     if (shape !== this.shownShape) {
       this.shownShape = shape;
+      const frame = this.host.nativeElement.querySelector<HTMLElement>('#rightPanel');
+      if (frame) this.publishTopTutorial(frame);
       CHROME_MOVED.next();
     }
     if (RightPanelComponent.attentionCount !== this.shownAttention && !this.attention) {
@@ -300,6 +363,8 @@ export class RightPanelComponent implements DoCheck {
 
   onDrawerDone(toState: string): void {
     this.parked = toState === 'phoneClosed';
+    const frame = this.host.nativeElement.querySelector<HTMLElement>('#rightPanel');
+    if (frame) this.publishTopTutorial(frame);
     if (this.viewport.isPhone()) {
       const sole = this.isPhoneSoleTutorial();
       if (sole === this.lastPhoneSoleTutorial) return;

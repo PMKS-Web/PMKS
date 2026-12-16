@@ -26,6 +26,9 @@ $top-card-height: 48px;
 /** Where the top strip's cards end. */
 $top-strip-bottom: $card-inset + $top-card-height;
 
+/** Vertical gap between cards stacked below the phone top strip (tutorial, toast). */
+$top-stack-gap: 8px;
+
 /** Frames are set back from the card line by the room their shadow needs. */
 $frame-inset: $card-inset - $shadow-room;
 $panel-top: $top-strip-bottom + $card-inset - $shadow-room;
