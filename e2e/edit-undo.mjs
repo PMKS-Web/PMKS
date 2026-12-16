@@ -176,9 +176,6 @@ const redoEnabled = () =>
   });
 const toastSays = (text) => page.evaluate((want) => document.body.innerText.includes(want), text);
 const openFile = async (name, contents) => {
-  await page.evaluate(() =>
-    document.querySelectorAll('[aria-label="Dismiss"]').forEach((b) => b.click())
-  );
   await page.locator('[aria-label="Project menu"]').click();
   await page
     .locator('#projectMenu input[type=file]')
@@ -218,7 +215,18 @@ record('and one undo returns to the opened file, not before it', (await pose()) 
 for (const [name, contents, what] of [
   ['broken.pmks', 'this is not a mechanism', 'a corrupt file'],
   ['tracking.pmks', 'utm_source=mail&utm_medium=link', 'a file that was never a mechanism'],
+  ['partial.pmks', payloads['Cylinder_Boom'], 'a failure after the builder installed the joints'],
 ]) {
+  if (name === 'partial.pmks') {
+    await page.evaluate(() => {
+      const service = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+      const original = service.replaceTraceSwitches;
+      service.replaceTraceSwitches = function () {
+        service.replaceTraceSwitches = original;
+        throw new Error('Simulated failure restoring traces');
+      };
+    });
+  }
   await openFile(name, contents);
   record(
     `${what} leaves the drawing alone`,
@@ -229,8 +237,7 @@ for (const [name, contents, what] of [
   );
   record(
     `${what} says it did not open, not that it loaded`,
-    !(await toastSays('Mechanism loaded.')) &&
-      ((await toastSays('could not be opened')) || (await toastSays('not a PMKS mechanism'))),
+    !(await toastSays('Mechanism loaded.')) && (await toastSays('That file could not be opened')),
     {}
   );
   record(

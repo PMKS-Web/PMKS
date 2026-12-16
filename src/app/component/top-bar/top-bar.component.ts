@@ -925,7 +925,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     );
   }
 
-  upload($event: Event): void {
+  async upload($event: Event): Promise<void> {
     this.closeMenu();
     const input = $event.target as HTMLInputElement;
     // Silently. This fires when the picker is dismissed, and canceling a
@@ -935,43 +935,22 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
       return;
     }
     this.analytics.track('open_file');
-    const reader = new FileReader();
-    reader.onload = () => {
-      // Behind the cover, and everything below waits on it: solving the
-      // incoming mechanism takes the thread, so an opened file used to be a few
-      // seconds of a window that had stopped answering.
-      this.loading
-        .during(
-          'Opening mechanism…',
-          () => this.urlProcessor.openFile(reader.result as string),
-          // Up until the drawing is framed, as a template's open is.
-          () => this.svgGrid.nextFramed()
-        )
-        .then((opened) => this.afterUpload(input, opened))
-        // The cover comes down in `during`'s own `finally`; this is only so a
-        // failed open is a console error rather than an unhandled rejection.
-        .catch((error) => console.error('Unable to open the file', error));
-    };
-    reader.readAsText(input.files[0]);
-  }
-
-  /** What a finished upload says and tidies, once the drawing is actually in. */
-  private afterUpload(input: HTMLInputElement, opened: boolean): void {
-    // Only if it worked, by the open's own answer. Guessed from whether the
-    // decoder's failure was on screen, a file that was never a mechanism at
-    // all raised no failure and was told "Mechanism loaded." over a drawing
-    // that had not changed. A corrupt file still gets the decoder's own
-    // failure, which it raises a tick late.
-    if (opened) {
+    this.notify.dismissId('file.loaded');
+    this.notify.dismissId('file.unreadable');
+    try {
+      const contents = await input.files[0].text();
+      await this.loading.during(
+        'Opening mechanism…',
+        () => this.urlProcessor.openFile(contents),
+        () => this.svgGrid.nextFramed()
+      );
       this.notify.success('file.loaded', 'Mechanism loaded.');
-    } else {
-      setTimeout(() => {
-        if (this.notify.live.some((one) => one.id === 'url.undecodable')) return;
-        this.notify.failure('file.unreadable', 'That file is not a PMKS mechanism.');
-      });
+    } catch (error) {
+      console.error('Unable to open the file', error);
+      this.notify.failure('file.unreadable', 'That file could not be opened. Choose a PMKS file.');
+    } finally {
+      input.value = '';
     }
-    // Reset the input so the same file can be opened again.
-    input.value = '';
   }
 
   downloadLinkage(): void {
