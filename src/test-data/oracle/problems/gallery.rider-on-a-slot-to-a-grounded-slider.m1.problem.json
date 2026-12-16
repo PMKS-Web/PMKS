@@ -1,0 +1,291 @@
+{
+ "schema": "pmks-oracle-problem/1",
+ "id": "gallery.rider-on-a-slot-to-a-grounded-slider.m1",
+ "title": "Rider on a slot to a grounded slider, M1",
+ "source": {
+  "kind": "published",
+  "case": "gallery.rider-on-a-slot-to-a-grounded-slider",
+  "machine": "M1"
+ },
+ "gravity": 9.80665,
+ "bodies": [
+  {
+   "id": "AB",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0,
+    0.005
+   ]
+  },
+  {
+   "id": "BC",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.015,
+    0.015
+   ]
+  },
+  {
+   "id": "CD",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.035,
+    0.01
+   ]
+  },
+  {
+   "id": "CE",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.03,
+    0.03
+   ]
+  },
+  {
+   "id": "EF",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.045,
+    0.04
+   ]
+  },
+  {
+   "id": "EH",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.035,
+    0.0275
+   ]
+  },
+  {
+   "id": "CG",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.04,
+    0.015
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "id": "A",
+   "kind": "pin",
+   "at": [
+    0,
+    0
+   ],
+   "bodies": [
+    "AB"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "B",
+   "kind": "pin",
+   "at": [
+    0,
+    0.01
+   ],
+   "bodies": [
+    "AB",
+    "BC"
+   ],
+   "grounded": false,
+   "welded": false
+  },
+  {
+   "id": "C",
+   "kind": "pin",
+   "at": [
+    0.03,
+    0.02
+   ],
+   "bodies": [
+    "BC",
+    "CD",
+    "CE",
+    "CG"
+   ],
+   "grounded": false,
+   "welded": false
+  },
+  {
+   "id": "D",
+   "kind": "pin",
+   "at": [
+    0.04,
+    0
+   ],
+   "bodies": [
+    "CD"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "E",
+   "kind": "pin",
+   "at": [
+    0.03,
+    0.04
+   ],
+   "bodies": [
+    "CE",
+    "EF",
+    "EH"
+   ],
+   "grounded": false,
+   "welded": false
+  },
+  {
+   "id": "F",
+   "kind": "pin",
+   "at": [
+    0.06,
+    0.04
+   ],
+   "bodies": [
+    "EF"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "H",
+   "kind": "slider",
+   "at": [
+    0.04,
+    0.015
+   ],
+   "guide": "CG",
+   "linePoint": [
+    0.03,
+    0.02
+   ],
+   "axis": [
+    0.8944271909999159,
+    -0.4472135954999579
+   ],
+   "riders": [
+    "EH"
+   ],
+   "rotates": true,
+   "blockMass": 0,
+   "limits": [
+    0.0028952786404500045,
+    0.019465401134547894
+   ]
+  },
+  {
+   "id": "G",
+   "kind": "slider",
+   "at": [
+    0.05,
+    0.01
+   ],
+   "guide": "ground",
+   "linePoint": [
+    0.05,
+    0.01
+   ],
+   "axis": [
+    1,
+    0
+   ],
+   "riders": [
+    "CG"
+   ],
+   "rotates": true,
+   "blockMass": 0
+  }
+ ],
+ "driver": {
+  "joint": "A",
+  "kind": "rotation",
+  "speed": -0.5235987755982988,
+  "bodies": [
+   "ground",
+   "AB"
+  ]
+ },
+ "loads": [],
+ "points": [
+  {
+   "id": "A",
+   "body": "ground",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "B",
+   "body": "AB",
+   "at": [
+    0,
+    0.01
+   ]
+  },
+  {
+   "id": "C",
+   "body": "BC",
+   "at": [
+    0.03,
+    0.02
+   ]
+  },
+  {
+   "id": "D",
+   "body": "ground",
+   "at": [
+    0.04,
+    0
+   ]
+  },
+  {
+   "id": "E",
+   "body": "CE",
+   "at": [
+    0.03,
+    0.04
+   ]
+  },
+  {
+   "id": "F",
+   "body": "ground",
+   "at": [
+    0.06,
+    0.04
+   ]
+  },
+  {
+   "id": "H",
+   "body": "EH",
+   "at": [
+    0.04,
+    0.015
+   ]
+  },
+  {
+   "id": "G",
+   "body": "CG",
+   "at": [
+    0.05,
+    0.01
+   ]
+  }
+ ],
+ "sweep": {
+  "step": 0.017453292519943295,
+  "maxSamples": 2000
+ },
+ "unsupported": []
+}
