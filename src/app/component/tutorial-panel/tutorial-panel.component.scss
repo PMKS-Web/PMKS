@@ -430,11 +430,34 @@
 
   @media (max-width: nav.$phone-max-width) {
     #rightPanel.soleTutorial {
-      max-height: 176px;
-      border-radius: nav.$sheet-radius nav.$sheet-radius 0 0;
+      max-height: min(34dvh, 210px);
+      border-radius: var(--card-radius);
 
       &:has(.phoneDetails) {
-        max-height: min(54dvh, calc(100dvh - var(--sheet-height) - #{nav.$sheet-foot} - 68px));
+        max-height: min(
+          54dvh,
+          calc(
+            100dvh - #{nav.$top-strip-bottom} - 8px - var(--sheet-height, 0px) -
+              #{nav.$sheet-foot} - 16px
+          )
+        );
+      }
+
+      .tutorialCard:not(.doneCard) {
+        padding-bottom: 4px;
+
+        &.phoneFolded {
+          padding-bottom: 0;
+        }
+
+        // Top-anchored tutorial opens its options popover downward over the canvas
+        // instead of upward into the navigation bar.
+        .cardOptions {
+          top: calc(100% + 6px);
+          bottom: auto;
+          left: 0;
+          z-index: 4;
+        }
       }
     }
 
@@ -481,6 +504,11 @@
           white-space: nowrap;
           font-size: 12px;
           cursor: pointer;
+          .foldedDone {
+            flex: none;
+            font-size: 16px;
+            color: var(--success-text);
+          }
           .stepName {
             font-size: 14px;
             font-weight: 600;
@@ -527,8 +555,44 @@
           }
         }
 
-        &.phoneFolded > :not(.stepCount, .closeCard, back-link) {
+        &.phoneFolded > :not(.stepCount, .foldedNext, .closeCard, back-link) {
           display: none;
+        }
+
+        &.phoneFoldedDone {
+          .stepCount {
+            margin-right: 100px;
+          }
+          .stepCounter {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+          }
+        }
+
+        .foldedNext {
+          position: absolute;
+          top: 7px;
+          right: 46px;
+          height: 30px;
+          padding: 0 10px;
+          border: 0;
+          border-radius: nav.$sheet-inner-radius;
+          background: var(--brand);
+          color: var(--text-on-accent);
+          font: inherit;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          &:hover {
+            background: var(--brand-dark);
+          }
         }
 
         .cardActions {

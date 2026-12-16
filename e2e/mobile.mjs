@@ -1861,7 +1861,8 @@ const screenOf = (id) =>
   });
   record('switching modes closes an open Force Analysis Setup drawer', drawerClosedOnModeSwitch);
 
-  // 5. Tutorial step header folds the card into a one-line row on tap.
+  // 5. Top-mounted tutorial card floats below the nav bar, leaves the bottom sheet unbanded,
+  //    and folds into a compact one-line bar on tap.
   await sPage.goto(BASE, { waitUntil: 'domcontentloaded' });
   await sPage.waitForTimeout(900);
   await sPage.locator('.iconButton').first().click();
@@ -1870,21 +1871,76 @@ const screenOf = (id) =>
   await sPage.waitForTimeout(700);
   await sPage.locator('.lessonCard [data-lesson="four-bar"] button').click();
   await sPage.waitForTimeout(700);
+  const topPlacement = await sPage.evaluate(() => {
+    const strip = document.querySelector('.topStrip')?.getBoundingClientRect();
+    const tut = document.querySelector('#rightPanel.soleTutorial')?.getBoundingClientRect();
+    const sheet = document.querySelector('.panel.sheet');
+    const sheetRect = sheet?.getBoundingClientRect();
+    return {
+      stripBottom: strip ? Math.round(strip.bottom) : 0,
+      tutTop: tut ? Math.round(tut.top) : 0,
+      tutBottom: tut ? Math.round(tut.bottom) : 0,
+      sheetTop: sheetRect ? Math.round(sheetRect.top) : 0,
+      sheetBanded: sheet?.classList.contains('banded') ?? true,
+    };
+  });
+  record(
+    'active phone tutorial floats below the top strip with an unbanded bottom sheet',
+    topPlacement.tutTop >= topPlacement.stripBottom &&
+      topPlacement.tutTop <= topPlacement.stripBottom + 16 &&
+      !topPlacement.sheetBanded &&
+      topPlacement.sheetTop - topPlacement.tutBottom >= 80,
+    topPlacement
+  );
+
   const tutExpanded = await sPage
     .locator('app-tutorial-panel .tutorialCard')
+    .evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  const sheetHeightBeforeFold = await sPage
+    .locator('.panel.sheet')
     .evaluate((el) => Math.round(el.getBoundingClientRect().height));
   await sPage.locator('app-tutorial-panel button.stepCount').click();
   await sPage.waitForTimeout(400);
   const tutCollapsed = await sPage
     .locator('app-tutorial-panel .tutorialCard')
     .evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  const sheetHeightAfterFold = await sPage
+    .locator('.panel.sheet')
+    .evaluate((el) => Math.round(el.getBoundingClientRect().height));
   record(
     'tapping the tutorial header folds it into a compact one-line bar',
-    tutExpanded > 110 && tutCollapsed <= 64,
-    { tutExpanded, tutCollapsed }
+    tutExpanded > 110 &&
+      tutCollapsed <= 64 &&
+      Math.abs(sheetHeightBeforeFold - sheetHeightAfterFold) <= 2,
+    { tutExpanded, tutCollapsed, sheetHeightBeforeFold, sheetHeightAfterFold }
   );
 
   await sPage.locator('app-tutorial-panel button.stepCount').tap();
+  await sPage.waitForTimeout(300);
+  const optsBtn = sPage.getByRole('button', { name: 'Tutorial Options' });
+  await optsBtn.tap();
+  await sPage.waitForTimeout(250);
+  const optsPopover = await sPage.evaluate(() => {
+    const btn = document
+      .querySelector('app-tutorial-panel .optionsButton')
+      ?.getBoundingClientRect();
+    const menu = document.querySelector('app-tutorial-panel .cardOptions')?.getBoundingClientRect();
+    return {
+      btnBottom: btn ? Math.round(btn.bottom) : 0,
+      menuTop: menu ? Math.round(menu.top) : 0,
+      menuBottom: menu ? Math.round(menu.bottom) : 0,
+      innerHeight: window.innerHeight,
+    };
+  });
+  record(
+    'top tutorial options popover opens downward inside the viewport',
+    optsPopover.menuTop >= optsPopover.btnBottom - 2 &&
+      optsPopover.menuBottom <= optsPopover.innerHeight,
+    optsPopover
+  );
+  await optsBtn.tap();
+  await sPage.waitForTimeout(200);
+
   const details = sPage.getByRole('button', { name: 'Step details' });
   await details.tap();
   await sPage.waitForTimeout(400);
@@ -1898,9 +1954,19 @@ const screenOf = (id) =>
   });
   record('Step details leaves the highlighted Add Link button reachable', addReachable);
   await details.tap();
+  await sPage.waitForTimeout(300);
   await addLink.tap();
-  await sPage.touchscreen.tap(88, 255);
-  await sPage.touchscreen.tap(88, 188);
+  const clearBand = await sPage.evaluate(() => {
+    const tut = document.querySelector('#rightPanel.soleTutorial')?.getBoundingClientRect();
+    const sheet = document.querySelector('.panel.sheet')?.getBoundingClientRect();
+    return {
+      top: tut ? Math.round(tut.bottom) : 180,
+      bottom: sheet ? Math.round(sheet.top) : 480,
+    };
+  });
+  const midY = Math.round((clearBand.top + clearBand.bottom) / 2);
+  await sPage.touchscreen.tap(110, midY);
+  await sPage.touchscreen.tap(260, midY - 30);
   await sPage.locator('#joint_B').waitFor({ state: 'visible', timeout: 4000 });
   record(
     'two taps draw a link with the tutorial open',

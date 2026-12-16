@@ -80,23 +80,27 @@ export class TutorialPanelComponent implements DoCheck {
   private readonly catalog = inject(TutorialLessonsService);
   protected readonly viewport = inject(ViewportService);
   protected readonly tabs = inject(SelectedTabService);
-  protected readonly folded = signal(false);
+  private readonly foldOverride = signal<'folded' | 'expanded' | null>(null);
   protected readonly details = signal(false);
   private lastStep?: number;
+  private lastSheetHeight = this.tabs.sheetHeight();
 
   protected get setupOpen(): boolean {
     return RightPanelComponent.isOpen;
   }
 
+  protected get foldedOnPhone(): boolean {
+    if (!this.viewport.isPhone() || this.tutorial.onSummary()) return false;
+    const override = this.foldOverride();
+    if (override === 'folded') return true;
+    if (override === 'expanded') return false;
+    return this.tabs.sheetHeight() !== 'small' && !this.setupOpen;
+  }
+
   protected toggleFold(): void {
     this.optionsOpen.set(false);
     this.details.set(false);
-    if (this.tabs.sheetHeight() !== 'small') {
-      this.tabs.sheetHeight.set('small');
-      this.folded.set(false);
-    } else {
-      this.folded.update((v) => !v);
-    }
+    this.foldOverride.set(this.foldedOnPhone ? 'expanded' : 'folded');
   }
 
   protected readonly round = Math.round;
@@ -119,9 +123,18 @@ export class TutorialPanelComponent implements DoCheck {
    */
   ngDoCheck(): void {
     this.tutorial.noticeStep();
+    const sheetHeight = this.tabs.sheetHeight();
+    if (sheetHeight !== this.lastSheetHeight) {
+      this.lastSheetHeight = sheetHeight;
+      this.foldOverride.set(null);
+      if (sheetHeight !== 'small') {
+        this.details.set(false);
+        this.optionsOpen.set(false);
+      }
+    }
     if (this.lastStep !== this.tutorial.viewedStep) {
       this.lastStep = this.tutorial.viewedStep;
-      this.folded.set(false);
+      this.foldOverride.set(null);
       this.details.set(false);
       this.optionsOpen.set(false);
     }

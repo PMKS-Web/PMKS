@@ -353,23 +353,22 @@
         }
       }
 
-      // The top of the one sheet the band and the card make together: it
-      // casts the sheet's shadow, leaves room at its top for the grabber, and
-      // a hairline is all that divides it from the card.
+      // On a phone the active tutorial step floats directly below the top nav
+      // strip so the bottom mode sheet keeps its normal size, grabber, and
+      // swipe behavior unchanged.
       &.soleTutorial {
-        // On the card, wherever the card stands: the keyboard lifts it too.
-        bottom: calc(var(--sheet-height, 0px) + #{nav.$sheet-foot});
-        // As wide as the card it stands on, and wearing its top corners.
-        left: nav.$sheet-lift;
-        right: nav.$sheet-lift;
-        border-radius: nav.$sheet-float-radius nav.$sheet-float-radius 0 0;
-        max-height: 34dvh;
-        padding-top: 14px;
-        border-bottom: 1px solid var(--border-divider);
-        // Its shadow falls on the drawing only: cast onto the card it would
-        // draw a seam through what is meant to read as one sheet.
-        box-shadow: var(--sheet-shadow), var(--card-shadow);
-        clip-path: inset(-24px -24px 0 -24px);
+        top: calc(env(safe-area-inset-top) + #{nav.$top-strip-bottom} + 8px);
+        bottom: auto;
+        left: calc(#{nav.$card-inset} + env(safe-area-inset-left));
+        right: calc(#{nav.$card-inset} + env(safe-area-inset-right));
+        border-radius: var(--card-radius);
+        max-height: min(34dvh, 210px);
+        padding-top: 0;
+        border: 1px solid var(--border-rule);
+        box-shadow: var(--card-shadow);
+        clip-path: none;
+        overflow: visible;
+        z-index: var(--layer-cluster);
       }
     }
 
@@ -396,6 +395,11 @@
       border-top: 0;
       border-radius: 0;
       box-shadow: none;
+    }
+
+    #rightPanel.soleTutorial .tutorialCard {
+      border-radius: var(--card-radius);
+      overflow: visible;
     }
 
     #rightPanel:not(.soleTutorial) {

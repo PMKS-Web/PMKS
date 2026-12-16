@@ -6,7 +6,9 @@
     [@openClose]="
       viewport.isPhone()
         ? frameOpen()
-          ? 'phoneOpen'
+          ? lessonBand() && !getIsOpen()
+            ? 'phoneTopOpen'
+            : 'phoneOpen'
           : 'phoneClosed'
         : frameOpen()
           ? getOpenTab() === 1 ||
@@ -23,7 +25,9 @@
     (@openClose.done)="onDrawerDone($event.toState); focusTutorialLesson()"
     [class.drawerOpen]="frameOpen()"
     [class.parked]="parked"
-    [attr.data-canvas-inset]="viewport.isPhone() ? (getIsOpen() ? null : 'bottom') : 'right'"
+    [attr.data-canvas-inset]="
+      viewport.isPhone() ? (getIsOpen() ? null : lessonBand() ? 'top' : 'bottom') : 'right'
+    "
     [class.soleTutorial]="lessonBand() && !getIsOpen()"
     [class.insisting]="attention"
     [class.wide]="drawerWidthClass() === 'wide'"

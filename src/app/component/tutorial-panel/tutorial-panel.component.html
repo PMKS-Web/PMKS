@@ -1,12 +1,13 @@
 @let summary = tutorial.onSummary();
 @let phone = viewport.isPhone() && !summary;
-@let foldedOnPhone = phone && (folded() || (tabs.sheetHeight() !== 'small' && !setupOpen));
+@let folded = foldedOnPhone;
 @let compact = phone && !details();
 <div
   class="tutorialCard"
   [class.doneCard]="summary"
-  [class.phoneFolded]="foldedOnPhone"
-  [class.phoneDetails]="phone && details() && !foldedOnPhone"
+  [class.phoneFolded]="folded"
+  [class.phoneFoldedDone]="folded && tutorial.canGoForward()"
+  [class.phoneDetails]="phone && details() && !folded"
 >
   <back-link label="All Tutorials" (pressed)="entry.browse()"></back-link>
   <close-button
@@ -17,17 +18,28 @@
   ></close-button>
 
   @if (phone) {
-    <button
-      type="button"
-      class="stepCount"
-      [attr.aria-expanded]="!foldedOnPhone"
-      (click)="toggleFold()"
-    >
+    <button type="button" class="stepCount" [attr.aria-expanded]="!folded" (click)="toggleFold()">
       <span class="cdk-visually-hidden">{{ lesson.title }}. </span>
+      @if (folded && tutorial.viewingCompleted()) {
+        <mat-icon class="foldedDone" aria-hidden="true">check_circle</mat-icon>
+      }
       <span class="stepName">{{ stepCopy.title }}</span>
-      <span aria-live="polite">{{ stepLabel }}</span>
-      <mat-icon aria-hidden="true">{{ foldedOnPhone ? 'expand_less' : 'expand_more' }}</mat-icon>
+      <span class="stepCounter" aria-live="polite">{{ stepLabel }}</span>
+      <mat-icon aria-hidden="true">{{
+        setupOpen
+          ? folded
+            ? 'expand_less'
+            : 'expand_more'
+          : folded
+            ? 'expand_more'
+            : 'expand_less'
+      }}</mat-icon>
     </button>
+    @if (folded && tutorial.canGoForward()) {
+      <button type="button" class="foldedNext" (click)="advance()">
+        {{ tutorial.viewedStep === tutorial.stepCount() ? 'Finish' : 'Next' }}
+      </button>
+    }
   } @else {
     <header class="cardHead">
       <h2 class="cardTitle">{{ lesson.title }}</h2>

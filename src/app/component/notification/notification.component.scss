@@ -19,12 +19,12 @@ $accent: 5px;
     'failure': var(--danger),
   );
 
-  // On phones, below the top strip (clear of the bottom sheet). On desktop and
-  // tablets, anchored neatly above the bottom playback dock so stacked messages
-  // never cover the mechanism's upper coupler and joints.
+  // On phones, below the top strip (or the top tutorial card when active). On
+  // desktop and tablets, anchored neatly above the bottom playback dock so
+  // stacked messages never cover the mechanism's upper coupler and joints.
   .notificationStack {
     position: fixed;
-    top: nav.$top-strip-bottom + nav.$card-inset;
+    top: calc(var(--tutorial-top-bottom, #{nav.$top-strip-bottom}) + #{nav.$card-inset});
     left: 50%;
     transform: translateX(-50%);
     z-index: var(--layer-toast);

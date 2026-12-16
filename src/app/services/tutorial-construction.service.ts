@@ -476,13 +476,14 @@ export class TutorialConstructionService {
       tall = MIN_HEIGHT
     ) => room.right - room.left >= MIN_WIDTH && room.bottom - room.top >= tall;
 
-    // The phone tutorial sits above the Edit sheet. Place the drawing in the
-    // clear strip above both, even when the sheet has no visible grabber.
-    const above = {
+    // On a phone the active tutorial floats directly below the top strip and
+    // the Edit sheet sits at the bottom. Place the drawing in the clear band
+    // between them.
+    const between = {
       left: box.left,
       right: box.right,
-      top: ceiling,
-      bottom: Math.min(floor, (drawer ?? leftPanel)?.top ?? box.bottom) - gap,
+      top: drawer ? Math.max(ceiling, drawer.bottom + gap) : ceiling,
+      bottom: Math.min(floor, leftPanel ? leftPanel.top - gap : box.bottom),
     };
     const below = drawer && {
       left: beside.left,
@@ -491,8 +492,8 @@ export class TutorialConstructionService {
       bottom: floor,
     };
     const best =
-      phone && fits(above, 40)
-        ? above
+      phone && fits(between, 40)
+        ? between
         : fits(beside)
           ? beside
           : below && fits(below, MIN_HEIGHT / 1.5)
