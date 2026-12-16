@@ -17,7 +17,7 @@ import { EditPanelComponent } from './edit-panel.component';
 
 const S = MODEL_SCALE;
 
-describe('Distance to Joints on a welded body', () => {
+describe('Joint coordinates and distances', () => {
   let fixture: ComponentFixture<EditPanelComponent>;
   let mechanism: MechanismService;
   let active: ActiveObjService;
@@ -55,6 +55,28 @@ describe('Distance to Joints on a welded body', () => {
   });
 
   afterEach(() => vi.useRealTimers());
+
+  it('keeps the original fixed length when X then Y are committed on an endpoint', () => {
+    const a = new RevJoint('A', 0, 0);
+    const b = new RevJoint('B', 3 * S, 4 * S);
+    const bar = new RealLink('AB', [a, b]);
+    bar.hold = 'length';
+    a.ground = true;
+    mechanism.joints = [a, b];
+    mechanism.links = [bar];
+    wireGraph(mechanism);
+    select(b);
+    const save = vi.spyOn(mechanism, 'save');
+    const controls = fixture.componentInstance.jointForm.controls;
+    for (const field of [controls.xPos, controls.yPos]) {
+      field.setValue('0');
+      expect(bar.hold).toBe('length');
+      expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeCloseTo(5 * S, 4);
+    }
+    expect(b.x).toBeCloseTo(0);
+    expect(b.y).toBeCloseTo(0);
+    expect(save).toHaveBeenCalledTimes(2);
+  });
 
   it('saves a typed length on a bar no hold reaches as its own undo step', () => {
     const { c } = weldedBody();

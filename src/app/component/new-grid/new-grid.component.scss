@@ -1,5 +1,6 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use 'src/app/component/left-tabs/left-tabs.vars' as nav;
 
 @mixin css($theme) {
   // Get the color config from the theme.
@@ -49,6 +50,47 @@
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
+  }
+
+  // Where the drawing meets Safari's bars on a phone (#396). A Safari tab
+  // paints nothing of the page outside the strip between its status bar and
+  // its floating address bar, so the grid stopped dead at two white bands.
+  // Its lines fade out into white before either edge instead, so the drawing
+  // runs out rather than being cut off.
+  //
+  // White because that is the bands' color, and Safari picks it, not us:
+  // Safari 26 ignores `theme-color` and paints a band the color the page
+  // shows along that edge, and on the phone a grey background, a grey strip
+  // too thin to cost the drawing anything, and a fade into grey all left
+  // white or odd bands (docs/short-notes.md).
+  //
+  // Only where Safari's bars are (`hasSafariBars`): another browser's bars
+  // stand beside the page, and installed to the Home Screen the drawing runs
+  // under the clock with no edge at all. Painted over the canvas, under every
+  // card, and they take no touch.
+  @media (max-width: nav.$phone-max-width) and (not (display-mode: standalone)) {
+    :root.safariBars app-new-grid::before,
+    :root.safariBars app-new-grid::after {
+      content: '';
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: 28px;
+      // Over the canvas, which `::before` would otherwise come under, being
+      // generated ahead of it; under every card, which stand on layers above.
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    :root.safariBars app-new-grid::after {
+      top: 0;
+      background: linear-gradient(var(--surface), transparent);
+    }
+
+    :root.safariBars app-new-grid::before {
+      bottom: 0;
+      background: linear-gradient(transparent, var(--surface));
+    }
   }
 
   #activeObjectHighlight {
@@ -810,7 +852,7 @@
   .cylinder-rod,
   .ghostBody,
   .synthBar {
-    stroke-width: calc(var(--drawing-scale) * 0.06px);
+    stroke-width: calc(var(--drawing-scale) * 0.095px);
     stroke-linecap: round;
     stroke-linejoin: round;
     filter: none;
@@ -828,13 +870,13 @@
   // open line with no inside, so the same fill paints nothing on it.
   #linkHolder > path:not([stroke='transparent']),
   .schematicRider {
-    fill-opacity: 0.12 !important;
+    fill-opacity: 0.14 !important;
   }
 
   // The barrel a little heavier than the rod, so the two members of a
   // cylinder read as two bodies even when both wear one color.
   .cylinder-barrel {
-    stroke-width: calc(var(--drawing-scale) * 0.09px);
+    stroke-width: calc(var(--drawing-scale) * 0.13px);
   }
 
   // Every joint wears the pin's language: the cream fill it has in every
@@ -842,7 +884,7 @@
   .joint_circles,
   #jointHolder .slideMark {
     stroke: var(--canvas-ink);
-    stroke-width: calc(var(--drawing-scale) * 0.02px);
+    stroke-width: calc(var(--drawing-scale) * 0.032px);
     filter: none;
   }
 

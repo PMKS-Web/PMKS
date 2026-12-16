@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ViewportService } from '../../services/viewport.service';
 import {
   FormBuilder,
   FormControl,
@@ -58,6 +59,7 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
 })
 export class HelpPanelComponent {
   readonly shortcuts = inject(KeyboardShortcutsService);
+  readonly viewport = inject(ViewportService);
   private fb = inject(FormBuilder);
   private notify = inject(NotificationService);
   private analytics = inject(AnalyticsService);

@@ -66,6 +66,29 @@
     }
   }
 
+  @media (pointer: coarse) and (min-width: #{nav.$phone-max-width + 1px}) {
+    .playbackRow {
+      --playback-bottom: #{nav.$card-inset};
+    }
+  }
+
+  @media (min-width: #{nav.$phone-max-width + 1px}) {
+    html.touch-device .playbackRow {
+      --playback-bottom: #{nav.$card-inset};
+    }
+
+    html.touch-device .scrubCard .syncToggle {
+      position: static;
+      align-self: flex-start;
+      height: 32px;
+      margin: 2px 4px 2px;
+      padding: 0 12px;
+      border: 1px solid var(--border-rule);
+      border-radius: 6px;
+      box-shadow: none;
+    }
+  }
+
   @media (max-width: nav.$phone-max-width) {
     .playbackRow {
       // Fixed to the bottom, just above the status strip. The sheet opens over
@@ -175,7 +198,7 @@
     padding: 0;
 
     &.live {
-      background: var(--brand-mid);
+      background-color: var(--brand-mid);
     }
 
     &:disabled {
@@ -622,6 +645,66 @@
     }
   }
 
+  @media (pointer: coarse) and (min-width: #{nav.$phone-max-width + 1px}) {
+    .rowHead {
+      height: 38px;
+    }
+
+    .rowLabel {
+      height: 38px;
+    }
+
+    .mechChip {
+      height: 36px;
+      line-height: 36px;
+      font-size: 13.5px;
+    }
+
+    .rowPlay,
+    .dirButton {
+      width: 38px;
+      height: 38px;
+
+      mat-icon {
+        width: 22px;
+        height: 22px;
+        font-size: 22px;
+        line-height: 22px;
+      }
+    }
+  }
+
+  @media (min-width: #{nav.$phone-max-width + 1px}) {
+    html.touch-device {
+      .rowHead {
+        height: 38px;
+      }
+
+      .rowLabel {
+        height: 38px;
+      }
+
+      .mechChip {
+        height: 36px;
+        line-height: 36px;
+        font-size: 13.5px;
+      }
+
+      .rowPlay,
+      .dirButton {
+        width: 38px;
+        height: 38px;
+
+        mat-icon {
+          width: 22px;
+          height: 22px;
+          font-size: 22px;
+          line-height: 22px;
+        }
+      }
+    }
+  }
+
   .dirButton {
     color: var(--text-secondary);
 
@@ -880,6 +963,39 @@
     }
   }
 
+  // On touch screens the scrubber spans the space between the two outer
+  // cards until the panel can stand beside them. Keep the same outer edges
+  // when the scrubber wraps onto its own line.
+  @media (min-width: #{nav.$phone-max-width + 1px}) and (max-width: nav.$cluster-wraps) {
+    html.touch-device .playbackRow .transportCard {
+      margin-right: auto;
+    }
+  }
+
+  @media (min-width: #{nav.$cluster-wraps + 1px}) and (max-width: #{nav.$cluster-clears-panel - 1px}) {
+    html.touch-device .playbackRow .scrubCard {
+      flex-grow: 1;
+    }
+  }
+
+  // Match a single machine's two-line readout, but never grow the buttons
+  // to the height of a stack of machines.
+  @media (min-width: #{nav.$cluster-wraps + 1px}) {
+    html.touch-device .playbackRow:has(.scrubCard > .mechRow:only-child) {
+      align-items: stretch;
+
+      app-view-controls {
+        display: flex;
+      }
+
+      .transportCard,
+      .viewControls {
+        height: auto;
+        min-height: 60px;
+      }
+    }
+  }
+
   // The phone's own spacing, at the width the view controls tighten up at, so
   // the two cards on the lower line change together.
   @media (max-width: nav.$lower-line-tightens) {
@@ -906,27 +1022,61 @@
     // One card, edge to edge on the line the top strip runs on. The transport
     // and the view controls are inside it now, so there is nothing left to wrap
     // and nothing to space apart.
+    // The foot of the one bottom card (#396): edge to edge and down to the
+    // bottom of the window, with the mode panel standing on it. It carries no
+    // rule, corner or shadow of its own -- the panel above has those -- only a
+    // hairline where the panel ends.
     .playbackRow {
       flex-wrap: wrap;
       justify-content: stretch;
-      gap: nav.$card-inset;
-      padding: 0 calc(#{nav.$card-inset} + env(safe-area-inset-right)) 0
-        calc(#{nav.$card-inset} + env(safe-area-inset-left));
-      // Above the mode strip, which is what takes the home indicator's room --
-      // so this is measured against the strip and nothing here has to know
-      // about the inset twice.
-      // The card is the only thing down there now, so it is measured against
-      // the home indicator directly rather than against a strip that has gone
-      // to the top of the window.
-      bottom: max(#{nav.$card-inset}, env(safe-area-inset-bottom));
+      gap: 0;
+      padding: 0;
+      // Floating with the Small sheet it carries (`$sheet-lift`). The
+      // component measures the row's top without this, and the sheet adds it
+      // back, so a float that changes every frame re-measures nothing.
+      bottom: nav.$sheet-lift;
+      left: nav.$sheet-lift;
+      right: nav.$sheet-lift;
+    }
+
+    .playbackRow.behindPhonePage {
+      display: none;
     }
 
     .phoneCard {
+      max-height: 47dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      justify-content: flex-start;
       flex: 1 1 auto;
       // Its own line is as tall as one row needs and no taller; the desk
       // minimum is sized for a card that could hold several.
       min-height: 0;
       gap: 0;
+      padding: nav.$transport-inset calc(#{nav.$transport-inset} + env(safe-area-inset-right))
+        max(#{nav.$transport-inset}, calc(env(safe-area-inset-bottom, 0px) - #{nav.$sheet-lift}))
+        calc(#{nav.$transport-inset} + env(safe-area-inset-left));
+      // The foot of the floating card wears its bottom corners, and its
+      // shadow falls on the drawing only, not up onto the card.
+      border-radius: 0 0 nav.$sheet-float-radius nav.$sheet-float-radius;
+      box-shadow: var(--card-shadow);
+      clip-path: inset(0 -24px -24px -24px);
+      border-top: 1px solid var(--border-divider);
+    }
+
+    // Several machines: the shared transport and Control independently on
+    // one line, so each machine's row below has the full width for its rail.
+    .phoneTop {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-height: 44px;
+      flex: 0 0 auto;
+      padding: 5px 2px 3px;
+
+      .phoneSync {
+        margin: 0 0 0 auto;
+      }
     }
 
     .phoneSync {
@@ -934,7 +1084,7 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      min-height: 34px;
+      min-height: 40px;
       margin: 2px 4px 0;
       padding: 0 10px;
       border: 0;
@@ -978,7 +1128,7 @@
       display: flex;
       align-items: center;
       gap: 2px;
-      height: 52px;
+      height: 44px;
       padding: 0 2px;
 
       // The rail takes what the buttons leave.
@@ -1005,14 +1155,86 @@
     }
 
     .speedButton,
-    .stopButton {
-      width: 34px;
-      height: 34px;
+    .stopButton,
+    .playButton,
+    .rowPlay,
+    .dirButton {
+      width: 44px;
+      height: 44px;
     }
 
+    .rowAction {
+      height: 44px;
+    }
+
+    // Keep the touch target at 44px with a smaller, centered fill.
     .playButton {
-      width: 40px;
-      height: 40px;
+      box-sizing: border-box;
+      border: 5px solid transparent;
+      background-clip: padding-box;
+      border-radius: 13px;
+
+      mat-icon {
+        width: 22px;
+        height: 22px;
+        font-size: 22px;
+        line-height: 22px;
+      }
+    }
+
+    .phoneCard .mechRow {
+      flex: 0 0 auto;
+      gap: 2px;
+      padding: 4px 4px 0;
+      border-radius: nav.$sheet-radius - nav.$transport-inset;
+    }
+
+    .phoneCard .mechChip {
+      min-width: 2em;
+      max-width: 128px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rowHead {
+      height: 22px;
+    }
+
+    .rowHead:has(.dirButton, .rowAction) {
+      height: auto;
+      min-height: 38px;
+
+      .dirButton,
+      .rowPlay {
+        width: 38px;
+        height: 38px;
+
+        mat-icon {
+          width: 22px;
+          height: 22px;
+          font-size: 22px;
+          line-height: 22px;
+        }
+      }
+    }
+
+    .refused .rowLabel {
+      height: auto;
+    }
+
+    .refused .rowRefusal {
+      white-space: normal;
+    }
+
+    // The visible rail and thumb keep their dimensions. A touch can begin
+    // anywhere in the taller transparent area around them.
+    .rowScrubber {
+      top: -14px;
+      height: 44px;
+      // A vertical swipe that starts on a rail scrolls the rows; only a
+      // sideways drag moves the machine.
+      touch-action: pan-y;
     }
   }
 
@@ -1023,17 +1245,6 @@
   @media (max-width: nav.$narrow-phone) {
     .transportCard {
       padding: 0 4px;
-    }
-
-    .speedButton,
-    .stopButton {
-      width: 30px;
-      height: 30px;
-    }
-
-    .playButton {
-      width: 36px;
-      height: 36px;
     }
   }
 }

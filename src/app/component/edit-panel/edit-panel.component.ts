@@ -56,6 +56,7 @@ import { MechanismService } from '../../services/mechanism.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { EditRefusal } from '../../model/edit-permission';
 import { GridUtilsService } from '../../services/grid-utils.service';
+import { SvgGridService } from '../../services/svg-grid.service';
 import { Link, RealLink } from '../../model/link';
 import { canvasHandle } from '../../services/canvas-handle';
 import { refusePlaceInSlot } from '../../model/drop-target';
@@ -163,12 +164,13 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   viewport = inject(ViewportService);
 
   /**
-   * How this reader opens the menu, in the words their device gives them.
+   * How a pointer reader opens the context menu.
    *
-   * Sentence-initial, because that is the only place the panel uses it.
+   * Sentence-initial, because that is the only place the panel uses it; touch
+   * readers have their own copy in the template.
    */
   get press(): string {
-    return this.viewport.isTouch() ? 'Press and hold on' : 'Right-click';
+    return 'Right-click';
   }
 
   protected settingsService = inject(SettingsService);
@@ -207,6 +209,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   }
 
   gridUtils = inject(GridUtilsService);
+  private svgGrid = inject(SvgGridService, { optional: true });
   bgImage = inject(BackgroundImageService);
   private notify = inject(NotificationService);
   private jointTypes = inject(JointTypeService);
@@ -485,6 +488,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   }
 
   attachTooltip(kind: 'link' | 'cylinder'): string {
+    if (this.viewport.isPhone() && this.backToStartHelps()) return '';
     const createWhy = this.permission.refusal('create')?.long;
     if (createWhy) return createWhy;
     const joint = this.activeSrv.selectedJoint;
@@ -493,6 +497,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     const why = this.tutorialReason();
     if (why && !this.tutorialAttachActive(kind)) return why;
     const armed = this.isArmedTool(kind === 'link' ? 'attachLink' : 'attachCylinder');
+    if (this.viewport.isPhone()) return '';
     if (armed) return 'Click where the far end goes, or press again to cancel.';
     return kind === 'link'
       ? 'Draw a new link starting at this joint.'
@@ -1536,6 +1541,14 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     // The type decides which rows the panel has -- Slider Angle, Mass
     // Settings -- and what they read, so the form is patched again.
     this.activeSrv.fakeUpdateSelectedObj();
+    if (this.viewport.isPhone() && this.jointTypeChoice?.invalid) {
+      requestAnimationFrame(() => {
+        if (this.activeSrv.selectedJoint?.id !== joint.id) return;
+        document
+          .querySelector('.panel.sheet #editWrapper segmented-block + app-panel-notice')
+          ?.scrollIntoView({ block: 'nearest' });
+      });
+    }
   }
 
   disableAndEnableLinkFields(): void {
@@ -1657,81 +1670,34 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
       })
     );
 
-    this.onDestroySubscriptions.push(
-      this.jointForm.controls['xPos'].valueChanges.subscribe((val) => {
-        if (this.editingRefused()) return;
-        const [success, value] = this.nup.parseModelLengthString(
-          val!,
-          this.settingsService.lengthUnit.getValue()
-        );
-        if (!success) {
-          this.notify.refusal('value.length', NOT_A.length);
-          this.jointForm.patchValue({
-            xPos: this.nup.formatModelLength(
-              this.activeSrv.selectedJoint.x,
-              this.settingsService.lengthUnit.getValue()
-            ),
-          });
-        } else {
-          this.activeSrv.selectedJoint.x = value;
-          this.gridUtils.dragJoint(
-            this.activeSrv.selectedJoint,
-            new Coord(this.activeSrv.selectedJoint.x, this.activeSrv.selectedJoint.y)
-          );
+    for (const axis of ['xPos', 'yPos'] as const) {
+      this.onDestroySubscriptions.push(
+        this.jointForm.controls[axis].valueChanges.subscribe((val) => {
+          if (this.editingRefused()) return;
+          const joint = this.activeSrv.selectedJoint;
+          const unit = this.settingsService.lengthUnit.getValue();
+          const [valid, value] = this.nup.parseModelLengthString(val ?? '', unit);
+          if (valid) {
+            // heldBars measures its constraints from the current endpoints.
+            // Pass the goal separately so the old length and angle survive.
+            const goal = axis === 'xPos' ? new Coord(value, joint.y) : new Coord(joint.x, value);
+            this.gridUtils.dragJoint(joint, goal);
+            this.mechanismService.onMechUpdateState.next(2);
+            this.mechanismService.save();
+          } else {
+            this.notify.refusal('value.length', NOT_A.length);
+          }
+          // A hold may have moved both coordinates or refused the request.
           this.jointForm.patchValue(
             {
-              xPos: this.nup.formatModelLength(value, this.settingsService.lengthUnit.getValue()),
+              xPos: this.nup.formatModelLength(joint.x, unit),
+              yPos: this.nup.formatModelLength(joint.y, unit),
             },
             { emitEvent: false }
           );
-          this.mechanismService.onMechUpdateState.next(2);
-          // One committed edit, one undo step. Some fields in this panel
-          // reached `updateMechanism(true)` and entered the history; the ones
-          // that re-pose through a drag did not, so typing a coordinate and
-          // pressing Undo took back the gesture before it -- on a freshly
-          // opened template, the template.
-          this.mechanismService.save();
-        }
-      })
-    );
-
-    this.onDestroySubscriptions.push(
-      this.jointForm.controls['yPos'].valueChanges.subscribe((val) => {
-        if (this.editingRefused()) return;
-        const [success, value] = this.nup.parseModelLengthString(
-          val!,
-          this.settingsService.lengthUnit.getValue()
-        );
-        if (!success) {
-          this.notify.refusal('value.length', NOT_A.length);
-          this.jointForm.patchValue({
-            yPos: this.nup.formatModelLength(
-              this.activeSrv.selectedJoint.y,
-              this.settingsService.lengthUnit.getValue()
-            ),
-          });
-        } else {
-          this.activeSrv.selectedJoint.y = value;
-          this.gridUtils.dragJoint(
-            this.activeSrv.selectedJoint,
-            new Coord(this.activeSrv.selectedJoint.x, this.activeSrv.selectedJoint.y)
-          );
-          this.jointForm.patchValue(
-            {
-              yPos: this.nup.formatModelLength(value, this.settingsService.lengthUnit.getValue()),
-            },
-            { emitEvent: false }
-          );
-          this.mechanismService.onMechUpdateState.next(2);
-          // One committed edit, one undo step. Some fields in this panel
-          // reached `updateMechanism(true)` and entered the history; the ones
-          // that re-pose through a drag did not, so typing a coordinate and
-          // pressing Undo took back the gesture before it -- on a freshly
-          // opened template, the template.
-          this.mechanismService.save();
-        }
-      })
-    );
+        })
+      );
+    }
 
     this.onDestroySubscriptions.push(
       this.jointForm.controls['prisAngle'].valueChanges.subscribe((val) => {
@@ -2871,18 +2837,21 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
 
   deleteJoint() {
     if (this.jointDeleteRefused()) return;
+    this.svgGrid?.disengageFit();
     this.activeSrv.updateSelectedObj(undefined);
     this.mechanismService.deleteJoint();
   }
 
   deleteLink() {
     if (this.structureRefused()) return;
+    this.svgGrid?.disengageFit();
     this.activeSrv.updateSelectedObj(undefined);
     this.mechanismService.deleteLink();
   }
 
   deleteForce() {
     if (this.forceDeleteRefused()) return;
+    this.svgGrid?.disengageFit();
     this.activeSrv.updateSelectedObj(undefined);
     this.mechanismService.deleteForce();
   }

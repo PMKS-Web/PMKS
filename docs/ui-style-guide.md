@@ -165,6 +165,13 @@ paragraph, a list you wrote), and let a block sit on the card's edge. Before cal
 compare the left edges in a screenshot: the title's first letter, the section header's, and the
 first field's label should share one x.
 
+**Match nested corners on phones.** The floating sheet has a 20px radius. In Edit, align
+the title and controls to a 12px gutter. Give a control next to a rounded corner the same
+inset on both edges and subtract it from the outer radius. This gives an 8px radius for the
+attachment buttons and 14px for the playback row at its 6px inset. Use the shared values in
+`left-tabs.vars.scss`. Keep running and paused guidance on the sheet surface, with a text
+action at least 44px tall.
+
 **Layers are tokens.** Who paints over whom at the app level is the `--layer-*` group in the token
 file: panel, strip, status, cluster, drawer, menu, toast, loading, in that order. A card's own
 stacking context keeps small literals (a sticky head over its rows, a thumb over its track), and

@@ -13,6 +13,9 @@ import { MechanismService } from './mechanism.service';
 import { ObjectDisplayService } from './object-display.service';
 import { SettingsService } from './settings.service';
 import { CylinderMark, SliderMark } from './slider-mark.service';
+import { ViewportService } from './viewport.service';
+import { SelectedTabService } from '../selected-tab.service';
+import { ActiveObjService } from './active-obj.service';
 
 /**
  * The smallest and largest a name is drawn on screen, in pixels.
@@ -50,6 +53,7 @@ type Placement = Point & {
   font: number;
   width: number;
   height: number;
+  suppressed?: boolean;
 };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const offset = (p: Point, x: number, y: number): Point => ({ x: p.x + x, y: p.y + y });
@@ -264,6 +268,9 @@ export class CanvasLabelsService {
   private settings = inject(SettingsService);
   private display = inject(ObjectDisplayService);
   private drag = inject(DragStateService);
+  private viewport = inject(ViewportService);
+  private tabs = inject(SelectedTabService);
+  private activeObj = inject(ActiveObjService, { optional: true });
   private fontRevision = -1;
   private extent = 0;
   private layoutKey = '';
@@ -347,7 +354,21 @@ export class CanvasLabelsService {
   ): { link: Link; tag: CanvasLabel }[] {
     const links = this.mechanism.getLinks();
     this.relayIfChanged(links, preferred, marks, cylinders);
-    return links.map((link) => ({ link, tag: this.placedLabel(link, preferred) }));
+    const focusLink = this.activeObj?.objType === 'Link' ? this.activeObj.selectedLink : undefined;
+    const visible =
+      this.viewport.isPhone() && this.tabs.sheetHeight() === 'full'
+        ? focusLink
+          ? links.filter((link) => link === focusLink)
+          : []
+        : links;
+    return visible.map((link) => ({ link, tag: this.placedLabel(link, preferred) }));
+  }
+
+  /** Cache key fragment when phone Full sheet narrows canvas labels to the selected link. */
+  focusKey(): string {
+    if (!this.viewport.isPhone() || this.tabs.sheetHeight() !== 'full') return '';
+    const id = this.activeObj?.objType === 'Link' ? (this.activeObj.selectedLink?.id ?? '') : '';
+    return `full:${id}`;
   }
 
   private relayIfChanged(
@@ -410,6 +431,7 @@ export class CanvasLabelsService {
       ...offset(origin, point.x, point.y),
       angle: uprightAngle(angle),
       ink: 'black',
+      opacity: held.suppressed ? 0 : tag.opacity,
       outside: held.outside,
       fontSize: held.font,
       width: held.width,
@@ -574,7 +596,14 @@ export class CanvasLabelsService {
         );
       };
       const best = bestPlace(tag, candidates, cheapScore, penalty);
-      taken.add(box(best));
+      const bestBox = box(best);
+      const room = labelRoom(link, this.settings.forceScale);
+      const bestCollides =
+        pins.count(best.x, half, (pin) => hits(bestBox, pin)) > 0 ||
+        taken.count(best.x, half, (other) => overlaps(bestBox, other)) > 0;
+      const suppressed =
+        bestCollides && (order.length >= 10 || room === undefined || width > room * 0.85);
+      if (!suppressed) taken.add(bestBox);
       this.placements.set(link, {
         ...rotate({ x: best.x - bodyOrigin(link).x, y: best.y - bodyOrigin(link).y }, -frame(link)),
         offset: rotate({ x: best.x - tag.x, y: best.y - tag.y }, -frame(link)),
@@ -585,6 +614,7 @@ export class CanvasLabelsService {
         font,
         width,
         height: font * 1.05,
+        suppressed,
       });
     }
   }
@@ -781,6 +811,58 @@ export class CanvasLabelsService {
         angle: 0,
       };
     });
+  }
+
+  private jointCullKey = '';
+  private clearJointIds = new Set<string>();
+
+  /**
+   * Suppress colliding non-priority joint letters on dense mechanisms (>= 8
+   * joints) so multi-bar linkages like Running Horse remain readable when zoomed
+   * out on phone and tablet viewports.
+   */
+  isJointLabelClear(joint: Joint, selectedId = ''): boolean {
+    if (this.viewport.isPhone() && this.tabs.sheetHeight() === 'full') {
+      return joint.id === selectedId || joint.showHighlight;
+    }
+    const joints = this.mechanism.visibleJoints();
+    if (joints.length < 8) return true;
+    const font = this.fontSize();
+    const scale = this.settings.drawingScale;
+    const phone = this.viewport.isPhone();
+    const key = `${this.mechanism.drawingRevision}|${this.mechanism.mechanismTimeStep}|${font.toFixed(3)}|${selectedId}|${phone}`;
+    if (key !== this.jointCullKey) {
+      this.jointCullKey = key;
+      const keep = new Set<string>();
+      const dense = joints.length >= 12;
+      const minDist = phone ? font * (dense ? 1.55 : 1.45) : font * (dense ? 1.3 : 1.15);
+      const accepted: Point[] = [];
+      const rank = (j: Joint): number => {
+        if (j.id === selectedId || j.showHighlight) return 0;
+        if (j instanceof RealJoint && (j.input || j.ground)) return 1;
+        return 2;
+      };
+      const ordered = [...joints].sort((a, b) => rank(a) - rank(b));
+      for (const j of ordered) {
+        const sealed = this.mechanism.cylinderAt(j);
+        const ref = this.mechanism.mechanismContaining(j)?.joints[0];
+        const delta =
+          sealed && sealed.seal.id === j.id
+            ? cylinderLabelOffset(
+                { x: sealed.mountB.x - sealed.mountA.x, y: sealed.mountB.y - sealed.mountA.y },
+                0.15 * scale
+              )
+            : jointLabelOffset(j, font, scale, ref);
+        const at = offset(j, delta.x, delta.y);
+        const collides = accepted.some((p) => Math.hypot(p.x - at.x, p.y - at.y) < minDist);
+        if (rank(j) === 0 || !collides) {
+          keep.add(j.id);
+          accepted.push(at);
+        }
+      }
+      this.clearJointIds = keep;
+    }
+    return this.clearJointIds.has(joint.id);
   }
 
   private pathFor(link: Link): Path2D {

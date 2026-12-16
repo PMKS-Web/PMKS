@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, NgZone, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { COR, SynthesisPose } from './synthesis-util';
 import { Coord } from 'src/app/model/coord';
@@ -19,6 +19,7 @@ into fourbars. Relevant to the Synthesis tab of the app.
 export class SynthesisBuilderService {
   private nup = inject(NumberUnitParserService);
   private settings = inject(SettingsService);
+  private zone = inject(NgZone, { optional: true });
 
   public valueChanges: Subject<boolean>;
 
@@ -401,6 +402,15 @@ export class SynthesisBuilderService {
     this.valueChanges.next(true);
   }
 
+  /** Undo the tentative position when its placing gesture is cancelled. */
+  cancelPlacement(id: number, angleBefore: number): void {
+    delete this.poses[id];
+    this.placeAngleDeg = angleBefore;
+    this.armed = true;
+    this.selectedPose = id;
+    this.valueChanges.next(true);
+  }
+
   /** Arm or disarm placing, and select the row that is about to be filled. */
   setArmed(armed: boolean): void {
     const next = this.getFirstUndefinedPose();
@@ -577,6 +587,7 @@ export class SynthesisBuilderService {
     // A decode is not a click, so it selects nothing: the design comes back as
     // it was written, not as though a row had just been picked.
     this._selectedPose = 0;
-    this.valueChanges.next(true);
+    if (this.zone) this.zone.run(() => this.valueChanges.next(true));
+    else this.valueChanges.next(true);
   }
 }

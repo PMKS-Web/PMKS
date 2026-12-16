@@ -427,4 +427,142 @@
     font-size: 12px;
     color: var(--text-tertiary);
   }
+
+  @media (max-width: nav.$phone-max-width) {
+    #rightPanel.soleTutorial {
+      max-height: 176px;
+      border-radius: nav.$sheet-radius nav.$sheet-radius 0 0;
+
+      &:has(.phoneDetails) {
+        max-height: min(54dvh, calc(100dvh - var(--sheet-height) - #{nav.$sheet-foot} - 68px));
+      }
+    }
+
+    .tutorialCard {
+      &.doneCard {
+        max-height: 72dvh;
+      }
+
+      &:not(.doneCard) {
+        padding: 0 nav.$sheet-inset;
+        max-height: 48dvh;
+
+        back-link,
+        .closeCard {
+          position: absolute;
+          top: 0;
+        }
+        back-link {
+          left: 4px;
+        }
+        .closeCard {
+          right: 4px;
+        }
+        .backLinkLabel {
+          display: none;
+        }
+        .backLink,
+        .closeButton {
+          width: 44px;
+          height: 44px;
+          margin: 0;
+          justify-content: center;
+        }
+
+        .stepCount {
+          display: flex;
+          align-items: center;
+          height: 44px;
+          margin: 0 36px;
+          padding: 0 3px;
+          gap: 5px;
+          border: none;
+          background: none;
+          white-space: nowrap;
+          font-size: 12px;
+          cursor: pointer;
+          .stepName {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-strong);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-right: auto;
+          }
+          mat-icon {
+            font-size: 18px;
+          }
+        }
+        .progressTrack {
+          height: 3px;
+          margin: 0 0 6px;
+        }
+        .stepBody {
+          margin-inline: -#{nav.$sheet-inset};
+          padding-inline: nav.$sheet-inset;
+          overscroll-behavior: contain;
+        }
+
+        .compactStep {
+          .stepPreview,
+          .stepTitle,
+          .stepWhy,
+          .tipLine,
+          .readingComparison {
+            display: none;
+          }
+          .taskList {
+            margin: 0;
+          }
+          .taskList > li {
+            margin: 0;
+          }
+          .taskList:has(li:not(.done)) .done,
+          .taskList > li:not(.done) ~ li,
+          .taskList:not(:has(li:not(.done))) li:not(:last-child) {
+            display: none;
+          }
+          .taskText {
+            line-height: 18px;
+          }
+        }
+
+        &.phoneFolded > :not(.stepCount, .closeCard, back-link) {
+          display: none;
+        }
+
+        .cardActions {
+          margin: 2px -6px 1px;
+          border: 0;
+          gap: 0;
+          padding: 0;
+          flex-wrap: nowrap;
+        }
+        .optionsButton {
+          width: 44px;
+          height: 44px;
+        }
+        .stepAssist {
+          height: 44px;
+          padding-inline: 6px;
+          min-width: 0;
+        }
+        .actionsEnd {
+          gap: 6px;
+        }
+        .actionDivider {
+          display: none;
+        }
+        .actionsEnd #button-block {
+          height: 40px;
+          padding-inline: 10px;
+          border-radius: nav.$sheet-inner-radius;
+        }
+        .cardOptions {
+          bottom: 100%;
+          left: 0;
+        }
+      }
+    }
+  }
 }

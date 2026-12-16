@@ -30,10 +30,14 @@ export interface GestureOutcome {
  * from "what is in flight": undo is a stack of URL strings, so a drag has to
  * produce exactly one save on release rather than one per pointer-move.
  */
+import { CreationStroke } from '../model/creation-stroke';
 @Injectable({
   providedIn: 'root',
 })
 export class DragStateService {
+  /** A drag from an armed Add tool's first point, which draws the part (#396). */
+  readonly stroke = new CreationStroke();
+
   private _grid: gridStates = gridStates.waiting;
   private _joint: jointStates = jointStates.waiting;
   private _link: linkStates = linkStates.waiting;
@@ -186,8 +190,31 @@ export class DragStateService {
     };
   }
 
+  /**
+   * The pointer came up on a stroke. Returns whether that release finishes
+   * the part: only a stroke that travelled, with its link or cylinder still
+   * waiting for a second point.
+   */
+  finishStroke(travelled: boolean): boolean {
+    const open = this.isCreatingLink || this._grid === gridStates.createCylinder;
+    return this.stroke.release(travelled, open);
+  }
+
+  /**
+   * A press on the joint a link or cylinder is being attached from: kept open
+   * through its release, so a drag from it draws the part and a tap on it
+   * says `onMiss` and goes on waiting for the second point.
+   */
+  pressOnStart(onMiss: () => void): void {
+    this.keepCreatingThroughRelease();
+    this.stroke.begin(onMiss);
+  }
+
   /** A creation gesture reached its second click and produced its object. */
   finishCreating(): void {
+    // A creation stroke finishes inside the press that began it (#396), whose
+    // release would otherwise reopen the gesture it has just completed.
+    this.reopenOnRelease = undefined;
     this._grid = gridStates.waiting;
     this._joint = jointStates.waiting;
     this._link = linkStates.waiting;
@@ -286,6 +313,7 @@ export class DragStateService {
    * middle- and right-button paths, and by creation gestures that get refused.
    */
   cancel(): void {
+    this.stroke.drop();
     // Everything the gesture had, including what it had *earned*. The credits
     // used to survive a cancel, so a drag abandoned by a delete left them for
     // the next release to spend: the delete minted one entry, the release

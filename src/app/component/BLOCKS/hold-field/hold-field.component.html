@@ -62,8 +62,11 @@
             spellcheck="false"
             matInput
             type="text"
+            inputmode="decimal"
+            enterkeyhint="done"
             #field
             [attr.data-hold-field]="which"
+            [attr.data-unsigned]="which === 'length' ? '' : null"
             [attr.aria-label]="labelFor(which)"
             (keyup.enter)="field.blur()"
             (focusin)="focus(which, field)"

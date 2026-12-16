@@ -2,7 +2,7 @@
      mode tabs down by its own height to say what the tabs and the sheet already
      say (issue #298). The mode is the selected tab, and the hints in the status
      line are about a pointer a phone does not have. -->
-@if (!viewport.isPhone()) {
+@if (!viewport.isPhone() && !viewport.isTouch()) {
   <div data-canvas-inset="bottom" id="bottomBar">
     <span class="mode">{{ modeName }}</span>
     @if (statusOpensSetup) {
@@ -17,6 +17,9 @@
       </button>
     } @else {
       <span class="status" [class.tuning]="statusIsTuning">{{ status }}</span>
+    }
+    @if (canCancelTool && viewport.isTouch()) {
+      <button type="button" class="statusCancel" (click)="cancelTool()">Cancel</button>
     }
     <span class="spacer"></span>
     <!-- Mobility, said in the one place that already reports what the drawing is
@@ -36,7 +39,7 @@
         Degrees of freedom: {{ degreesOfFreedom }}
       </button>
     }
-    @if (cursor) {
+    @if (cursor && !viewport.isTouch()) {
       <span class="cursor">Cursor: {{ cursor }}</span>
     }
     <!-- A way in as well as a readout: the units are changed in Settings, and

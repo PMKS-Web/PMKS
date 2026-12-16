@@ -335,12 +335,22 @@ try {
   );
   await page.screenshot({ path: `${OUT}/narrow-export.png` });
   await page.keyboard.press('Escape');
+  // A phone's Edit has no transport (#396) and its analysis tabs stay shut
+  // until the machine runs, so the sentence is read at desk width.
+  await page.setViewportSize({ width: 1400, height: 950 });
+  // The transport comes back with the resize, a render or two later.
+  const sentence = page
+    .locator('app-playback-bar')
+    // The 4-Bar is already grounded, so the sentence asks only for the input.
+    .getByText('Set one grounded joint as an input.');
   check(
     'the setup sentence uses input',
-    (await page.locator('app-playback-bar').innerText()).includes(
-      // The 4-Bar is already grounded, so the sentence asks only for the input.
-      'Set one grounded joint as an input.'
-    )
+    await sentence
+      .first()
+      .waitFor({ timeout: 5000 })
+      .then(() => true)
+      .catch(() => false),
+    await page.locator('app-playback-bar').innerText()
   );
   check('no runtime errors', errors.length === 0, errors);
 } catch (error) {

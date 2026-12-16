@@ -1,4 +1,6 @@
 import { SvgGridService } from '../../services/svg-grid.service';
+import { canvasHandle } from '../../services/canvas-handle';
+import { armedToolPrompt } from '../../model/armed-tool-prompt';
 import { READINESS } from '../../ui-text';
 import { ActiveObjService } from '../../services/active-obj.service';
 import { holdOf, holdWords } from '../../model/link-holds';
@@ -6,7 +8,7 @@ import { NumberUnitParserService } from '../../services/number-unit-parser.servi
 import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
 import { RightPanelComponent } from '../right-panel/right-panel.component';
 import { SettingsFocusService } from '../../services/settings-focus.service';
-import { AngleUnit, GlobalUnit, gridStates } from '../../model/utils';
+import { AngleUnit, GlobalUnit } from '../../model/utils';
 import { SettingsService } from '../../services/settings.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { DragStateService } from '../../services/drag-state.service';
@@ -70,24 +72,20 @@ export class BottombarComponent {
 
   private armedToolStatus(): string | undefined {
     if (this.tabs.getCurrentTab() !== TabID.EDIT) return undefined;
-    switch (this.dragState.grid) {
-      case gridStates.pickLinkStart:
-        return 'Click the grid for the start of the link · Esc to cancel';
-      case gridStates.createJointFromGrid:
-      case gridStates.createJointFromJoint:
-      case gridStates.createJointFromLink:
-        return 'Click where the link ends · Esc to cancel';
-      case gridStates.pickCylinderStart:
-        return 'Click the grid for the start of the cylinder · Esc to cancel';
-      case gridStates.createCylinder:
-        return 'Click where the cylinder ends · Esc to cancel';
-      case gridStates.placeInSlot:
-        return 'Click a link to place the joint in a slot · Esc to cancel';
-      case gridStates.createForce:
-        return 'Click to set the force direction · Esc to cancel';
-      default:
-        return undefined;
-    }
+    return armedToolPrompt(
+      this.dragState.grid,
+      this.viewport.isTouch(),
+      this.dragState.stroke.live
+    );
+  }
+
+  /** Whether an armed canvas tool or synthesis placement can be cancelled from the strip. */
+  get canCancelTool(): boolean {
+    return !!this.armedToolStatus();
+  }
+
+  cancelTool(): void {
+    canvasHandle()?.cancelCanvasTool();
   }
 
   /** Whether clicking the status line opens the Kinematic Analysis setup list. */
@@ -166,7 +164,9 @@ export class BottombarComponent {
     const placed = this.design.getAllPoses().length;
     const next = this.design.getFirstUndefinedPose();
     if (this.design.armed && next !== undefined) {
-      return `Click the grid to place position ${next} of 3 · scroll to rotate`;
+      return this.viewport.isTouch()
+        ? `Tap the grid to place position ${next} of 3 · drag to rotate`
+        : `Click the grid to place position ${next} of 3 · scroll to rotate`;
     }
     if (placed < 3) return `${placed} of 3 positions placed`;
     if (this.solution.generating) {

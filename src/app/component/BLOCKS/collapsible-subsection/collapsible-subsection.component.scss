@@ -98,11 +98,6 @@
 
       mat-icon {
         flex: 0 0 auto;
-        transition: transform 0.15s ease-in-out;
-
-        &.rotate180 {
-          transform: rotate(180deg);
-        }
       }
     }
 

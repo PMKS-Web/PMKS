@@ -56,6 +56,19 @@ collapsible-subsection {
 
 @media (max-width: nav.$phone-max-width) {
   .lessonCard {
-    max-height: 55dvh;
+    max-height: 74dvh;
+    border: 0;
+    box-shadow: none;
+    padding-top: 0;
+    border-radius: 0;
+  }
+
+  h2 {
+    line-height: 44px;
+    margin-bottom: 0;
+  }
+
+  .closeCard {
+    top: 0;
   }
 }

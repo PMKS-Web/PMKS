@@ -30,8 +30,8 @@ export class ScrollShadowDirective implements AfterViewInit, OnDestroy {
     const box = this.host.nativeElement;
     box.classList.toggle('scrolled', box.scrollTop > 1);
     const remaining = box.scrollHeight - box.clientHeight - box.scrollTop;
-    box.classList.toggle('can-scroll-down', remaining > 2);
-    if (remaining > 2) this.matchFadeToWhatIsUnderIt(box);
+    box.classList.toggle('can-scroll-down', remaining > 14);
+    if (remaining > 14) this.matchFadeToWhatIsUnderIt(box);
   };
 
   private fadeTo = '';

@@ -19,6 +19,7 @@ import { NotificationComponent } from './component/notification/notification.com
 import { LoadingOverlayComponent } from './component/loading-overlay/loading-overlay.component';
 import { AnalysisCompareService } from './services/analysis-compare.service';
 import { SvgGridService } from './services/svg-grid.service';
+import { hasSafariBars } from './model/safari-bars';
 
 /**
  * The longest the boot splash waits for the canvas to be framed. Far past any
@@ -64,6 +65,9 @@ export class AppComponent implements DoCheck {
   }
 
   constructor() {
+    // Where the drawing meets Safari's bars, it is given an edge (new-grid's
+    // stylesheet); other browsers' bars stand beside the page, not over it.
+    document.documentElement.classList.toggle('safariBars', hasSafariBars(navigator.userAgent));
     this.matIconRegistry.addSvgIcon(
       'four_bar',
       this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/four_bar.svg')

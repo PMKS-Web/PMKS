@@ -14,6 +14,7 @@ const { chromium } = await import(
   (process.env.PMKS_PLAYWRIGHT_DIR ?? '/tmp/pmks-playwright') + '/node_modules/playwright/index.mjs'
 );
 import { waitForReady } from './app-ready.mjs';
+import { startQuiet } from './quiet-start.mjs';
 
 const BASE = process.env.PMKS_BASE_URL ?? 'http://localhost:4200';
 import { TEMPLATE_LINKAGES as payloads } from './template-payloads.mjs';
@@ -218,6 +219,34 @@ record(
   afterReset.every((one) => one.atStart && one.seconds === 0),
   afterReset
 );
+
+// Tablet portrait wraps the controls under the scrubber. In landscape
+// a single machine's transport and view cards share the scrubber's height.
+const tablet = await browser.newContext({ hasTouch: true });
+await startQuiet(tablet);
+const touch = await tablet.newPage();
+for (const width of [768, 1024, 1180]) {
+  await touch.setViewportSize({ width, height: width === 768 ? 1024 : 800 });
+  await touch.goto(`${BASE}/?${payloads['4-Bar']}`, { waitUntil: 'domcontentloaded' });
+  await waitForReady(touch);
+  await touch.locator('.mechRow').first().waitFor();
+  await touch.waitForTimeout(600);
+  const [play, scrub, view] = await touch.evaluate(() =>
+    ['.transportCard', '.scrubCard', '.viewControls'].map((selector) => {
+      const { left, top, right, bottom } = document.querySelector(selector).getBoundingClientRect();
+      return [left, top, right, bottom].map(Math.round);
+    })
+  );
+  record(
+    `tablet controls align at ${width}px`,
+    play[0] === width - view[2] &&
+      (width === 768
+        ? play[0] === scrub[0] && view[2] === scrub[2] && play[1] === view[1]
+        : [play, view].every((card) => card[1] === scrub[1] && card[3] === scrub[3])),
+    { play, scrub, view }
+  );
+}
+await tablet.close();
 
 record('nothing threw', errors.length === 0, errors.slice(0, 3));
 

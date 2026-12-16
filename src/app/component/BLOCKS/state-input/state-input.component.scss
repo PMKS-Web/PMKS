@@ -37,11 +37,12 @@
 }
 
 .state-input-host .mdc-text-field:has(.state-dot) .customInput {
-  padding-right: 14px;
+  padding-right: 16px;
 }
 
-.state-input-host .mdc-text-field:has(.state-clear) .customInput {
-  padding-right: 30px;
+.state-input-host .mdc-text-field:hover:has(.state-clear) .customInput,
+.state-input-host .mdc-text-field:focus-within:has(.state-clear) .customInput {
+  padding-right: 32px;
 }
 
 .state-input-host .mat-mdc-form-field-text-suffix {
@@ -54,17 +55,22 @@
 }
 
 .state-clear {
-  display: inline-flex;
+  display: none;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border: none;
   border-radius: 50%;
   background: var(--surface-subtle);
   padding: 0;
   color: var(--text-secondary);
   cursor: pointer;
+}
+
+.state-input-host .mdc-text-field:hover .state-clear,
+.state-input-host .mdc-text-field:focus-within .state-clear {
+  display: inline-flex;
 }
 
 .state-clear:hover {

@@ -1,3 +1,5 @@
+@use '../../left-tabs/left-tabs.vars' as nav;
+
 :host {
   display: block;
 }
@@ -49,4 +51,22 @@
   flex: 1 1 auto;
   min-width: 0;
   text-wrap: pretty;
+}
+
+@media (max-width: nav.$phone-max-width) {
+  .editBanner {
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 6px 3px 10px;
+    margin: 3px 12px;
+    gap: 6px;
+  }
+
+  .bannerGlyph {
+    display: none;
+  }
+
+  .bannerAction {
+    flex-shrink: 0;
+  }
 }

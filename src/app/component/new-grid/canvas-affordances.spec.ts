@@ -228,6 +228,7 @@ describe('canvas affordances', () => {
         startLinkFromGrid: vi.fn(),
         startCylinderAt: vi.fn(),
         keepCreatingThroughRelease: vi.fn(),
+        beginStroke: vi.fn(),
         commitSlotPlacement: vi.fn(),
         mechanismSrv: { links: [], sealedStructures: () => [] },
         ...overrides,
@@ -241,6 +242,8 @@ describe('canvas affordances', () => {
       expect(handled).toBe(true);
       expect(host.startLinkFromGrid).toHaveBeenCalledWith(new Coord(2, 3));
       expect(host.keepCreatingThroughRelease).toHaveBeenCalledTimes(1);
+      // The same press can be dragged to draw the link (#396).
+      expect(host.beginStroke).toHaveBeenCalledTimes(1);
     });
 
     it('attaches from an existing joint when pickCylinderStart clicks a joint', () => {

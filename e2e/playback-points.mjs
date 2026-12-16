@@ -383,8 +383,13 @@ record(
 await shotBar('08-inversions-unsynced.png');
 
 // --- 10. Phone viewport (< 600px) --------------------------------------------
+// A phone shows the transport in the analysis modes only: Edit's Play is in
+// the sheet (#396), so the rail is looked for in Kinematic Analysis.
 await page.setViewportSize({ width: 390, height: 844 });
-await openTemplate('Punch_Press');
+await page.goto(`${BASE}/?${payloads['Punch_Press']}`, { waitUntil: 'domcontentloaded' });
+await waitForReady(page);
+await page.locator('.tabButton').nth(2).dispatchEvent('click');
+await page.locator('app-playback-bar .scrubCard').waitFor({ state: 'visible', timeout: 5000 });
 const phoneCheck = await page.evaluate(() => {
   const rail = document.querySelector('.trackWell')?.getBoundingClientRect();
   const markers = [...document.querySelectorAll('.poiMarker')].map((el) => {

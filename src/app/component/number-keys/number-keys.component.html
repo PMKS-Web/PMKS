@@ -1,0 +1,11 @@
+<button
+  type="button"
+  class="signKey"
+  aria-label="Change sign"
+  [style.right.px]="inset"
+  (pointerdown)="hold($event)"
+  (mousedown)="hold($event)"
+  (click)="flip($event)"
+>
+  <span aria-hidden="true">+/&minus;</span>
+</button>

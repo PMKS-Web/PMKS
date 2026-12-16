@@ -196,19 +196,22 @@
       padding: 4px 16px 12px;
     }
 
+    .massPlayNotice {
+      margin-bottom: 10px;
+    }
+
     .massRow {
       display: grid;
       /* Mass earns the room a value like "10.00 lbm" needs; the name column
          gives it up — names are short and ellipsis covers the rare long one. */
       grid-template-columns: minmax(40px, 1fr) 76px 118px;
 
-      /* Except on a phone, where the drawer is the window and "the rare long
-         one" is every row: the library's own mechanisms carry names like
-         "Drag coupler", and 47px of name column reads them all as "Link D…".
-         The moment of inertia gives the room back — it is the number a reader
-         is least often reading on a phone, and it keeps its own ellipsis. */
+      /* On a phone the name and the moment of inertia share what the mass
+         leaves, the inertia never under the 118px its value and unit need:
+         an inertia cut to "0.00…" is a number nobody can read, while a long
+         name keeps its ellipsis and its title. */
       @media (max-width: nav.$phone-max-width) {
-        grid-template-columns: minmax(96px, 1.4fr) 72px minmax(72px, 1fr);
+        grid-template-columns: minmax(0, 1fr) 76px minmax(118px, 1fr);
       }
 
       /* Grid items default to min-width auto, so a field's own content forces
