@@ -24,7 +24,7 @@ import { AnalysisSampleService } from './analysis-sample.service';
 import { NumberUnitParserService } from './number-unit-parser.service';
 import { SelectedTabService, TabID } from '../selected-tab.service';
 import { SvgGridService } from './svg-grid.service';
-import { local_storage_available } from '../model/utils';
+import { readStored } from '../model/stored-value';
 import { ViewportService } from './viewport.service';
 import { SaveHistoryService } from './save-history.service';
 import { UrlProcessorService } from './url-processor.service';
@@ -112,7 +112,7 @@ export class TutorialService {
   private hasPlayed = false;
 
   /** Set once the student has finished or walked out, and never unset. */
-  private seen = local_storage_available() && localStorage.getItem(SEEN_KEY) === 'true';
+  private seen = readStored(SEEN_KEY) === 'true';
 
   /**
    * The step the card is showing, which is not always the step the drawing is

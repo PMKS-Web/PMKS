@@ -1,3 +1,5 @@
+import { readStored, writeStored } from './stored-value';
+
 /** Presentation only. Never use these sizes for constraints, coordinates, or exports. */
 export type DrawingStyle = 'standard' | 'fine' | 'schematic';
 
@@ -15,19 +17,12 @@ export function drawingScale(base: number, _zoom: number, style: DrawingStyle): 
 }
 
 export function readDrawingStyle(): DrawingStyle {
-  try {
-    const stored = localStorage.getItem('drawingStyle');
-    if (DRAWING_STYLES.includes(stored as DrawingStyle)) return stored as DrawingStyle;
-    return localStorage.getItem('lineDrawing') === 'true' ? 'schematic' : 'standard';
-  } catch {
-    return 'standard';
-  }
+  const stored = readStored('drawingStyle');
+  if (DRAWING_STYLES.includes(stored as DrawingStyle)) return stored as DrawingStyle;
+  return readStored('lineDrawing') === 'true' ? 'schematic' : 'standard';
 }
 
+/** A private or embedded view can still choose a style for this visit. */
 export function storeDrawingStyle(style: DrawingStyle): void {
-  try {
-    localStorage.setItem('drawingStyle', style);
-  } catch {
-    // A private or embedded view can still choose a style for this visit.
-  }
+  writeStored('drawingStyle', style);
 }
