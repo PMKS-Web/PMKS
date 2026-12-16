@@ -50,6 +50,8 @@ const FILENAMES = {
   Watt_I: 'watt-i',
   Watt_II: 'watt-ii',
   Stephenson_III: 'stephenson-iii',
+  Stephenson_I: 'stephenson-i',
+  Stephenson_II: 'stephenson-ii',
   Whitworth_Quick_Return: 'whitworth',
   Scotch_Yoke: 'scotch-yoke-one-guide',
   Scotch_Yoke_Rod: 'scotch-yoke',

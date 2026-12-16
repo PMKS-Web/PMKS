@@ -126,6 +126,10 @@ export const LIBRARY_TEMPLATE_IDS = [
   'Parallelogram',
   'Watt_Straight_Line',
   'Dwell_Six_Bar',
+  // The two Stephenson inversions the library lacked beside Stephenson III,
+  // so all five six-bar inversions have a card (#394).
+  'Stephenson_I',
+  'Stephenson_II',
   // Real Machines cards over a drawing of the thing, like the four built-in ones,
   // but generated from fixtures: the two the review asked for, and a steam
   // locomotive whose wheels are drawn as discs.
@@ -259,6 +263,10 @@ export const TEMPLATE_LINKAGES: Record<TemplateID, string> = {
     '2v.Ay,1E8.4,0.1011.6A,A,0ku,Bk,0,,,,,,Watt linkage.0B,B,0,Bk,0.0C,C,0,0Bk,0.4D,D,ku,0Bk,0.GM,M,0,0,0..ARAB,AB,0,0,0NS,Bk,303e9f,A,B,,.ARBCM,BCM,0,0,0,0,26A69A,B,C,M,,.ARCD,CD,0,0,NS,0Bk,303e9f,C,D,,...N_H*27052p',
   Dwell_Six_Bar:
     '2v.Ay,1E8.A,0.1011.6A,A,0,0,0,,,,,,Dwell six-bar.0B,B,Im,P0,0.0C,C,1Nq,sE,0.4D,D,1HG,0,0.GP,P,hc,EO,0.0Q,Q,QG,0Mq,0.4O,O,13C,0Zy,0..ARAB,AB,0,0,9O,CW,303e9f,A,B,,.ARBCP,BCP,0,0,o3,VD,26A69A,B,C,P,,.ARCD,CD,0,0,1KY,R7,0d125a,C,D,,.ARPQ,PQ,0,0,Yx,04E,00695C,P,Q,,.AROQ,OQ,0,0,kk,0TO,303e9f,O,Q,,...N_.PLBCP~2~3.203333333333333,PLBCP~3~1.9966666666666668,PLPQ~3~-0.269999999999999967*1F8iKp',
+  Stephenson_I:
+    '2v.Ay,1E8.A,0.1011.6A,A,0,0,0,,,,,,Stephenson I.0B,B,9O,Im,0.0C,C,11e,hm,0.4D,D,1E8,0,0.0E,E,0Fe,Im,0.0F,F,1Wu,YO,0.0G,G,YO,14m,0..ARABE,ABE,0,0,025,CW,303e9f,A,B,E,,.ARBC,BC,0,0,bW,VG,26A69A,B,C,,.ARCDF,CDF,0,0,1GD,Q3,0d125a,C,D,F,,.AREG,EG,0,0,9O,hm,00695C,E,G,,.ARFG,FG,0,0,11e,pa,26A69A,F,G,,...N_.PLABE~2~-0.13333333333333333,PLCDF~2~5.133333333333333,PLCDF~3~1.666666666666667,PLEG~2~0.6000000000000001a*1rRJIl',
+  Stephenson_II:
+    '2v.Ay,1E8.A,0.1011.6A,A,0,0,0,,,,,,Stephenson II.0B,B,06G,Im,0.0C,C,CW,r8,0.0D,D,1NW,ku,0.0E,E,YO,CW,0.0F,F,uG,VG,0.4G,G,1Tm,0,0..ARAB,AB,0,0,038,9O,303e9f,A,B,,.ARBCE,BCE,0,0,DZ,S8,26A69A,B,C,E,,.ARCD,CD,0,0,o0,o0,00695C,C,D,,.ARDFG,DFG,0,0,1FB,Q3,0d125a,D,F,G,,.AREF,EF,0,0,jK,Lu,00695C,E,F,,...N_.PLBCE~2~0.8666666666666667,PLBCE~3~1.7999999999999998,PLDFG~2~5.066666666666666,PLDFG~3~1.666666666666667,PLEF~2~2.9000000000000004x*1xSjnl',
   Locking_Pliers:
     '2v.Ay,7q.5,0.0000.4A,A,NS,03w,0.0J,J,2M,03w,0.0B,B,Ti,0DI,0.0C,C,qW,07g,0.4D,D,1VK,4i,0.0N,N,1vn,03m,0.hS,S,1fK,1W,0,DN,D,N,,,Locking pliers.0G,G,2LE,0CW,0..ARABJ,Lower jaw,0,0,IV,072,303e9f,A,B,J,,.ARBCG,Lower handle,0,0,1D9,0B9,26A69A,B,C,G,,.ARCD,Toggle link,0,0,19w,01V,0d125a,C,D,,.ARDN,Hand,0,0,1iZ,U,303e9f,D,N,,.ARGS,Hand rod,0,0,1-H,05W,00695C,G,S,,...N_.PJN~0~7.79302656372305,PJN~1~-0.23980557104213168,PJS~0~6.739594959105092,PJS~1~0.09607117245924596,PLABJ~2~1.1833333333333333,PLBCG~2~4.9366666666666665,PLBCG~3~-0.7133333333333333,PLCD~2~4.7299999999999995,PLDN~2~6.946513281861525,PLDN~3~0.030097214478934157,PLGS~2~8.144797479552546,PLGS~3~-0.351964413770377t*3mAlYD',
   Double_Wishbone:
