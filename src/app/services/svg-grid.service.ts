@@ -3,6 +3,7 @@ import { afterNextRender, DestroyRef, Injectable, Injector, NgZone, inject } fro
 // CommonJS (export =) modules - use default imports for these two.
 import svgPanZoom from 'svg-pan-zoom';
 import { Coord } from '../model/coord';
+import { canvasOrigin } from './canvas-origin';
 import { canvasHandle } from './canvas-handle';
 import { SettingsService } from './settings.service';
 import { DragStateService } from './drag-state.service';
@@ -12,14 +13,20 @@ import Hammer from 'hammerjs';
 import { MODEL_SCALE } from '../model/render-scale';
 import {
   Rect,
+  canvasBounds,
   centerOf,
-  drawingScreenBox,
+  drawnMatrix,
   fitsInside,
   freeCanvasRect,
+  measureDrawingBox,
   sameRect,
+  screenBoxOf,
 } from './view-framing';
 import { SelectedTabService } from '../selected-tab.service';
 import { CHROME_MOVED } from '../model/chrome-motion';
+import { ViewportService } from './viewport.service';
+import { ActiveObjService } from './active-obj.service';
+import { isPhoneKeyboardActive, minimalPanToReveal, selectedPartScreenBox } from './phone-framing';
 
 /**
  * Minor lines to a major cell, decided by the major cell.
@@ -83,30 +90,6 @@ const LENGTH_IN_CM: Record<LengthUnit, number> = {
  * rather than against the part of it the drawing can be seen in.
  */
 const FIT_FILL = 0.86;
-
-/**
- * The layers a fit is about.
- *
- * The grid ruling and the axes are drawn to the viewport, so they are always
- * exactly as big as the window: a bounding box that includes them cannot be
- * fitted to anything. Ordered as they are drawn, which is only for reading.
- */
-const DRAWING_LAYERS = [
-  'railHolder',
-  'jointBGHolder',
-  'motorHolder',
-  'linkHolder',
-  'sliderHolder',
-  'jointHolder',
-  'jointTagHolder',
-  'linkTagHolder',
-  'pathsHolder',
-  'forcesHolder',
-  // Synthesis is drawing too: in that mode the positions being designed for are
-  // often the only thing on the canvas, and a fit that could not see them
-  // framed an empty grid and left them off the side of it.
-  'synthesis',
-] as const;
 
 /** How many pixels a mark is drawn at when only the view is being fitted to. */
 const MARK_TARGET_PX = 60;
@@ -225,6 +208,7 @@ export class SvgGridService {
   setNewElement(root: HTMLElement) {
     var eventsHandler;
     const dragState = this.dragState;
+    const origin = canvasOrigin;
 
     eventsHandler = {
       haltEventListeners: ['touchstart', 'touchend', 'touchmove', 'touchleave', 'touchcancel'],
@@ -244,10 +228,6 @@ export class SvgGridService {
         this.hammer.get('pinch').set({ enable: true });
 
         // Handle double tap
-        this.hammer.on('doubletap', function (ev: HammerInput) {
-          // instance.zoomIn();
-        });
-
         // Handle tap (click) and no drag.
         this.hammer.on('tap', function (ev: HammerInput) {
           canvasHandle()?.handleTap();
@@ -284,10 +264,10 @@ export class SvgGridService {
           // On pinch start remember initial zoom
           if (ev.type === 'pinchstart') {
             initialScale = instance.getZoom();
-            instance.zoomAtPoint(initialScale * ev.scale, { x: ev.center.x, y: ev.center.y });
+            instance.zoomAtPoint(initialScale * ev.scale, origin.toCanvas(ev.center));
           }
 
-          instance.zoomAtPoint(initialScale * ev.scale, { x: ev.center.x, y: ev.center.y });
+          instance.zoomAtPoint(initialScale * ev.scale, origin.toCanvas(ev.center));
         });
 
         // Prevent moving the page on some devices when panning over SVG
@@ -401,7 +381,8 @@ export class SvgGridService {
     if (this.CTM === undefined) {
       return new Coord(0, 0);
     }
-    const at = screenPos.applyMatrix(this.CTM.inverse());
+    // The matrix is the canvas's, and the canvas is not always at the corner.
+    const at = canvasOrigin.toCanvas(screenPos).applyMatrix(this.CTM.inverse());
     return new Coord(at.x, -at.y);
   }
 
@@ -410,7 +391,7 @@ export class SvgGridService {
     if (this.CTM === undefined) {
       return new Coord(0, 0);
     }
-    return new Coord(modelPos.x, -modelPos.y).applyMatrix(this.CTM);
+    return canvasOrigin.toClient(new Coord(modelPos.x, -modelPos.y).applyMatrix(this.CTM));
   }
 
   /**
@@ -425,7 +406,7 @@ export class SvgGridService {
    */
   compensateForUnitChange(fromUnit: LengthUnit, toUnit: LengthUnit): void {
     if (fromUnit === toUnit || !this.panZoomObject) return;
-    const origin = this.modelToScreen(new Coord(0, 0));
+    const origin = canvasOrigin.toCanvas(this.modelToScreen(new Coord(0, 0)));
     // Through `ourOwnMove`, because this is the app holding a view still across
     // a change of units rather than the reader choosing a new one: read as a
     // choice it would throw away a fit that is still perfectly fitted.
@@ -810,7 +791,7 @@ export class SvgGridService {
   }
 
   private zoomAnchor(): SvgPanZoom.Point {
-    const canvas = this.canvasBounds();
+    const canvas = canvasBounds();
     const free = this.freeRect();
     if (!canvas || !free) return { x: 0, y: 0 };
     const middle = centerOf(free);
@@ -933,7 +914,7 @@ export class SvgGridService {
    */
   private frameDrawing(animate: boolean): void {
     const free = this.freeRect();
-    const drawn = this.measureDrawing();
+    const drawn = measureDrawingBox();
     if (!free) return;
     if (!drawn || !(drawn.width > 0) || !(drawn.height > 0)) {
       // Nothing drawn is still a view worth resetting: somebody who has panned
@@ -944,7 +925,7 @@ export class SvgGridService {
         this.clampZoom(MARK_TARGET_PX / this.settingsService.objectScale),
         animate
       );
-      this.viewIsFitted = true;
+      this.viewIsFitted = false;
       this.viewIsFittedToMotion = false;
       this.chosenView = null;
       this.framed();
@@ -1031,7 +1012,7 @@ export class SvgGridService {
     targetZoom: number,
     animate: boolean
   ): void {
-    const canvas = this.canvasBounds();
+    const canvas = canvasBounds();
     if (!canvas) return;
     const center = centerOf(drawn);
 
@@ -1075,43 +1056,9 @@ export class SvgGridService {
    */
   private chosenView: { zoom: number; offset: { x: number; y: number } } | null = null;
 
-  /** The canvas's own top-left in client pixels, which `pan` is measured from. */
-  private canvasBounds(): Rect | null {
-    const canvas = document.getElementById('canvas');
-    if (!canvas) return null;
-    const box = canvas.getBoundingClientRect();
-    return { x: box.left, y: box.top, width: box.width, height: box.height };
-  }
-
   private freeRect(): Rect | null {
     const canvas = document.getElementById('canvas');
     return canvas ? freeCanvasRect(canvas) : null;
-  }
-
-  /**
-   * The drawing's box in model units, with the scenery this fit is not about
-   * hidden.
-   *
-   * Measured on screen and divided back by the matrix that drew it, rather than
-   * asked for as a `getBBox`: a joint is a nested `<svg>` that overflows its
-   * own 20x20 box, so the bounding box the browser reports for the layers is
-   * not the ink the reader sees. The matrix is read off the canvas, not off the
-   * library, so it is the one those client rects were measured under even when
-   * the library has a newer one waiting for the next frame.
-   */
-  private measureDrawing(): Rect | null {
-    const restoreScenery = this.hideSceneryWhileMeasuring();
-    const box = drawingScreenBox(DRAWING_LAYERS);
-    restoreScenery();
-    const canvas = this.canvasBounds();
-    const drawnUnder = (document.querySelector('svg#canvas > g') as SVGGElement | null)?.getCTM();
-    if (!box || !canvas || !drawnUnder || !(drawnUnder.a > 0) || !(drawnUnder.d > 0)) return null;
-    return {
-      x: (box.x - canvas.x - drawnUnder.e) / drawnUnder.a,
-      y: (box.y - canvas.y - drawnUnder.f) / drawnUnder.d,
-      width: box.width / drawnUnder.a,
-      height: box.height / drawnUnder.d,
-    };
   }
 
   private clampZoom(zoom: number): number {
@@ -1140,7 +1087,30 @@ export class SvgGridService {
    * back the moment there is room for it again. A view a fit put there stays
    * fitted, which is what makes a drawer opening and closing symmetrical.
    */
+  /**
+   * Release automatic whole-drawing framing — used after interactive creation
+   * on the canvas so building consecutive links never zooms the view in.
+   */
+  disengageFit(): void {
+    this.viewIsFitted = false;
+    this.viewIsFittedToMotion = false;
+  }
+
+  private isPhone(): boolean {
+    return this.injector.get(ViewportService, null)?.isPhone() ?? false;
+  }
+
+  /**
+   * True on phones while a form field is focused or the software keyboard is
+   * raised. Safari's keyboard and input accessory bar resize the viewport and
+   * lift the sheet; reframing against that sliver shrinks the drawing away.
+   */
+  private isPhoneTyping(): boolean {
+    return isPhoneKeyboardActive(this.isPhone());
+  }
+
   notifyChromeChanged(alreadyMoved = false, growth = 1): void {
+    if (this.isPhoneTyping() || this.dragState.isPlacingTool) return;
     const restarting = this.settle.pending;
     if (!restarting && (!this.panZoomObject || !canvasHandle())) return;
     // A resize or newly opening drawer heard while a settle is finishing must
@@ -1156,10 +1126,10 @@ export class SvgGridService {
       return;
     }
     const drawn = this.viewIsFittedToMotion
-      ? (this.fullMotionBox() ?? this.measureDrawing())
-      : this.measureDrawing();
-    const shown = drawn && this.screenBoxOf(drawn);
-    const matrix = this.drawnMatrix();
+      ? (this.fullMotionBox() ?? measureDrawingBox())
+      : measureDrawingBox();
+    const shown = drawn && screenBoxOf(drawn);
+    const matrix = drawnMatrix();
     // A resize is heard once the window has already changed, so sampling from
     // where the chrome is now would find it settled on the first frame and the
     // view would never be moved at all. Started from where it was when the view
@@ -1183,6 +1153,7 @@ export class SvgGridService {
     const before = this.settledFree ?? previous;
     const wasFramed = !!(shown && before && fitsInside(shown, before, OVERHANG_SLACK));
     const stayFramed = this.viewIsFitted;
+    const holdSteadyOnPhone = this.isPhone() && !stayFramed && !alreadyMoved;
     // The view to hold on to while the chrome moves. Whatever the reader last
     // drove the canvas to, which may be from before an earlier squeeze -- so a
     // drawer opening over a drawer does not lose the view under both of them.
@@ -1199,6 +1170,10 @@ export class SvgGridService {
     this.growChosenView(growth);
 
     const step = () => {
+      if (this.isPhoneTyping() || this.dragState.isPlacingTool) {
+        this.settle.pending = false;
+        return;
+      }
       const now = this.freeRect();
       const held = sameRect(previous, now);
       this.settle.stable = held ? this.settle.stable + 1 : 0;
@@ -1208,7 +1183,14 @@ export class SvgGridService {
       // and then glides itself reads as two separate movements with a pause in
       // between. Moved straight, with no transition of its own, the drawing
       // travels with the panel.
-      if (!held && now && drawn && matrix) {
+      if (
+        !held &&
+        !holdSteadyOnPhone &&
+        now &&
+        drawn &&
+        matrix &&
+        (!this.isPhone() || now.height >= 80)
+      ) {
         // A drawing that is being shown whole goes on being shown whole, which
         // is what makes the drawer symmetrical: it draws smaller as the drawer
         // takes the canvas from the right and grows back as the drawer leaves.
@@ -1250,7 +1232,7 @@ export class SvgGridService {
       if (done || waited > SETTLE_MAX_MS) {
         this.settle.pending = false;
         this.settledFree = now;
-        this.finishSettle({ free: now, drawn, wasFramed });
+        this.finishSettle({ free: now, drawn, wasFramed, holdSteadyOnPhone });
         return;
       }
       requestAnimationFrame(step);
@@ -1264,6 +1246,7 @@ export class SvgGridService {
   private settledFree: Rect | null = null;
   /** A fit asked for while the chrome was still moving, run once it stops. */
   private queuedFit: { animate: boolean; target: 'drawing' | 'motion' } | null = null;
+  private revealTimer?: ReturnType<typeof setTimeout>;
 
   /**
    * Settle the view once the chrome has stopped moving.
@@ -1283,6 +1266,7 @@ export class SvgGridService {
     free: Rect | null;
     drawn: Rect | null;
     wasFramed: boolean;
+    holdSteadyOnPhone?: boolean;
   }): void {
     const fit = this.queuedFit;
     this.queuedFit = null;
@@ -1292,17 +1276,39 @@ export class SvgGridService {
       return;
     }
     const { free, drawn } = settle;
-    if (!free || !drawn) return;
+    if (!free || !drawn || (this.isPhone() && free.height < 80)) return;
+    if (settle.holdSteadyOnPhone) return this.keepSelectedInView();
 
     // The tracking above has already put the view where it belongs -- at the
     // remembered one if there is room for it, framed if there is not. All that
     // is left is the case it cannot see: a drawing that was whole in view and
     // no longer is, which is the one place holding the zoom loses part of the
     // mechanism.
-    const shown = this.screenBoxOf(drawn);
+    const shown = screenBoxOf(drawn);
     if (settle.wasFramed && shown && !fitsInside(shown, free, OVERHANG_SLACK)) {
-      this.rescueFrame();
+      return this.rescueFrame();
     }
+    if (this.isPhone()) this.keepSelectedInView();
+  }
+
+  /**
+   * On phones, if the currently selected joint, link, or force lies behind the
+   * sheet or top toolbar, pan minimally (preserving zoom) to bring it into the
+   * clear band between them. Does nothing when the part is already visible.
+   */
+  private keepSelectedInView(): void {
+    const skip = !this.panZoomObject || !this.isPhone() || this.isPhoneTyping();
+    if (skip || this.dragState.isPlacingTool) return;
+    const free = this.freeRect();
+    const active = this.injector.get(ActiveObjService, null);
+    const box = selectedPartScreenBox(active, canvasBounds(), drawnMatrix());
+    const delta = free && box ? minimalPanToReveal(box, free) : null;
+    if (!delta) return;
+    canvasHandle()?.enableGridAnimationForThisAction();
+    this.ourOwnMove(() => {
+      this.panLockOut = false;
+      this.panZoomObject.panBy(delta);
+    });
   }
 
   /**
@@ -1337,8 +1343,8 @@ export class SvgGridService {
    */
   revealOnCanvas(at: Coord): void {
     const free = this.freeRect();
-    const canvas = this.canvasBounds();
-    const matrix = this.drawnMatrix();
+    const canvas = canvasBounds();
+    const matrix = drawnMatrix();
     if (!free || !canvas || !matrix) return;
     // The same flip `modelToScreen` carries, done here against the matrix the
     // canvas is drawn under right now rather than against the one the library
@@ -1353,26 +1359,6 @@ export class SvgGridService {
     if (!inView) this.scaleToFitLinkage(true);
   }
 
-  /** The matrix the canvas is drawn under right now, which may be a frame old. */
-  private drawnMatrix(): DOMMatrix | null {
-    const viewport = document.querySelector('svg#canvas > g') as SVGGElement | null;
-    const matrix = viewport?.getCTM();
-    return matrix && matrix.a > 0 && matrix.d > 0 ? matrix : null;
-  }
-
-  /** Where a model box currently sits on screen, in client pixels. */
-  private screenBoxOf(box: Rect): Rect | null {
-    const canvas = this.canvasBounds();
-    const matrix = this.drawnMatrix();
-    if (!canvas || !matrix) return null;
-    return {
-      x: canvas.x + matrix.e + matrix.a * box.x,
-      y: canvas.y + matrix.f + matrix.d * box.y,
-      width: matrix.a * box.width,
-      height: matrix.d * box.height,
-    };
-  }
-
   /** Follow the chrome that moves on its own: the window, and the mode. */
   private watchingChrome = false;
 
@@ -1384,6 +1370,9 @@ export class SvgGridService {
     this.watchingChrome = true;
     this.lastWindowSize = { width: window.innerWidth, height: window.innerHeight };
     const onResize = () => {
+      // Safari's keyboard and input accessory bar fire resize while typing:
+      // ignore them so focusing a numeric field never shrinks the mechanism.
+      if (this.isPhoneTyping()) return;
       // The view somebody drove to goes with the window, so a drawing keeps the
       // share of the canvas it had. Measured off the window rather than off the
       // free rect, because by the time a resize is heard the free rect has
@@ -1412,6 +1401,16 @@ export class SvgGridService {
     const following = this.injector
       .get(SelectedTabService)
       .tabChanged.subscribe(() => this.notifyChromeChanged());
+    // When a part is selected on a phone, wait briefly for the sheet to adjust
+    // and pan minimally only if the sheet covered the selected part.
+    const selection = this.injector.get(ActiveObjService).onActiveObjChange.subscribe((kind) => {
+      if (!this.isPhone()) return;
+      if (kind !== 'Joint' && kind !== 'Link' && kind !== 'Force') return;
+      clearTimeout(this.revealTimer);
+      this.revealTimer = setTimeout(() => {
+        if (!this.settle.pending) this.keepSelectedInView();
+      }, 260);
+    });
     // The drawer over the right of the canvas. It used to be left alone as
     // transient furniture, on the argument that a view which jumped away and
     // back for it would be worse than one that let it overlap -- but a drawer
@@ -1431,49 +1430,13 @@ export class SvgGridService {
     // harness or a hot reload -- and a listener that outlives its service goes
     // on measuring a canvas that has gone.
     this.destroyRef.onDestroy(() => {
+      clearTimeout(this.revealTimer);
       window.removeEventListener('resize', onResize);
       following.unsubscribe();
+      selection.unsubscribe();
       chrome.unsubscribe();
       this.watchingChrome = false;
     });
-  }
-
-  /**
-   * Take everything that is not the linkage out of the box this fit measures.
-   *
-   * `tempGridDisable` is meant to do this in the template, but afterNextRender
-   * can land before Angular has acted on the flag -- which went unnoticed while
-   * the only thing it hid was the grid ruling, drawn to the viewport and so
-   * never bigger than the box anyway. A background image is as big as the user
-   * made it, and a hundred-centimeter photograph got framed instead of the
-   * linkage. Hidden straight on the element, so it is gone by the next
-   * statement rather than by the next render.
-   *
-   * Center-of-mass marks are in the list for the same reason. A mark is a
-   * decoration a few pixels wide, but it sits wherever its link's center of
-   * mass is, and a hand-placed one can be anywhere at all -- a URL carrying a
-   * point 90,000 units off framed that instead of the mechanism, at a zoom
-   * where the whole linkage drew as a single pixel and every joint became
-   * unclickable. What a reader wants to see is the machine, wherever its
-   * marks happen to have been put.
-   *
-   * Tracer paths deliberately stay in: a curve that runs wider than the bars
-   * is the thing being looked at.
-   *
-   * Returns the undo, to be called once the measurement is taken.
-   */
-  private hideSceneryWhileMeasuring(): () => void {
-    const layers = [
-      'backgroundImageHolder',
-      'backgroundImageHandles',
-      'backgroundImageGrips',
-      'comTagHolder',
-    ]
-      .map((id) => document.getElementById(id))
-      .filter((node): node is HTMLElement => node !== null);
-    const was = layers.map((node) => node.style.display);
-    layers.forEach((node) => (node.style.display = 'none'));
-    return () => layers.forEach((node, index) => (node.style.display = was[index]));
   }
 
   /** Set the legacy geometry scale once, before the first part is created. */

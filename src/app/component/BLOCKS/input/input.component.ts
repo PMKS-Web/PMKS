@@ -70,6 +70,8 @@ export class InputComponent {
   /** Optional mixed-value copy and test hook for bulk-edit forms. */
   readonly placeholder = input<string>('');
   readonly dataField = input<string>();
+  /** Non-negative quantities (mass, length, opacity) omit the phone +/- sign key. */
+  readonly unsigned = input<boolean, unknown>(false, { transform: booleanAttribute });
   /**
    * Turns the static unit suffix into a picker sharing the field's fill, for
    * values whose unit the user chooses rather than types. Needs unitFormControl.

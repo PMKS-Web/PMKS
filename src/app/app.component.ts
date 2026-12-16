@@ -17,8 +17,10 @@ import { PlaybackBarComponent } from './component/playback-bar/playback-bar.comp
 import { RightPanelComponent } from './component/right-panel/right-panel.component';
 import { NotificationComponent } from './component/notification/notification.component';
 import { LoadingOverlayComponent } from './component/loading-overlay/loading-overlay.component';
+import { NumberKeysComponent } from './component/number-keys/number-keys.component';
 import { AnalysisCompareService } from './services/analysis-compare.service';
 import { SvgGridService } from './services/svg-grid.service';
+import { hasSafariBars } from './model/safari-bars';
 
 /**
  * The longest the boot splash waits for the canvas to be framed. Far past any
@@ -43,6 +45,7 @@ const SPLASH_LONGEST_MS = 10_000;
     RightPanelComponent,
     NotificationComponent,
     LoadingOverlayComponent,
+    NumberKeysComponent,
   ],
 })
 export class AppComponent implements DoCheck {
@@ -64,6 +67,9 @@ export class AppComponent implements DoCheck {
   }
 
   constructor() {
+    // Where the drawing meets Safari's bars, it is given an edge (new-grid's
+    // stylesheet); other browsers' bars stand beside the page, not over it.
+    document.documentElement.classList.toggle('safariBars', hasSafariBars(navigator.userAgent));
     this.matIconRegistry.addSvgIcon(
       'four_bar',
       this.domSanitizer.bypassSecurityTrustResourceUrl('assets/icons/four_bar.svg')

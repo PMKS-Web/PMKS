@@ -19,6 +19,7 @@
     <div
       class="notification notification--{{ one.kind }}"
       [@card]
+      (@card.done)="cardDone($event.toState)"
       role="status"
       [attr.aria-live]="politenessFor(one)"
     >

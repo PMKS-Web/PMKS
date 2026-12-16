@@ -90,6 +90,7 @@
                   <input-block
                     class="cellField"
                     cell
+                    unsigned
                     [formGroup]="tableForm"
                     [_formControl]="massControlName(row)"
                   />
@@ -104,6 +105,7 @@
                     <input-block
                       class="cellField"
                       cell
+                      unsigned
                       [formGroup]="tableForm"
                       [_formControl]="moiControlName(row)"
                       [class.derived]="moiIsAuto(row)"

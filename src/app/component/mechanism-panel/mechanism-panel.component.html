@@ -5,7 +5,7 @@
            row, and a row is the way into that machine. -->
       <div class="mechHead">
         <div class="mechTitle">All Mechanisms</div>
-        <p class="mechLead">{{ listLead }}</p>
+        <p class="mechLead">{{ phoneGraphHint ?? listLead }}</p>
       </div>
       <div class="machineList" role="list">
         @for (index of machines; track index) {
@@ -42,7 +42,7 @@
       }
       <!-- A joint or link opens its graphs from here too: picking a machine
            first is not a step on the way to them. -->
-      @if (!editable()) {
+      @if (!editable() && !viewport.isPhone()) {
         <div class="mechFooter">
           <div class="helpHint">
             <mat-icon>touch_app</mat-icon>
@@ -92,6 +92,9 @@
       } @else {
         <div class="mechHead" [class.underBack]="overview.count() > 1">
           <div class="mechTitle">{{ overview.title(index) }}</div>
+          @if (phoneGraphHint; as hint) {
+            <p class="mechLead">{{ hint }}</p>
+          }
         </div>
       }
 
@@ -179,7 +182,7 @@
       }
 
       <!-- Edit's own hints come in below instead: how to select and build. -->
-      @if (!editable()) {
+      @if (!editable() && !viewport.isPhone()) {
         <div class="mechFooter">
           @if (overview.ready(index)) {
             <div class="helpHint">

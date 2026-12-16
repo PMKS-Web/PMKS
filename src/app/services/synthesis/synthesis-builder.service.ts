@@ -401,6 +401,15 @@ export class SynthesisBuilderService {
     this.valueChanges.next(true);
   }
 
+  /** Undo the tentative position when its placing gesture is cancelled. */
+  cancelPlacement(id: number, angleBefore: number): void {
+    delete this.poses[id];
+    this.placeAngleDeg = angleBefore;
+    this.armed = true;
+    this.selectedPose = id;
+    this.valueChanges.next(true);
+  }
+
   /** Arm or disarm placing, and select the row that is about to be filled. */
   setArmed(armed: boolean): void {
     const next = this.getFirstUndefinedPose();

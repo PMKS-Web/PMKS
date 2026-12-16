@@ -28,11 +28,14 @@
         spellcheck="false"
         autocomplete="off"
         type="text"
+        inputmode="decimal"
+        enterkeyhint="done"
         #field
         (keyup.enter)="field.blur()"
         [formControlName]="this._formControl"
         [placeholder]="placeholder()"
         [attr.data-field]="dataField()"
+        [attr.data-unsigned]="unsigned() ? '' : null"
         [attr.aria-labelledby]="labelId"
       />
       @if (unit) {

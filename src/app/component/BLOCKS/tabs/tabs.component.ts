@@ -19,6 +19,8 @@ export class TabsComponent {
   readonly panelIds = input.required<readonly string[]>();
   readonly label = input.required<string>();
   readonly selectedChange = output<number>();
+  /** A press can act on the current tab without changing its selection. */
+  readonly activated = output<number>();
   /** Lets a panel preview the subject of a tab without selecting it. */
   readonly hoveredChange = output<number | null>();
 
@@ -26,6 +28,7 @@ export class TabsComponent {
 
   protected select(index: number): void {
     if (index !== this.selected()) this.selectedChange.emit(index);
+    this.activated.emit(index);
   }
 
   protected navigate(event: KeyboardEvent, index: number): void {

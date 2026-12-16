@@ -218,3 +218,95 @@ export function sameRect(a: Rect | null, b: Rect | null): boolean {
     Math.abs(a.height - b.height) < 1
   );
 }
+
+/**
+ * The layers a fit is about.
+ *
+ * The grid ruling and the axes are drawn to the viewport, so they are always
+ * exactly as big as the window: a bounding box that includes them cannot be
+ * fitted to anything. Ordered as they are drawn, which is only for reading.
+ */
+export const DRAWING_LAYERS = [
+  'railHolder',
+  'jointBGHolder',
+  'motorHolder',
+  'linkHolder',
+  'sliderHolder',
+  'jointHolder',
+  'jointTagHolder',
+  'linkTagHolder',
+  'pathsHolder',
+  'forcesHolder',
+  // Synthesis is drawing too: in that mode the positions being designed for are
+  // often the only thing on the canvas, and a fit that could not see them
+  // framed an empty grid and left them off the side of it.
+  'synthesis',
+] as const;
+
+const SCENERY_LAYERS = [
+  'backgroundImageHolder',
+  'backgroundImageHandles',
+  'backgroundImageGrips',
+  'comTagHolder',
+] as const;
+
+/** The canvas's own top-left and size in client pixels, which `pan` is measured from. */
+export function canvasBounds(doc: Document = document): Rect | null {
+  const canvas = doc.getElementById('canvas');
+  if (!canvas) return null;
+  const box = canvas.getBoundingClientRect();
+  return { x: box.left, y: box.top, width: box.width, height: box.height };
+}
+
+/** The matrix the canvas is drawn under right now, which may be a frame old. */
+export function drawnMatrix(doc: Document = document): DOMMatrix | null {
+  const viewport = doc.querySelector('svg#canvas > g') as SVGGElement | null;
+  const matrix = viewport?.getCTM();
+  return matrix && matrix.a > 0 && matrix.d > 0 ? matrix : null;
+}
+
+/** Where a model box currently sits on screen, in client pixels. */
+export function screenBoxOf(box: Rect, doc: Document = document): Rect | null {
+  const canvas = canvasBounds(doc);
+  const matrix = drawnMatrix(doc);
+  if (!canvas || !matrix) return null;
+  return {
+    x: canvas.x + matrix.e + matrix.a * box.x,
+    y: canvas.y + matrix.f + matrix.d * box.y,
+    width: matrix.a * box.width,
+    height: matrix.d * box.height,
+  };
+}
+
+/** Hide non-linkage scenery layers while measuring, returning a restore callback. */
+export function hideSceneryWhileMeasuring(doc: Document = document): () => void {
+  const layers = SCENERY_LAYERS.map((id) => doc.getElementById(id)).filter(
+    (node): node is HTMLElement => node !== null
+  );
+  const was = layers.map((node) => node.style.display);
+  layers.forEach((node) => (node.style.display = 'none'));
+  return () => layers.forEach((node, index) => (node.style.display = was[index]));
+}
+
+/**
+ * The drawing's box in model units, with non-linkage scenery hidden while measuring.
+ *
+ * Measured on screen and divided back by the matrix that drew it, rather than
+ * asked for as a `getBBox`: a joint is a nested `<svg>` that overflows its
+ * own 20x20 box, so the bounding box the browser reports for the layers is
+ * not the ink the reader sees.
+ */
+export function measureDrawingBox(doc: Document = document): Rect | null {
+  const restoreScenery = hideSceneryWhileMeasuring(doc);
+  const box = drawingScreenBox(DRAWING_LAYERS, doc);
+  restoreScenery();
+  const canvas = canvasBounds(doc);
+  const drawnUnder = drawnMatrix(doc);
+  if (!box || !canvas || !drawnUnder) return null;
+  return {
+    x: (box.x - canvas.x - drawnUnder.e) / drawnUnder.a,
+    y: (box.y - canvas.y - drawnUnder.f) / drawnUnder.d,
+    width: box.width / drawnUnder.a,
+    height: box.height / drawnUnder.d,
+  };
+}

@@ -1,0 +1,17 @@
+@if (field() && spot(); as at) {
+  <button
+    type="button"
+    class="signKey"
+    [class.boundedRight]="at.boundedRight"
+    aria-label="Change sign"
+    [style.left.px]="at.left"
+    [style.top.px]="at.top"
+    [style.height.px]="at.height"
+    [style.width.px]="keyPx"
+    (pointerdown)="hold($event)"
+    (mousedown)="hold($event)"
+    (click)="flip($event)"
+  >
+    <span aria-hidden="true">+/&minus;</span>
+  </button>
+}

@@ -141,14 +141,31 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
    * Mechanism form refused, failed and offered Try again entirely behind its
    * own dialog. The stack is a popover too, and the top layer is ordered by
    * who was shown last, so it is shown again whenever a message arrives or a
-   * dialog opens. Skipped where there is no popover API (the
-   * unit tests' DOM), which leaves it an ordinary fixed element.
+   * dialog opens, and only while it has a message to show (`cardDone`).
+   * Skipped where there is no popover API (the unit tests' DOM), which leaves
+   * it an ordinary fixed element.
    */
   private raise(): void {
     const stack = this.stack().nativeElement;
-    if (typeof stack.showPopover !== 'function') return;
+    if (typeof stack.showPopover !== 'function' || this.notifications.live.length === 0) return;
     if (stack.matches(':popover-open')) stack.hidePopover();
     stack.showPopover();
+  }
+
+  /**
+   * The last message has finished leaving: the stack leaves the top layer
+   * with it. An open popover is there whether or not it holds anything: an
+   * empty one, opened at boot and never closed, is a layer over the whole page
+   * for the whole session, and iOS 26 Safari reads the open top layer when it
+   * decides what to paint behind its bars (#396, read on the hardware). Shut,
+   * it is `display: none`.
+   */
+  protected cardDone(toState: string): void {
+    if (toState !== 'void' || this.notifications.live.length > 0) return;
+    const stack = this.stack().nativeElement;
+    if (typeof stack.hidePopover === 'function' && stack.matches(':popover-open')) {
+      stack.hidePopover();
+    }
   }
 
   iconFor(one: LiveNotification): string {

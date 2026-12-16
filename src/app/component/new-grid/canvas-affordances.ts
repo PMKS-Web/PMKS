@@ -279,6 +279,8 @@ export interface ArmedCanvasClickHost {
     onLink: RealLink | undefined
   ) => void;
   keepCreatingThroughRelease: () => void;
+  /** This press began the part, so a drag from here draws it (#396). */
+  beginStroke: () => void;
   commitSlotPlacement: (source: RealJoint, slot: SlotDropCandidate) => void;
   mechanismSrv: Pick<MechanismService, 'links' | 'sealedStructures'>;
 }
@@ -313,6 +315,7 @@ export function handleArmedCanvasClick(
       const onGrid = host.snapToGrid(mousePosInSvg, altKey);
       host.startLinkFromGrid(new Coord(onGrid.x, onGrid.y));
     }
+    host.beginStroke();
     host.keepCreatingThroughRelease();
     return true;
   }
@@ -339,6 +342,7 @@ export function handleArmedCanvasClick(
     } else {
       host.startCylinderAt(host.snapToGrid(mousePosInSvg, altKey), undefined, undefined);
     }
+    host.beginStroke();
     host.keepCreatingThroughRelease();
     return true;
   }
