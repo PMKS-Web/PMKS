@@ -1,5 +1,14 @@
-import '../../app/model/joint';
-import { ForceAnalysisSeries, ForceSolver } from '../../app/model/mechanism/force-solver';
+import { PrisJoint, RevJoint } from '../../app/model/joint';
+import { Coord } from '../../app/model/coord';
+import { Force } from '../../app/model/force';
+import { RealLink } from '../../app/model/link';
+import {
+  ForceAnalysisSeries,
+  ForceSolver,
+  SECOND_ORDER_LOCK_MESSAGE,
+} from '../../app/model/mechanism/force-solver';
+import { ColorService } from '../../app/services/color.service';
+import { SettingsService } from '../../app/services/settings.service';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
 import { buildMechanism, MechanismFixture } from '../../test-utils/verification/fixture';
 import { buildMechanismFixture } from '../fixtures/mechanism-fixtures';
@@ -166,6 +175,67 @@ describe('force analysis with supports that share a line', () => {
       );
       expect(step).toBeLessThan(0.6);
     }
+  });
+
+  it('takes the even split at every frame of a cycle that is only mostly singular', () => {
+    // A bar pinned at A whose far end B rides a slot drawn square to it, so
+    // the pin and the slot both push along the bar and share its load. The
+    // slot drifts a hair either side of square over the cycle: where it is
+    // within the elimination's tolerance the first pass refuses the frame,
+    // and where it is just outside the exact answer puts the whole load on A.
+    // The second pass used to keep those exact frames, so the reaction at A
+    // jumped between two curves. One frame carries a load no split balances,
+    // and is still refused.
+    if (!ColorService.instance) new ColorService();
+    new SettingsService();
+    const tilts = Array.from({ length: 21 }, (_, index) => (index - 10) * 1.6e-5);
+    const unbalanced = 10;
+    const frames = tilts.map((tilt, index) => {
+      const a = new RevJoint('A', 0, 0, false, true);
+      const b = new PrisJoint('B', 2, 0, false, true);
+      b.angle_rad = Math.PI / 2 + tilt;
+      const bar = new RealLink('AB', [a, b], 1, 1, new Coord(1, 0));
+      a.links = [bar];
+      b.links = [bar];
+      a.connectedJoints = [b];
+      b.connectedJoints = [a];
+      // Along the bar, which the two supports share; across it at the one
+      // square frame, which neither can hold.
+      const end = index === unbalanced ? new Coord(1, 1) : new Coord(2, 0);
+      bar.forces = [new Force('F1', bar, new Coord(1, 0), end, false, true, 10)];
+      return { joints: [a, b], links: [bar] };
+    });
+    const cycle = {
+      joints: frames.map((frame) => frame.joints),
+      links: frames.map((frame) => frame.links),
+      timeNum: tilts.map((_, index) => index),
+      inputAngularVelocities: [],
+      requiredLoops: [],
+      gravity: false,
+      unit: 'm',
+    };
+    const series = ForceSolver.analyzeMechanism(cycle, 'static');
+
+    expect(series.frames[unbalanced].status).toBe('singular');
+    expect(series.frames[unbalanced].message).toBe(SECOND_ORDER_LOCK_MESSAGE);
+    const solved = series.frames.filter((_, index) => index !== unbalanced);
+    expect(solved.every((frame) => frame.status === 'ok' && frame.sharedSupport)).toBe(true);
+    const atA = solved.map((frame) => frame.jointReactions.get('A')![0]);
+    let worstStep = 0;
+    for (let index = 1; index < atA.length; index++) {
+      worstStep = Math.max(worstStep, Math.abs(atA[index] - atA[index - 1]));
+    }
+    // The ridge spreads the change from the even split toward the exact
+    // answer over several frames; the mixed cycle took it in one jump.
+    expect(worstStep).toBeLessThan(1);
+
+    // If those frames failed because of bad data, the ordinary answers stand.
+    for (const [index, frame] of frames.entries()) {
+      if (Math.abs(tilts[index]) < 1e-4) frame.links[0].mass = -1;
+    }
+    const invalid = ForceSolver.analyzeMechanism(cycle, 'static');
+    expect(invalid.sharedSupportFrames).toBe(0);
+    expect(invalid.frames[0].jointReactions.get('A')![0]).toBeCloseTo(-10);
   });
 
   it('refuses the old weighted gripper before any force is asked of it', () => {

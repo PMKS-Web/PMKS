@@ -298,7 +298,8 @@ export class ForceSolver {
       frames.push(this.frameAt(mechanism, mode, fallback, index, false));
       yield;
     }
-    const singular = frames.filter((frame) => frame.status !== 'ok').length;
+    // Missing motion data or invalid loads say nothing about support rank.
+    const singular = frames.filter((frame) => frame.status === 'singular').length;
     if (frameCount > 0 && singular * 2 > frameCount) {
       frames.length = 0;
       for (let index = 0; index < frameCount; index++) {
@@ -631,14 +632,13 @@ export class ForceSolver {
     // evenly, and the evenest split is exactly the minimum-norm solution, so
     // that is the answer taken, and said: the frame is marked and the
     // readiness list carries the warning. A pose where no split balances the
-    // load at all -- a true toggle -- still fails the residual below.
-    let sharedSupport = false;
-    let solution = this.solveLinearSystem(A, b);
-    if (!solution && evenest) {
-      solution = this.evenestSolution(A, b);
-      sharedSupport = solution !== undefined;
-    }
+    // load at all -- a true toggle -- still fails the residual below. The
+    // second pass takes the evenest split at every frame, never the exact
+    // answer where the elimination happens to find a pivot: see
+    // `analyzeMechanismInSteps` for the band that mixing the two draws.
+    const solution = evenest ? this.evenestSolution(A, b) : this.solveLinearSystem(A, b);
     if (!solution) return empty('singular');
+    const sharedSupport = evenest;
     if (solution.residual > (sharedSupport ? SHARED_SUPPORT_RESIDUAL : MAX_NORMALIZED_RESIDUAL)) {
       return empty(
         'singular',
