@@ -120,6 +120,12 @@
   // On phones each switch is centered over its corresponding action
   // column. Keep the same grid when the sheet opens or a tool is armed.
   .panel.sheet.edit #editWrapper {
+    // The tutorial replaces Pause with Stop. Its instruction supersedes the
+    // ordinary "Pause to drag" hint and the duplicate Return to Start action.
+    &.guidedStop app-edit-banner {
+      display: none;
+    }
+
     // Playback guidance shares the sheet surface. Keep the reset action
     // visually light without shrinking its touch target.
     .editBanner {

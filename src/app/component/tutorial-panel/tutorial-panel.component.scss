@@ -36,155 +36,6 @@
         height: 64px;
       }
     }
-
-    // A band over the mode panel rather than a card in a drawer (#396), and
-    // a third of the window at most: the title, the goal and the bars took
-    // half of it, so the instruction -- the one part the student needs --
-    // was cut off mid-sentence. One 44px row now holds the way back, where
-    // the student is and the way out; the tip under the instruction goes.
-    .tutorialCard:not(.doneCard) {
-      padding: 0 15px 8px;
-
-      .cardTitle,
-      .cardLead,
-      .stepBar,
-      .achieved,
-      .hint {
-        display: none;
-      }
-
-      .stepBars {
-        height: 44px;
-        margin: 0 44px 0 -11px;
-        gap: 0;
-      }
-
-      .stepArrow {
-        width: 44px;
-        height: 44px;
-      }
-
-      .stepCount {
-        display: inline-flex;
-      }
-
-      .cardRule {
-        margin: 8px 0 0;
-      }
-
-      .cardActions > button {
-        min-height: 44px;
-      }
-    }
-
-    .closeCard {
-      top: 6px;
-      right: 6px;
-    }
-
-    // The end, as a band over the velocity graph it ends on: what was done,
-    // the reading, and Close beside the title. The doors and the second
-    // button ran past the band's third of the window, Close with them, and
-    // the band has no other way out; the project menu holds both.
-    .doneCard {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      column-gap: 8px;
-      padding: 0 15px 10px;
-
-      .doneHead {
-        grid-area: 1 / 1;
-        min-height: 44px;
-      }
-
-      .doneActions {
-        grid-area: 1 / 2;
-        margin: 0;
-      }
-
-      .doneLine {
-        grid-column: 1 / -1;
-        margin: 0;
-      }
-
-      .cardRule,
-      .doorsHeading,
-      .doors,
-      .doneActions .quietButton {
-        display: none;
-      }
-
-      .primaryButton {
-        height: 44px;
-      }
-    }
-  }
-
-  // Folded to its step row while the sheet is open past Small (#396), or when
-  // the reader folds it directly on the step row: the row names the step, and
-  // tapping it (or returning to Small) brings the whole band back.
-  @media (max-width: nav.$phone-max-width) {
-    :root[data-sheet-open] .tutorialCard:not(.doneCard),
-    .tutorialCard.phoneFolded:not(.doneCard) {
-      padding-bottom: 0;
-
-      > :not(.stepBars):not(.closeCard) {
-        display: none;
-      }
-
-      .stepCountTitle {
-        display: inline;
-      }
-    }
-
-    :root[data-sheet-open] .doneCard {
-      padding-bottom: 0;
-    }
-
-    :root[data-sheet-open] .doneCard .doneLine {
-      display: none;
-    }
-  }
-
-  .stepCountTitle {
-    display: none;
-  }
-
-  // Shown only on a phone, where it replaces the bars and folds/unfolds the band.
-  .stepCount {
-    display: none;
-    align-items: center;
-    gap: 4px;
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 44px;
-    padding: 0 4px;
-    border: none;
-    background: transparent;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 44px;
-    color: var(--text-secondary);
-    text-align: left;
-    cursor: pointer;
-
-    .stepCountLabel {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .stepFoldIcon {
-      flex: 0 0 auto;
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      line-height: 18px;
-      color: var(--text-tertiary);
-    }
   }
 
   // Material boxes every icon at 24px from a runtime stylesheet a bare class
@@ -575,5 +426,143 @@
     margin-top: 2px;
     font-size: 12px;
     color: var(--text-tertiary);
+  }
+
+  @media (max-width: nav.$phone-max-width) {
+    #rightPanel.soleTutorial {
+      max-height: 176px;
+      border-radius: nav.$sheet-radius nav.$sheet-radius 0 0;
+
+      &:has(.phoneDetails) {
+        max-height: min(54dvh, calc(100dvh - var(--sheet-height) - #{nav.$sheet-foot} - 68px));
+      }
+    }
+
+    .tutorialCard {
+      &.doneCard {
+        max-height: 72dvh;
+      }
+
+      &:not(.doneCard) {
+        padding: 0 nav.$sheet-inset;
+        max-height: 48dvh;
+
+        back-link,
+        .closeCard {
+          position: absolute;
+          top: 0;
+        }
+        back-link {
+          left: 4px;
+        }
+        .closeCard {
+          right: 4px;
+        }
+        .backLinkLabel {
+          display: none;
+        }
+        .backLink,
+        .closeButton {
+          width: 44px;
+          height: 44px;
+          margin: 0;
+          justify-content: center;
+        }
+
+        .stepCount {
+          display: flex;
+          align-items: center;
+          height: 44px;
+          margin: 0 36px;
+          padding: 0 3px;
+          gap: 5px;
+          border: none;
+          background: none;
+          white-space: nowrap;
+          font-size: 12px;
+          cursor: pointer;
+          .stepName {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-strong);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-right: auto;
+          }
+          mat-icon {
+            font-size: 18px;
+          }
+        }
+        .progressTrack {
+          height: 3px;
+          margin: 0 0 6px;
+        }
+        .stepBody {
+          margin-inline: -#{nav.$sheet-inset};
+          padding-inline: nav.$sheet-inset;
+          overscroll-behavior: contain;
+        }
+
+        .compactStep {
+          .stepPreview,
+          .stepTitle,
+          .stepWhy,
+          .tipLine,
+          .readingComparison {
+            display: none;
+          }
+          .taskList {
+            margin: 0;
+          }
+          .taskList > li {
+            margin: 0;
+          }
+          .taskList:has(li:not(.done)) .done,
+          .taskList > li:not(.done) ~ li,
+          .taskList:not(:has(li:not(.done))) li:not(:last-child) {
+            display: none;
+          }
+          .taskText {
+            line-height: 18px;
+          }
+        }
+
+        &.phoneFolded > :not(.stepCount, .closeCard, back-link) {
+          display: none;
+        }
+
+        .cardActions {
+          margin: 2px -6px 1px;
+          border: 0;
+          gap: 0;
+          padding: 0;
+          flex-wrap: nowrap;
+        }
+        .optionsButton {
+          width: 44px;
+          height: 44px;
+        }
+        .stepAssist {
+          height: 44px;
+          padding-inline: 6px;
+          min-width: 0;
+        }
+        .actionsEnd {
+          gap: 6px;
+        }
+        .actionDivider {
+          display: none;
+        }
+        .actionsEnd #button-block {
+          height: 40px;
+          padding-inline: 10px;
+          border-radius: nav.$sheet-inner-radius;
+        }
+        .cardOptions {
+          bottom: 100%;
+          left: 0;
+        }
+      }
+    }
   }
 }

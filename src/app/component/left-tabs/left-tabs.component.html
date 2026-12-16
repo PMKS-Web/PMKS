@@ -40,13 +40,18 @@
     <button
       type="button"
       class="sheetPlay"
+      [class.tutorial-next]="tutorial.eventPrompt('play') || tutorial.eventPrompt('stop')"
       [class.live]="transport.canPlay"
       [attr.aria-disabled]="transport.canPlay ? null : 'true'"
-      [attr.aria-label]="transport.playing ? 'Pause' : 'Play'"
+      [attr.aria-label]="
+        tutorial.eventPrompt('stop') ? 'Stop' : transport.playing ? 'Pause' : 'Play'
+      "
       [attr.aria-description]="transport.canPlay ? null : transport.refusal"
       (click)="pressPlay()"
     >
-      <mat-icon>{{ transport.playing ? 'pause' : 'play_arrow' }}</mat-icon>
+      <mat-icon>{{
+        tutorial.eventPrompt('stop') ? 'stop' : transport.playing ? 'pause' : 'play_arrow'
+      }}</mat-icon>
     </button>
   }
 

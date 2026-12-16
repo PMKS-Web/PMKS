@@ -288,6 +288,7 @@ export class AnalysisSetupComponent {
   private tableRefresh?: Subscription;
 
   ngOnInit(): void {
+    this.massesOpen = !this.startWithIssues();
     // On a phone the table can fill the dock before the reason for opening it.
     if (
       this.mode() === 'force' &&

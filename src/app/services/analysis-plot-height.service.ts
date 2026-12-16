@@ -34,7 +34,7 @@ export class AnalysisPlotHeightService {
   readonly height = computed((): number => {
     if (this.viewport.isPhone()) {
       const isForce = this.tabs.currentTab() === TabID.FORCE;
-      if (this.tabs.sheetHeight() === 'full') {
+      if (this.tabs.sheetHeight() === 'full' && !this.panelState.tutorialBand()) {
         return isForce ? PHONE_FORCE_PLOT_FULL_HEIGHT : PHONE_PLOT_FULL_HEIGHT;
       }
       return isForce ? PHONE_FORCE_PLOT_HEIGHT : PHONE_PLOT_HEIGHT;

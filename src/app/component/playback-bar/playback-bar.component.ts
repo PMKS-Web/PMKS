@@ -1,6 +1,6 @@
 import { AnalyticsService } from '../../services/analytics.service';
 import { TransportService } from '../../services/transport.service';
-import { fittedScrubWidth, publishSidePanelClearance } from './side-panel-clearance';
+import { fittedScrubWidth, noteWidth, publishSidePanelClearance } from './side-panel-clearance';
 import { ScrubPress } from './scrub-press';
 import { mechanismLabel, mechanismName } from '../../model/mechanism/mechanism-name';
 import {
@@ -48,8 +48,7 @@ import { SaveHistoryService } from '../../services/save-history.service';
 import { PrisJoint, RealJoint } from '../../model/joint';
 import { inputSetFor, NO_INPUT_SET } from '../../model/mechanism/readiness';
 import { StartMoveRefusal } from '../../model/start-move-refusal';
-import { Mechanism } from '../../model/mechanism/mechanism';
-import { PlaybackPoint, playbackPointsOf } from '../../model/playback-points';
+import { PlaybackPoint, cachedPlaybackPointsOf } from '../../model/playback-points';
 import {
   DEFAULT_RAIL_WIDTH_PX,
   PlaybackRailMarker,
@@ -246,6 +245,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   private permission = inject(EditPermissionService);
   private history = inject(SaveHistoryService);
   private analytics = inject(AnalyticsService);
+  protected readonly tutorial = inject(TutorialService);
   private transport = inject(TransportService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private changeDetector = inject(ChangeDetectorRef);
@@ -493,7 +493,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   }
 
   get phonePageOpen(): boolean {
-    return this.viewport.isPhone() && RightPanelComponent.isOpen;
+    return this.viewport.isPhone() && (RightPanelComponent.isOpen || this.tutorial.phonePageOpen());
   }
 
   /**
@@ -1205,6 +1205,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
     // Any transport action is the reader moving on from the news that the
     // start moved, so the row stops carrying it.
     this.mechanism.clearStartMoved();
+    if (this.tutorial.lesson.id !== 'four-bar') this.tutorial.record('scrub');
     if (row.index === -1) {
       // The combined row stands for all of them, so all of them go -- led by
       // the longest cycle, which is the one whose frames the handle spans.
@@ -1218,6 +1219,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
   /** A row's handle committed a value: a release may mean the start. */
   settleScrub(): void {
     this.scrubPress?.committed();
+    if (this.tutorial.lesson.id === 'four-bar') this.tutorial.record('scrub');
   }
 
   /** A pointer pressed a row's handle; follow it until it settles. */
@@ -1369,14 +1371,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
    * same move played over a fifth of a second reads as playback ending.
    */
   stop(): void {
-    // Any transport action is the reader moving on from the news that the
-    // start moved, so the row stops carrying it.
-    this.mechanism.clearStartMoved();
-    if (!this.canPlay) return;
-    this.mechanism.setAllPlaying(false);
-    this.settings.animating.next(false);
-    this.mechanism.easeToStart();
-    this.tutorial.record('stop');
+    this.transport.stop();
   }
 
   cycleSpeed(): void {

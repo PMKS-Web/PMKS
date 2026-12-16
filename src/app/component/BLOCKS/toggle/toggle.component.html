@@ -12,7 +12,10 @@
       <mat-icon
         matTooltip="{{ this.tooltip() }}"
         [matTooltipDisabled]="!tooltip() || viewport.isTouch()"
-        matTooltipPosition="right"
+        [matTooltipPosition]="tooltipPosition() ?? (compact() ? 'below' : 'right')"
+        [attr.tabindex]="compact() && tooltip() ? 0 : null"
+        [attr.aria-hidden]="compact() && tooltip() ? 'false' : 'true'"
+        [attr.aria-label]="compact() && tooltip() ? 'Help' : null"
         matTooltipShowDelay="400"
         class="label-help"
         >help_outline

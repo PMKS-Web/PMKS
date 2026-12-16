@@ -1,3 +1,4 @@
+import { readFlag, writeFlag } from '../stored-flag';
 import { RightPanelComponent } from '../right-panel/right-panel.component';
 import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
 import { TutorialService } from '../../services/tutorial.service';
@@ -214,7 +215,8 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       this.notify.refusal('sheet-play', this.transport.refusal);
       return;
     }
-    this.transport.togglePlay();
+    if (this.tutorial.eventPrompt('stop')) this.transport.stop();
+    else this.transport.togglePlay();
   }
 
   /** The analysis transport is pinned under the card, so the card stands on it. */
@@ -323,7 +325,11 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     this.followMode();
     this.followTool();
     this.followTutorial();
-    if (this.drag?.dragging || this.drawerOpen) return;
+    if (this.drawerOpen) {
+      this.publishBand(panel, 0);
+      return;
+    }
+    if (this.drag?.dragging) return;
     const metrics = this.metrics(panel);
     this.px = sheetHeights(metrics);
     // New stops can make the same height float differently.
@@ -422,7 +428,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     // two can be measured at a time: each is kept from when it was last seen.
     if (band > 0) {
       if (this.sheetOpen || bandManualFold) this.bandFolded = band;
-      else this.bandWhole = band;
+      else if (!document.querySelector('#rightPanel .phoneDetails')) this.bandWhole = band;
     }
     const analysisGraphs =
       this.tabs.isAnalysisMode() &&
@@ -667,7 +673,8 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
         event.touches.length === 1 &&
         !!el &&
         (onBand || panel.contains(el)) &&
-        !el.closest(ownsItsDrag);
+        !el.closest(ownsItsDrag) &&
+        !el.closest('.stepBody, .summaryBody');
       decided = false;
       this.scrollHandoff = undefined;
       // A finger on the card stops content still coasting from the last one.
@@ -731,7 +738,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
 
   // ---- the first-time tip -----------------------------------------------
 
-  private tipSeen = readFlag(SWIPE_TIP_KEY);
+  private tipSeen = readFlag(SWIPE_TIP_KEY, 'true');
   private tipReady = false;
 
   /**
@@ -1011,6 +1018,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
   private publishBand(panel: HTMLElement, band: number): void {
     if (band === this.lastBand) return;
     this.lastBand = band;
+    this.panelState.tutorialBand.set(band > 0);
     panel.classList.toggle('banded', band > 0);
     const root = document.documentElement.style;
     if (band > 0) root.setProperty('--sheet-band', `${band}px`);
@@ -1061,7 +1069,12 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     // Only a full right-hand utility/setup drawer hides the left panel on
     // narrow viewports; the tutorial card guides actions inside the left panel
     // on both phones and portrait tablets (#396).
-    return RightPanelComponent.isOpen;
+    return (
+      RightPanelComponent.isOpen ||
+      this.lessons.visible() ||
+      this.tutorial.phonePageOpen() ||
+      (!this.viewport.isPhone() && this.tutorial.isRunning() && !this.guidedPanel)
+    );
   }
 }
 
@@ -1070,20 +1083,4 @@ function bandHeight(): number {
   return Math.round(
     document.querySelector('#rightPanel.soleTutorial')?.getBoundingClientRect().height ?? 0
   );
-}
-
-function readFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-function writeFlag(key: string): void {
-  try {
-    localStorage.setItem(key, 'true');
-  } catch {
-    // A private window: the tip comes back next visit, which is harmless.
-  }
 }

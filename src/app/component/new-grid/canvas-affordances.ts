@@ -14,7 +14,6 @@ import { Link, RealLink } from '../../model/link';
 import { derivedCenterOfMass } from '../../model/link-body';
 import { heldBars, heldBarsReaching } from '../../model/link-holds';
 import { AngleUnit, LengthUnit, gridStates, radToDeg } from '../../model/utils';
-import type { SettingsService } from '../../services/settings.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { NumberUnitParserService } from '../../services/number-unit-parser.service';
 
@@ -864,33 +863,4 @@ export function displayCanvasLinkName(name: string): string {
     return `${name.slice(0, 6)}…`;
   }
   return name;
-}
-
-export function canvasLinkTagKey(
-  mechanism: MechanismService,
-  settings: SettingsService,
-  pointerDown: boolean,
-  takesSpace: (link: Link) => boolean
-): string {
-  const bodies = mechanism
-    .getLinks()
-    .map(
-      (link) =>
-        `${link.id}:${mechanism.visibleBodyName(link)}:${mechanism.isPartInert(link) ? 1 : 0}` +
-        `${takesSpace(link) ? 1 : 0}`
-    )
-    .join('|');
-  return [
-    mechanism.poseRevision,
-    mechanism.solveRevision,
-    mechanism.drawingRevision,
-    settings.forceScale,
-    settings.drawingScale,
-    settings.drawingZoom,
-    settings.drawingStyle.value,
-    settings.isShowCOM.value,
-    settings.isShowID.value,
-    pointerDown,
-    bodies,
-  ].join('/');
 }

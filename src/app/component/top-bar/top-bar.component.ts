@@ -1,3 +1,4 @@
+import { readFlag, writeFlag } from '../stored-flag';
 import {
   AfterViewChecked,
   AfterViewInit,
@@ -63,23 +64,6 @@ const ANALYSIS_INVITE_KEY = 'analysisInviteSeen';
 
 /** The invitation card's width, as the design gives it. */
 const INVITE_WIDTH = 320;
-
-/** A mark in local storage, read safely: a private window may refuse the store. */
-function readFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) !== null;
-  } catch {
-    return false;
-  }
-}
-
-function writeFlag(key: string): void {
-  try {
-    localStorage.setItem(key, 'true');
-  } catch {
-    // Without storage the invitation simply comes back next time.
-  }
-}
 
 /**
  * The strip across the top: what may be done to the mechanism, and whether it

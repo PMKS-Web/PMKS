@@ -1868,6 +1868,8 @@ const screenOf = (id) =>
   await sPage.waitForTimeout(300);
   await sPage.locator('#tutorialButton').click();
   await sPage.waitForTimeout(700);
+  await sPage.locator('.lessonCard [data-lesson="four-bar"] button').click();
+  await sPage.waitForTimeout(700);
   const tutExpanded = await sPage
     .locator('app-tutorial-panel .tutorialCard')
     .evaluate((el) => Math.round(el.getBoundingClientRect().height));
@@ -1880,6 +1882,29 @@ const screenOf = (id) =>
     'tapping the tutorial header folds it into a compact one-line bar',
     tutExpanded > 110 && tutCollapsed <= 64,
     { tutExpanded, tutCollapsed }
+  );
+
+  await sPage.locator('app-tutorial-panel button.stepCount').tap();
+  const details = sPage.getByRole('button', { name: 'Step details' });
+  await details.tap();
+  await sPage.waitForTimeout(400);
+  const addLink = sPage.getByRole('button', { name: 'Add Link', exact: true });
+  const addReachable = await addLink.evaluate((button) => {
+    const { left, top, width, height, bottom } = button.getBoundingClientRect();
+    return (
+      bottom <= innerHeight &&
+      button.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+    );
+  });
+  record('Step details leaves the highlighted Add Link button reachable', addReachable);
+  await details.tap();
+  await addLink.tap();
+  await sPage.touchscreen.tap(88, 255);
+  await sPage.touchscreen.tap(88, 188);
+  await sPage.locator('#joint_B').waitFor({ state: 'visible', timeout: 4000 });
+  record(
+    'two taps draw a link with the tutorial open',
+    (await sPage.locator('#joint_A').isVisible()) && (await sPage.locator('#joint_B').isVisible())
   );
 
   await sPage.close();

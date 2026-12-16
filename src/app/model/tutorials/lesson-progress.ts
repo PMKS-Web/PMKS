@@ -395,3 +395,30 @@ export function fillNames(text: string, roles: Roles, links: readonly RealLink[]
 }
 
 export type { TaskSpec };
+
+/** One task as the card shows it: its words with this drawing's names, and whether it is done. */
+export interface TaskView {
+  spec: TaskSpec;
+  before: string;
+  after: string;
+  done: boolean;
+}
+
+/** Split the sentence at the control so the card can show its icon inline. */
+export function taskView(
+  spec: TaskSpec,
+  roles: Roles,
+  links: readonly RealLink[],
+  done: boolean,
+  phone: boolean
+): TaskView {
+  const say = phone ? (spec.phoneSay ?? spec.say) : spec.say;
+  const label = spec.control?.label;
+  const at = label ? say.indexOf(label) : -1;
+  return {
+    spec,
+    done,
+    before: fillNames(at < 0 ? say : say.slice(0, at), roles, links),
+    after: at < 0 ? '' : fillNames(say.slice(at + label!.length), roles, links),
+  };
+}

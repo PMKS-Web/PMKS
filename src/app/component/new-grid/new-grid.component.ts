@@ -19,7 +19,6 @@ import {
   ArmedCanvasTool,
   buildHeldChips,
   CanvasPill,
-  canvasLinkTagKey,
   computeComMeasureCaps,
   computeComMeasureLine,
   computeCreationDimensionPill,

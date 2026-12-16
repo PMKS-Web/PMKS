@@ -18,14 +18,13 @@
             : 'openWide'
           : 'closed'
     "
-    (@openClose.done)="focusTutorialLesson()"
     id="rightPanel"
     (@openClose.start)="parked = false"
-    (@openClose.done)="onDrawerDone($event.toState)"
+    (@openClose.done)="onDrawerDone($event.toState); focusTutorialLesson()"
     [class.drawerOpen]="frameOpen()"
     [class.parked]="parked"
     [attr.data-canvas-inset]="viewport.isPhone() ? (getIsOpen() ? null : 'bottom') : 'right'"
-    [class.soleTutorial]="tutorialShowing() && !getIsOpen()"
+    [class.soleTutorial]="lessonBand() && !getIsOpen()"
     [class.insisting]="attention"
     [class.wide]="drawerWidthClass() === 'wide'"
   >

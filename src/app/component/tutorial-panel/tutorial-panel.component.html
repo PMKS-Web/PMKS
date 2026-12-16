@@ -1,5 +1,13 @@
 @let summary = tutorial.onSummary();
-<div class="tutorialCard" [class.doneCard]="summary">
+@let phone = viewport.isPhone() && !summary;
+@let foldedOnPhone = phone && (folded() || (tabs.sheetHeight() !== 'small' && !setupOpen));
+@let compact = phone && !details();
+<div
+  class="tutorialCard"
+  [class.doneCard]="summary"
+  [class.phoneFolded]="foldedOnPhone"
+  [class.phoneDetails]="phone && details() && !foldedOnPhone"
+>
   <back-link label="All Tutorials" (pressed)="entry.browse()"></back-link>
   <close-button
     class="closeCard"
@@ -8,10 +16,24 @@
     (pressed)="close()"
   ></close-button>
 
-  <header class="cardHead">
-    <h2 class="cardTitle">{{ lesson.title }}</h2>
-    <p class="stepCount" aria-live="polite">{{ stepLabel }}</p>
-  </header>
+  @if (phone) {
+    <button
+      type="button"
+      class="stepCount"
+      [attr.aria-expanded]="!foldedOnPhone"
+      (click)="toggleFold()"
+    >
+      <span class="cdk-visually-hidden">{{ lesson.title }}. </span>
+      <span class="stepName">{{ stepCopy.title }}</span>
+      <span aria-live="polite">{{ stepLabel }}</span>
+      <mat-icon aria-hidden="true">{{ foldedOnPhone ? 'expand_less' : 'expand_more' }}</mat-icon>
+    </button>
+  } @else {
+    <header class="cardHead">
+      <h2 class="cardTitle">{{ lesson.title }}</h2>
+      <p class="stepCount" aria-live="polite">{{ stepLabel }}</p>
+    </header>
+  }
   <div
     class="progressTrack"
     role="progressbar"
@@ -28,6 +50,7 @@
     <div
       #stepBody
       class="stepBody"
+      [class.compactStep]="compact"
       [@stepSwap]="tutorial.viewedStep"
       (@stepSwap.start)="stepBody.scrollTop = 0"
     >
@@ -201,6 +224,18 @@
           </div>
         }
       </div>
+      @if (phone) {
+        <button
+          class="optionsButton"
+          type="button"
+          aria-label="Step details"
+          [attr.aria-pressed]="details()"
+          [class.open]="details()"
+          (click)="details.set(!details())"
+        >
+          <mat-icon>info_outline</mat-icon>
+        </button>
+      }
       @if (showHelp) {
         <span class="actionDivider" aria-hidden="true"></span>
         <button
@@ -210,7 +245,7 @@
           color="primary"
           (click)="doThisStepForMe()"
         >
-          Do this step for me
+          {{ phone ? 'Show me' : 'Do this step for me' }}
         </button>
       }
       <span class="actionsEnd">

@@ -10,8 +10,8 @@
     [toggleLockAction]="toggleLock.bind(this)"
     [deleteAction]="delete.bind(this)"
     phoneDeleteLabel="Delete Selected"
-    [deleteDisabled]="structureIsFrozen()"
-    [deleteReason]="structureFreezeReason"
+    [deleteDisabled]="permission.menuRefusal('design') !== null"
+    [deleteReason]="permission.menuRefusal('design')?.long"
   ></editable-title-block>
   <app-edit-banner panelAttached />
 

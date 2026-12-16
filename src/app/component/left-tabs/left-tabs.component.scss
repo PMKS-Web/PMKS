@@ -273,6 +273,14 @@
       );
     }
 
+    // Keep highlighted joints reachable in the analysis panel's shadow gutter.
+    &.analysis:not(.sheet) {
+      pointer-events: none;
+      .page3 {
+        pointer-events: auto;
+      }
+    }
+
     @media (pointer: coarse) and (min-width: #{nav.$phone-max-width + 1px}) {
       --panel-clearance: #{nav.$frame-inset};
 
@@ -409,6 +417,23 @@
 
       &.banded.onTransport {
         clip-path: inset(0 -24px 0 -24px);
+      }
+
+      // A folded lesson takes one more row above the graph. Keep the last
+      // reading clear of the playback divider even on a 640px-tall phone.
+      &.banded.analysis[data-sheet-height='full'] #analysisWrapper {
+        .panelHead:not(.tabbedHead) {
+          padding-block: 0;
+        }
+
+        .phoneGraphTabs {
+          margin-top: 0;
+        }
+
+        .scrollFadeBottom {
+          height: 8px;
+          margin-top: -8px;
+        }
       }
 
       // Down to the home indicator where nothing stands under the card, less
@@ -734,7 +759,7 @@
 
   // The title, actions and Play share a center 30px from the top. Keep
   // the grabber above the touch targets on the title row.
-  .panel.sheet.edit:not(.banded) {
+  .panel.sheet.edit {
     padding-top: 11px;
 
     > .sheetPlay {
@@ -773,14 +798,20 @@
       min-height: 49px;
     }
 
-    &:has(.compactHead) + .sheetHandle {
+    &:not(.banded):has(.compactHead) + .sheetHandle {
       transform: translateY(-20px);
       padding-top: calc(#{nav.$sheet-handle-overhang} + 26px);
     }
   }
 
-  html.touch-device .panel.sheet.edit.banded #editable-title-block.editable-title--compact {
-    padding-block: 5px;
+  .panel.sheet .sheetPlay.tutorial-next {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .panel.sheet.banded + .sheetHandle {
+    transform: translateY(-16px);
+    padding-top: calc(#{nav.$sheet-handle-overhang} + 22px);
   }
 
   .panel.sheet.edit {

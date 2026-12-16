@@ -81,6 +81,8 @@ export type MomentTask =
 export type TaskSpec = (DrawingTask | MomentTask) & {
   /** The one direction line the card shows, with `{A}` and `{AB}` filled in. */
   say: string;
+  /** Where a phone uses a different gesture or puts the control elsewhere. */
+  phoneSay?: string;
   control?: TaskControl;
 };
 

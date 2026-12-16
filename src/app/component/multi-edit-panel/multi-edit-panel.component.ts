@@ -69,6 +69,7 @@ import { ViewportService } from '../../services/viewport.service';
 })
 export class MultiEditPanelComponent implements OnInit, DoCheck {
   readonly active = inject(ActiveObjService);
+  readonly tutorialGuide = input<TutorialEditorGuide>();
   protected viewport = inject(ViewportService);
   private mechanism = inject(MechanismService);
   private multi = inject(MultiEditService);

@@ -3744,3 +3744,11 @@ These cases come from iPhone testing at `390×664` (#396).
   it settles. The mobile suite samples the entire transition to catch that jump.
 - **Pin-in-slot validation** can replace the selected joint object. Check its ID before scrolling
   the corrective action into view on the next frame.
+
+### On a phone only an active lesson shares the sheet
+
+`TutorialService.phonePageOpen()` gives the catalog and summary the whole drawer. Keep
+the playback bar out of both or it can intercept the next lesson. During a step, count
+the tutorial band in the drawing bounds for assisted placement. The expanded Step
+details are temporary and must not shrink the editor below them. Run
+`PMKS_TUTORIAL_PHONE=1 node e2e/tutorial-lessons.mjs` to exercise all nine lessons.

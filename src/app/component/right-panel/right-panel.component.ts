@@ -262,8 +262,12 @@ export class RightPanelComponent implements DoCheck {
   private shownShape = this.drawerShape();
   private lastPhoneSoleTutorial = this.isPhoneSoleTutorial();
 
+  protected lessonBand(): boolean {
+    return !this.lessons.visible() && this.tutorial.isRunning() && !this.tutorial.onSummary();
+  }
+
   private isPhoneSoleTutorial(): boolean {
-    return this.viewport.isPhone() && this.tutorialShowing() && !RightPanelComponent.isOpen;
+    return this.viewport.isPhone() && this.lessonBand() && !RightPanelComponent.isOpen;
   }
 
   private drawerShape(): string {

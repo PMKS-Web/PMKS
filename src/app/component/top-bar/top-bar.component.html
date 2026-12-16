@@ -37,6 +37,8 @@
       <button
         class="tabButton"
         [class.active]="isTabSelected(TabID.SYNTHESIZE)"
+        [class.locked]="guidedModeLocked(TabID.SYNTHESIZE)"
+        [attr.aria-disabled]="guidedModeLocked(TabID.SYNTHESIZE) || null"
         (click)="select(TabID.SYNTHESIZE)"
         aria-label="Synthesis"
         [appShortcutTip]="
@@ -52,6 +54,7 @@
       <button
         class="tabButton"
         [class.active]="isTabSelected(TabID.EDIT)"
+        [class.tutorial-mode-next]="tutorial.modeAsked() === TabID.EDIT && !isActive(TabID.EDIT)"
         (click)="select(TabID.EDIT)"
         aria-label="Edit"
         appShortcutTip="Edit"
@@ -74,6 +77,9 @@
       <button
         class="tabButton"
         [class.active]="isTabSelected(TabID.ANALYZE)"
+        [class.tutorial-mode-next]="
+          tutorial.modeAsked() === TabID.ANALYZE && !isActive(TabID.ANALYZE)
+        "
         [class.notReady]="!canAnalyze(TabID.ANALYZE)"
         #kinematicTab
         (click)="select(TabID.ANALYZE)"
@@ -106,6 +112,7 @@
       <button
         class="tabButton"
         [class.active]="isTabSelected(TabID.FORCE)"
+        [class.tutorial-mode-next]="tutorial.modeAsked() === TabID.FORCE && !isActive(TabID.FORCE)"
         [class.notReady]="!canAnalyze(TabID.FORCE)"
         [class.locked]="locked(TabID.FORCE)"
         [attr.aria-disabled]="locked(TabID.FORCE) || null"

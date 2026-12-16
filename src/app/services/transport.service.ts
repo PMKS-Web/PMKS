@@ -1,3 +1,4 @@
+import { TutorialService } from './tutorial.service';
 import { SvgGridService } from './svg-grid.service';
 import { ViewportService } from './viewport.service';
 import { Injectable, inject } from '@angular/core';
@@ -45,6 +46,8 @@ export class TransportService {
     );
   }
 
+  private tutorial = inject(TutorialService);
+
   togglePlay(): void {
     // Any transport action is the reader moving on from the news that the
     // start moved, so the row stops carrying it.
@@ -62,11 +65,21 @@ export class TransportService {
     this.startPlaying();
   }
 
+  stop(): void {
+    this.mechanism.clearStartMoved();
+    if (!this.canPlay) return;
+    this.mechanism.setAllPlaying(false);
+    this.settings.animating.next(false);
+    this.mechanism.easeToStart();
+    this.tutorial.record('stop');
+  }
+
   private startPlaying(): void {
     if (!this.mechanism.oneValidMechanismExists()) return;
     if (!this.mechanism.isPlaying) this.analytics.trackOnce('playback_start');
     // Every row, not just the shared flag: unsynced it is the rows that run.
     this.mechanism.setAllPlaying(!this.mechanism.isPlaying);
+    this.tutorial.record(this.mechanism.isPlaying ? 'play' : 'pause');
     this.settings.animating.next(!this.mechanism.isAtStartPose());
     if (this.mechanism.isPlaying && this.viewport.isPhone()) this.grid?.fitMotionIfClipped();
   }

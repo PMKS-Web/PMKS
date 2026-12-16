@@ -1,3 +1,4 @@
+import { AnalysisPanelStateService } from './analysis-panel-state.service';
 import { TestBed } from '@angular/core/testing';
 import {
   AnalysisPlotHeightService,
@@ -33,6 +34,19 @@ describe('AnalysisPlotHeightService', () => {
     expect(heights.height()).toBe(PHONE_PLOT_HEIGHT);
     tabs.sheetHeight.set('full');
     expect(heights.height()).toBe(PHONE_PLOT_FULL_HEIGHT);
+  });
+
+  it('leaves room for the folded lesson header and extrema in Full', () => {
+    viewport.isPhone.set(true);
+    tabs.setTab(TabID.ANALYZE);
+    tabs.sheetHeight.set('full');
+    const panel = TestBed.inject(AnalysisPanelStateService);
+    panel.tutorialBand.set(true);
+    expect(heights.height()).toBe(PHONE_PLOT_HEIGHT);
+    tabs.setTab(TabID.FORCE);
+    expect(heights.height()).toBe(PHONE_FORCE_PLOT_HEIGHT);
+    panel.tutorialBand.set(false);
+    expect(heights.height()).toBe(PHONE_FORCE_PLOT_FULL_HEIGHT);
   });
 
   it('gives phone Force Analysis a compact plot height so stats stay visible', () => {
