@@ -4,9 +4,14 @@
          put beside them sits outside it. A control nested inside a button is
          neither valid nor operable -- the outer button swallows the press. -->
     <div class="panel-header">
-      <button class="panel-header__toggle" (click)="toggleExpand()">
+      <button
+        class="panel-header__toggle"
+        type="button"
+        [attr.aria-expanded]="expanded"
+        (click)="toggleExpand()"
+      >
         <span class="panel-header__title">{{ titleLabel() }}</span>
-        @if (!expanded && summary()) {
+        @if ((!expanded || showSummaryWhenOpen()) && summary()) {
           <span class="panel-header__summary">{{ summary() }}</span>
         }
         <mat-icon class="{{ expanded ? 'rotate180' : '' }}"> expand_more </mat-icon>

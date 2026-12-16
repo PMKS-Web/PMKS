@@ -105,8 +105,17 @@ export class SaveHistoryService {
     return at !== -1 && at <= this.index;
   }
 
+  /** Replay only the requested edit, even if newer edits have changed the stack. */
+  replayEdit(action: 'undo' | 'redo', edit?: { before: number; after: number }): void {
+    if (!edit || this.currentEntry() !== (action === 'undo' ? edit.after : edit.before)) return;
+    this[action]();
+  }
+
   /** Fires after an undo or redo has put a different state on the grid. */
   readonly restored = new Subject<void>();
+  /** Fires after an Undo the reader asked for, once the earlier drawing is back. */
+  readonly undone = new Subject<void>();
+  readonly redone = new Subject<void>();
 
   /*
    * Return whether there is history before current state to undo to.
@@ -171,6 +180,7 @@ export class SaveHistoryService {
 
     // Otherwise, update index to point to the new current state
     this.setMechanismToState(this.index - 1);
+    this.undone.next();
   }
 
   /*
@@ -190,5 +200,6 @@ export class SaveHistoryService {
       return;
     }
     this.setMechanismToState(this.index + 1);
+    this.redone.next();
   }
 }

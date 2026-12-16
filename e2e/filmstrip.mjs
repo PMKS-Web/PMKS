@@ -63,12 +63,16 @@ export function filmstrip(page, dir, clip) {
      * animation instead of beginning after it.
      */
     async during(everyMs, count, tag, work) {
-      const running = work();
-      for (let i = 0; i < count; i++) {
-        await shot(tag);
-        await page.waitForTimeout(everyMs);
-      }
-      await running;
+      const running = Promise.resolve().then(work);
+      const capture = async () => {
+        for (let i = 0; i < count; i++) {
+          await shot(tag);
+          await page.waitForTimeout(everyMs);
+        }
+      };
+      const [recorded, worked] = await Promise.allSettled([capture(), running]);
+      if (worked.status === 'rejected') throw worked.reason;
+      if (recorded.status === 'rejected') throw recorded.reason;
     },
   };
 }

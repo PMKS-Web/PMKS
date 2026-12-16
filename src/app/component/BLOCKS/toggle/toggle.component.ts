@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { AbstractControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatIcon } from '@angular/material/icon';
-import { MatTooltip } from '@angular/material/tooltip';
+import { MatTooltip, type TooltipPosition } from '@angular/material/tooltip';
 import { MatFormField } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
@@ -42,6 +42,7 @@ export class ToggleComponent {
   protected readonly selectAll = selectAll;
 
   readonly tooltip = input<string>();
+  readonly tooltipPosition = input<TooltipPosition>();
   readonly formGroup = input.required<FormGroup>();
   readonly _formControl = input.required<string>();
   /** Bulk forms can name the control and state that its selected values differ. */

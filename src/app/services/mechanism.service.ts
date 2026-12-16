@@ -63,6 +63,7 @@ import {
   partitionMechanisms,
   UnassignedGeometry,
 } from '../model/mechanism/mechanism-partition';
+import { solveFingerprint } from '../model/mechanism/solve-fingerprint';
 import { MechanismReadiness, readinessOf } from '../model/mechanism/readiness';
 import { unassignedIssues } from '../model/mechanism/unassigned-issues';
 import { forceIssues } from '../model/mechanism/force-issues';
@@ -688,7 +689,13 @@ export class MechanismService {
         // different build even where nothing it is made of changed; so is a
         // coarse preview, which the full-resolution build must never reuse.
         const fingerprint =
-          this.solveFingerprint(partition, unitStr) +
+          solveFingerprint(
+            partition,
+            unitStr,
+            this.settingsService.isGravity.value,
+            this.inputVelocityFor(partition),
+            this.ics.length
+          ) +
           (index >= MOST_MACHINES ? '|past' : '') +
           (stride > 1 ? `|x${stride}` : '');
         const kept = this.lastBuilt.get(key);
@@ -880,58 +887,35 @@ export class MechanismService {
   /** The machines from the last build, by the key that survives a rebuild. */
   private lastBuilt = new Map<string, { fingerprint: string; mechanism: Mechanism }>();
 
-  /**
-   * Everything a machine's solve reads, as one string.
-   *
-   * Joints by place and kind, links by mass, inertia, center and shape,
-   * forces by where they act and how hard, and the document-wide inputs the
-   * constructor is handed. Two partitions with the same fingerprint solve to
-   * the same frames, so the earlier ones can stand.
-   */
-  private solveFingerprint(partition: MechanismPartition, unitStr: string): string {
-    const joints = partition.joints.map((joint) => {
-      const real = joint instanceof RealJoint ? joint : undefined;
-      // Everything a slider's own solve reads: the slot's angle, whether its
-      // riders may turn against it, and the mass the force solver hangs at the
-      // joint. The last two belonged to the block and the coincident pin, so
-      // they used to arrive in the *link* half of this fingerprint -- left out
-      // of it, a typed mass or a change of joint type re-solved nothing.
-      const slide =
-        joint instanceof PrisJoint
-          ? `${joint.angle_rad}${joint.rotates ? '' : 's'}m${joint.mass}`
-          : '';
-      // Spelled, not read off the class: a production build renames classes.
-      const kind = joint instanceof PrisJoint ? 'P' : joint instanceof RevJoint ? 'R' : 'J';
-      const flags = [real?.ground && 'g', real?.input && 'i', real?.isWelded && 'w']
-        .filter(Boolean)
-        .join('');
-      return `${joint.id}@${joint.x},${joint.y}:${kind}${flags}${slide}`;
-    });
-    const links = partition.links.map((link) => {
-      const body = link instanceof RealLink ? link : undefined;
-      const pins = link.joints.map((joint) => joint.id).join('');
-      const subset = body?.subset.map((part) => part.id).join('+') ?? '';
-      const shape = `${body?.isCircle ? 'o' : ''}d${body?.d.length ?? ''}`;
-      const center = `${body?.CoM.x ?? ''},${body?.CoM.y ?? ''}`;
-      const inertia = `m${link.mass}I${body?.massMoI ?? ''}`;
-      const kind = body ? 'L' : 'K';
-      return `${link.id}[${pins}]${kind}${inertia}c${center}${shape}s${subset}`;
-    });
-    const forces = partition.forces.map((force) => {
-      const from = `${force.startCoord.x},${force.startCoord.y}`;
-      const to = `${force.endCoord.x},${force.endCoord.y}`;
-      const at = `${from}-${to}`;
-      return `${force.id}>${force.link.id}@${at}m${force.mag}${force.local ? 'l' : ''}${force.arrowOutward ? 'out' : 'in'}`;
-    });
-    return [
-      joints.join('|'),
-      links.join('|'),
-      forces.join('|'),
-      this.settingsService.isGravity.value,
-      unitStr,
+  private torqueKeyCache?: { revision: number; index: number; forceId: string; key: string };
+
+  /** Inputs to a static comparison, with only the requested load magnitude left out. */
+  torqueComparisonKey(index: number, forceId: string): string | undefined {
+    const cached = this.torqueKeyCache;
+    if (
+      cached?.revision === this.solveRevision &&
+      cached.index === index &&
+      cached.forceId === forceId
+    )
+      return cached.key;
+    const partition = this.partitions[index];
+    const machine = this.mechanisms[index];
+    if (!partition || !machine?.isMechanismValid()) return;
+    const key = solveFingerprint(
+      {
+        ...partition,
+        joints: machine.joints[0],
+        links: machine.links[0],
+        forces: machine.forces[0],
+      },
+      machine.unit,
+      machine.gravity,
       this.inputVelocityFor(partition),
       this.ics.length,
-    ].join('#');
+      forceId
+    );
+    this.torqueKeyCache = { revision: this.solveRevision, index, forceId, key };
+    return key;
   }
 
   private inputVelocityFor(partition: MechanismPartition): number {

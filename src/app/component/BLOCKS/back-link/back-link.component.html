@@ -1,10 +1,10 @@
 <button
   type="button"
   class="backLink"
-  [attr.aria-label]="'Back to ' + label()"
+  [attr.aria-label]="label().startsWith('Back to ') ? label() : 'Back to ' + label()"
   [disabled]="disabled()"
   (click)="pressed.emit()"
 >
   <mat-icon aria-hidden="true">arrow_back</mat-icon>
-  {{ label() }}
+  <span class="backLinkLabel">{{ label() }}</span>
 </button>

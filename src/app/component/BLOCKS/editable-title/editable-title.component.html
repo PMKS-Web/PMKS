@@ -57,6 +57,7 @@
           class="mini-buttons blue {{ lockWiggle() }}"
           mat-stroked-button
           color="primary"
+          [disabled]="lockDisabled()"
           (click)="toggleLock()"
           [appShortcutTip]="isLocked() ? 'Unlock' : 'Lock'"
           shortcutTipFor="edit.lock"
@@ -176,6 +177,7 @@
               [attr.aria-label]="isLocked() ? 'Unlock' : 'Lock'"
               [appShortcutTip]="isLocked() ? 'Unlock' : 'Lock'"
               shortcutTipFor="edit.lock"
+              [disabled]="lockDisabled()"
               (click)="toggleLock()"
             >
               <mat-icon svgIcon="{{ isLocked() ? 'lock' : 'unlock' }}"></mat-icon>

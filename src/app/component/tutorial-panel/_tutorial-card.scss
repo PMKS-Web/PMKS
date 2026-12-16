@@ -1,0 +1,27 @@
+@use '../BLOCKS/blocks.common' as blocks;
+
+@mixin frame {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 15px 14px;
+  background: var(--card-surface);
+  border-top: 5px solid var(--brand);
+  border-radius: var(--border-radius);
+  box-shadow: var(--card-shadow);
+}
+
+@mixin title {
+  margin: 0;
+  @include blocks.panel-title;
+  line-height: 32px;
+}
+
+@mixin close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}

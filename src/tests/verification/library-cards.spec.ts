@@ -29,6 +29,8 @@ import {
   parallelogramFixture,
   scotchYokeOnRodFixture,
   steamLocomotiveFixture,
+  stephensonIFixture,
+  stephensonIIFixture,
   toggleClampInInchesFixture,
   wattStraightLineFixture,
 } from '../../test-utils/verification/library-card-fixtures';
@@ -315,6 +317,72 @@ describe('the six-bar with a dwell', () => {
 
   it('starts in the pause', () => {
     expect(span(output.slice(0, 30))).toBeLessThan(0.5);
+  });
+});
+
+/** The angle at `at` between the bars to `p` and `q`, in degrees. */
+function angleAt(frame: At, at: string, p: string, q: string): number {
+  const a = Math.atan2(frame(p).y - frame(at).y, frame(p).x - frame(at).x);
+  const b = Math.atan2(frame(q).y - frame(at).y, frame(q).x - frame(at).x);
+  const between = Math.abs(((a - b) * 180) / Math.PI) % 360;
+  return between > 180 ? 360 - between : between;
+}
+
+/** The Stephenson chain: two triangles that share no pin. */
+function triangles(fixture: MechanismFixture): string[] {
+  const ternary = fixture.links.map((link) => link.joints).filter((joints) => joints.length === 3);
+  expect(ternary.length).toBe(2);
+  expect([...ternary[0]].some((id) => ternary[1].includes(id))).toBe(false);
+  return ternary;
+}
+
+/** Which links pin to ground, by their joints. */
+function groundedLinks(fixture: MechanismFixture): string[] {
+  const ground = new Set(fixture.joints.filter((joint) => joint.ground).map((joint) => joint.id));
+  return fixture.links
+    .map((link) => link.joints)
+    .filter((joints) => [...joints].some((id) => ground.has(id)));
+}
+
+describe('Stephenson I', () => {
+  const fixture = stephensonIFixture();
+  const frames = solvedFrames(fixture);
+
+  it('is grounded on a bar joining its two triangles, so both turn on ground pins', () => {
+    expect(groundedLinks(fixture).sort()).toEqual(triangles(fixture).sort());
+  });
+
+  it('turns its crank all the way round, and rocks the other triangle', () => {
+    expect(degreesTurned(frames, 'A', 'B')).toBeCloseTo(360, 0);
+    expect(degreesTurned(frames, 'D', 'C')).toBeLessThan(1);
+    expect(span(bearings(frames, 'D', 'C'))).toBeLessThan(180);
+  });
+
+  it('keeps both transmission angles clear of a locked pose', () => {
+    for (const frame of frames) {
+      for (const angle of [angleAt(frame, 'C', 'B', 'D'), angleAt(frame, 'G', 'E', 'F')]) {
+        expect(angle).toBeGreaterThan(50);
+        expect(angle).toBeLessThan(140);
+      }
+    }
+  });
+});
+
+describe('Stephenson II', () => {
+  const fixture = stephensonIIFixture();
+  const frames = solvedFrames(fixture);
+
+  it('is grounded on a bar in series: one triangle on a ground pin, the other floating', () => {
+    const [first, second] = triangles(fixture);
+    const grounded = groundedLinks(fixture);
+    expect(grounded.filter((joints) => joints === first || joints === second)).toEqual(['DFG']);
+    expect(grounded).toContain('AB');
+  });
+
+  it('turns its crank all the way round, and rocks the grounded triangle', () => {
+    expect(degreesTurned(frames, 'A', 'B')).toBeCloseTo(360, 0);
+    expect(degreesTurned(frames, 'G', 'D')).toBeLessThan(1);
+    expect(span(bearings(frames, 'G', 'D'))).toBeLessThan(180);
   });
 });
 

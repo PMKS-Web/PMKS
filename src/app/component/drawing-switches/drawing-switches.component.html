@@ -16,6 +16,9 @@
         <app-view-button
           grow
           [attr.data-switch]="one.key"
+          [class.velocityCue]="
+            one.key === 'velocity' && !one.row.refusal && guidedVelocity(tutorialGuide(), part())
+          "
           [caption]="label(one)"
           [noun]="label(one)"
           [svg]="glyph(one)"

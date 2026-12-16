@@ -60,6 +60,8 @@ export class SegmentedComponent implements AfterViewInit, OnDestroy {
    * one answer, and a pill under any option would claim one.
    */
   readonly selected = input<number>(0);
+  /** An option a guide calls attention to, independent of the selected value. */
+  readonly highlighted = input<number>(-1);
   readonly selectedChange = output<number>();
   readonly disabled = input<boolean>(false);
   /**

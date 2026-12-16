@@ -153,6 +153,8 @@ Not suites — import them from one.
 - `drag-perf-harness.mjs` — the drag scenarios (`SCENARIOS`) and the machinery `drag-perf.mjs`
   and `drag-profile.mjs` share: `launch()`, `loadScenario`, `plainDrag`, `harnessFloor` (the
   protocol's own cost, to subtract), `profiledDrag`, and call counters that need a dev build.
+- `tutorial-catalog.mjs` — `chooseLesson(page, id)` opens the catalog topic containing a lesson
+  through its disclosure button and clicks the lesson card.
 
 ## Suites
 
@@ -513,14 +515,20 @@ Not suites — import them from one.
   scroll.
 - `whats-new.mjs` — which welcome a reader gets (`?library`, release notes, tutorial invitation),
   the boot splash, and the loading cover for templates and `.pmks` files.
-- `tutorial.mjs` — the guided first build from a bare grid to a velocity, with the step read off
-  the drawing.
-- `tutorial-edge-cases.mjs` — the tutorial driven by a student who does not follow it: started
-  over somebody else's mechanism (it asks to clear the grid), undone past its start, a template
-  opened mid-way, loose bars, a chain of four, a ground in the middle, a mechanism that cannot run,
-  the wrong mode, a finished tutorial started again (#375); and from a second pass, a tracer point
-  on the coupler, two templates and one undo, a separate machine's velocity, a reload, undo past a
-  finished tutorial, a lone cylinder, a scrub instead of Play, and a 390 x 650 phone.
+- `tutorial.mjs` — the Four-Bar tutorial by hand, and the rules every tutorial keeps: the step is
+  read off the drawing (Undo and Delete take the card back), Undo, Delete and dragging are never
+  refused, a refused control gives its reason on hover, Move On Automatically can be turned off,
+  and Do this step for me keeps what it places in view. Checks the frozen preview through edits,
+  drags, playback, and step changes, with filmstrips in `artifacts/tutorial/`.
+- `tutorial-learning.mjs` — laptop layout with Setup open, editing the applied load by hand,
+  dragging the requested joint, resuming after deletion, recovering a graph with assistance and restarting.
+- `tutorial-walkthrough.mjs` — the seven builds and Kinematic Analysis without step assistance,
+  including changing graphs before clicking a playback marker. Force Analysis uses the same
+  unassisted approach in `tutorial-learning.mjs`. Pass lesson IDs to run a subset.
+- `tutorial-lessons.mjs` — every tutorial from the catalog to its summary with the card’s assistance
+  and Next, with a screenshot of every step in `artifacts/tutorial-lessons/`. Set
+  `PMKS_TUTORIAL_LESSON=<id>` to walk one lesson. Use `PMKS_WRITE_TUTORIAL_THUMBNAILS=1` to
+  refresh the catalog assets in `src/assets/tutorials/` from the finished lessons' canvas stills.
 - `background-image.mjs` — placing, moving, resizing, fading and deleting a background image, which
   cannot be clicked or dragged and follows the grid's zoom.
 - `brand.mjs` — the logo, favicons and icons as a browser receives them: every icon the page head
