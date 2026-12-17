@@ -13,6 +13,12 @@ export interface TuningRecord {
   historyStep: number;
 }
 
+export interface SpeedReading {
+  current: string;
+  before?: string;
+  unit: string;
+}
+
 /** A graph that can hold the curves from before a drag. */
 export interface ComparisonHolder {
   /** Snapshot what is on the plot, if anything is. */
@@ -20,6 +26,8 @@ export interface ComparisonHolder {
   /** Forget it. */
   dropBaseline(): void;
   readonly hasBaseline: boolean;
+  /** The same formatted extrema shown under the joint speed plot. */
+  minimumSpeed?(jointId: string): SpeedReading | undefined;
 }
 
 /**
@@ -63,6 +71,7 @@ export class AnalysisCompareService {
    * was made on. The next gesture replaces it.
    */
   record?: TuningRecord;
+  private baselineSubject?: string;
 
   /** Every open graph, whether or not it holds a curve from before the drag. */
   private graphs = new Set<ComparisonHolder>();
@@ -82,10 +91,7 @@ export class AnalysisCompareService {
     if (live && !this.live) {
       // Taken on the first travel of this gesture: the part under the hand is
       // the one the press selected, which need not be the one being graphed.
-      this.record = { label: this.heldLabel(), historyStep: this.history.historySteps };
-      // Each drag compares against the pose it started from, so the next one
-      // replaces the last one's answer rather than accumulating over it.
-      this.graphs.forEach((graph) => graph.takeBaseline());
+      this.captureBaseline(this.heldLabel());
     }
     this.live = live;
     // A history step is not a drag, and the drawing it restores may be the very
@@ -93,14 +99,39 @@ export class AnalysisCompareService {
     // confusion rather than comparison. The counter moves on undo and redo alone.
     if (this.record && this.history.historySteps !== this.record.historyStep) {
       this.record = undefined;
+      this.baselineSubject = undefined;
       this.graphs.forEach((graph) => graph.dropBaseline());
     }
   }
 
+  /** Start a comparison against the geometry just before a tuning edit. */
+  captureBaseline(label: string): void {
+    this.record = { label, historyStep: this.history.historySteps };
+    this.baselineSubject = this.graphSubject();
+    this.graphs.forEach((graph) => graph.takeBaseline());
+  }
+
   /** Whether any open graph has a curve from before the drag to show. */
   get hasComparison(): boolean {
+    // The new selection is visible before Angular removes the old graphs.
+    if (this.graphSubject() !== this.baselineSubject) return false;
     for (const graph of this.graphs) if (graph.hasBaseline) return true;
     return false;
+  }
+
+  private graphSubject(): string | undefined {
+    const mode = this.tabs.getCurrentTab();
+    if (this.active.graphType === 'Joint') return `${mode}:joint:${this.active.graphJoint?.id}`;
+    if (this.active.graphType === 'Link') return `${mode}:link:${this.active.graphLink?.id}`;
+    return undefined;
+  }
+
+  minimumSpeed(jointId: string): SpeedReading | undefined {
+    for (const graph of this.graphs) {
+      const reading = graph.minimumSpeed?.(jointId);
+      if (reading) return reading;
+    }
+    return undefined;
   }
 
   register(graph: ComparisonHolder): void {

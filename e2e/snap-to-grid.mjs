@@ -128,7 +128,11 @@ record('and the next drag snaps again', onCorner(afterOption), afterOption);
 // --- a link lands its reference joint there ---------------------------------
 await fresh();
 const before = await inCells();
-await dragFrom(await page.locator('#linkHolder path').nth(1).boundingBox(), 53, -37);
+await dragFrom(
+  await page.locator('#linkHolder path:not([data-com-mark] *)').nth(1).boundingBox(),
+  53,
+  -37
+);
 const after = await inCells();
 const moved = after.joints.filter(
   (joint, i) =>

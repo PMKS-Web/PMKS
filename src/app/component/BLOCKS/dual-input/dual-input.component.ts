@@ -60,6 +60,7 @@ export class DualInputComponent {
 
   readonly tooltip = input.required<string>();
   readonly formControl1 = input.required<string>();
+  readonly emphasis1 = input<'action' | 'reading'>();
   readonly label1 = input<string>('X');
   readonly label2 = input<string>('Y');
   readonly formControl2 = input.required<string>();

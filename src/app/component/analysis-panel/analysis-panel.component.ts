@@ -6,7 +6,9 @@ import {
   OnDestroy,
   OnInit,
   inject,
+  input,
 } from '@angular/core';
+import type { TutorialReading } from '../../model/tutorials/lesson';
 import { NgTemplateOutlet } from '@angular/common';
 import { ViewportService } from '../../services/viewport.service';
 import { ForceAnalysisMode, ForceReactionIndex } from 'src/app/model/mechanism/force-solver';
@@ -68,6 +70,7 @@ export interface ForceAnalysisRow {
   ],
 })
 export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
+  readonly tutorialReading = input<TutorialReading>();
   viewport = inject(ViewportService);
   activeSrv = inject(ActiveObjService);
   private fb = inject(FormBuilder);

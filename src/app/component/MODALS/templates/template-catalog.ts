@@ -523,11 +523,29 @@ export const TEMPLATE_CARDS: readonly TemplateCard[] = [
     animation: 'assets/gifs/watt-ii.gif',
   },
   {
+    id: 'Stephenson_I',
+    name: 'Stephenson I',
+    category: 'sixbar',
+    description:
+      'A six-bar whose two triangles never touch, grounded on a bar joining them so both triangles turn on ground pins.',
+    thumbnail: 'assets/gifs/stephenson-i.png',
+    animation: 'assets/gifs/stephenson-i.gif',
+  },
+  {
+    id: 'Stephenson_II',
+    name: 'Stephenson II',
+    category: 'sixbar',
+    description:
+      'The Stephenson chain grounded instead on one of two bars in series between the triangles: one turns on the ground, one floats.',
+    thumbnail: 'assets/gifs/stephenson-ii.png',
+    animation: 'assets/gifs/stephenson-ii.gif',
+  },
+  {
     id: 'Stephenson_III',
     name: 'Stephenson III',
     category: 'sixbar',
     description:
-      'A six-bar whose two triangles never touch: other links sit between them, unlike in a Watt six-bar.',
+      'The Stephenson chain grounded on one of its triangles, so the other triangle floats between the moving links.',
     thumbnail: 'assets/gifs/stephenson-iii.png',
     animation: 'assets/gifs/stephenson-iii.gif',
   },

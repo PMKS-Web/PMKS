@@ -1,10 +1,10 @@
-import { Joint, RealJoint } from './joint';
-import { Link } from './link';
-import { canDrive } from './actuator';
-import { cylindersIn, cylindersOfLinkIn } from './cylinder';
+import { Joint, PrisJoint, RealJoint } from '../joint';
+import { Link } from '../link';
+import { canDrive } from '../actuator';
+import { cylindersIn, cylindersOfLinkIn } from '../cylinder';
 
 /**
- * The five moves the tutorial teaches, and how to tell from the drawing which
+ * The Four-Bar lesson's chain: the four moves it builds, and how to tell from the drawing which
  * one is still outstanding.
  *
  * Read off the mechanism rather than counted by a Next button: a student who
@@ -15,8 +15,6 @@ import { cylindersIn, cylindersOfLinkIn } from './cylinder';
  */
 export type TutorialStepId = 1 | 2 | 3 | 4 | 5;
 
-export const TUTORIAL_STEP_COUNT = 5;
-
 /** What the drawing has to look like for a step to be behind you. */
 export interface TutorialProgress {
   /** The first step this drawing has not satisfied. */
@@ -25,6 +23,10 @@ export interface TutorialProgress {
   target?: RealJoint;
   /** The second joint step 3 still wants, so the copy can name both at once. */
   alsoTarget?: RealJoint;
+  /** Both ends remain in the checklist after the first one is grounded. */
+  groundEnds?: readonly RealJoint[];
+  /** Either open end of the chain may take the next link. */
+  attachEnds?: readonly RealJoint[];
   /** What the *previous* step achieved, shown as the card's green line. */
   achieved?: string;
   /**
@@ -36,6 +38,9 @@ export interface TutorialProgress {
    * failing them.
    */
   offScript?: string;
+  /** The chain is at full extension and has no useful motion to read. */
+  straightChain?: boolean;
+  groundedMiddle?: RealJoint[];
 }
 
 const real = (joints: Joint[]): RealJoint[] =>
@@ -63,7 +68,7 @@ export function endJoints(joints: Joint[]): RealJoint[] {
  * tried, not only the one the first link happens to sit in, so a stray bar
  * left over from an earlier attempt does not hide the chain behind it.
  */
-export function chainedLinks(links: Link[]): Link[] | undefined {
+export function chainedLinks(links: Link[], minimum = 3): Link[] | undefined {
   // Walked only through the links it was given, so a cylinder left out of the
   // count is not the bridge that makes two bars look chained either.
   const allowed = new Set(links);
@@ -85,7 +90,7 @@ export function chainedLinks(links: Link[]): Link[] | undefined {
       }
     }
     for (const link of reached) visited.add(link);
-    if (reached.size >= 3) return [...reached];
+    if (reached.size >= minimum) return [...reached];
   }
   return undefined;
 }
@@ -134,6 +139,13 @@ export function chainEnds(chain: Link[]): RealJoint[] {
   return ends;
 }
 
+/** The available joints for the next attachment on the four-bar's open chain. */
+export function tutorialAttachEnds(joints: Joint[], drawn: Link[]): RealJoint[] {
+  const links = plainLinks(joints, drawn);
+  const chain = chainedLinks(links, 2);
+  return chain ? chainEnds(chain) : real(links[0]?.joints ?? []);
+}
+
 /** The joints the qualifying chain is made of. */
 function chainJoints(chain: Link[]): RealJoint[] {
   const joints = new Set<RealJoint>();
@@ -168,7 +180,7 @@ export function progressFor(joints: Joint[], links: Link[]): TutorialProgress {
   return progressAt(joints, links, stepOf(joints, links));
 }
 
-/** The first of the five moves this drawing has not made. */
+/** The first unfinished exercise, or the page after the last one. */
 export function stepOf(joints: Joint[], drawn: Link[]): TutorialStepId {
   const links = plainLinks(joints, drawn);
   if (links.length < 1) return 1;
@@ -199,7 +211,17 @@ export function progressAt(joints: Joint[], drawn: Link[], step: TutorialStepId)
   const grounded = groundedAnchors(own, ends);
   const input = own.find((joint) => joint.input);
 
-  const offScript = chain ? chainTrouble(chain, own, ends) : looseTrouble(links);
+  const straightChain = !!chain && straightAtFullExtension(chain, ends);
+  const groundedMiddle = ends.length
+    ? own.filter((joint) => joint.ground && !ends.includes(joint))
+    : [];
+  const offScript = chain
+    ? (chainTrouble(chain, own, ends) ??
+      middleGrounded(groundedMiddle) ??
+      (straightChain
+        ? 'The links are stretched into a straight line. In Edit, drag either middle joint off the line so the chain has room to move.'
+        : undefined))
+    : looseTrouble(links);
 
   switch (step) {
     case 1:
@@ -211,7 +233,12 @@ export function progressAt(joints: Joint[], drawn: Link[], step: TutorialStepId)
             : undefined,
       };
     case 2:
-      return { step: 2, achieved: 'First bar drawn', offScript };
+      return {
+        step: 2,
+        achieved: 'First bar drawn',
+        attachEnds: tutorialAttachEnds(joints, drawn),
+        offScript,
+      };
     case 3: {
       const loose = ends.filter((joint) => !joint.ground);
       const named = loose.length > 0 ? loose : ends;
@@ -219,8 +246,11 @@ export function progressAt(joints: Joint[], drawn: Link[], step: TutorialStepId)
         step: 3,
         target: named[0],
         alsoTarget: named[1],
+        groundEnds: ends,
+        groundedMiddle,
         achieved: 'Three links chained',
-        offScript: offScript ?? middleGrounded(own, ends),
+        offScript,
+        straightChain,
       };
     }
     case 4: {
@@ -228,7 +258,9 @@ export function progressAt(joints: Joint[], drawn: Link[], step: TutorialStepId)
       return {
         step: 4,
         offScript,
+        straightChain,
         target: input ?? drivable[0] ?? grounded[0],
+        groundedMiddle,
         achieved:
           grounded.length > 0
             ? `${grounded.length > 1 ? 'Joints' : 'Joint'} ${grounded.map(nameOf).join(' and ')} grounded`
@@ -239,7 +271,9 @@ export function progressAt(joints: Joint[], drawn: Link[], step: TutorialStepId)
       return {
         step: 5,
         achieved: input ? `Joint ${nameOf(input)} is the input` : undefined,
+        groundedMiddle,
         offScript,
+        straightChain,
       };
   }
 }
@@ -261,9 +295,31 @@ function chainTrouble(chain: Link[], own: RealJoint[], ends: RealJoint[]): strin
   }
   if (ends.length > 2) {
     const hub = own.find((joint) => joint.links.length > 2);
-    return `This chain branches${hub ? ` at joint ${nameOf(hub)}` : ''}. A four-bar needs its three links end to end, so delete the odd one out and attach it to the far end instead.`;
+    return `This chain branches${hub ? ` at Joint ${nameOf(hub)}` : ''}. A four-bar needs its three links end to end, so delete the odd one out and attach it to the far end instead.`;
   }
   return undefined;
+}
+
+/**
+ * A fully stretched open chain has no room to move once its two ends are fixed.
+ * Compare the span with the three segments between the working joints. Extra
+ * tracer points contribute no segment. A folded or nearly straight chain can
+ * still move, so this only catches full extension within rounding tolerance.
+ */
+function straightAtFullExtension(chain: Link[], ends: RealJoint[]): boolean {
+  if (chain.length !== 3 || ends.length !== 2) return false;
+  const inChain = new Set(chain);
+  const distance = (a: RealJoint, b: RealJoint) => Math.hypot(b.x - a.x, b.y - a.y);
+  let reach = 0;
+  for (const link of chain) {
+    const pins = real(link.joints).filter(
+      (joint) =>
+        ends.includes(joint) || joint.links.some((other) => other !== link && inChain.has(other))
+    );
+    if (pins.length !== 2 || pins.some((joint) => joint instanceof PrisJoint)) return false;
+    reach += distance(pins[0], pins[1]);
+  }
+  return reach > 0 && Math.abs(distance(ends[0], ends[1]) - reach) <= reach * 1e-5;
 }
 
 /**
@@ -281,147 +337,9 @@ function looseTrouble(links: Link[]): string | undefined {
  * A joint grounded in the middle of the chain: the step stays where it is, as
  * it should, and the student is told why rather than left wondering.
  */
-function middleGrounded(own: RealJoint[], ends: RealJoint[]): string | undefined {
-  const middle = own.filter((joint) => joint.ground && !ends.includes(joint));
-  if (middle.length === 0 || ends.length === 0) return undefined;
+function middleGrounded(middle: RealJoint[]): string | undefined {
+  if (middle.length === 0) return undefined;
   const names = middle.map(nameOf).join(' and ');
   const several = middle.length > 1;
-  return `${several ? 'Joints' : 'Joint'} ${names} ${several ? 'are' : 'is'} in the middle of the chain, so grounding ${several ? 'them' : 'it'} holds the chain still. Turn off Grounded for ${several ? 'joints' : 'joint'} ${names}, and ground the two ends instead.`;
-}
-
-/** A joint worth reading a velocity off: one that moves. */
-export function readableJoints(joints: Joint[]): RealJoint[] {
-  return real(joints).filter((joint) => !joint.ground);
-}
-
-/** The card's words for one step, with the joints of this drawing named in them. */
-export interface TutorialCopy {
-  title: string;
-  body: string;
-  hint?: string;
-  hintGlyph?: string;
-  /** A registered SVG icon drawn in place of `hintGlyph`, for a shape the font has no glyph for. */
-  hintSvgIcon?: string;
-}
-
-/**
- * What the card says, given where the student is.
- *
- * Step 1 and step 2 name *different gestures*, which is the point of their
- * being two steps. Add on the bare grid always makes a free-standing bar —
- * doing it three times leaves three bars that never touch — so the chain is
- * built by attaching to the far end of what is already there.
- */
-/**
- * The words for the two gestures the tutorial asks for, and where the panel is.
- *
- * The steps are the same on either device -- draw a bar, chain it, ground it,
- * drive it -- but three of the five open a menu, and a reader with no right
- * button cannot follow an instruction to right-click. Telling a phone to
- * right-click is the tutorial telling a student to do something impossible on
- * the first step, which is a worse first impression than not having a tutorial.
- */
-interface Gestures {
-  /** Opening the menu, at the start of a sentence. */
-  Open: string;
-  /** The same, mid-sentence. */
-  open: string;
-  /** Setting a point down. */
-  set: string;
-  /** What the far end of a new bar follows between the two. */
-  pointer: string;
-  /** The glyph beside the first hint. */
-  glyph: string;
-}
-
-/**
- * What the card needs to know about the reader's device.
- *
- * Two questions, not one, and an iPad is what proves it: it is a touch device
- * with no right button *and* it is wide enough to keep the side panel. Asking
- * only "is this touch" told an iPad to look at the bottom of the window for a
- * panel that was down its left-hand side.
- */
-export interface TutorialChrome {
-  /** No right button: the menu is opened by holding. */
-  touch?: boolean;
-  /** Narrow enough that the mode panel is the sheet along the bottom. */
-  sheetPanel?: boolean;
-}
-
-const MOUSE: Gestures = {
-  Open: 'Right-click',
-  open: 'right-click',
-  set: 'left-click',
-  pointer: 'your pointer',
-  glyph: 'mouse',
-};
-
-const TOUCH: Gestures = {
-  Open: 'Press and hold on',
-  open: 'press and hold on',
-  set: 'tap',
-  pointer: 'your finger',
-  glyph: 'touch_app',
-};
-
-export function copyFor(progress: TutorialProgress, chrome: TutorialChrome = {}): TutorialCopy {
-  const target = progress.target ? nameOf(progress.target) : '';
-  const touch = chrome.touch ?? false;
-  const g = touch ? TOUCH : MOUSE;
-  const panel = chrome.sheetPanel ? 'The panel at the bottom' : 'The panel on the left';
-  switch (progress.step) {
-    case 1:
-      return {
-        title: 'Draw the first link',
-        // The gesture is a click, then a move, then a click -- not a drag. The
-        // bar's far end follows the pointer between the two, and describing it
-        // as "drag and release" had readers holding the button down through a
-        // move that does not want it held.
-        body: `${g.Open} the empty grid and choose Link, under Add. One end is placed where you started and the other follows ${g.pointer} — move to where you want it and ${g.set} to set it.`,
-        hint: `That is how everything is added in PMKS: ${g.open} whatever you want to add to. ${panel} edits whatever you then select.`,
-        hintGlyph: g.glyph,
-      };
-    case 2:
-      return {
-        title: 'Extend it into a chain of three',
-        body: `${g.Open} the joint at the far end of the bar and choose Link, under Attach, then ${g.set} where the new bar should end. Do that twice, each time from the newest end, so the three links make a chain.`,
-        // A chain drawn in one straight line is the classic first mistake: once
-        // both ends are grounded it sits at a dead point and cannot move.
-        hint: 'Bend the chain at each joint rather than drawing it in one straight line.',
-        hintSvgIcon: 'four_bar',
-      };
-    case 3: {
-      const also = progress.alsoTarget ? nameOf(progress.alsoTarget) : '';
-      return {
-        title: 'Ground the two end joints',
-        body:
-          `${g.Open} joint ${target} (highlighted), and turn on Grounded. A grounded joint is fixed to the frame.` +
-          (also ? ` Then do the same at joint ${also}, at the other end.` : ''),
-        hint: 'A mechanism with nothing grounded floats away.',
-        hintSvgIcon: 'add_ground',
-      };
-    }
-    case 4:
-      return {
-        title: 'Set a joint as the input',
-        body: `${g.Open} joint ${target} (highlighted), and turn on Driven Input. The input is the joint that drives the mechanism. A mechanism needs exactly one.`,
-      };
-    default:
-      return {
-        title: 'Play it and read a velocity',
-        // The transport is chrome now, so this no longer teaches the mode as
-        // the way to *play*: Play is at the bottom of the window in Edit too,
-        // and a step that sent a student elsewhere to press a button already in
-        // front of them taught the wall rather than the tool. What the analysis
-        // mode is still for is the reading, so that is what it is named for.
-        //
-        // Named by where it is, not only by what it says: below about 900px the
-        // mode tabs give up their labels and a student is looking at four
-        // unexplained glyphs.
-        body: `Press Play at the bottom of the window and watch it run. Then switch to Kinematic Analysis — the third mode in the strip along the top — and ${touch ? 'tap' : 'click'} a moving joint to read its velocity.`,
-        hint: 'The reading updates live as you scrub the playback slider.',
-        hintGlyph: 'speed',
-      };
-  }
+  return `${several ? 'Joints' : 'Joint'} ${names} ${several ? 'are' : 'is'} in the middle of the chain, so grounding ${several ? 'them' : 'it'} holds the chain still. Turn off Grounded for ${several ? 'Joints' : 'Joint'} ${names}, and ground the two ends instead.`;
 }

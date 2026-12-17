@@ -20,6 +20,7 @@ import {
   ArmedCanvasTool,
   buildHeldChips,
   CanvasPill,
+  canvasLinkTagKey,
   computeComMeasureCaps,
   computeComMeasureLine,
   computeCreationDimensionPill,
@@ -34,6 +35,7 @@ import {
   HeldChip,
   LinkEditEndpoints,
   resolveArmedCanvasTool,
+  slotCarriedBy,
   snapComPointToJointLines,
   svgAngleOverlayArc,
   svgAngleOverlayLines,
@@ -41,6 +43,13 @@ import {
   svgPerpendicularEndCap,
   svgPrimaryAxisSegment,
 } from './canvas-affordances';
+import {
+  captureJointDrag,
+  restoreJointDrag,
+  restoreForceDrag,
+  type ForceDragSnapshot,
+  type JointDragSnapshot,
+} from './drag-snapshot';
 import { overlayBarEnds } from '../../model/hover-dimension';
 import { CanvasPillComponent } from './canvas-pill/canvas-pill.component';
 import {
@@ -58,6 +67,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { fromEvent } from 'rxjs';
 import { MechanismService } from '../../services/mechanism.service';
 import { TutorialService } from '../../services/tutorial.service';
+import { guidedCreation, tutorialPlacement } from '../../model/tutorial-editor-guide';
 import { WhatsNewService } from '../../services/whats-new.service';
 import { UrlProcessorService } from '../../services/url-processor.service';
 import { GridUtilsService } from '../../services/grid-utils.service';
@@ -92,6 +102,7 @@ import {
 import { Force } from '../../model/force';
 import { NotificationService } from '../../services/notification.service';
 import { ForceRefusalNotice } from './force-refusal-notice';
+import { CanvasMarksDigest } from './canvas-marks-digest';
 import { DeleteWaysOut, sayWhyNotDeleted } from './delete-refusal';
 import { BackgroundImageService, MIN_WIDTH } from '../../services/background-image.service';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
@@ -160,7 +171,6 @@ import { SnapLine, snapToLines } from '../../model/line-snap';
 import { placementLines, tracerSnapTargets } from '../../model/tracer-lines';
 import { labelGapRegion, labelGapTransform, GapRegion } from './label-gap';
 import { SlotStackItem, slotStackOf } from './slot-stack';
-import { slotMarksKey } from './slot-marks-key';
 import { MODEL_SCALE } from '../../model/render-scale';
 import { derivedCenterOfMass } from '../../model/link-body';
 import { buildCompoundPath } from '../../model/compound-link-path';
@@ -253,7 +263,7 @@ export class NewGridComponent implements OnDestroy {
   protected linkTraces = inject(LinkTraceService);
   protected vectorTraces = inject(VectorTraceService);
   private placementTargets = inject(PlacementTargetService);
-  private tutorial = inject(TutorialService);
+  protected readonly tutorial = inject(TutorialService);
   private whatsNew = inject(WhatsNewService);
   private urlParser = inject(UrlProcessorService);
   gridUtils = inject(GridUtilsService);
@@ -514,7 +524,7 @@ export class NewGridComponent implements OnDestroy {
    * position.
    */
   isTutorialTarget(joint: Joint): boolean {
-    return this.tutorial.ringJoint() === joint;
+    return this.tutorial.isRingJoint(joint);
   }
 
   ngOnDestroy() {
@@ -591,6 +601,7 @@ export class NewGridComponent implements OnDestroy {
    */
   private menuHandlers(): MenuHandlers {
     return {
+      tutorialGuide: () => this.tutorial.editorGuide(),
       attachLink: () => this.startCreatingLink(),
       attachCylinder: () => this.startCreatingCylinder(),
       attachTracerPoint: () => this.addJoint(),
@@ -982,7 +993,11 @@ export class NewGridComponent implements OnDestroy {
    * has from Add Link, and the reason both live on both menus.
    */
   startCreatingCylinder() {
-    if (!this.permission.may('create')) return;
+    if (
+      !this.permission.may('create') ||
+      !guidedCreation(this.tutorial.editorGuide(), 'cylinder', this.lastRightClick)
+    )
+      return;
     this.fitObjectScaleToFirstPart();
     this.cylinderCreateOn =
       this.lastRightClick instanceof RealLink ? this.lastRightClick : undefined;
@@ -1995,7 +2010,11 @@ export class NewGridComponent implements OnDestroy {
   }
 
   startCreatingLink() {
-    if (!this.permission.may('create')) return;
+    if (
+      !this.permission.may('create') ||
+      !guidedCreation(this.tutorial.editorGuide(), 'bar', this.lastRightClick)
+    )
+      return;
     // The first part on an empty grid sets the object scale from the zoom, and
     // everything is sized from it — so it has to be settled before anything is
     // drawn at it. It used to be settled at the *commit*, which meant the ghost
@@ -2142,7 +2161,10 @@ export class NewGridComponent implements OnDestroy {
       case jointStates.creating:
         break;
       case jointStates.dragging: {
-        if (!this.canEditNow() || !this.pastDragThreshold($event)) {
+        if (
+          !this.canEditNow(this.activeObjService.selectedJoint) ||
+          !this.pastDragThreshold($event)
+        ) {
           return;
         }
         // A mount of a sealed cylinder drags parametrically: the whole
@@ -2231,7 +2253,10 @@ export class NewGridComponent implements OnDestroy {
       case linkStates.creating:
         break;
       case linkStates.dragging: {
-        if (!this.canEditNow() || !this.pastDragThreshold($event)) {
+        if (
+          !this.canEditNow(this.activeObjService.selectedLink) ||
+          !this.pastDragThreshold($event)
+        ) {
           return;
         }
         // One carried joint is locked: the drag is a swing about it. The body
@@ -2303,9 +2328,7 @@ export class NewGridComponent implements OnDestroy {
         this.creatingForce($event);
         break;
       case forceStates.draggingEnd:
-        if (!this.canEditNow()) {
-          return;
-        }
+        if (!this.canEditNow()) return;
         //The 3rd params could be this.selectedFroceEndPoint == 'startPoint'
         this.gridUtils.dragForce(this.activeObjService.selectedForce, mousePosInSvg, 'direction');
         //So that the panel values update continously
@@ -2313,18 +2336,14 @@ export class NewGridComponent implements OnDestroy {
         this.dragState.noteMechanismModified();
         break;
       case forceStates.draggingStart:
-        if (!this.canEditNow()) {
-          return;
-        }
+        if (!this.canEditNow()) return;
         this.moveForceAnchor(mousePosInSvg, 'anchor');
         break;
       // Grabbing the arrow itself carries the whole force. `moveAnchor` already
       // translates both ends, so this is the same move as dragging the start —
       // less the jump, because where inside the arrow it was picked up is kept.
       case forceStates.draggingBody:
-        if (!this.canEditNow()) {
-          return;
-        }
+        if (!this.canEditNow()) return;
         this.moveForceAnchor(
           new Coord(
             mousePosInSvg.x - this.forceGrabOffset.x,
@@ -2653,7 +2672,7 @@ export class NewGridComponent implements OnDestroy {
    * animation is running is the thing they are watching. A message for it was
    * a fifth place saying the same word.
    */
-  private canEditNow(): boolean {
+  private canEditNow(part?: Joint | Link): boolean {
     // One question, asked of the one thing that answers it. This used to be
     // three tests here and near-identical tests in four other files, and they
     // did not agree: three read the *shared* clock, so with the machines
@@ -2893,24 +2912,28 @@ export class NewGridComponent implements OnDestroy {
     // was only passing, made a running linkage unsolvable with no way to see
     // it coming. Read as Alt held: no target, no slot, the joint goes where
     // the hand is.
-    const structural = altHeld || this.tabService.isAnalysisMode();
-    const candidate = structural
-      ? undefined
-      : resolveDropCandidate(
-          this.activeObjService.selectedJoint,
-          mousePos.x,
-          mousePos.y,
-          // The buried barrel end is not on the grid at all, so it cannot be
-          // pointed at. The seal can be — it is a square with a hitbox — and it
-          // stays in the list so that aiming at it is marked red and says why,
-          // rather than the drag silently finding the next joint along.
-          this.mechanismSrv.joints.filter((joint) => !this.isCylinderInner(joint)),
-          this.snapRadius(),
-          // The full structural picture rides along separately: the filtered
-          // list above cannot answer mount questions (the pins are gone), and
-          // this is the cached list, not a per-move derivation.
-          this.mechanismSrv.sealedStructures()
-        );
+    // Tutorial drags never merge joints. A slot step also accepts a drop of
+    // its requested joint onto its requested link.
+    const guide = this.tutorial.editorGuide();
+    const structuralRefused = altHeld || this.tabService.isAnalysisMode();
+    const candidate =
+      structuralRefused || guide
+        ? undefined
+        : resolveDropCandidate(
+            this.activeObjService.selectedJoint,
+            mousePos.x,
+            mousePos.y,
+            // The buried barrel end is not on the grid at all, so it cannot be
+            // pointed at. The seal can be — it is a square with a hitbox — and it
+            // stays in the list so that aiming at it is marked red and says why,
+            // rather than the drag silently finding the next joint along.
+            this.mechanismSrv.joints.filter((joint) => !this.isCylinderInner(joint)),
+            this.snapRadius(),
+            // The full structural picture rides along separately: the filtered
+            // list above cannot answer mount questions (the pins are gone), and
+            // this is the cached list, not a per-move derivation.
+            this.mechanismSrv.sealedStructures()
+          );
     this.setDropCandidate(candidate);
 
     // Joint snap wins outright when both are in range (§4.3). A joint is the
@@ -2935,7 +2958,11 @@ export class NewGridComponent implements OnDestroy {
         Math.hypot(joint.x - mousePos.x, joint.y - mousePos.y) < this.snapRadius()
     );
     this.slotCandidate =
-      structural || candidate || overAJoint
+      structuralRefused ||
+      candidate ||
+      overAJoint ||
+      (guide &&
+        (guide.action !== 'slot' || guide.slotJoint !== this.activeObjService.selectedJoint))
         ? undefined
         : resolveSlotDropTarget(
             this.activeObjService.selectedJoint,
@@ -2944,7 +2971,10 @@ export class NewGridComponent implements OnDestroy {
             // No slot is ever cut into a sealed cylinder's members: the
             // barrel's one slot is the part's own bore.
             this.mechanismSrv.links.filter(
-              (link) => link instanceof RealLink && !this.isCylinderMemberLink(link)
+              (link) =>
+                link instanceof RealLink &&
+                !this.isCylinderMemberLink(link) &&
+                (!guide || guide.slotLink === link)
             ),
             this.slotDropRadius(),
             // The mount rules are only legible against the whole drawing, and
@@ -2973,8 +3003,8 @@ export class NewGridComponent implements OnDestroy {
     const loose = free ?? ((at: Coord) => this.withAxisSnap(joint, at));
     const slider = this.mechanismSrv.sliderFor(joint);
     if (!slider?.isFloating || !slider.isSlotWellFormed) return loose(wanted);
-    const r = 0.15 * this.settings.objectScale;
-    const ride = rideAlongSlot(slider, wanted, r, this.slotReleaseDistance());
+    const limit = this.slotReleaseDistance();
+    const ride = rideAlongSlot(slider, wanted, 0.15 * this.settings.objectScale, limit);
     if (!ride) return wanted;
     // Pulled clear of the bar. What is left behind is the dangling block: a
     // slider with nowhere to slide, drawn red until it is dropped on a link
@@ -3070,12 +3100,13 @@ export class NewGridComponent implements OnDestroy {
     this.axisSnapGuides = [];
     const captured = this.snapTargetJoint ?? this.slotCandidate;
     if (captured) return new Coord(captured.x, captured.y);
+    const gridPoint = this.svgGrid.snapToGrid(wanted, altKey);
     return (
       this.tracerLineSnap(joint, wanted) ??
       // Last, and only here: a capture is a target the reader picked, and a
       // joint on a slot has a line to stay on. The grid gets the position
       // nothing else has a claim on.
-      this.alongItsSlot(joint, this.svgGrid.snapToGrid(wanted, altKey))
+      this.alongItsSlot(joint, gridPoint)
     );
   }
 
@@ -3291,29 +3322,26 @@ export class NewGridComponent implements OnDestroy {
    * the way to finding that out.
    */
   private beforeDrag?: {
-    joints: { id: string; x: number; y: number }[];
+    joints: JointDragSnapshot[];
     /**
      * And the forces. A load's endpoints are stored coordinates, not something
      * re-derived from the link it rides on -- so putting the joints back left
      * every force where the drag had dragged it, and a phone's view gesture
      * moved sample zero by a hundred and sixty units with nothing to undo it.
      */
-    forces: { id: string; sx: number; sy: number; ex: number; ey: number }[];
+    forces: ForceDragSnapshot[];
   };
 
   private rememberBeforeDrag(): void {
     this.beforeDrag = {
-      joints: this.mechanismSrv.joints.map((joint) => ({
-        id: joint.id,
-        x: joint.x,
-        y: joint.y,
-      })),
+      joints: this.mechanismSrv.joints.map(captureJointDrag),
       forces: this.mechanismSrv.forces.map((force) => ({
         id: force.id,
         sx: force.startCoord.x,
         sy: force.startCoord.y,
         ex: force.endCoord.x,
         ey: force.endCoord.y,
+        angle: force.angleRad,
       })),
     };
   }
@@ -3325,24 +3353,12 @@ export class NewGridComponent implements OnDestroy {
     const joints = new Map(was.joints.map((joint) => [joint.id, joint]));
     const forces = new Map(was.forces.map((force) => [force.id, force]));
     let moved = false;
-    this.mechanismSrv.joints.forEach((joint) => {
-      const back = joints.get(joint.id);
-      if (!back) return;
-      if (joint.x !== back.x || joint.y !== back.y) moved = true;
-      joint.x = back.x;
-      joint.y = back.y;
-    });
-    this.mechanismSrv.forces.forEach((force) => {
-      const back = forces.get(force.id);
-      if (!back) return;
-      if (force.startCoord.x !== back.sx || force.startCoord.y !== back.sy) moved = true;
-      force.startCoord.x = back.sx;
-      force.startCoord.y = back.sy;
-      force.endCoord.x = back.ex;
-      force.endCoord.y = back.ey;
-      force.forceLine = force.createForceLine(force.startCoord, force.endCoord);
-      force.forceArrow = force.createForceArrow(force.startCoord, force.endCoord);
-    });
+    for (const joint of this.mechanismSrv.joints) {
+      if (restoreJointDrag(joint, joints.get(joint.id), this.mechanismSrv)) moved = true;
+    }
+    for (const force of this.mechanismSrv.forces) {
+      if (restoreForceDrag(force, forces.get(force.id))) moved = true;
+    }
     // Only where something actually moved: a press that never travelled -- a
     // pinch that began on a joint and simply zoomed -- must not be "restored"
     // and re-solved, because a re-solve of an unchanged drawing still rewrites
@@ -3355,6 +3371,7 @@ export class NewGridComponent implements OnDestroy {
     // Cancelled first, the settle would be searching frames solved from the
     // geometry the drag had already changed.
     this.mechanismSrv.updateMechanism();
+    this.activeObjService.fakeUpdateSelectedObj();
   }
 
   /**
@@ -3632,6 +3649,8 @@ export class NewGridComponent implements OnDestroy {
   }
 
   private finishMechanismDragNow($event: MouseEvent): void {
+    const target = this.lastLeftClick;
+    const entry = this.saveHistoryService.currentEntry();
     // Resolve the drop before releasing: the snap target is only meaningful
     // while the drag it belongs to is still in flight.
     const merged = this.completePendingJointMerge($event);
@@ -3670,7 +3689,12 @@ export class NewGridComponent implements OnDestroy {
     if ((outcome.save || merged) && !this.posedEditSaved) {
       this.mechanismSrv.save();
     }
+    if (outcome.save && entry !== this.saveHistoryService.currentEntry()) {
+      if (this.tutorial.lesson.id === 'four-bar') this.tutorial.recordFourBarDrag(target, entry);
+      else this.tutorial.record('drag', target);
+    }
     this.posedEditSaved = false;
+    this.beforeDrag = undefined;
   }
 
   /** Whether closing a posed edit has already written this gesture's entry. */
@@ -3727,9 +3751,7 @@ export class NewGridComponent implements OnDestroy {
     const slot = this.slotCandidate;
     this.setDropCandidate(undefined);
     this.slotCandidate = undefined;
-    if (this.dragState.joint !== jointStates.dragging) {
-      return false;
-    }
+    if (this.dragState.joint !== jointStates.dragging) return false;
 
     const source = this.activeObjService.selectedJoint;
     if (refused?.refusal) {
@@ -3903,7 +3925,11 @@ export class NewGridComponent implements OnDestroy {
   }
 
   beginAddLink(): void {
-    if (!this.permission.may('create')) return;
+    if (
+      !guidedCreation(this.tutorial.editorGuide(), 'bar', undefined) ||
+      !this.permission.may('create')
+    )
+      return;
     this.letGoOfEverything(true);
     this.fitObjectScaleToFirstPart();
     this.panelArmedTool = 'addLink';
@@ -3911,7 +3937,7 @@ export class NewGridComponent implements OnDestroy {
   }
 
   beginAddCylinder(): void {
-    if (!this.permission.may('create')) return;
+    if (this.tutorial.editorGuide() || !this.permission.may('create')) return;
     this.letGoOfEverything(true);
     this.fitObjectScaleToFirstPart();
     this.panelArmedTool = 'addCylinder';
@@ -3962,6 +3988,7 @@ export class NewGridComponent implements OnDestroy {
   }
 
   beginAttachLink(target: RealJoint | RealLink): void {
+    if (!guidedCreation(this.tutorial.editorGuide(), 'bar', target)) return;
     if (target instanceof RealLink) {
       if (!this.armOnLink(target)) return;
       this.linkCreateStart = linkAttachStartPoint(target);
@@ -3986,6 +4013,7 @@ export class NewGridComponent implements OnDestroy {
   }
 
   beginAttachCylinder(joint: RealJoint | RealLink): void {
+    if (!guidedCreation(this.tutorial.editorGuide(), 'cylinder', joint)) return;
     if (joint instanceof RealLink) {
       if (!this.armOnLink(joint)) return;
       [this.cylinderCreateOn, this.cylinderCreateAt] = [joint, undefined];
@@ -4010,7 +4038,11 @@ export class NewGridComponent implements OnDestroy {
   }
 
   beginPlaceInSlot(joint: RealJoint): void {
-    if (!this.permission.may('structure')) return;
+    if (
+      !guidedCreation(this.tutorial.editorGuide(), 'slot', joint) ||
+      !this.permission.may('structure')
+    )
+      return;
     const refusal = refusePlaceInSlot(
       joint,
       this.mechanismSrv.links,
@@ -4101,7 +4133,7 @@ export class NewGridComponent implements OnDestroy {
   startPoseGesture(event: PointerEvent, id: number, mode: 'move' | 'rotate' | 'length'): void {
     // The left button only. A right-press is asking for the menu, and taking
     // the pointer for a drag took the menu with it.
-    if (event.button !== 0) return;
+    if (event.button !== 0 || this.tutorial.editorGuide()) return;
     event.stopPropagation();
     this.synthPressTaken = true;
     this.holdPointer(event);
@@ -4116,7 +4148,7 @@ export class NewGridComponent implements OnDestroy {
 
   /** Take hold of the ground-pivot region, or draw a new one. */
   startRegionGesture(event: PointerEvent, mode: 'move' | 'corner' | 'draw', corner?: string): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || this.tutorial.editorGuide()) return;
     event.stopPropagation();
     this.synthPressTaken = true;
     this.holdPointer(event);
@@ -4214,40 +4246,39 @@ export class NewGridComponent implements OnDestroy {
     return a !== -1 && b !== -1 && a !== b;
   }
 
-  /**
-   * Whether this press would build something onto a joint that takes nothing.
-   *
-   * Asked once, above the six branches, because each of them wires the joint
-   * itself before any service sees it — so there is no later place that could
-   * still refuse without also having to undo. The joint it asks about is
-   * whichever end this gesture touches: the one it was started from, and the
-   * one the press has landed on.
-   *
-   * The menu already grays Attach at a cylinder's interior. That was the whole
-   * of the rule, and it only ever covered *starting* a gesture there: a link
-   * begun on bare grid finishes on whatever it is released over, and finishing
-   * is the same attachment seen from the other end.
-   *
-   * Left the way Escape leaves it — nothing built, nothing selected mid-air,
-   * no entry to undo.
-   */
+  /** Reject an invalid landing before the canvas wires up either end. */
   private refusesCreationHere(): boolean {
-    const armed =
-      this.dragState.isCreatingLink || this.dragState.grid === gridStates.createCylinder;
-    if (!armed) return false;
+    const cylinder = this.dragState.grid === gridStates.createCylinder;
+    if (!this.dragState.isCreatingLink && !cylinder) return false;
     const landed =
       this.lastLeftClickType === 'Joint' && this.lastLeftClick instanceof Joint
         ? this.lastLeftClick
         : undefined;
-    const ends: (Joint | Link | undefined)[] = [landed, this.linkCreateFrom, this.cylinderCreateAt];
-    const closed = ends
-      .map((part) => this.mechanismSrv.attachRefusal(part))
-      .find((refusal) => refusal !== undefined);
-    if (!closed) return false;
-    this.notify.refusal(closed.code, closed.long);
+    const from = cylinder ? (this.cylinderCreateAt ?? this.cylinderCreateOn) : this.linkCreateFrom;
+    const guide = this.tutorial.editorGuide();
+    const placement =
+      guide &&
+      tutorialPlacement(guide, {
+        kind: cylinder ? 'cylinder' : 'bar',
+        source: from,
+        target: landed ?? this.creationMergeTarget,
+        grid: this.lastLeftClickType === 'Grid',
+        start: cylinder ? this.cylinderCreateStart : this.linkCreateStart,
+        end: this.creationLanding(),
+      });
+    if (placement === 'retry') {
+      this.dragState.keepCreatingThroughRelease();
+      this.notify.refusal(
+        'tutorial.place-free-end',
+        'Place the new end on an open spot on the grid, away from the existing joints and links.'
+      );
+      return true;
+    }
+    const closed = this.mechanismSrv.attachRefusal(landed) ?? this.mechanismSrv.attachRefusal(from);
+    if (!closed && placement !== 'cancel') return false;
+    if (closed) this.notify.refusal(closed.code, closed.long);
     this.abandonGesture();
-    this.cylinderCreateOn = undefined;
-    this.cylinderCreateAt = undefined;
+    this.cylinderCreateOn = this.cylinderCreateAt = undefined;
     return true;
   }
 
@@ -4683,7 +4714,6 @@ export class NewGridComponent implements OnDestroy {
    * the same values the marks are: anything that can change a mark and not the
    * fingerprint would be a stale drawing.
    */
-  private markCache?: { key: string; marks: SliderMark[]; channels: Channel[] };
 
   get sliderMarkList(): SliderMark[] {
     const marks = this.freshMarks().marks;
@@ -4780,21 +4810,6 @@ export class NewGridComponent implements OnDestroy {
 
   /** Which way each drive runs, for the mark service to ask per joint. */
   private readonly driveForward = (joint: RealJoint): boolean => !this.drivenClockwise(joint);
-
-  /**
-   * Every drive's direction, as one string.
-   *
-   * The mark caches below are keyed on where things are, and reversing a drive
-   * moves nothing at all — so without this, flipping one machine's direction
-   * redraws no arrows. One entry per driven joint rather than one boolean for
-   * the drawing, because each machine turns its own way.
-   */
-  private driveDirections(joints: Joint[]): string {
-    return joints
-      .filter((joint) => (joint as RealJoint).input)
-      .map((joint) => `${joint.id}:${this.drivenClockwise(joint) ? 1 : 0}`)
-      .join(',');
-  }
 
   /**
    * Pins that carry the drive but no block and no ground.
@@ -5212,6 +5227,15 @@ export class NewGridComponent implements OnDestroy {
     return this.cylinderPaint.some((step) => step.fused?.body.id === link.id);
   }
 
+  /** A body painted over the links layer, so its CoM mark must float above it (#403). */
+  bodyPaintedElsewhere(link: Link): boolean {
+    return (
+      this.isCylinderMemberLink(link) ||
+      this.bodyDrawnByACylinder(link) ||
+      this.drawnBySlotStack(link)
+    );
+  }
+
   /** Everything in the slider layer, deepest first (`slotStackOf`). */
   get slotStack(): SlotStackItem[] {
     const marks = this.sliderMarkList;
@@ -5532,29 +5556,12 @@ export class NewGridComponent implements OnDestroy {
    * its name.
    */
   private linkTagKey(): string {
-    const mechanism = this.mechanismSrv;
-    const settings = this.settings;
-    const bodies = mechanism
-      .getLinks()
-      .map(
-        (link) =>
-          `${link.id}:${this.linkDisplayName(link)}:${mechanism.isPartInert(link) ? 1 : 0}` +
-          `${this.showsCoM(link) || this.lengthChipShown(link) ? 1 : 0}`
-      )
-      .join('|');
-    return [
-      mechanism.poseRevision,
-      mechanism.solveRevision,
-      mechanism.drawingRevision,
-      settings.forceScale,
-      settings.drawingScale,
-      settings.drawingZoom,
-      settings.drawingStyle.value,
-      settings.isShowCOM.value,
-      settings.isShowID.value,
+    return canvasLinkTagKey(
+      this.mechanismSrv,
+      this.settings,
       this.dragState.isPointerDown,
-      bodies,
-    ].join('/');
+      (link) => this.showsCoM(link) || this.lengthChipShown(link)
+    );
   }
 
   /** The area the line-gap mask covers (`labelGapRegion`). */
@@ -5574,7 +5581,7 @@ export class NewGridComponent implements OnDestroy {
     const angle = bodyLabelAngle(link, name, turnFont, turnScale);
     // A member's tag sits on its own visible half: A to S, or S to B.
     const sealed = this.mechanismSrv.cylinderOfBar(link);
-    const slot = this.slotCarriedBy(link);
+    const slot = slotCarriedBy(link, this.mechanismSrv.joints);
     const barrel = sealed?.barrel.id === link.id;
     const ends = sealed
       ? [barrel ? sealed.mountA : sealed.seal, barrel ? sealed.seal : sealed.mountB]
@@ -5701,18 +5708,6 @@ export class NewGridComponent implements OnDestroy {
    */
   private hairlineReach(): { toGap: number; fromGap: number; length: number } {
     return computeHairlineReach(this.findStartAndEndPoints(), this.lengthDimensionOnBar());
-  }
-
-  /** The slot this bar carries, if it is a plain bar carrying one. */
-  private slotCarriedBy(link: Link): PrisJoint | undefined {
-    if ((link.joints?.length ?? 0) !== 2) return undefined;
-    return this.mechanismSrv.joints.find(
-      (joint): joint is PrisJoint =>
-        joint instanceof PrisJoint &&
-        joint.carrier?.id === link.id &&
-        !!joint.slotJointA &&
-        !!joint.slotJointB
-    );
   }
 
   /**
@@ -5963,94 +5958,24 @@ export class NewGridComponent implements OnDestroy {
     return this.settings.isSchematic ? schematicPlusPath(r) : plusPath(r);
   }
 
-  /**
-   * Every link's color, as one string.
-   *
-   * A mark can be painted in a link's own color — a Slide's weld plate is its
-   * rider's, a cylinder's skin is its barrel's — so recoloring changes a mark
-   * while moving nothing at all. Every cache down here is keyed on where things
-   * *are*, and a color is the one edit that changes what is drawn without
-   * changing that, so it has to be in the key or the panel shows the new color
-   * beside a canvas still wearing the old one.
-   */
-  private linkPaint(): string {
-    return this.mechanismSrv
-      .getLinks()
-      .map((link) => `${link.id}:${(link as RealLink).fill}`)
-      .join(',');
-  }
+  private readonly marksDigest = new CanvasMarksDigest();
 
-  /**
-   * The strings the mark caches are keyed on, written once per revision.
-   *
-   * The fingerprint below is deliberately exhaustive -- every coordinate,
-   * flag, color, drive direction and slot binding that can change a mark --
-   * and building it walks every joint and every link. That was fine on a
-   * four-bar. On a workbench of forty-nine joints it was the lag: change
-   * detection reads `channelList` through several bindings per link, on each
-   * of the hundred-odd passes a second the app runs even at rest, so the
-   * string was being rebuilt about ten thousand times a second with nothing
-   * moving. Every mutation that can change it goes through `updateMechanism`
-   * or `applyPose`, and both move a revision; so the fingerprint is rebuilt
-   * when a revision has moved and compared by reference otherwise. The key
-   * itself is kept, rather than the revisions alone, so a revision that
-   * changed nothing the marks draw (a rename, a tracer's path) still hits.
-   */
-  private digestMemo?: {
-    pose: number;
-    solve: number;
-    cylinders: number;
-    scale: number;
-    painted: number;
-    paint: string;
-    forward: string;
-    marksKey: string;
-  };
-
-  private drawingDigest(): { paint: string; forward: string; marksKey: string } {
-    const m = this.mechanismSrv;
-    const pose = m.poseRevision;
-    const solve = m.solveRevision;
-    const cylinders = m.cylinderRevision;
-    const scale = this.settings.drawingScale;
-    // A recolor bumps none of the mechanism's revisions -- nothing moved and
-    // nothing needs solving -- so a memo checked on those alone answered
-    // with the old paint, and a cylinder kept its old color until a drag or
-    // a play made it look again. The links' own paint revision is the fourth
-    // key.
-    const painted = RealLink.paintRevision;
-    const memo = this.digestMemo;
-    if (
-      memo &&
-      memo.pose === pose &&
-      memo.solve === solve &&
-      memo.cylinders === cylinders &&
-      memo.scale === scale &&
-      memo.painted === painted
-    ) {
-      return memo;
-    }
-    const joints = m.getJoints();
-    const r = 0.15 * scale;
-    const paint = this.linkPaint();
-    const forward = this.driveDirections(joints);
-    const marksKey = slotMarksKey(joints, r, paint, forward);
-    this.digestMemo = { pose, solve, cylinders, scale, painted, paint, forward, marksKey };
-    return this.digestMemo;
+  private drawingDigest() {
+    return this.marksDigest.read(this.mechanismSrv, this.settings.drawingScale, (joint) =>
+      this.drivenClockwise(joint)
+    );
   }
 
   private freshMarks(): { marks: SliderMark[]; channels: Channel[] } {
     const key = this.drawingDigest().marksKey;
-    if (this.markCache?.key !== key) {
+    return this.marksDigest.cachedMarks(key, () => {
       const joints = this.mechanismSrv.getJoints();
       const r = 0.15 * this.settings.drawingScale;
-      this.markCache = {
-        key,
+      return {
         marks: this.sliderMarks.marks(joints, r, this.guides(), this.driveForward),
         channels: this.sliderMarks.channels(joints, r),
       };
-    }
-    return this.markCache;
+    });
   }
 
   /**
@@ -6125,7 +6050,7 @@ export class NewGridComponent implements OnDestroy {
    * Nothing to say when nothing is held: this runs on every Escape anywhere in
    * the window, including the ones closing a dialog.
    */
-  private abandonGesture(): void {
+  abandonGesture(): void {
     const armed =
       this.dragState.isCreatingLink ||
       this.dragState.grid === gridStates.createCylinder ||
@@ -6136,6 +6061,7 @@ export class NewGridComponent implements OnDestroy {
       this.slotCandidate !== undefined;
     if (!armed) return;
     this.zone.run(() => {
+      this.putBackTheDrag();
       this.letGoOfEverything(true);
       this.mechanismSrv.onMechUpdateState.next(3);
     });
@@ -6370,8 +6296,6 @@ export class NewGridComponent implements OnDestroy {
   getSVGAngleOverlayArc() {
     return svgAngleOverlayArc(this.findStartAndEndPoints(), this.settings.drawingScale);
   }
-
-  protected readonly AngleUnit = AngleUnit;
 
   getSVGLengthOverlayTextPos() {
     const onBar = this.lengthDimensionOnBar();

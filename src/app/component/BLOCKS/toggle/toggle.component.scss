@@ -17,7 +17,8 @@
   // four rules reaching into this block's private ids from outside.
   #toggle-block.compact {
     .row {
-      gap: 6px;
+      justify-content: flex-start;
+      gap: 8px;
     }
 
     .label {
@@ -29,8 +30,9 @@
     .label-help {
       width: 16px;
       height: 16px;
-      font-size: 15px;
+      font-size: 16px;
       line-height: 16px;
+      transform: none;
     }
 
     .spacer {

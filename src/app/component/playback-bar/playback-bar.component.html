@@ -250,7 +250,13 @@
             <!-- Where rowPlay would be. A row that cannot run offers the place
                  the answer is instead of a control that can only refuse. -->
             @if (row.refusal?.action; as label) {
-              <button class="rowAction" (click)="openSetup(); $event.stopPropagation()">
+              <button
+                class="rowAction"
+                [class.tutorialSetup]="
+                  tutorial.lesson.id === 'bell-crank' && tutorial.eventPrompt('setup-open')
+                "
+                (click)="openSetup(); $event.stopPropagation()"
+              >
                 {{ label }}
               </button>
             }
@@ -348,6 +354,7 @@
     <button
       class="playButton"
       [class.live]="canPlay"
+      [class.tutorialPlay]="tutorial.eventPrompt(playing ? 'pause' : 'play')"
       (click)="play()"
       [disabled]="!canPlay"
       [attr.aria-label]="playing ? 'Pause' : 'Play'"
@@ -367,6 +374,7 @@
   >
     <button
       class="stopButton"
+      [class.tutorialStop]="tutorial.eventPrompt('stop')"
       (click)="stop()"
       [disabled]="!canStop"
       aria-label="Return to start pose"
@@ -424,6 +432,11 @@
     @if (!row.inert) {
       <input
         class="rowScrubber"
+        [class.tutorialScrub]="
+          row.master &&
+          (tutorial.lesson.id === 'kinematic' || tutorial.lesson.id === 'four-bar') &&
+          tutorial.eventPrompt('scrub')
+        "
         (click)="$event.stopPropagation()"
         [id]="row.master ? 'slider' : null"
         type="range"

@@ -109,6 +109,7 @@ export class EditableTitleComponent {
    * the rest rather than unlocking the ones that are held.
    */
   readonly lockState = input<boolean | 'mixed'>();
+  readonly lockDisabled = input(false);
   readonly toggleLockAction = input<() => void>();
 
   /** Compact single-row header mode used by the Edit panel (title + inline rename + lock & trash icons). */
@@ -267,6 +268,7 @@ export class EditableTitleComponent {
   }
 
   protected toggleLock() {
+    if (this.lockDisabled()) return;
     const given = this.toggleLockAction();
     if (given) {
       given();

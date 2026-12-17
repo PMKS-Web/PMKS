@@ -209,7 +209,8 @@ resume point). An anchor must not silently inherit across a fusion (§6.3).
   drawers) — with the deferred and ungrounded gaps noted in §2.3.
 - **The tutorial's climax is the mode wall.** Its final step tells the reader to enter
   Kinematic Analysis and press Play
-  ([`tutorial-steps.ts#L297`](../src/app/model/tutorial-steps.ts#L297)), and completion
+  (`tutorial-steps.ts`, since replaced by the lessons in
+  [`model/tutorials/`](../src/app/model/tutorials/lessons.ts)), and completion
   requires the Kinematic tab. A play button in Edit competes with that lesson and cannot
   complete it. The tutorial changes *with* Phase 1, not after it.
 

@@ -109,6 +109,7 @@ export class AnalysisSetupComponent {
   readonly mode = input<'kinematic' | 'force'>('kinematic');
   unassignedOpen = false;
   forceOpen = true;
+  readonly startWithIssues = input(false);
   massesOpen = true;
   protected readonly pointMassNote = POINT_MASS_NOTE;
 
@@ -283,6 +284,7 @@ export class AnalysisSetupComponent {
   private tableRefresh?: Subscription;
 
   ngOnInit(): void {
+    this.massesOpen = !this.startWithIssues();
     this.tableRefresh = this.mechanism.onMechUpdateState.subscribe(() => this.refreshTableValues());
   }
 

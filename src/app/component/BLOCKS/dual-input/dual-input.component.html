@@ -40,6 +40,7 @@
         class="customInputForm"
         formGroupName="{{ formSubGroup }}"
         [class.locked]="locked1()"
+        [attr.data-emphasis]="emphasis1()"
         (click)="selectAll(field1)"
         (mouseenter)="hover(1, true)"
         (mouseleave)="hover(1, false)"
@@ -117,6 +118,7 @@
       <mat-form-field
         class="customInputForm"
         [class.locked]="locked1()"
+        [attr.data-emphasis]="emphasis1()"
         (click)="selectAll(field1)"
         (mouseenter)="hover(1, true)"
         (mouseleave)="hover(1, false)"
