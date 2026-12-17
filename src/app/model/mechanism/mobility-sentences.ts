@@ -180,6 +180,7 @@ export function tooFree(dof: number, partition: MechanismPartition, drawing?: Dr
   const freeEnds = diagnosis.freeEnds ?? [];
   if (diagnosis.fixes.length === 0 && steps.length + freeEnds.length > 0) {
     return {
+      kind: 'wrong-freedom',
       severity: 'blocker',
       title: `${dof} degrees of freedom, needs 1`,
       summary,
@@ -199,6 +200,7 @@ export function tooFree(dof: number, partition: MechanismPartition, drawing?: Dr
   // parts, and "ground another joint" was advice for no drawing in particular.
   const fixes = diagnosis.fixes.length ? fixesFrom(diagnosis.fixes, partition, ...attach) : attach;
   return {
+    kind: 'wrong-freedom',
     severity: 'blocker',
     title: `${dof} degrees of freedom, needs 1`,
     summary,
@@ -230,6 +232,7 @@ export function overConstrained(
         ...(welded ? [prose`Set a welded joint to Revolute`] : []),
       ];
   return {
+    kind: 'over-constrained',
     severity: 'blocker',
     title: "Over-constrained, can't move",
     summary: prose`The count comes to ${dof} degrees of freedom, so nothing can move.`,
@@ -261,6 +264,7 @@ export function stuckIssue(
   // right, and it is not the input's.
   const countsOne = diagnosis.looseLinks.length > 0 && dof !== undefined && dof >= 1;
   return {
+    kind: 'input-cannot-move',
     severity: 'blocker',
     title: driven ? `Input at joint ${nameOf(driven)} can't ${verb}` : `The input can't ${verb}`,
     summary: one
@@ -300,6 +304,7 @@ export function looseIssue(
         ...(first ? [prose`Ground a joint of ${first}`, prose`Delete ${first}`] : []),
       ].slice(0, MOST_FIXES);
   return {
+    kind: 'moves-on-its-own',
     severity: 'blocker',
     title: first
       ? loose.length === 1
@@ -335,6 +340,7 @@ export function besideIssue(
   touching = true
 ): SetupIssue {
   return {
+    kind: 'joints-beside-each-other',
     severity,
     title: `Joint ${nameOf(joint)} isn't joined to joint ${nameOf(onto)}`,
     summary: touching
@@ -360,6 +366,7 @@ export function joinIssue(join: Join, partition: MechanismPartition, instead?: P
   const ours = linkRef(fix.joint.links[0], cylinders);
   const theirs = linkRef(fix.to.links[0], cylinders);
   return {
+    kind: 'not-joined',
     severity: 'blocker',
     title: `${capitalized(ours.label)} isn't joined to ${theirs.label}`,
     summary: prose`Nothing joins ${ours} to ${theirs}, so they're two mechanisms.`,

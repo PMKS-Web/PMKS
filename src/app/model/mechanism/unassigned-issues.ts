@@ -58,6 +58,7 @@ export function unassignedIssues(
     if (chain.links.length === 1) {
       const link = linkRef(chain.links[0], cylinders);
       issues.push({
+        kind: 'link-attached-to-nothing',
         severity: 'unassigned',
         title: `${capitalized(link.label)} is attached to nothing`,
         summary: prose`${link} reaches neither ground nor the rest of the drawing.`,
@@ -68,6 +69,7 @@ export function unassignedIssues(
       return;
     }
     issues.push({
+      kind: 'chain-never-grounded',
       severity: 'unassigned',
       title:
         sorted.length <= 3
@@ -92,6 +94,7 @@ export function unassignedIssues(
     // on a plate grounded at three still leaves it pinned at two.
     const release = grounded.slice(0, -1).map(jointRef);
     issues.push({
+      kind: 'link-grounded-throughout',
       severity: 'unassigned',
       title: `${capitalized(link.label)} is grounded at ${body.joints.length === 2 ? 'both ends' : 'every joint'}`,
       summary: prose`Every joint on ${link} is grounded, so it's part of the frame.`,
@@ -106,6 +109,7 @@ export function unassignedIssues(
     const refs = loose.map(jointRef);
     const one = loose.length === 1;
     issues.push({
+      kind: 'joint-without-link',
       severity: 'unassigned',
       title: one ? `Joint ${nameOf(loose[0])} has no link` : `${loose.length} joints have no link`,
       summary: prose`${listOf(refs)} ${one ? "isn't" : "aren't"} held by any link.`,

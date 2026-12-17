@@ -143,6 +143,7 @@ function firstBlocker(fixture: MechanismFixture) {
   }
   if (machines.length === 0) {
     const check: SetupIssue = stray[0] ?? {
+      kind: 'no-mechanism',
       severity: 'blocker',
       title: 'Nothing to run',
       summary: [],
