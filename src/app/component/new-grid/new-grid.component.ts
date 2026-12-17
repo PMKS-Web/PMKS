@@ -2327,9 +2327,7 @@ export class NewGridComponent implements OnDestroy {
         this.creatingForce($event);
         break;
       case forceStates.draggingEnd:
-        if (!this.canEditNow()) {
-          return;
-        }
+        if (!this.canEditNow()) return;
         //The 3rd params could be this.selectedFroceEndPoint == 'startPoint'
         this.gridUtils.dragForce(this.activeObjService.selectedForce, mousePosInSvg, 'direction');
         //So that the panel values update continously
@@ -2337,18 +2335,14 @@ export class NewGridComponent implements OnDestroy {
         this.dragState.noteMechanismModified();
         break;
       case forceStates.draggingStart:
-        if (!this.canEditNow()) {
-          return;
-        }
+        if (!this.canEditNow()) return;
         this.moveForceAnchor(mousePosInSvg, 'anchor');
         break;
       // Grabbing the arrow itself carries the whole force. `moveAnchor` already
       // translates both ends, so this is the same move as dragging the start —
       // less the jump, because where inside the arrow it was picked up is kept.
       case forceStates.draggingBody:
-        if (!this.canEditNow()) {
-          return;
-        }
+        if (!this.canEditNow()) return;
         this.moveForceAnchor(
           new Coord(
             mousePosInSvg.x - this.forceGrabOffset.x,
@@ -3756,9 +3750,7 @@ export class NewGridComponent implements OnDestroy {
     const slot = this.slotCandidate;
     this.setDropCandidate(undefined);
     this.slotCandidate = undefined;
-    if (this.dragState.joint !== jointStates.dragging) {
-      return false;
-    }
+    if (this.dragState.joint !== jointStates.dragging) return false;
 
     const source = this.activeObjService.selectedJoint;
     if (refused?.refusal) {
@@ -5270,6 +5262,15 @@ export class NewGridComponent implements OnDestroy {
    */
   bodyDrawnByACylinder(link: Link): boolean {
     return this.cylinderPaint.some((step) => step.fused?.body.id === link.id);
+  }
+
+  /** A body painted over the links layer, so its CoM mark must float above it (#403). */
+  bodyPaintedElsewhere(link: Link): boolean {
+    return (
+      this.isCylinderMemberLink(link) ||
+      this.bodyDrawnByACylinder(link) ||
+      this.drawnBySlotStack(link)
+    );
   }
 
   /** Everything in the slider layer, deepest first (`slotStackOf`). */

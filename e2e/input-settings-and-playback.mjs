@@ -45,7 +45,9 @@ for (let attempt = 0; attempt < 3; attempt++) {
 check('Edit panel opens', await editPanel.isVisible().catch(() => false));
 
 // Select the input joint (the loaded four-bar already drives joint A).
-const joint = page.locator('svg circle').first();
+// By id: the first circle on the page can be a center-of-mass mark's dot,
+// painted with its link since #403.
+const joint = page.locator('#joint_A');
 await joint.click({ force: true }).catch(() => {});
 await page.waitForTimeout(600);
 await page.screenshot({ path: `${OUT}/02-joint-selected.png` });
