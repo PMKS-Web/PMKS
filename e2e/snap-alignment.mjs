@@ -343,12 +343,24 @@ const forceState = () =>
     const grid = ng.getComponent(document.querySelector('app-new-grid'));
     const ghost = grid.forceGhost;
     const held = ghost ?? grid.mechanismSrv.forces.at(-1);
+    const pillRect = document.querySelector('.creationPill')?.getBoundingClientRect();
+    const labelRect = document
+      .querySelector('#forceTagHolder .forceLabel')
+      ?.getBoundingClientRect();
+    const pillClearsName =
+      !pillRect ||
+      !labelRect ||
+      pillRect.right <= labelRect.left ||
+      pillRect.left >= labelRect.right ||
+      pillRect.bottom <= labelRect.top ||
+      pillRect.top >= labelRect.bottom;
     return {
       count: grid.mechanismSrv.forces.length,
       degrees: held ? (held.angleRad * 180) / Math.PI : undefined,
       guides: grid.axisSnapGuides.length,
       domGuides: document.querySelectorAll('.axisSnapGuide').length,
       pill: document.querySelector('.creationPill')?.textContent?.trim() ?? null,
+      pillClearsName,
     };
   });
 const offStep = (degrees, step) => {
@@ -485,15 +497,27 @@ record(
   "dragging a force's arrowhead nearly plumb squares it to -90°, guide and angle pill on",
   plumbDrag.during.guides === 1 &&
     plumbDrag.during.pill !== null &&
+    plumbDrag.during.pillClearsName &&
     Math.abs(Math.abs(plumbDrag.after.degrees) - 90) < 1e-6 &&
     plumbDrag.after.guides === 0 &&
     plumbDrag.after.pill === null,
   plumbDrag
 );
+const levelDrag = await dragForceHead(1.2, { holdOption: false });
+record(
+  'and dragging it level keeps the angle pill clear of the force name',
+  levelDrag.during.guides === 1 &&
+    levelDrag.during.pill !== null &&
+    levelDrag.during.pillClearsName &&
+    Math.abs(levelDrag.after.degrees) < 1e-6,
+  levelDrag
+);
 const stepDrag = await dragForceHead(-52, { holdOption: true });
 record(
   "Option-dragging a force's arrowhead steps it in 15°",
-  stepDrag.during.guides === 0 && offStep(stepDrag.after.degrees, 15) < 1e-6,
+  stepDrag.during.guides === 0 &&
+    stepDrag.during.pillClearsName &&
+    offStep(stepDrag.after.degrees, 15) < 1e-6,
   stepDrag
 );
 const looseDrag = await dragForceHead(-52, { holdOption: false });

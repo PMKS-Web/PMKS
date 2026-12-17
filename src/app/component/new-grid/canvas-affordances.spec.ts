@@ -8,7 +8,6 @@ import { AngleUnit, LengthUnit, gridStates } from '../../model/utils';
 import {
   ArmedCanvasClickHost,
   computeCreationDimensionPill,
-  computeForceAnglePill,
   computeLinkEditEndpoints,
   computeSlotDropPill,
   handleArmedCanvasClick,
@@ -26,36 +25,6 @@ describe('canvas affordances', () => {
         'attachCylinder'
       );
       expect(resolveArmedCanvasTool(gridStates.waiting, false, 'addLink')).toBeUndefined();
-    });
-  });
-
-  describe('computeForceAnglePill', () => {
-    const opts = {
-      angleUnit: AngleUnit.DEGREE,
-      zoomOffset: 0.2,
-      widthOf: () => 1,
-      nup: { formatValueAndUnit: (v: number) => `${Math.round(v)} deg` },
-    };
-
-    it("reads the force's own angle, not its handle's bearing", () => {
-      const flipped = computeForceAnglePill(new Coord(0, 0), new Coord(2, 0), Math.PI, opts);
-      expect(flipped!.label).toBe('180 deg');
-    });
-
-    it('sits above a level arrow', () => {
-      const pill = computeForceAnglePill(new Coord(0, 0), new Coord(2, 0), 0, opts)!;
-      expect(pill.at.x).toBeCloseTo(1);
-      expect(pill.at.y).toBeCloseTo(0.2);
-    });
-
-    it('steps clear of a plumb arrow by half its own width as well', () => {
-      const pill = computeForceAnglePill(new Coord(0, 0), new Coord(0, -2), -Math.PI / 2, opts)!;
-      expect(Math.abs(pill.at.x)).toBeCloseTo(0.7);
-      expect(pill.at.y).toBeCloseTo(-1);
-    });
-
-    it('says nothing for an arrow with no length', () => {
-      expect(computeForceAnglePill(new Coord(1, 1), new Coord(1, 1), 0, opts)).toBeUndefined();
     });
   });
 

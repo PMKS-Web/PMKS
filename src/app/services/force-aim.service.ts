@@ -1,10 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { pillWidthPx } from '../component/new-grid/canvas-pill/pill-width';
-import { CanvasPill, computeForceAnglePill } from '../component/new-grid/canvas-affordances';
+import { CanvasPill } from '../component/new-grid/canvas-affordances';
 import { SnapGuide } from '../model/axis-snap';
 import { Coord } from '../model/coord';
 import { Force } from '../model/force';
-import { forceStates } from '../model/utils';
+import { AngleUnit, forceStates, radToDeg } from '../model/utils';
 import { ActiveObjService } from './active-obj.service';
 import { DragStateService } from './drag-state.service';
 import { EditPermissionService } from './edit-permission.service';
@@ -12,6 +12,55 @@ import { NumberUnitParserService } from './number-unit-parser.service';
 import { PlacementTargetService } from './placement-target.service';
 import { SettingsService } from './settings.service';
 import { SvgGridService } from './svg-grid.service';
+
+/**
+ * Live angle readout while a force is aimed, at creation or by dragging its
+ * free handle. The angle is the force's own -- the one its Edit panel shows,
+ * which a flipped force reads half a turn from its handle.
+ *
+ * Placed on the opposite side of the arrow from `computeForceLabelAt` (which
+ * takes the upper side, or the right side of a plumb arrow) so the degree pill
+ * never covers the force's name while dragging. Offset by the pill's projected
+ * half-box along that normal so it clears the shaft at every bearing. No length:
+ * a force's arrow is not its magnitude.
+ */
+export function computeForceAnglePill(
+  anchor: Coord,
+  handle: Coord,
+  angleRad: number,
+  opts: {
+    angleUnit: AngleUnit;
+    gap: number;
+    halfHeight: number;
+    /** A label's width in model units at the current zoom. */
+    widthOf: (label: string) => number;
+    nup: Pick<NumberUnitParserService, 'formatValueAndUnit'>;
+  }
+): CanvasPill | undefined {
+  const dx = handle.x - anchor.x;
+  const dy = handle.y - anchor.y;
+  const span = Math.hypot(dx, dy);
+  if (span < 1e-6) return undefined;
+  const angleVal = opts.angleUnit === AngleUnit.DEGREE ? radToDeg(angleRad) : angleRad;
+  let nx = -dy / span;
+  let ny = dx / span;
+  if (ny < 0 || (Math.abs(ny) < 1e-9 && nx < 0)) {
+    nx = -nx;
+    ny = -ny;
+  }
+  nx = -nx;
+  ny = -ny;
+  const label = opts.nup.formatValueAndUnit(angleVal, opts.angleUnit);
+  const offset =
+    opts.gap + (Math.abs(nx) * opts.widthOf(label)) / 2 + Math.abs(ny) * opts.halfHeight;
+  return {
+    label,
+    at: {
+      x: (anchor.x + handle.x) / 2 + nx * offset,
+      y: (anchor.y + handle.y) / 2 + ny * offset,
+    },
+  };
+}
 
 /**
  * Aiming a force's free handle: the new force being drawn, or an existing one
@@ -89,7 +138,8 @@ export class ForceAimService {
     if (!force) return undefined;
     return computeForceAnglePill(force.startCoord, force.endCoord, force.angleRad, {
       angleUnit: this.settings.angleUnit.getValue(),
-      zoomOffset: this.svgGrid.scaleWithZoom(22),
+      gap: 0.1 * this.settings.forceScale + this.svgGrid.scaleWithZoom(10),
+      halfHeight: this.svgGrid.scaleWithZoom(11),
       widthOf: (label) => this.svgGrid.scaleWithZoom(pillWidthPx(label)),
       nup: this.nup,
     });
