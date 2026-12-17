@@ -12,7 +12,8 @@ import {
   input,
   viewChild,
 } from '@angular/core';
-import ApexCharts, {
+import type ApexCharts from 'apexcharts';
+import type {
   ApexAnnotations,
   ApexAxisChartSeries,
   ApexChart,
@@ -25,12 +26,7 @@ import ApexCharts, {
   ApexXAxis,
   ApexYAxis,
 } from 'apexcharts';
-
-declare global {
-  interface Window {
-    ApexCharts?: typeof ApexCharts;
-  }
-}
+import { loadApexCharts } from './apex-charts-loader';
 
 /** A curve drawn over the plot in data coordinates, while the chart itself stands still. */
 export interface LiveCurve {
@@ -55,11 +51,8 @@ interface PlotFrame {
 }
 
 /**
- * Small Angular bridge for the ApexCharts bundle loaded by angular.json.
- *
- * ng-apexcharts defers `apexcharts/client` until a chart first appears. Safari can retain that
- * deferred Vite URL across a development rebuild and then receive a 504 "Outdated Optimize Dep",
- * leaving every graph blank. Using the eagerly loaded browser bundle removes that stale request.
+ * Small Angular bridge for the ApexCharts browser bundle, which `loadApexCharts` fetches the
+ * first time a graph is drawn (see there for why it is a script and not an `import()`).
  */
 @Component({
   selector: 'app-analysis-apex-chart',
@@ -433,10 +426,8 @@ export class AnalysisApexChartComponent implements OnChanges, AfterViewInit, OnD
           this.chartInstance!.updateOptions(options, false, true)
         );
       } else {
-        const ApexChartsConstructor = window.ApexCharts;
-        if (!ApexChartsConstructor) {
-          throw new Error('The chart renderer did not load.');
-        }
+        const ApexChartsConstructor = await loadApexCharts();
+        if (this.destroyed) return;
         this.chartInstance = this.zone.runOutsideAngular(
           () => new ApexChartsConstructor(this.chartHost().nativeElement, options)
         );

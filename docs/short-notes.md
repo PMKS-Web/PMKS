@@ -13,6 +13,22 @@ whose title covers it, and leave a heading here only if someone would still sear
 
 ---
 
+### A Material Icons name must be written out whole, or the icon shows as its name
+
+The app ships a subset of the icon font holding only the icons its source names
+(`webfonts/build.py`), so a `mat-icon` whose ligature is not in it draws the word: `play_arrow`
+where the triangle should be. `icon-font.spec.ts` finds names as any quoted string the full font
+spells plus the text of every `mat-icon`, and fails until `npm run icon-font` has rebuilt the
+subset. It cannot see a name assembled at run time (`'arrow_' + side`), so write each one whole.
+
+### ApexCharts is not on `window` until a graph has asked for it
+
+It used to load with the app from `angular.json`'s `scripts`; it is now a static file,
+`vendor/apexcharts.min.js`, fetched by `loadApexCharts()` the first time a chart draws and
+prefetched when the browser goes idle after the first frame. Code or a suite that reads
+`window.ApexCharts` directly has to wait for a graph to exist first. It stays a script rather than
+an `import()` because the dev server's optimizer can hand Safari a stale URL for a dynamic import.
+
 ### `body` is `position: fixed`, because iOS Safari pans over overflow `clip` does not stop
 
 On a phone the whole interface could be dragged sideways with a finger (issue #298), though

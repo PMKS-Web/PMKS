@@ -10,6 +10,8 @@ import { MatIconRegistry } from '@angular/material/icon';
 import { DomSanitizer } from '@angular/platform-browser';
 import { NewGridComponent } from './component/new-grid/new-grid.component';
 import { fitTooltipsToText } from './component/BLOCKS/tooltip-fit';
+import { AnalyticsService } from './services/analytics.service';
+import { prefetchApexChartsWhenIdle } from './component/analysis-graph/apex-charts-loader';
 import { TopBarComponent } from './component/top-bar/top-bar.component';
 import { BottombarComponent } from './component/bottombar/bottombar.component';
 import { LeftTabsComponent } from './component/left-tabs/left-tabs.component';
@@ -51,6 +53,7 @@ export class AppComponent implements DoCheck {
   private comparison = inject(AnalysisCompareService);
   private grid = inject(SvgGridService);
   private destroyRef = inject(DestroyRef);
+  private analytics = inject(AnalyticsService);
 
   /**
    * The tuning gesture is polled, and polled here first: the status strip, the
@@ -268,7 +271,12 @@ export class AppComponent implements DoCheck {
     afterNextRender(() => this.destroyRef.onDestroy(fitTooltipsToText()));
     afterNextRender(() => {
       const giveUp = new Promise<void>((resolve) => setTimeout(resolve, SPLASH_LONGEST_MS));
-      void Promise.race([this.grid.firstFramed, giveUp]).then(() => this.hideBootSplash());
+      void Promise.race([this.grid.firstFramed, giveUp]).then(() => {
+        this.hideBootSplash();
+        // What the app waits on is drawn; the rest can come down behind it.
+        prefetchApexChartsWhenIdle();
+        this.analytics.startWhenIdle();
+      });
     });
   }
 
