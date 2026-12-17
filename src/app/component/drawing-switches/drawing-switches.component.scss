@@ -48,3 +48,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.velocityCue {
+  border-radius: var(--border-radius);
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}

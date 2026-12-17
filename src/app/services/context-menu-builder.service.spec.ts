@@ -31,6 +31,7 @@ import { refuseAttach, refuseGround } from '../model/joint-operation-permission'
 import { MultiEditService } from './multi-edit.service';
 import { JointTypeService } from './joint-type.service';
 import { SplitJointService } from './split-joint.service';
+import type { TutorialEditorGuide } from '../model/tutorial-editor-guide';
 import { SelectionBatchService } from './selection-batch.service';
 
 /**
@@ -693,6 +694,21 @@ describe('the right-click menu', () => {
       }
     });
 
+    it('offers Edit as a recovery route during guided construction', () => {
+      const { a } = fourBar(harness.mechanism);
+      const handlers = {
+        ...noHandlers,
+        tutorialGuide: () => ({ action: 'input' as const, joints: [a] }),
+      };
+      harness.tabs.setTab(TabID.ANALYZE);
+      const back = harness.builder.build(a, handlers).header?.crossing;
+      expect(back?.label).toBe('Edit');
+      expect(back?.refusal).toBeUndefined();
+      back?.action();
+      expect(harness.tabs.getCurrentTab()).toBe(TabID.EDIT);
+      expect(harness.builder.build(a, handlers).header?.crossing?.refusal).toBeDefined();
+    });
+
     it('offers nothing but the positions in Synthesis', () => {
       fourBar(harness.mechanism);
       harness.tabs.setTab(TabID.SYNTHESIZE);
@@ -1268,5 +1284,40 @@ describe('the right-click menu, on a cylinder', () => {
       expect(lockedRow.refusal?.short).toBe('locked');
       expect(lockedRow.refusal?.long).toContain('Unlock this joint first');
     });
+  });
+});
+
+describe('tutorial menu locks', () => {
+  // A lock refuses gestures and nothing else, and the tutorial never takes it
+  // away: what a learner practices during a lesson is what the app does after.
+  it('leaves group locking live during a guided step', () => {
+    const { builder, mechanism, active } = createBuilderHarness();
+    const { crank, coupler } = fourBar(mechanism);
+    active.replacePartSelection(coupler);
+    active.togglePartSelection(crank);
+    const lock = builder.build(coupler, {
+      ...noHandlers,
+      tutorialGuide: () => ({ action: 'slot', slotLink: coupler }),
+    }).header!.lock!;
+    expect(lock.refusal).toBeUndefined();
+    lock.action();
+    expect(mechanism.isLockedTarget(coupler)).toBe(true);
+    expect(mechanism.isLockedTarget(crank)).toBe(true);
+  });
+
+  it('locks and unlocks in guided steps and in review', () => {
+    const { builder, mechanism } = createBuilderHarness();
+    const { a } = fourBar(mechanism);
+    let guide: TutorialEditorGuide = { action: 'ground', joints: [a] };
+    const headerLock = () =>
+      builder.build(a, { ...noHandlers, tutorialGuide: () => guide }).header!.lock!;
+    expect(headerLock().refusal).toBeUndefined();
+    headerLock().action();
+    expect(mechanism.isLockedTarget(a)).toBe(true);
+
+    guide = { action: 'review' };
+    expect(headerLock().refusal).toBeUndefined();
+    headerLock().action();
+    expect(mechanism.isLockedTarget(a)).toBe(false);
   });
 });

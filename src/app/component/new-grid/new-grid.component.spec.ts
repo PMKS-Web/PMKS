@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
-import { RevJoint } from '../../model/joint';
+import { PrisJoint, RevJoint } from '../../model/joint';
 import { RealLink } from '../../model/link';
 import { Force } from '../../model/force';
 import { ActiveObjService } from '../../services/active-obj.service';
@@ -327,9 +327,8 @@ describe('NewGridComponent welded SVG presentation', () => {
     mechanism.links = [];
     const fixture = TestBed.createComponent(NewGridComponent);
     const component = fixture.componentInstance;
-    // The fingerprint walks every link and every joint; `linkPaint` is its
-    // first step, so how often it runs is how often the walk did.
-    const walk = vi.spyOn(component as never, 'linkPaint' as never);
+    // Each fingerprint reads every link's paint through this accessor.
+    const walk = vi.spyOn(mechanism, 'getLinks');
 
     for (let i = 0; i < 50; i++) {
       component.channelList;
@@ -1376,6 +1375,56 @@ describe('NewGridComponent keyboard shortcuts', () => {
  * here is about the two halves agreeing -- the pale arrows along the cycle and
  * the heavy one at the pose share a scale, or the live one reads as a spike.
  */
+describe('NewGridComponent drag cancellation', () => {
+  beforeEach(configureGridTestBed);
+
+  it('keeps a committed joint move when the next image drag is cancelled', () => {
+    const mechanism = TestBed.inject(MechanismService);
+    const drag = TestBed.inject(DragStateService);
+    const { b } = twoBars(mechanism);
+    const component = TestBed.createComponent(NewGridComponent).componentInstance;
+    drag.press();
+    drag.beginDraggingJoint();
+    component['rememberBeforeDrag']();
+    b.x += 3;
+    drag.noteMechanismModified();
+    component['finishMechanismDragNow'](new MouseEvent('mouseup'));
+    const committed = b.x;
+
+    drag.press();
+    drag.beginDraggingBackgroundImage();
+    component.abandonGesture();
+
+    expect(committed).toBeCloseTo(8);
+    expect(b.x).toBeCloseTo(committed);
+  });
+
+  it('restores the slot removed by the drag even when the joint has not moved', () => {
+    const mechanism = TestBed.inject(MechanismService);
+    const drag = TestBed.inject(DragStateService);
+    const { ab, a, b } = twoBars(mechanism);
+    const slider = new PrisJoint('S', (a.x + b.x) / 2, (a.y + b.y) / 2);
+    const alreadyDetached = new PrisJoint('T', slider.x, slider.y);
+    mechanism.joints.push(slider, alreadyDetached);
+    slider.slideOn(ab, a, b);
+    alreadyDetached.slideOn(ab, a, b);
+    mechanism.detachSlider(alreadyDetached);
+    const component = TestBed.createComponent(NewGridComponent).componentInstance;
+    drag.press();
+    drag.beginDraggingJoint();
+    component['rememberBeforeDrag']();
+    mechanism.detachSlider(slider);
+    expect(slider.isDangling).toBe(true);
+
+    component.abandonGesture();
+
+    expect(slider.carrier).toBe(ab);
+    expect(slider.slotJointA).toBe(a);
+    expect(slider.slotJointB).toBe(b);
+    expect(alreadyDetached.isDangling).toBe(true);
+  });
+});
+
 describe('NewGridComponent vector traces', () => {
   beforeEach(configureGridTestBed);
 

@@ -284,8 +284,32 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   to actually reach the glass, and only then runs the work. Anything that replaces the whole
   drawing goes through `during` -- undo and redo deliberately do not, because a cover flashing on
   every undo is worse than the wait.
-- Onboarding is the **tutorial**: `services/tutorial.service.ts` with `model/tutorial-steps.ts`, shown by `component/tutorial-panel/` as a card *pinned* in the right drawer above whatever page is open (it is not one of the numbered pages). Its step is derived from the drawing by `progressFor`, never counted, which is what lets it follow an undo backwards. **It always begins on a bare grid**: every way in goes through `TutorialEntryService`, which asks before clearing a drawing (`MODALS/tutorial-clear`), and the tutorial believes only the drawing it watched being built (`ownsDrawing`, keyed on `SaveHistoryService` entry ids), stepping aside when a template, a file or an undo past its start replaces it. It is offered from the Edit panel's empty state, reopened from the project menu, and remembers in `localStorage` (`tutorialSeen`) that it has been finished, dismissed or walked out of. The `intro.js` overlay tour it replaced is gone, dependency and all.
-- The tutorial card asks the drawing for its step from `ngDoCheck`, not a subscription: every edit ends in `updateMechanism`, which publishes on nothing that could be listened to — `onMechUpdateState` carries the *analysis* state, which is why caches elsewhere key on `poseRevision` instead.
+- Onboarding is the **tutorials**: nine lessons in three collapsible topics (Linkages, Slides and Slots,
+  Analysis), written as data in `model/tutorials/lessons.ts`. Each lesson is steps of tasks,
+  and a task's letters are *roles*: `lesson-progress.ts` binds them to the learner's joints by
+  search (a link drawn from either end, a stray bar ignored) and reads which tasks the drawing has
+  done; the Four-Bar uses `chain.ts`'s chain reading instead. A task the drawing cannot show (Play, a
+  drag, Undo, a mode, a selected graph) is a *moment* `TutorialService` records once the step asks
+  for it. The step is never counted, so Undo takes the card back with it. Later lessons open on a
+  partly built drawing from `start-drawings.ts`, generated from the verification fixtures by
+  `npm run tutorial-payloads`. **The tutorial teaches the app as it is**: it steers which part a
+  step creates or switches on (`model/tutorial-editor-guide.ts`), and never refuses Undo, Delete,
+  dragging, typed numbers, locks or turning a switch off; every control it refuses says why on hover
+  (`tutorialRefusal`). Synthesis is the one locked mode. The card (`component/tutorial-panel/`) freezes the
+  drawing at the start of each construction step, with upcoming additions dashed. The preview
+  yields to the instructions when Setup shares the drawer. Construction steps move on automatically
+  by default. Observation steps wait for Next or Finish. Only the visible step can highlight an
+  action in yellow. Its `reading` marks the value to read under the selected graph in a softer tint.
+  Tutorial Options opens above the footer so the navigation buttons stay put. Automatic advancement
+  pauses while the learner changes the preference or chooses Restart Tutorial.
+  **Do this step for me** uses the editor, Setup and playback controls. A drag exercise offers an
+  explicit skip to avoid undoing the learner’s work. Force Analysis compares
+  peak static input torque under two loads on the same slider-crank. Flip Force directs the
+  load toward the rod so the positive peak has the larger magnitude. Kinematic Analysis uses the
+  Velocity graph’s own minimum speed readings from before and after dragging Joint C. Completion is kept per lesson in
+  `localStorage` (`tutorialCompleted:<id>`), independently of progress on the current drawing.
+  `e2e/tutorial.mjs`, `e2e/tutorial-lessons.mjs`, `e2e/tutorial-walkthrough.mjs` and
+  `e2e/tutorial-learning.mjs` cover these flows.
 
 ### Editor interaction rules
 

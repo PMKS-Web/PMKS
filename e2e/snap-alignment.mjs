@@ -144,7 +144,7 @@ const setOption = async (control, on) => {
 // --- a bar dragged by its body ----------------------------------------------
 await load(payloads['4-Bar']);
 record('the settings panel offers it', await setOption('snapToAlignment', true));
-const bar = await dragBodyToward('#linkHolder path', 'A', 'D', 'y');
+const bar = await dragBodyToward('#linkHolder path:not([data-com-mark] *)', 'A', 'D', 'y');
 record('dragging a bar by its body draws no guide', bar.guides === 0, bar);
 record('and leaves it where the cursor let go, not level with a neighbor', bar.off > 1e-6, bar);
 // The drag is aimed three units short of level, so a body that has not been

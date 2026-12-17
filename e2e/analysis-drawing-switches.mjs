@@ -172,7 +172,7 @@ record(
 );
 
 // --- a link: trace and force belong to joints ------------------------------
-await selectIn('#linkHolder path', 1, 'Kinematic');
+await selectIn('#linkHolder path:not([data-com-mark] *)', 1, 'Kinematic');
 record('Rotation has no drawing switches', (await switches()).length === 0);
 await page.getByRole('tab', { name: 'Center of Mass', exact: true }).click();
 const onLink = await switches();

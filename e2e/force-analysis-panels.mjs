@@ -243,7 +243,7 @@ try {
   });
 
   // --- Link panel: link BC has external joints B and C. ---
-  await selectAndAnalyze('#linkHolder path', 1);
+  await selectAndAnalyze('#linkHolder path:not([data-com-mark] *)', 1);
   const linkHeading = await page.evaluate(
     () =>
       document.body.innerText.match(

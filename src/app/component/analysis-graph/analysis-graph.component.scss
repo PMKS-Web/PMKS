@@ -287,6 +287,15 @@ $plot-height: 128px;
   min-width: 0;
 }
 
+// A passive mark behind the reading, with no change to the plot's column widths.
+.readingCue {
+  justify-self: start;
+  margin: -2px -5px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--brand-tint);
+}
+
 .statsInlineLabel {
   font-size: 11px;
   font-weight: 600;

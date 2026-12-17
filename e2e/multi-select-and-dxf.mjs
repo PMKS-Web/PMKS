@@ -154,9 +154,9 @@ check(
 await clickWith('#joint_C', 'Control');
 check(
   'a joint group is headed by its kind and count',
-  (await page.locator('app-multi-edit-panel').innerText())
-    .replace(/\u00a0/g, ' ')
-    .includes('Edit 2 Joints')
+  (await page.locator('app-multi-edit-panel editable-title-block .objectName').innerText())
+    .replace(/\s+/g, ' ')
+    .trim() === '2 Joints'
 );
 // One kind at a time (#295 review): a link Control-clicked onto joints starts
 // a selection of its own rather than joining them.
@@ -841,9 +841,18 @@ await page.evaluate(() => {
   const joint = grid.mechanismSrv.joints.find((candidate) => candidate.id === 'C');
   grid.activeObjService.replacePartSelection(joint);
 });
-if ((await page.getByRole('button', { name: 'Expand the panel' }).count()) > 0) {
-  await page.getByRole('button', { name: 'Expand the panel' }).click();
-  await page.waitForTimeout(450);
+const collapsedSheet = page.locator('.sheetHandle[aria-expanded="false"]');
+if (await collapsedSheet.isVisible()) {
+  await collapsedSheet.click();
+  await page
+    .waitForFunction(
+      () => document.querySelector('.panel')?.getBoundingClientRect().height > 100,
+      undefined,
+      { timeout: 3000 }
+    )
+    .catch((error) => {
+      if (error.name !== 'TimeoutError') throw error;
+    });
 }
 check(
   'the existing single-part editor remains usable in the narrow bottom sheet',
@@ -963,23 +972,33 @@ const macSelection = () =>
   });
 check('Command-click toggles on macOS', (await macSelection()).length === 2);
 const macA = await macCenter('#joint_A');
+let macGroupMenu = '';
 await macPage.keyboard.down('Control');
-await macPage.mouse.move(macA.x, macA.y);
-await macPage.mouse.down();
-await macPage.dispatchEvent('#joint_A', 'contextmenu', {
-  bubbles: true,
-  cancelable: true,
-  button: 2,
-  ctrlKey: true,
-  clientX: macA.x,
-  clientY: macA.y,
-});
-await macPage.mouse.up();
-await macPage.keyboard.up('Control');
+try {
+  await macPage.mouse.move(macA.x, macA.y);
+  await macPage.mouse.down();
+  await macPage.dispatchEvent('#joint_A', 'contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    button: 2,
+    ctrlKey: true,
+    clientX: macA.x,
+    clientY: macA.y,
+  });
+  // Read the menu while the left button is still pressed.
+  macGroupMenu = await macPage.locator('#contextMenu').innerText({ timeout: 3000 });
+} catch (error) {
+  if (error.name !== 'TimeoutError') throw error;
+} finally {
+  try {
+    await macPage.mouse.up();
+  } finally {
+    await macPage.keyboard.up('Control');
+  }
+}
 check(
   'macOS Control-click opens the group menu without collapsing selection on release',
-  (await macSelection()).length === 2 &&
-    (await macPage.locator('#contextMenu').innerText()).includes('2 selected objects')
+  macGroupMenu.includes('2 selected objects') && (await macSelection()).length === 2
 );
 
 check('no browser errors were raised', errors.length === 0, errors.join(' | '));

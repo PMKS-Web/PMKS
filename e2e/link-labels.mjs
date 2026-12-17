@@ -50,7 +50,7 @@ page.on('pageerror', (error) => errors.push(String(error)));
  */
 const labelsOnBodies = () =>
   page.evaluate(() => {
-    const bodies = [...document.querySelectorAll('#linkHolder path')]
+    const bodies = [...document.querySelectorAll('#linkHolder path:not([data-com-mark] *)')]
       .concat([...document.querySelectorAll('[class*="cylinder-"]')])
       .map((node) => node.getBoundingClientRect())
       .filter((box) => box.width > 0 || box.height > 0);
@@ -387,7 +387,7 @@ const measure = () =>
       ),
       com: g.objectDisplay.comRadius() * zoom,
       comStroke:
-        Number(document.querySelector('#comTagHolder path').getAttribute('stroke-width')) * zoom,
+        Number(document.querySelector('[data-com-mark] path').getAttribute('stroke-width')) * zoom,
       forceDisc: Number(document.querySelector('.forceDisc').getAttribute('r')) * zoom,
       anchors: g.mechanismSrv.links.map((l) => g.linkLabelStyle(l)),
       data: JSON.stringify({

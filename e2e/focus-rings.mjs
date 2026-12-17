@@ -177,7 +177,7 @@ try {
 
   await sweep(page, 'Edit, nothing selected');
 
-  await page.locator('#linkHolder path').nth(1).click({ force: true });
+  await page.locator('#linkHolder path:not([data-com-mark] *)').nth(1).click({ force: true });
   await page
     .getByRole('button', { name: /Kinematic Analysis/ })
     .first()
@@ -215,7 +215,7 @@ try {
   // the one a browser most often mistakes for it.
   const clicks = {
     'an analysis row': async (p) => {
-      await p.locator('#linkHolder path').nth(1).click({ force: true });
+      await p.locator('#linkHolder path:not([data-com-mark] *)').nth(1).click({ force: true });
       await p
         .getByRole('button', { name: /Kinematic Analysis/ })
         .first()

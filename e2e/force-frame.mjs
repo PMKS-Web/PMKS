@@ -250,6 +250,30 @@ try {
     (await page.locator('.forceDatum').count()) === 1 &&
       (await page.locator('#endForceEndpoint rect').count()) === 1
   );
+  const handle = await page.locator('#endForceEndpoint rect').boundingBox();
+  const tip = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 };
+  let movedDirection;
+  await film.during(55, 9, 'cancel-direction', async () => {
+    await page.mouse.move(tip.x, tip.y);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(tip.x + 25, tip.y + 50, { steps: 10 });
+      movedDirection = await force();
+      await page.keyboard.press('Escape');
+    } finally {
+      await page.mouse.up();
+    }
+  });
+  const restored = await force();
+  check(
+    'Escape restores the force handle and its direction and components',
+    Math.abs(movedDirection.angle - before.angle) > 0.1 &&
+      restored.end.every((coord, index) => Math.abs(coord - before.end[index]) < 1e-8) &&
+      Math.abs(restored.x - before.x) < 1e-8 &&
+      Math.abs(restored.y - before.y) < 1e-8,
+    { before, movedDirection, restored }
+  );
+  await grid((g) => g.activeObjService.updateSelectedObj(g.mechanismSrv.forces[0]));
   await film.during(80, 8, 'flip', async () => {
     await page.getByRole('button', { name: 'Flip Force', exact: true }).click();
   });
