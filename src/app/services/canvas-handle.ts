@@ -1,4 +1,5 @@
 import type { RealJoint } from '../model/joint';
+import type { RealLink } from '../model/link';
 import type { DistanceRowEnds } from '../model/joint-distances';
 
 export type { DistanceRowEnds };
@@ -54,8 +55,8 @@ export interface CanvasHandle {
   /* Panel-triggered canvas placement and target-picking modes. */
   beginAddLink(): void;
   beginAddCylinder(): void;
-  beginAttachLink(joint: RealJoint): void;
-  beginAttachCylinder(joint: RealJoint): void;
+  beginAttachLink(target: RealJoint | RealLink): void;
+  beginAttachCylinder(target: RealJoint | RealLink): void;
   beginPlaceInSlot(joint: RealJoint): void;
   cancelCanvasTool(): void;
   armedCanvasTool():

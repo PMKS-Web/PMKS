@@ -545,6 +545,24 @@
             <div class="bandBody">
               <div class="compactAttachStrip">
                 <button-block
+                  customIcon="new_link"
+                  ariaLabel="Attach Link"
+                  [filled]="isArmedTool('attachLink')"
+                  [disabled]="linkAttachDisabled('link')"
+                  [tooltip]="linkAttachTooltip('link')"
+                  (pressed)="toggleAttachFromLink('link')"
+                  >Link</button-block
+                >
+                <button-block
+                  customIcon="add_cylinder"
+                  ariaLabel="Attach Cylinder"
+                  [filled]="isArmedTool('attachCylinder')"
+                  [disabled]="linkAttachDisabled('cylinder')"
+                  [tooltip]="linkAttachTooltip('cylinder')"
+                  (pressed)="toggleAttachFromLink('cylinder')"
+                  >Cylinder</button-block
+                >
+                <button-block
                   customIcon="add_tracer"
                   ariaLabel="Add Tracer Point"
                   [disabled]="linkAttachDisabled('tracer')"
