@@ -19,6 +19,7 @@ interface SetupState {
 }
 
 const blocker = (title: string, fixes = [prose`Delete a link`]): SetupIssue => ({
+  kind: 'unsolvable',
   severity: 'blocker',
   title,
   summary: prose`Something about the drawing.`,
@@ -200,6 +201,7 @@ describe('AnalysisSetupComponent issues', () => {
 
   it('says Show less, and the note, where a warning has nothing to change', async () => {
     const rapidMotion: SetupIssue = {
+      kind: 'rapid-motion',
       severity: 'warning',
       title: 'Rapid motion in cycle',
       summary: prose`At some positions, a small input move causes a large output move.`,
