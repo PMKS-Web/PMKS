@@ -1,0 +1,222 @@
+@use 'sass:map';
+@use '@angular/material' as mat;
+
+// Name, sparkline, value, chevron. The value column takes what it needs and
+// the name takes the rest, so a long name wraps before it pushes the number
+// about.
+$row-columns: minmax(0, 1fr) 56px auto 20px;
+
+@mixin css($theme) {
+  $color-config: mat.m2-get-color-config($theme);
+  $primary-palette: map.get($color-config, 'primary');
+
+  // A row per quantity, in a list ruled between rows rather than a card each:
+  // name on the left, value and chevron on the right, and the plot underneath
+  // once it is opened. The row runs 6px past the panel's text gutter on each
+  // side, so an open row's tint frames its contents rather than sitting flush
+  // against them.
+  .graphSection {
+    position: relative;
+    margin: 0 -6px;
+    padding: 0 6px;
+    border-top: 1px solid var(--border-rule);
+    background: var(--card-surface);
+
+    &.open {
+      background: var(--surface-subtle);
+    }
+  }
+
+  .graphHeader {
+    position: relative;
+    display: grid;
+    grid-template-columns: $row-columns;
+    align-items: start;
+    gap: 0 8px;
+    width: 100%;
+    padding: 6px 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 18px;
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.025);
+    }
+
+    // The app's ring, between the rules above and below the row and out into
+    // the 6px gutter beside it, so it frames the name rather than touching it.
+    // An outline can only grow or shrink on all four sides at once.
+    &:focus-visible {
+      outline: none;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0 -6px;
+        border: 2px solid var(--focus-ring);
+        border-radius: 4px;
+        pointer-events: none;
+      }
+    }
+  }
+
+  // In a list the rows share one set of columns, so the value column is as wide
+  // as the widest reading in the list and every sparkline stands in one column
+  // beside the numbers. Row by row, each sparkline sat wherever its own number
+  // pushed it. Every level between the list and the header hands the columns
+  // down; a row on its own keeps the header's columns above.
+  .rowList {
+    display: grid;
+    grid-template-columns: $row-columns;
+    column-gap: 8px;
+  }
+
+  .rowList > app-analysis-graph-section,
+  .rowList > app-analysis-graph-section > .graphSection,
+  .rowList .graphSection > .graphHeader {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+
+  .rowList .graphSection > .graphBody {
+    grid-column: 1 / -1;
+  }
+
+  .graphTitle {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+    font-weight: 400;
+    color: var(--text-primary);
+
+    .graphSection.open & {
+      font-weight: 500;
+      color: mat.m2-get-color-from-palette($primary-palette, 700);
+    }
+  }
+
+  .graphTitleText {
+    min-width: 0;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  // The help mark's size is a matter of the room a row has; its ink, cursor
+  // and hover are every help mark's, said once in `blocks.common`.
+  .graphHeader .graphHelp {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    margin-top: 0;
+    font-size: 15px;
+    line-height: 1;
+    pointer-events: auto;
+  }
+
+  // The small chart: a thin line, and the playhead as a dot on it. A little
+  // muted until the row is pointed at, so a column of them reads as curves
+  // beside the numbers rather than in place of them.
+  .graphSpark {
+    display: flex;
+    align-items: center;
+    width: 56px;
+    height: 18px;
+    opacity: 0.9;
+    transition: opacity 0.15s ease;
+
+    svg {
+      display: block;
+      overflow: visible;
+    }
+
+    .graphHeader:hover &,
+    .graphHeader:focus-visible & {
+      opacity: 1;
+    }
+  }
+
+  .sparkLine {
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sparkDot {
+    stroke: var(--card-surface);
+    stroke-width: 1;
+  }
+
+  // The number and, under it in the same cell, an invisible copy of the widest
+  // it reads in the cycle: the cell is as wide as the wider of the two, so the
+  // chart to its left does not move while the mechanism plays.
+  .graphReading {
+    display: grid;
+    justify-items: end;
+
+    > * {
+      grid-area: 1 / 1;
+    }
+  }
+
+  // Not a `.graphValue`, so what reads the row's number finds only the real one.
+  .graphValueRoom {
+    visibility: hidden;
+    white-space: nowrap;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Every digit the same width, so the number does not shuffle in its column
+  // as the playhead moves.
+  .graphValue {
+    text-align: right;
+    white-space: nowrap;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-strong);
+  }
+
+  .graphUnit {
+    font-weight: 400;
+    color: var(--text-secondary);
+  }
+
+  .graphHeader .graphChevron {
+    justify-self: end;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
+    color: var(--brand);
+  }
+
+  // The split above the plot: the app's pill, on the row's own gutter.
+  .seriesSplit {
+    margin: 2px 0 6px;
+  }
+
+  // The height animation needs this clipped; a marker riding the playhead at
+  // the plot's edge needs a little of it back.
+  .graphBody {
+    padding: 0 0 2px;
+    overflow: clip;
+    overflow-clip-margin: 30px;
+  }
+}
