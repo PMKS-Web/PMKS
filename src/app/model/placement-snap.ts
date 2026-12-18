@@ -75,8 +75,29 @@ export function resolveCreationPlacement(input: CreationPlacementInput): Creatio
   }
   const candidates = input.start ? [...input.references, input.start] : input.references;
   const snapped = snapToAxes(input.wanted, candidates, input.tolerance);
-  const point = new Coord(snapped.point.x, snapped.point.y);
-  const guides = snapped.guides.filter((g) => Math.hypot(g.x2 - g.x1, g.y2 - g.y1) > 1e-6);
+  let point = new Coord(snapped.point.x, snapped.point.y);
+  let guides = snapped.guides;
+  if (
+    input.start &&
+    Math.hypot(point.x - input.start.x, point.y - input.start.y) <= 1e-6 &&
+    Math.hypot(input.wanted.x - input.start.x, input.wanted.y - input.start.y) > 1e-6
+  ) {
+    // Both axes snapped onto the start point (e.g. a short move with grid snap
+    // off): keep only the axis closer to the pointer so the new part keeps a
+    // nonzero length instead of collapsing onto its start.
+    const snapX =
+      Math.abs(input.wanted.x - input.start.x) <= Math.abs(input.wanted.y - input.start.y);
+    point = snapX
+      ? new Coord(input.start.x, input.wanted.y)
+      : new Coord(input.wanted.x, input.start.y);
+    const kept = snapped.guides.find((g) =>
+      snapX ? g.x1 === g.x2 && g.y1 !== g.y2 : g.y1 === g.y2 && g.x1 !== g.x2
+    );
+    guides = kept
+      ? [{ x1: point.x, y1: point.y, x2: kept.x2, y2: kept.y2 }]
+      : [{ x1: point.x, y1: point.y, x2: input.start.x, y2: input.start.y }];
+  }
+  guides = guides.filter((g) => Math.hypot(g.x2 - g.x1, g.y2 - g.y1) > 1e-6);
   return { point, guides };
 }
 

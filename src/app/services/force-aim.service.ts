@@ -4,6 +4,7 @@ import { CanvasPill } from '../component/new-grid/canvas-affordances';
 import { SnapGuide } from '../model/axis-snap';
 import { Coord } from '../model/coord';
 import { Force } from '../model/force';
+import { forceFrameDirection } from '../model/force-frame';
 import { AngleUnit, forceStates, radToDeg } from '../model/utils';
 import { ActiveObjService } from './active-obj.service';
 import { DragStateService } from './drag-state.service';
@@ -87,6 +88,7 @@ export class ForceAimService {
 
   /** Point `force`'s free handle at `cursor`; answers the guides that explain where it landed. */
   aim(force: Force, cursor: Coord, snapSuspended: boolean): SnapGuide[] {
+    if (force.locked) return [];
     const aimed = this.placement.snapForceHead(force.startCoord, cursor, snapSuspended);
     force.moveDirectionHandle(aimed.point);
     return aimed.guides;
@@ -109,7 +111,8 @@ export class ForceAimService {
     snapSuspended: boolean
   ): SnapGuide[] | undefined {
     const force = this.aimed(ghost);
-    if (!force || (force !== ghost && !this.permission.may('drag'))) return undefined;
+    if (!force || force.locked || (force !== ghost && !this.permission.may('drag')))
+      return undefined;
     return this.aim(force, cursor, snapSuspended);
   }
 
@@ -136,7 +139,7 @@ export class ForceAimService {
   pill(ghost: Force | undefined): CanvasPill | undefined {
     const force = this.aimed(ghost);
     if (!force) return undefined;
-    return computeForceAnglePill(force.startCoord, force.endCoord, force.angleRad, {
+    return computeForceAnglePill(force.startCoord, force.endCoord, forceFrameDirection(force), {
       angleUnit: this.settings.angleUnit.getValue(),
       gap: 0.1 * this.settings.forceScale + this.svgGrid.scaleWithZoom(10),
       halfHeight: this.svgGrid.scaleWithZoom(11),

@@ -11,6 +11,7 @@ import { DragStateService } from './drag-state.service';
 import { EditPermissionService } from './edit-permission.service';
 import { ForceAimService, computeForceAnglePill } from './force-aim.service';
 import { PlacementTargetService } from './placement-target.service';
+import { SvgGridService } from './svg-grid.service';
 
 /** Aiming a force: Option and the guides reach a dragged arrowhead too (#410 review). */
 describe('ForceAimService', () => {
@@ -31,6 +32,7 @@ describe('ForceAimService', () => {
         { provide: DragStateService, useValue: drag },
         { provide: ActiveObjService, useValue: { selectedForce: force } },
         { provide: EditPermissionService, useValue: { may: () => mayDrag } },
+        { provide: SvgGridService, useValue: { scaleWithZoom: (px: number) => px } },
         {
           provide: PlacementTargetService,
           useValue: {
@@ -71,6 +73,43 @@ describe('ForceAimService', () => {
     mayDrag = false;
     expect(aim.aimHeld(undefined, new Coord(5, 3), true)).toBeUndefined();
     expect(degrees(force)).toBeCloseTo(0);
+  });
+
+  it('leaves a locked force alone during aim, aimSelected, and Option re-aim', () => {
+    drag.force = forceStates.draggingEnd;
+    drag.hasModified = true;
+    force.locked = true;
+    expect(aim.aim(force, new Coord(5, 3), false)).toEqual([]);
+    expect(aim.aimSelected(new Coord(5, 3), false)).toEqual([]);
+    expect(aim.aimHeld(undefined, new Coord(5, 3), true)).toBeUndefined();
+    expect(degrees(force)).toBeCloseTo(0);
+  });
+
+  it('shows the reference-frame angle in the pill for Local forces and global angle for Grid forces', () => {
+    const rad30 = Math.PI / 6;
+    const rad60 = Math.PI / 3;
+    const slanted = new RealLink('CD', [
+      new RevJoint('C', 0, 0),
+      new RevJoint('D', 10 * Math.cos(rad30), 10 * Math.sin(rad30)),
+    ]);
+    const localForce = new Force(
+      'F2',
+      slanted,
+      new Coord(0, 0),
+      new Coord(2 * Math.cos(rad60), 2 * Math.sin(rad60)),
+      true
+    );
+    drag.force = forceStates.creating;
+    expect(aim.pill(localForce)?.label).toBe('30 deg');
+
+    const gridForce = new Force(
+      'F3',
+      slanted,
+      new Coord(0, 0),
+      new Coord(2 * Math.cos(rad60), 2 * Math.sin(rad60)),
+      false
+    );
+    expect(aim.pill(gridForce)?.label).toBe('60 deg');
   });
 
   it('shows no angle pill when no force is being aimed', () => {

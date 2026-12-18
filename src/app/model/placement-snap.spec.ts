@@ -48,14 +48,14 @@ describe('resolveCreationPlacement', () => {
 
     const bothAxes = resolveCreationPlacement({
       start: new Coord(jointB.x, jointB.y),
-      wanted: new Coord(4, 103),
+      wanted: new Coord(204, 3),
       references: [jointA, { x: 200, y: 100 }],
       tolerance: 8,
       alignAllowed: true,
       snapSuspended: false,
     });
-    expect(bothAxes.point.x).toBe(0);
-    expect(bothAxes.point.y).toBe(100);
+    expect(bothAxes.point.x).toBe(200);
+    expect(bothAxes.point.y).toBe(0);
     expect(bothAxes.guides).toHaveLength(2);
   });
 
@@ -76,7 +76,7 @@ describe('resolveCreationPlacement', () => {
   it('drops zero-length guides when the cursor sits directly on the start point', () => {
     const res = resolveCreationPlacement({
       start: new Coord(50, 40),
-      wanted: new Coord(52, 41),
+      wanted: new Coord(50, 40),
       references: [],
       tolerance: 8,
       alignAllowed: true,
@@ -85,6 +85,41 @@ describe('resolveCreationPlacement', () => {
     expect(res.point.x).toBe(50);
     expect(res.point.y).toBe(40);
     expect(res.guides).toEqual([]);
+  });
+
+  it('keeps the closer single-axis alignment instead of collapsing a short move onto start', () => {
+    const closerToLevel = resolveCreationPlacement({
+      start: new Coord(50, 40),
+      wanted: new Coord(57, 42),
+      references: [],
+      tolerance: 8,
+      alignAllowed: true,
+      snapSuspended: false,
+    });
+    expect(closerToLevel.point).toEqual(new Coord(57, 40));
+    expect(closerToLevel.guides).toEqual([{ x1: 57, y1: 40, x2: 50, y2: 40 }]);
+
+    const closerToPlumb = resolveCreationPlacement({
+      start: new Coord(50, 40),
+      wanted: new Coord(52, 47),
+      references: [],
+      tolerance: 8,
+      alignAllowed: true,
+      snapSuspended: false,
+    });
+    expect(closerToPlumb.point).toEqual(new Coord(50, 47));
+    expect(closerToPlumb.guides).toEqual([{ x1: 50, y1: 47, x2: 50, y2: 40 }]);
+
+    const diagonal = resolveCreationPlacement({
+      start: new Coord(50, 40),
+      wanted: new Coord(57, 47),
+      references: [],
+      tolerance: 8,
+      alignAllowed: true,
+      snapSuspended: false,
+    });
+    expect(Math.hypot(diagonal.point.x - 50, diagonal.point.y - 40)).toBeGreaterThan(1e-6);
+    expect(diagonal.guides).toHaveLength(1);
   });
 
   it('gives merge targets precedence and clears guides', () => {
