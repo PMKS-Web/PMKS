@@ -54,6 +54,8 @@ def write_lines(path: Path, lines: list[str]) -> None:
 def main() -> int:
     every = ligatures(TTFont(SOURCE))
     write_lines(LIGATURES, sorted(every))
+    if "--ligatures" in sys.argv[1:]:
+        return 0
     if not USED.exists():
         print(f"Wrote {LIGATURES.name}; run `npm run icon-font` to list the icons in use.")
         return 0

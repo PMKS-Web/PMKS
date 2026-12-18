@@ -31,10 +31,15 @@ export function loadApexCharts(): Promise<typeof ApexCharts> {
     const script = document.createElement('script');
     script.src = APEX_CHARTS_URL;
     script.async = true;
-    script.onload = () =>
-      window.ApexCharts
-        ? resolve(window.ApexCharts)
-        : reject(new Error('The chart renderer did not load.'));
+    script.onload = () => {
+      if (window.ApexCharts) {
+        resolve(window.ApexCharts);
+        return;
+      }
+      script.remove();
+      loading = undefined;
+      reject(new Error('The chart renderer did not load.'));
+    };
     script.onerror = () => {
       script.remove();
       loading = undefined;
