@@ -22,10 +22,9 @@ import { UrlGenerationService } from '../../services/url-generation.service';
 import { UrlProcessorService } from '../../services/url-processor.service';
 import { READINESS } from '../../ui-text';
 import { RightPanelComponent } from '../right-panel/right-panel.component';
-import { ExportFlowService } from '../../services/export/export-flow.service';
 import { LoadingService } from 'src/app/services/loading.service';
 import { SvgGridService } from 'src/app/services/svg-grid.service';
-import { TemplatesComponent } from '../MODALS/templates/templates.component';
+import { openTemplatesDialog } from '../MODALS/templates/open-templates';
 import { NotificationService } from '../../services/notification.service';
 import { TutorialService } from '../../services/tutorial.service';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
@@ -34,7 +33,6 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { MatIcon } from '@angular/material/icon';
 import { KeyboardShortcutsService, ShortcutId } from '../../services/keyboard-shortcuts.service';
 import { GridUtilsService } from '../../services/grid-utils.service';
-import { DrawingExportComponent } from '../MODALS/drawing-export/drawing-export.component';
 import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.directive';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
 import { EditPermissionService } from '../../services/edit-permission.service';
@@ -171,7 +169,6 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   private dialog = inject(MatDialog);
   private zone = inject(NgZone);
   private changes = inject(ChangeDetectorRef);
-  private exportFlow = inject(ExportFlowService);
   private notify = inject(NotificationService);
   protected readonly tutorial = inject(TutorialService);
   private tutorialEntry = inject(TutorialEntryService);
@@ -757,8 +754,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     // opened can be pressed until the reader clicks once to dismiss a menu
     // they thought they had already left.
     this.closeMenu();
-    this.exportFlow.reset();
-    RightPanelComponent.insistOn(RightPanelComponent.EXPORT_TAB);
+    RightPanelComponent.openExport();
   }
 
   undo(): void {
@@ -907,11 +903,13 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     // An unfinished build stays open if the student only browses. Loading a
     // mechanism closes it through the drawing-replaced event.
     if (this.tutorial.done) this.tutorial.finish();
-    TemplatesComponent.openIn(this.dialog);
+    void openTemplatesDialog(this.dialog);
   }
 
-  exportDrawing(): void {
+  async exportDrawing(): Promise<void> {
     this.closeMenu();
+    const { DrawingExportComponent } =
+      await import('../MODALS/drawing-export/drawing-export.component');
     DrawingExportComponent.openIn(this.dialog);
   }
 

@@ -420,9 +420,11 @@ record('a selection on the canvas is not painted over by a hover in the list', (
 
 // Letting go of a part leaves the old one remembered, so a list reading the
 // selection's fields alone went on marking a row nobody had chosen.
-await page.evaluate(() =>
-  ng.getComponent(document.querySelector('app-new-grid')).activeObjService.updateSelectedObj(null)
-);
+await page.evaluate(() => {
+  const grid = ng.getComponent(document.querySelector('app-new-grid'));
+  grid.activeObjService.updateSelectedObj(null);
+  ng.applyChanges(ng.getComponent(document.querySelector('app-export-panel')));
+});
 await page.waitForTimeout(500);
 record(
   'and letting go of it clears the mark',

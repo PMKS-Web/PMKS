@@ -415,10 +415,12 @@ the answer should be cannot be invalidated by a palette or a template.
 - **What a first visit downloads is held down on purpose.** ApexCharts is fetched on demand when
   the first graph draws (`apex-charts-loader.ts`), and also scheduled as an idle prefetch after the
   first frame (or splash timeout) unless the browser asks to save data (`saveData`). Firebase loads
-  when the app is idle, and the fonts are the app's own (`webfonts/README.md`); `_headers` lets a
-  browser keep every fingerprinted file for a year. The `initial` budget in `angular.json` fails
-  the build a little above today's size, so a change that adds to the first load is noticed rather
-  than shipped.
+  when the app is idle, the fonts are the app's own (`webfonts/README.md`), the non-initial panels
+  and dialogs load on first use (`@defer` in `left-tabs`, `right-panel`, `edit-panel` and dynamic
+  `import()` for modals), and `mytheme.scss` themes only the Material components the app uses;
+  `_headers` lets a browser keep every fingerprinted file for a year. The `initial` budget in
+  `angular.json` fails the build a little above today's size, and `node e2e/load-performance.mjs`
+  checks Slow 4G/3G load time and transfer budgets against a production build.
 - **Never confirm a deploy by loading the page.** Ask for something only the new commit has:
 
   ```bash

@@ -10,6 +10,7 @@ const COMPLETION_PREFIX = 'tutorialCompleted:';
 @Injectable({ providedIn: 'root' })
 export class TutorialLessonsService {
   private readonly showing = signal(false);
+  private readonly focusTick = signal(0);
   private readonly completions = signal<ReadonlySet<LessonId>>(
     new Set(
       local_storage_available()
@@ -21,6 +22,8 @@ export class TutorialLessonsService {
   );
 
   readonly visible = this.showing.asReadonly();
+  /** Bumped when the right drawer finishes opening so the catalog can take focus. */
+  readonly focusRequest = this.focusTick.asReadonly();
 
   show(): void {
     this.showing.set(true);
@@ -28,6 +31,10 @@ export class TutorialLessonsService {
 
   hide(): void {
     this.showing.set(false);
+  }
+
+  requestFocus(): void {
+    this.focusTick.update((count) => count + 1);
   }
 
   markCompleted(id: LessonId): void {

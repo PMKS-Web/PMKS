@@ -1,5 +1,13 @@
 import { SegmentedComponent } from '../BLOCKS/segmented/segmented.component';
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  effect,
+  inject,
+  untracked,
+} from '@angular/core';
 import { Subscription } from 'rxjs';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -165,6 +173,16 @@ export class ExportPanelComponent implements OnInit, OnDestroy {
   working = false;
 
   private updates?: Subscription;
+  private seenReset = RightPanelComponent.exportReset();
+
+  constructor() {
+    effect(() => {
+      const tick = RightPanelComponent.exportReset();
+      if (tick === this.seenReset) return;
+      this.seenReset = tick;
+      untracked(() => this.flow.reset());
+    });
+  }
 
   ngOnInit(): void {
     this.flow.reset();
