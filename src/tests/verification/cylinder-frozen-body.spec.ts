@@ -18,10 +18,15 @@ import { KinematicsSolver } from '../../app/model/mechanism/kinematic-solver';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
 import { Joint, RealJoint } from '../../app/model/joint';
 import { read } from '../../test-utils/verification/issue-text';
-import { describeActuator, describeActuatorRefusal } from '../../app/model/actuator';
+import {
+  describeActuator,
+  describeActuatorRefusal,
+  resolveActuator,
+} from '../../app/model/actuator';
 import { isFrozenCylinder } from '../../app/model/cylinder-frozen';
 import { cylindersIn } from '../../app/model/cylinder';
 import { assignBodies } from '../../app/model/mechanism/bodies';
+import { cylinderBetween } from '../../test-utils/verification/slot-fixtures';
 
 /**
  * Round 4's triangle: the cylinder `C-E-D`, its barrel end welded into `CC1F`
@@ -467,5 +472,57 @@ describe('the frozen body in the app', () => {
     const seal = service.sealedStructures()[0].seal;
     TestBed.inject(ActiveObjService).updateSelectedObj(seal);
     expect(describeActuatorRefusal(seal)?.long).toContain("so it can't extend");
+  });
+});
+
+/**
+ * Barrel and rod each pinned twice to one third plate: one body, though the
+ * barrel's root and the rod's root share no joint (#340). Add Input used to
+ * compare the two roots alone and offer a drive the readiness warning refused.
+ */
+function cylinderBracedByAPlate() {
+  const at = (x: number, y: number) => ({ x: x * S, y: y * S });
+  const { barrelEnd, pin } = cylinderBetween({ x: 0, y: 0 }, { x: 6, y: 0 }, 0.5);
+  return buildMechanismAtScale(
+    {
+      joints: [
+        { id: 'A', ...at(0, 0) },
+        { id: 'N', ...at(barrelEnd.x, barrelEnd.y) },
+        { id: 'B', ...at(pin.x, pin.y) },
+        { id: 'C', ...at(6, 0) },
+        { id: 'P', ...at(1, 3) },
+        { id: 'R', ...at(2, 3) },
+        { id: 'Q', ...at(4, 3) },
+        { id: 'T', ...at(5, 3) },
+        { id: 'O', ...at(3, -3), ground: true },
+      ],
+      links: [
+        { joints: 'ANPR', subset: [{ joints: 'AN' }, { joints: 'APR' }] },
+        { joints: 'BCQT', subset: [{ joints: 'BC' }, { joints: 'CQT' }] },
+        { joints: 'PQRT' },
+        { joints: 'OQ' },
+      ],
+      sliders: [{ at: 'B', on: { carrier: 'ANPR', a: 'A', b: 'N' }, sealed: true }],
+      welds: ['B', 'A', 'C'],
+      inputAngVel: 1,
+    },
+    1 * S
+  );
+}
+
+describe('a cylinder braced by a third plate (#340)', () => {
+  it('refuses Add Input on the seal, as readiness calls it frozen', () => {
+    const { joints, links } = cylinderBracedByAPlate();
+    const [cylinder] = cylindersIn(joints);
+    expect(cylinder.barrelRoot.id).not.toBe(cylinder.rodRoot.id);
+    expect(isFrozenCylinder(cylinder), 'the two roots alone are not one body').toBe(false);
+    expect(isFrozenCylinder(cylinder, assignBodies(joints, links).bodyOf)).toBe(true);
+
+    expect(resolveActuator(cylinder.seal)).toBeUndefined();
+    expect(describeActuator(cylinder.seal)).toBe(
+      "Both end joints of this cylinder are on one rigid body, so it can't extend. " +
+        'Free joint A or joint C, or Add Input to another joint.'
+    );
+    expect(describeActuatorRefusal(cylinder.seal)?.short).toBe("can't extend");
   });
 });
