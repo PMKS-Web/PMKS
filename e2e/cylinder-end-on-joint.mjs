@@ -170,7 +170,9 @@ const shortState = () =>
   page.evaluate(() => {
     const grid = ng.getComponent(document.querySelector('app-new-grid'));
     const srv = grid.mechanismSrv;
+    const pill = document.querySelector('.creationPill')?.getBoundingClientRect();
     return {
+      pillFits: !!pill && pill.left >= 0 && pill.right <= innerWidth,
       ghost: !!grid.cylinderPreview,
       ghostDrawn: !!document.querySelector('.cylinder-preview'),
       refusedRing: !!document.querySelector('circle.snapRefused'),
@@ -185,13 +187,13 @@ const shortState = () =>
     };
   });
 // A separate bar EF starting near C, well inside the smallest cylinder's span
-// (about 136px at this zoom) but clear of C's hitbox. A joint on one of C's
-// own bars is not offered as a merge target, so it would test something else.
+// (about 136px at this zoom) but clear of C's hitbox. Keep EF itself
+// short enough to check the preview on two pins of the same bar too.
 const shortC = await jointOnScreen('C');
 const nearC = { x: shortC.x + 85, y: shortC.y };
 await menuRow(nearC, 'Link');
-await page.mouse.move(nearC.x, nearC.y + 250, { steps: 5 });
-await page.mouse.click(nearC.x, nearC.y + 250);
+await page.mouse.move(nearC.x, nearC.y + 90, { steps: 5 });
+await page.mouse.click(nearC.x, nearC.y + 90);
 await page.waitForTimeout(800);
 const near = await page.evaluate(() => {
   const srv = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
@@ -231,6 +233,7 @@ const cancelGesture = async () => {
 };
 
 const cases = [
+  ['joint E to adjacent F', () => menuRow(onE, 'Cylinder'), await jointOnScreen('F')],
   ['joint C to joint E', () => menuRow(shortC, 'Cylinder'), onE],
   ['joint E to joint C', () => menuRow(onE, 'Cylinder'), shortC],
   [
@@ -257,7 +260,11 @@ for (const [name, begin, endOn] of cases) {
     !hover.ghost && !hover.ghostDrawn && hover.refusedRing && !hover.yellowRing,
     hover
   );
-  record(`${name}: the pill says it is too close`, /^Too close/.test(hover.pill ?? ''), hover);
+  record(
+    `${name}: the full minimum length is visible`,
+    hover.pillFits && /^Too close.*Minimum [0-9]/.test(hover.pill ?? ''),
+    hover
+  );
   record(
     `${name}: the click builds and saves nothing`,
     clicked.joints === before.joints &&

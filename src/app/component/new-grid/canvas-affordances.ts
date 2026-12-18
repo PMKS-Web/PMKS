@@ -96,7 +96,7 @@ export function computeCreationDimensionPill(
   const refused = opts.refusal;
   return {
     label: refused
-      ? `${refused.short}: at least ${opts.nup.formatModelLength(refused.minimum, opts.lengthUnit)}`
+      ? `${refused.short}. Minimum ${opts.nup.formatModelLength(refused.minimum, opts.lengthUnit)}`
       : `${lengthLabel} · ${angleLabel}`,
     at: {
       x: (from.x + to.x) / 2 + nx * offset,

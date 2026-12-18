@@ -1,5 +1,5 @@
 import { SettingsService } from '../services/settings.service';
-import { cylinderCreationLayout } from './cylinder';
+import { CYLINDER_MIN_SPAN_SCALE } from './cylinder';
 import { CylinderGestureEnd } from './cylinder-gesture-ends';
 import { OperationRefusal } from './joint-operation-permission';
 
@@ -26,15 +26,14 @@ export function cylinderGestureRefusal(
 ): CylinderGestureRefusal | undefined {
   const target = end.joint;
   if (!target || target === start.joint) return undefined;
-  const { span } = cylinderCreationLayout(start.at, end.at, cylinderScale);
+  const minimum = CYLINDER_MIN_SPAN_SCALE * cylinderScale;
   const drawn = Math.hypot(end.at.x - start.at.x, end.at.y - start.at.y);
-  // The layout is bisected to well under the coordinates' six decimals, so a
-  // gesture at exactly the smallest span measures equal rather than short.
-  if (span - drawn <= 1e-6) return undefined;
+  // Allow for the six decimals stored in a joint coordinate.
+  if (minimum - drawn <= 1e-6) return undefined;
   return {
     code: 'cylinder.too-close',
     short: 'Too close for a cylinder',
-    long: `Joint ${target.id} is too close for a cylinder. End it farther away.`,
-    minimum: span,
+    long: `Joint ${target.name} is too close for a cylinder. End it farther away.`,
+    minimum,
   };
 }

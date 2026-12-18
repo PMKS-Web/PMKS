@@ -1054,8 +1054,9 @@ export class NewGridComponent implements OnDestroy {
   /** Why a click here would build no cylinder, asked of the model the click asks (#369). */
   get cylinderCreationRefusal(): CylinderGestureRefusal | undefined {
     const start = this.cylinderGestureStart();
-    const end = { at: this.creationLanding(), joint: this.creationMergeTarget };
-    return start && cylinderGestureRefusal(start, end);
+    const joint = start && this.creationMergeTarget;
+    if (!start || !joint) return undefined;
+    return cylinderGestureRefusal(start, { at: new Coord(joint.x, joint.y), joint });
   }
 
   /** The joint the creation gesture would capture, ringed in yellow unless it refuses. */
@@ -1873,7 +1874,8 @@ export class NewGridComponent implements OnDestroy {
       return undefined;
     return this.placementTargets.target(
       this.mouseLocation,
-      this.cylinderCreateAt ?? this.linkCreateFrom
+      this.cylinderCreateAt ?? this.linkCreateFrom,
+      this.dragState.grid === gridStates.createCylinder
     );
   }
 
@@ -4092,14 +4094,16 @@ export class NewGridComponent implements OnDestroy {
       : this.dragState.grid === gridStates.createCylinder
         ? this.cylinderCreateStart
         : undefined;
-    return computeCreationDimensionPill(from, this.creationLanding(), {
+    const refusal = this.cylinderCreationRefusal;
+    const pill = computeCreationDimensionPill(from, this.creationLanding(), {
       angleUnit: this.settings.angleUnit.getValue(),
       lengthUnit: this.settings.lengthUnit.getValue(),
       drawingScale: this.settings.drawingScale,
       zoomOffset: this.svgGrid.scaleWithZoom(18),
       nup: this.nup,
-      refusal: this.cylinderCreationRefusal,
+      refusal,
     });
+    return pill && refusal ? this.objectDisplay.pillRoom().clamp(pill) : pill;
   }
 
   get slotDropPill(): CanvasPill | undefined {
