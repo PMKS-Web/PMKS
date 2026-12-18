@@ -101,6 +101,7 @@ import {
 import { Force } from '../../model/force';
 import { NotificationService } from '../../services/notification.service';
 import { ForceRefusalNotice } from './force-refusal-notice';
+import { computeForceHitGeometry } from './force-hit-geometry';
 import { CanvasMarksDigest } from './canvas-marks-digest';
 import { DeleteWaysOut, sayWhyNotDeleted } from './delete-refusal';
 import { BackgroundImageService, MIN_WIDTH } from '../../services/background-image.service';
@@ -1129,6 +1130,8 @@ export class NewGridComponent implements OnDestroy {
     this.activeObjService.updateSelectedObj(force.startCoord, force);
     this.mouseDown(event);
   }
+
+  readonly forceHit = computeForceHitGeometry;
 
   /**
    * The joint a force's base is standing on, in the modes that have graphs

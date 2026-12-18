@@ -769,6 +769,85 @@ record(
   { beforeSecond, afterSecond }
 );
 
+// Force endpoints carry fingertip-sized hit targets on touch so dragging either
+// the direction tip or the anchor works even when the finger lands off-center.
+{
+  await page.evaluate(() => {
+    const grid = window.ng.getComponent(document.querySelector('app-new-grid'));
+    const link = grid.mechanismSrv.links.find((l) => l.name === 'BC') ?? grid.mechanismSrv.links[1];
+    const [j1, j2] = link.joints;
+    const mid = { x: (j1.x + j2.x) / 2, y: (j1.y + j2.y) / 2 };
+    const len = Math.hypot(j2.x - j1.x, j2.y - j1.y) * 0.7;
+    grid.mechanismSrv.createForce(mid, { x: mid.x, y: mid.y + len }, link);
+    const force = grid.mechanismSrv.forces[grid.mechanismSrv.forces.length - 1];
+    grid.activeObjService.updateSelectedObj(force);
+    window.ng.applyChanges(grid);
+  });
+  await page.waitForTimeout(350);
+  const endpoints = await page.evaluate(() => {
+    const box = (sel) => {
+      const b = document.querySelector(sel)?.getBoundingClientRect();
+      return b
+        ? {
+            cx: Math.round(b.left + b.width / 2),
+            cy: Math.round(b.top + b.height / 2),
+            w: Math.round(b.width),
+            h: Math.round(b.height),
+          }
+        : null;
+    };
+    const grid = window.ng.getComponent(document.querySelector('app-new-grid'));
+    const f = grid.mechanismSrv.forces[grid.mechanismSrv.forces.length - 1];
+    return {
+      startCircle: box('#startForceEndpoint circle'),
+      endCircle: box('#endForceEndpoint circle'),
+      endRect: box('#endForceEndpoint rect'),
+      angle: f.angleRad,
+      start: { x: f.startCoord.x, y: f.startCoord.y },
+    };
+  });
+  record(
+    'force endpoints offer fingertip-sized touch targets and a readable handle',
+    endpoints.startCircle &&
+      endpoints.endCircle &&
+      endpoints.endRect &&
+      endpoints.startCircle.w >= 44 &&
+      endpoints.endCircle.w >= 44 &&
+      endpoints.endRect.w >= 10,
+    endpoints
+  );
+  // Grab 16px above the force tip (outside the old 20px circle) and drag sideways.
+  await dragFinger({ x: endpoints.endCircle.cx, y: endpoints.endCircle.cy - 16 }, 52, 24);
+  const afterTipDrag = await page.evaluate(() => {
+    const grid = window.ng.getComponent(document.querySelector('app-new-grid'));
+    const f = grid.mechanismSrv.forces[grid.mechanismSrv.forces.length - 1];
+    return { angle: f.angleRad, start: { x: f.startCoord.x, y: f.startCoord.y } };
+  });
+  record(
+    'an off-center finger on the force tip rotates the force instead of panning',
+    Math.abs(afterTipDrag.angle - endpoints.angle) > 0.15,
+    { before: endpoints.angle, after: afterTipDrag.angle }
+  );
+  // Grab 14px below the force base and slide along link BC.
+  await dragFinger({ x: endpoints.startCircle.cx, y: endpoints.startCircle.cy + 14 }, 36, -12);
+  const afterBaseDrag = await page.evaluate(() => {
+    const grid = window.ng.getComponent(document.querySelector('app-new-grid'));
+    const f = grid.mechanismSrv.forces[grid.mechanismSrv.forces.length - 1];
+    const after = { x: f.startCoord.x, y: f.startCoord.y };
+    grid.mechanismSrv.deleteForce(f);
+    grid.activeObjService.updateSelectedObj(undefined);
+    window.ng.applyChanges(grid);
+    return after;
+  });
+  record(
+    'an off-center finger on the force base slides its anchor along the link',
+    Math.hypot(afterBaseDrag.x - afterTipDrag.start.x, afterBaseDrag.y - afterTipDrag.start.y) >
+      0.05,
+    { before: afterTipDrag.start, after: afterBaseDrag }
+  );
+  await page.waitForTimeout(300);
+}
+
 // A pinch is two fingers holding still for as long as it takes to zoom.
 const pinch = await context.newCDPSession(page);
 await pinch.send('Input.dispatchTouchEvent', {
