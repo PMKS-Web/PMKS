@@ -2,7 +2,14 @@ import '../model/joint';
 import { Coord } from '../model/coord';
 import { PrisJoint, RealJoint, RevJoint } from '../model/joint';
 import { RealLink } from '../model/link';
-import { cylinderAtSeal, cylindersIn, CYLINDER_MIN_SPAN_SCALE } from '../model/cylinder';
+import {
+  cylinderAtSeal,
+  cylinderBarrelFloor,
+  cylinderLengthsOf,
+  cylinderRodFloor,
+  cylindersIn,
+  CYLINDER_MIN_SPAN_SCALE,
+} from '../model/cylinder';
 import { barrelFillOf, rodFillOf } from '../model/cylinder-skin';
 import { refuseJointMerge } from '../model/drop-target';
 import { createMechanismHarness, wireGraph } from '../../test-utils/mechanism-harness';
@@ -513,5 +520,36 @@ describe('a cylinder drawn from a part (#366)', () => {
     const sealed = resolve(h);
     expect(Math.hypot(sealed.mountB.x - on.x, sealed.mountB.y - on.y)).toBeLessThan(0.01);
     expect(sealed.mountA.y).toBeLessThan(-tiny);
+  });
+
+  // #369: ending on a joint leaves no free end to lengthen, so a gesture
+  // shorter than the smallest cylinder used to squeeze the rod under its floor.
+  it('builds nothing when the gesture ends on a joint closer than the smallest cylinder', () => {
+    const h = bars();
+    const minimum = CYLINDER_MIN_SPAN_SCALE * SettingsService.cylinderObjectScale;
+    const e = new RevJoint('E', 0, -minimum / 2);
+    const f = new RevJoint('F', 2 * MODEL_SCALE, -minimum / 2);
+    h.service.joints.push(e, f);
+    h.service.links.push(new RealLink('EF', [e, f]));
+    wireGraph(h.service);
+    const at = (joint: RealJoint) => ({ at: new Coord(joint.x, joint.y), joint });
+    const before = { joints: h.service.joints.length, saves: h.saveCount() };
+
+    h.service.createCylinderFromGesture(at(h.a), at(e));
+    h.service.createCylinderFromGesture(at(e), at(h.a));
+    h.service.createCylinderFromGesture({ at: new Coord(0, minimum / 2) }, at(h.a));
+
+    expect(cylindersIn(h.service.joints)).toEqual([]);
+    expect(h.service.joints.length).toBe(before.joints);
+    expect(h.saveCount()).toBe(before.saves);
+
+    // At the smallest span it builds, and both members meet their floors.
+    e.y = -minimum;
+    h.service.createCylinderFromGesture(at(h.a), at(e));
+    const sealed = resolve(h);
+    const r = 0.15 * SettingsService.cylinderObjectScale;
+    const lengths = cylinderLengthsOf(sealed);
+    expect(lengths.barrel).toBeGreaterThanOrEqual(cylinderBarrelFloor(r) - 1e-6);
+    expect(lengths.rod).toBeGreaterThanOrEqual(cylinderRodFloor(lengths.barrel, r) - 1e-6);
   });
 });

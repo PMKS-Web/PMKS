@@ -441,6 +441,12 @@ that arrives with a force off its link is put back on it at the first rebuild. T
 `pointIsInsideLink` / `closestPointOnLink` pair in the canvas, and the hull-projection block in the
 delete path, are gone: they were three different answers to one question.
 
+### Clear repeated refusal messages between browser checks
+
+`NotificationService` skips messages whose id is already visible or in cooldown. In
+`e2e/cylinder-end-on-joint.mjs`, call `notify.dismissAll()` between cases so each check
+reads the refusal from its own click (#369).
+
 ### The second click of Add Cylinder lands on a joint
 
 `commitCylinderCreation` reads `lastLeftClickType`: on a joint, the rod's far end *is* that joint,

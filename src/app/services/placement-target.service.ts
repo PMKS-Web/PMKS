@@ -9,7 +9,7 @@ import { SettingsService } from './settings.service';
 export class PlacementTargetService {
   private readonly mechanism = inject(MechanismService);
 
-  target(point: Coord, source?: Joint | Link): RealJoint | undefined {
+  target(point: Coord, source?: Joint | Link, cylinder = false): RealJoint | undefined {
     const reach = 0.3 * SettingsService.objectScale;
     return this.mechanism
       .visibleJoints()
@@ -19,7 +19,11 @@ export class PlacementTargetService {
           !this.mechanism.isPartInert(joint) &&
           !this.mechanism.attachRefusal(joint) &&
           !(
-            source instanceof RealJoint && joint.links.some((link) => source.links.includes(link))
+            // A cylinder can land on a pin of the same bar. Its preview must
+            // see that pin too, including when it is too close to use (#369).
+            !cylinder &&
+            source instanceof RealJoint &&
+            joint.links.some((link) => source.links.includes(link))
           ) &&
           // A link drawn from a link cannot end on that link's own joints.
           !(
