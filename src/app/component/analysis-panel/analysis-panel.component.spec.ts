@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { MechanismPanelComponent } from '../mechanism-panel/mechanism-panel.component';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { AnalysisGraphSectionComponent } from '../analysis-graph-section/analysis-graph-section.component';

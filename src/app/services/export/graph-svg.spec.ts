@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { ExportPlot } from './export-table.service';
 import { plotSvg } from './graph-svg';
 

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { KeyboardShortcutsService, ShortcutId } from './keyboard-shortcuts.service';

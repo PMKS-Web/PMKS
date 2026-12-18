@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup } from '@angular/forms';

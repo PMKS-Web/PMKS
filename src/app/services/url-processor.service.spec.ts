@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { MechanismService } from './mechanism.service';
 import { UrlProcessorService } from './url-processor.service';

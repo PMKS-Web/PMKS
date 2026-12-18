@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { fittedScrubWidth } from './side-panel-clearance';
 
 /** A row with a transport and a scrub card at the given boxes, jsdom having no layout. */

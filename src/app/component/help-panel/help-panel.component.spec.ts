@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { DONATION_URL, HelpPanelComponent, ISSUES_URL } from './help-panel.component';
