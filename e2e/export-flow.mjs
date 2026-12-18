@@ -396,10 +396,17 @@ record(
   { dark, pointed }
 );
 
-await page.evaluate(() => {
-  const grid = ng.getComponent(document.querySelector('app-new-grid'));
-  grid.activeObjService.updateSelectedObj(grid.mechanismSrv.joints.find((joint) => !joint.ground));
-});
+// Picked and let go of with the reader's own gestures. A service call made
+// from page.evaluate changes the selection outside Angular's zone, so nothing
+// repaints until some unrelated input happens to arrive -- which made the
+// check after the let-go read a list that had never been redrawn.
+const pickedId = await page.evaluate(
+  () =>
+    ng
+      .getComponent(document.querySelector('app-new-grid'))
+      .mechanismSrv.joints.find((joint) => !joint.ground).id
+);
+await page.locator(`#joint_${pickedId}`).click();
 await page.waitForTimeout(600);
 record(
   'and the part picked on the canvas says so in the list, and stops when it is let go',
@@ -420,13 +427,24 @@ record('a selection on the canvas is not painted over by a hover in the list', (
 
 // Letting go of a part leaves the old one remembered, so a list reading the
 // selection's fields alone went on marking a row nobody had chosen.
-await page.evaluate(() =>
-  ng.getComponent(document.querySelector('app-new-grid')).activeObjService.updateSelectedObj(null)
-);
+// A tap on bare grid is how a reader lets go; find a spot the drawing and
+// every card leave bare rather than trusting a fixed point to be empty.
+const bare = await page.evaluate(() => {
+  for (let y = 900; y >= 100; y -= 50) {
+    for (let x = 450; x <= 1050; x += 50) {
+      if (document.elementFromPoint(x, y)?.parentElement?.id === 'backgroundAndGrid') {
+        return { x, y };
+      }
+    }
+  }
+  return null;
+});
+if (bare) await page.mouse.click(bare.x, bare.y);
 await page.waitForTimeout(500);
 record(
   'and letting go of it clears the mark',
-  (await drawer().locator('.pickRow.onGrid').count()) === 0
+  bare !== null && (await drawer().locator('.pickRow.onGrid').count()) === 0,
+  { bare }
 );
 
 // --- every joint the canvas draws is a part, and the one it hides is not ----

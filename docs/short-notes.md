@@ -3584,3 +3584,12 @@ with `markForCheck`. The invite also waits while a tutorial runs, which says whe
 similarity, so a long first link scales the rest of the build with it. `keepInView` fits the view
 to the drawing when a placed joint lands outside the clear canvas, rather than leave it under the
 card where it cannot be clicked.
+
+### Escape over an open drawer closes the drawer and keeps the selection
+
+`edit.deselect` is Escape, but with the right drawer open (Export Data, say) Escape closes the
+drawer first and the selection stays put. A suite that wants to let go of a part with a drawer
+still showing taps bare grid instead: `handleTap` deselects when the press landed on
+`#backgroundAndGrid`, which `e2e/export-flow.mjs` finds with `elementFromPoint` rather than trusting
+a fixed point to be empty. Letting go that way leaves `selectedJoint` set and `objType` at `Grid`,
+which is the state the list's mark has to read correctly.
