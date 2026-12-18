@@ -9,9 +9,9 @@ import {
   sliderCrankTracerFixture,
   teachingLabSliderCrankFixture,
 } from '../../../test-utils/verification/fixtures';
-import { forceIssues } from './force-issues';
+import { forceIssues, forceRefusal } from './force-issues';
 import { ForceAnalysisFrame, ForceSolver } from './force-solver';
-import { textOf } from '../prose';
+import { isPart, textOf } from '../prose';
 import { MODEL_SCALE } from '../render-scale';
 import { Mechanism } from './mechanism';
 
@@ -260,11 +260,15 @@ describe('ForceSolver physical model', () => {
   });
 
   it('hands the setup issue the solver’s own fact and remedy', () => {
-    const refusal = (model: SingleBodyModel) => {
+    const refusal = (model: SingleBodyModel, drawing = model) => {
       const frame = ForceSolver.analyzeFrame(model.joints, model.links, 'static', false, 'm');
       const [issue] = forceIssues({
         runs: true,
-        refused: { status: frame.status, message: frame.message },
+        refused: forceRefusal(
+          { frames: [frame], diagnostic: frame.message },
+          drawing.links,
+          drawing.joints
+        ),
         sharedSupport: false,
         massless: [],
         cylinders: [],
@@ -272,16 +276,22 @@ describe('ForceSolver physical model', () => {
         gravityOn: true,
         weighted: true,
       });
-      return { summary: textOf(issue.summary), fixes: issue.fixes.map(textOf) };
+      return {
+        summary: textOf(issue.summary),
+        part: issue.summary.find(isPart)?.part,
+        fixes: issue.fixes.map(textOf),
+      };
     };
 
     // An anchor that overflowed on import is fixed at the force, not in the
     // Masses table, which has no force to edit.
     const badForce = singleBody('m');
     badForce.force.startCoord.x = Number.POSITIVE_INFINITY;
-    const force = refusal(badForce);
+    const editable = singleBody('m');
+    const force = refusal(badForce, editable);
+    expect(force.part).toBe(editable.links[0]);
     expect(force.summary).toContain('The force on link AB');
-    expect(force.fixes).toEqual(['Select it and re-enter its values']);
+    expect(force.fixes).toEqual(['Select the force and re-enter its values']);
 
     const badMass = singleBody('m');
     badMass.links[0].mass = -1;
@@ -297,9 +307,9 @@ describe('ForceSolver physical model', () => {
     c.links = [bc];
     b.connectedJoints.push(c);
     c.connectedJoints = [b];
-    expect(a.ground).toBe(true);
     const truss = refusal({ ...redundant, joints: [a, b, c], links: [...redundant.links, bc] });
-    expect(truss.summary).toContain('a redundant support, link, or weld');
+    expect(truss.summary).toContain('A redundant support, link, or weld');
+    expect(truss.fixes).toEqual(['Remove the redundant support, link, or weld']);
   });
 
   it('keeps slider-crank production frames finite with gravity', () => {

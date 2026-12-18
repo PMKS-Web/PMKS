@@ -1,7 +1,13 @@
 import { Cylinder } from '../cylinder';
+import { Joint } from '../joint';
 import { Link } from '../link';
-import { capitalized, linkRef, listOf, prose } from '../prose';
-import { ForceAnalysisStatus, ForceSolver, SECOND_ORDER_LOCK_MESSAGE } from './force-solver';
+import { capitalized, isPart, linkRef, listOf, prose } from '../prose';
+import {
+  ForceAnalysisFrame,
+  ForceAnalysisSeries,
+  ForceSolver,
+  SECOND_ORDER_LOCK_MESSAGE,
+} from './force-solver';
 import { SetupIssue } from './setup-issue';
 
 /**
@@ -15,7 +21,7 @@ export interface ForceFacts {
   /** Some mechanism's kinematics close, so there is a cycle to solve forces along. */
   runs: boolean;
   /** Where the force solver balanced no pose at all, what it said. */
-  refused?: { status: ForceAnalysisStatus; message?: string };
+  refused?: Pick<ForceAnalysisFrame, 'status' | 'message' | 'diagnostic'>;
   /** Two supports hold a body along one line somewhere in the cycle. */
   sharedSupport: boolean;
   /** Links that weigh nothing, where something else loads the mechanism. */
@@ -26,6 +32,25 @@ export interface ForceFacts {
   gravityOn: boolean;
   /** Some part of a mechanism that runs has a mass. */
   weighted: boolean;
+}
+
+/** Solved frames contain copies. Clicking a named part must select the editable original. */
+export function forceRefusal(
+  series: Pick<ForceAnalysisSeries, 'frames' | 'diagnostic'>,
+  links: Link[],
+  joints: Joint[]
+): ForceFacts['refused'] {
+  const frame = series.frames[0];
+  const diagnostic = frame?.diagnostic;
+  const status = frame?.status ?? 'unsupported-topology';
+  if (!diagnostic) return { status, message: series.diagnostic };
+  const summary = diagnostic.summary.map((piece) => {
+    if (!isPart(piece)) return piece;
+    const parts = piece.part instanceof Link ? links : joints;
+    const part = parts.find((candidate) => candidate.id === piece.part.id);
+    return part ? { ...piece, part } : piece.label;
+  });
+  return { status, diagnostic: { ...diagnostic, summary } };
 }
 
 export function forceIssues(facts: ForceFacts): SetupIssue[] {
@@ -42,7 +67,7 @@ export function forceIssues(facts: ForceFacts): SetupIssue[] {
     ];
   }
   const issues: SetupIssue[] = [];
-  if (facts.refused) issues.push(unbalanced(facts.refused.status, facts.refused.message));
+  if (facts.refused) issues.push(unbalanced(facts.refused));
 
   const loaded = facts.forces > 0 || (facts.gravityOn && facts.weighted);
   // Mass with nothing else is still a load in motion: accelerating a link takes
@@ -116,23 +141,24 @@ function unloaded(): SetupIssue {
 }
 
 /** The force solver could balance no pose, said by what kind of failure it was. */
-function unbalanced(status: ForceAnalysisStatus, message: string | undefined): SetupIssue {
+function unbalanced({
+  status,
+  message,
+  diagnostic,
+}: NonNullable<ForceFacts['refused']>): SetupIssue {
   const base = { severity: 'blocker' as const, title: "Forces can't be balanced" };
-  // The solver's sentence names the part first and says how to fix it second.
-  // A status message is the generic sentence the solver falls back on, which
-  // names nothing and so adds nothing to the summary below.
-  const specific = message && message !== ForceSolver.statusMessage(status) ? message : undefined;
-  const [fact, remedy] = specific ? splitDiagnostic(specific) : [];
+  const summary = diagnostic?.summary ?? prose`${message ?? ForceSolver.statusMessage(status)}`;
+  const fix = diagnostic?.fix;
   if (status === 'invalid-properties') {
     return {
       ...base,
-      summary: prose`${fact ?? 'A mass, mass moment of inertia, or force value isn’t a valid number.'}`,
+      summary,
       explain:
         'Force analysis needs a real number for every mass, mass moment of inertia, and force before it can balance them.',
       // The solver chose the control from the property it rejected: a mass in
       // the Masses table, a force at the force itself, units in Settings.
-      fixes: remedy
-        ? [prose`${remedy}`]
+      fixes: fix
+        ? [prose`${fix}`]
         : [
             prose`Re-enter a mass in the Masses table`,
             prose`Select a force and re-enter its values`,
@@ -161,22 +187,10 @@ function unbalanced(status: ForceAnalysisStatus, message: string | undefined): S
     ...base,
     summary:
       status === 'unsupported-topology'
-        ? // The solver names the cause -- a redundant support, a body with
-          // nothing to react against, a slot that holds a link rigidly.
-          prose`${fact ?? "Force analysis can't model this kind of mechanism yet."}`
+        ? summary
         : prose`The force equations have no single answer at this pose.`,
     explain:
       'Force analysis writes a balance of forces and moments for each link. Some arrangements give equations with no single answer.',
-    fixes: [],
+    fixes: fix ? [prose`${fix}`] : [],
   };
-}
-
-/**
- * A solver diagnostic as its first sentence, the fact, and the rest, its
- * remedy, without the closing period a fix does not carry.
- */
-function splitDiagnostic(message: string): [string, string | undefined] {
-  const [fact, ...rest] = message.split(/(?<=\.)\s/);
-  const remedy = rest.join(' ').replace(/\.$/, '');
-  return [fact, remedy || undefined];
 }
