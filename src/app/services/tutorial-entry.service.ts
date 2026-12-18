@@ -4,6 +4,8 @@ import { TutorialService } from './tutorial.service';
 import { TutorialLessonsService } from './tutorial-lessons.service';
 import type { LessonId } from '../model/tutorials/lesson';
 import { lessonById } from '../model/tutorials/lessons';
+// eslint-disable-next-line no-restricted-imports -- MatDialog.open needs the dialog's class
+import { TutorialClearComponent } from '../component/MODALS/tutorial-clear/tutorial-clear.component';
 
 /**
  * Every way into a tutorial: the catalog, the project menu, the Edit panel's
@@ -56,17 +58,11 @@ export class TutorialEntryService {
       return;
     }
     this.confirming = true;
-    void import('../component/MODALS/tutorial-clear/tutorial-clear.component')
-      .then(({ TutorialClearComponent }) => {
-        TutorialClearComponent.openIn(this.dialog, again, replaces)
-          .afterClosed()
-          .subscribe((clear) => {
-            this.confirming = false;
-            if (clear) begin();
-          });
-      })
-      .catch(() => {
+    TutorialClearComponent.openIn(this.dialog, again, replaces)
+      .afterClosed()
+      .subscribe((clear) => {
         this.confirming = false;
+        if (clear) begin();
       });
   }
 }
