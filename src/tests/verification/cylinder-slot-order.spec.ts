@@ -7,7 +7,7 @@ import { barrelFillOf, rodFillOf } from '../../app/model/cylinder-skin';
 import { LEGACY_TEMPLATE_PAYLOADS } from '../../test-data/legacy-payloads';
 import { TEMPLATE_LINKAGES } from '../../app/component/MODALS/templates/template-linkages';
 import { FIXTURE_GALLERY, fixturePayload } from '../../test-utils/verification/fixture-gallery';
-import { buildMechanismFixture } from '../fixtures/mechanism-fixtures';
+import { decodeDrawing } from '../../test-utils/verification/template-drawing';
 
 /**
  * Every cylinder anyone can already open -- the seventeen payloads a shipped
@@ -46,7 +46,7 @@ interface Reading {
 }
 
 function reading(payload: string): Reading {
-  const found = cylindersIn(buildMechanismFixture(payload).service.joints);
+  const found = cylindersIn(decodeDrawing(payload).joints);
   return {
     cylinders: found.length,
     disagreements: found

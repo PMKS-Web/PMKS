@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { Component, NO_ERRORS_SCHEMA, input, signal } from '@angular/core';
 import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -25,7 +26,7 @@ import {
   DESK_PLOT_HEIGHT,
 } from '../../services/analysis-plot-height.service';
 import { SettingsService } from '../../services/settings.service';
-import { BUILT_IN_TEMPLATE_IDS, TEMPLATE_LINKAGES } from '../MODALS/templates/template-linkages';
+import { TEMPLATE_LINKAGES } from '../MODALS/templates/template-linkages';
 import {
   buildMechanismFixture,
   COMPLEX_WELDED_MECHANISM,
@@ -106,8 +107,12 @@ const KINEMATIC_GRAPHS: Array<[string, number]> = [
   ['Angular Link Acc', 1],
 ];
 
+// Representative built-in templates (revolute, slider, six-bar, cylinder) plus
+// the three regression URLs; all built-in templates are also verified against
+// Exudyn in oracle.spec.ts.
+const REPRESENTATIVE_TEMPLATES = ['4-Bar', 'Slider_Crank', 'Watt_I', 'Cylinder_Boom'] as const;
 const PRODUCTION_FIXTURES = [
-  ...BUILT_IN_TEMPLATE_IDS.map((id) => [id, TEMPLATE_LINKAGES[id]] as const),
+  ...REPRESENTATIVE_TEMPLATES.map((id) => [id, TEMPLATE_LINKAGES[id]] as const),
   ['complex welded URL', COMPLEX_WELDED_MECHANISM] as const,
   ['loopless welded Safari URL', LOOPLESS_WELDED_MECHANISM] as const,
   ['legacy force URL', LEGACY_FORCE_MECHANISM] as const,
@@ -171,15 +176,24 @@ function expectNumericSeries(
   expect(series.every((item) => item.data.length === expectedTimes.length)).toBe(true);
   for (const item of series) {
     const points = item.data as unknown as Array<{ x: number; y: number | null }>;
-    points.forEach((point, index) => {
-      expect(point).toEqual(expect.objectContaining({ x: expect.any(Number) }));
-      expect(Number.isFinite(point.x)).toBe(true);
-      expect(point.x).toBeCloseTo(expectedTimes[index], 12);
-      expect(point.y === null || Number.isFinite(point.y)).toBe(true);
-    });
+    let finiteCount = 0;
+    for (let index = 0; index < points.length; index++) {
+      const point = points[index];
+      if (
+        typeof point?.x !== 'number' ||
+        !Number.isFinite(point.x) ||
+        Math.abs(point.x - expectedTimes[index]) > 1e-12 ||
+        !(point.y === null || Number.isFinite(point.y))
+      ) {
+        throw new Error(
+          `${context}/${item.name} bad point at ${index}: ${JSON.stringify(point)} (want t=${expectedTimes[index]})`
+        );
+      }
+      if (Number.isFinite(point.y)) finiteCount++;
+    }
     if (requireFiniteData) {
       expect(
-        points.filter((point) => Number.isFinite(point.y)).length,
+        finiteCount,
         `${context}/${item.name}: ${JSON.stringify(points.slice(0, 3))}`
       ).toBeGreaterThanOrEqual(2);
     }

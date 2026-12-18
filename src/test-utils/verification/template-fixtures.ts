@@ -207,7 +207,7 @@ const FORCE_STUDY_BODIES: Record<string, Partial<PublishedLoading>> = {
  *
  * A name has no comma, period or apostrophe: the first two are the URL's
  * separators, and the payload sits in single quotes in template-linkages.ts.
- * So it is "Watt linkage", not "Watt's". `template-machine-names.spec.ts` holds
+ * So it is "Watt linkage", not "Watt's". `template-payloads.spec.ts` holds
  * every name to the rule a typed one meets.
  */
 export const LIBRARY_TEMPLATE_NAMES: Record<LibraryTemplateID, Record<string, string>> = {

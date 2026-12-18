@@ -1,3 +1,4 @@
+import { Force } from '../../app/model/force';
 import { Joint } from '../../app/model/joint';
 import { Link } from '../../app/model/link';
 import { ActiveObjService } from '../../app/services/active-obj.service';
@@ -20,16 +21,21 @@ export const EVERY_TEMPLATE: [string, string][] = [
   ...DEV_TEMPLATE_IDS.map((id): [string, string] => [id, DEV_TEMPLATES[id]]),
 ];
 
-const settings = new SettingsService();
-
 /**
- * A payload's editable joints and links, as the reader rebuilds them, before
- * anything is solved: for a spec that changes the drawing before it builds a
- * machine from it.
+ * A payload's editable joints, links, forces and settings as the reader rebuilds
+ * them, before anything is solved. Avoids running the kinematic solver when a
+ * spec only inspects the decoded drawing.
  */
-export function decodeDrawing(payload: string): { joints: Joint[]; links: Link[] } {
+export function decodeDrawing(payload: string): {
+  joints: Joint[];
+  links: Link[];
+  forces: Force[];
+  settings: SettingsService;
+  objectScale: number;
+} {
   const decoder = new StringTranscoder();
   decoder.decodeURL(payload);
+  const settings = new SettingsService();
   const target = {
     joints: [],
     links: [],
@@ -37,5 +43,11 @@ export function decodeDrawing(payload: string): { joints: Joint[]; links: Link[]
     mechanismTimeStep: 0,
   } as unknown as MechanismService;
   new MechanismBuilder(target, decoder, settings, new ActiveObjService()).build(true, false);
-  return { joints: target.joints, links: target.links };
+  return {
+    joints: target.joints,
+    links: target.links,
+    forces: target.forces,
+    settings,
+    objectScale: SettingsService.objectScale,
+  };
 }
