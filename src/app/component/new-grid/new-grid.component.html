@@ -1492,7 +1492,7 @@
       ></line>
     }
     <!-- Where the joint being dragged will land if it is released now -->
-    @if (snapTargetJoint || creationMergeTarget; as target) {
+    @if (captureRingTarget; as target) {
       <circle
         class="snapTarget"
         [attr.r]="0.4 * settings.drawingScale"
@@ -1503,6 +1503,16 @@
     }
     <!-- A pin a force's anchor is being held short of -->
     @if (forceRefusal.joint; as pin) {
+      <circle
+        class="snapRefused"
+        [attr.r]="0.38 * settings.drawingScale"
+        [attr.cx]="pin.x"
+        [attr.cy]="pin.y"
+        [attr.stroke-width]="svgGrid.scaleWithZoom(3)"
+      ></circle>
+    }
+    <!-- A joint too close for the cylinder being drawn to end on (#369) -->
+    @if (cylinderCreationRefusal && creationMergeTarget; as pin) {
       <circle
         class="snapRefused"
         [attr.r]="0.38 * settings.drawingScale"

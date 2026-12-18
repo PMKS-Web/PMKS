@@ -13,6 +13,13 @@ whose title covers it, and leave a heading here only if someone would still sear
 
 ---
 
+### `NotificationService` stays quiet while the same message is on screen
+
+`say` drops a message whose id is already live, and one said within its cooldown. An e2e suite
+that repeats one refusal case after another (`e2e/cylinder-end-on-joint.mjs` does, #369) reads the
+earlier case's snackbar, which can then time out before the later case is checked, and the later
+case looks silent. Call `notify.dismissAll()` between cases.
+
 ### `body` is `position: fixed`, because iOS Safari pans over overflow `clip` does not stop
 
 On a phone the whole interface could be dragged sideways with a finger (issue #298), though

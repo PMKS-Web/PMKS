@@ -137,9 +137,11 @@ record(
   { before: before.joints, after: after.joints }
 );
 
-// Started on a part and ended on a joint closer than the smallest cylinder
-// (#368 review): the base stays on that joint, and the ghost has to say so.
-// It used to treat the end as free grid and push its base past the joint.
+// Ended on a joint closer than the smallest cylinder (#369): neither end is
+// free to lengthen, so it used to build at the smallest size with the rod
+// squeezed under its floor while the ghost showed a longer part. It is refused
+// now: no ghost, a refused ring on the joint, the pill and the snackbar saying
+// why, nothing built or saved, and the gesture still open for a farther click.
 await page.goto(`${BASE}/?${payloads['4-Bar']}`, { waitUntil: 'domcontentloaded' });
 await waitForReady(page);
 await page.locator('.tabButton', { hasText: 'Edit' }).click();
@@ -163,6 +165,25 @@ const menuRow = async (at, label) => {
   await page.waitForTimeout(300);
   return found;
 };
+/** What the canvas shows and holds while a short gesture hovers its joint. */
+const shortState = () =>
+  page.evaluate(() => {
+    const grid = ng.getComponent(document.querySelector('app-new-grid'));
+    const srv = grid.mechanismSrv;
+    return {
+      ghost: !!grid.cylinderPreview,
+      ghostDrawn: !!document.querySelector('.cylinder-preview'),
+      refusedRing: !!document.querySelector('circle.snapRefused'),
+      yellowRing: !!document.querySelector('circle.snapTarget'),
+      pill: grid.creationDimensionPill?.label,
+      creating: !!grid.cylinderCreateStart,
+      joints: srv.joints.length,
+      cylinders: srv.sealedStructures().length,
+      url: grid.saveHistoryService.urlGenerationService.generateUrlQuery(),
+      canUndo: grid.saveHistoryService.canUndo(),
+      said: grid.notify.live.map((one) => one.text),
+    };
+  });
 // A separate bar EF starting near C, well inside the smallest cylinder's span
 // (about 136px at this zoom) but clear of C's hitbox. A joint on one of C's
 // own bars is not offered as a merge target, so it would test something else.
@@ -179,40 +200,104 @@ const near = await page.evaluate(() => {
   return e && { x: e.x, y: e.y, gap: Math.hypot(e.x - c.x, e.y - c.y) };
 });
 record('a bar EF is drawn beside C for the short case', !!near, near);
-record('starting a cylinder on C', await menuRow(shortC, 'Cylinder'));
 const onE = await jointOnScreen('E');
-await page.mouse.move(onE.x, onE.y, { steps: 8 });
-await page.waitForTimeout(300);
-const ghost = await page.evaluate(() => {
-  const preview = ng.getComponent(document.querySelector('app-new-grid')).cylinderPreview;
-  if (!preview) return undefined;
-  const turn = (preview.rotation * Math.PI) / 180;
-  return {
-    span: preview.reach - preview.anchor,
-    baseX: preview.x + preview.anchor * Math.cos(turn),
-    baseY: preview.y + preview.anchor * Math.sin(turn),
-  };
-});
-record(
-  'the gap is shorter than the smallest cylinder, so this is the short case',
-  !!near && !!ghost && near.gap < ghost.span,
-  { near, ghost }
-);
-record(
-  "the ghost's base sits on E",
-  !!near && !!ghost && Math.hypot(ghost.baseX - near.x, ghost.baseY - near.y) < 0.5,
-  { near, ghost }
-);
-await page.mouse.click(onE.x, onE.y);
+const artifacts = process.env.PMKS_ARTIFACTS_DIR ?? 'artifacts/cylinder-end-on-joint';
+
+/** One short gesture: start it, hover its joint, click it, and read both moments. */
+async function shortGesture(name, begin, endOn) {
+  const begun = await begin();
+  await page.mouse.move(endOn.x, endOn.y, { steps: 8 });
+  await page.waitForTimeout(300);
+  const hover = await shortState();
+  await page.screenshot({ path: `${artifacts}/${name}-hover.png` }).catch(() => {});
+  await page.mouse.click(endOn.x, endOn.y);
+  await page.waitForTimeout(700);
+  const clicked = await shortState();
+  await page.screenshot({ path: `${artifacts}/${name}-clicked.png` }).catch(() => {});
+  return { begun, hover, clicked };
+}
+
+/**
+ * Escape abandons an open creation gesture. The snackbar is cleared too: it
+ * stays quiet while the same message is on screen, so the next case's refusal
+ * would otherwise be read off the last one's.
+ */
+const cancelGesture = async () => {
+  await page.keyboard.press('Escape');
+  await page.evaluate(() =>
+    ng.getComponent(document.querySelector('app-new-grid')).notify.dismissAll()
+  );
+  await page.waitForTimeout(300);
+};
+
+const cases = [
+  ['joint C to joint E', () => menuRow(shortC, 'Cylinder'), onE],
+  ['joint E to joint C', () => menuRow(onE, 'Cylinder'), shortC],
+  [
+    'empty grid to joint C',
+    // Above C, clear of BC and of E's reach, and inside the smallest span.
+    async () =>
+      (await menuRow({ x: shortC.x - 40, y: shortC.y - 80 }, 'Cylinder')) &&
+      (await page.evaluate(() => {
+        const grid = ng.getComponent(document.querySelector('app-new-grid'));
+        return !grid.cylinderCreateOn && !grid.cylinderCreateAt;
+      })),
+    shortC,
+  ],
+];
+const { mkdirSync } = await import('node:fs');
+mkdirSync(artifacts, { recursive: true });
+for (const [name, begin, endOn] of cases) {
+  const before = await shortState();
+  const slug = name.replaceAll(' ', '-');
+  const { begun, hover, clicked } = await shortGesture(slug, begin, endOn);
+  record(`${name}: the gesture starts where it should`, begun, { begun });
+  record(
+    `${name}: no ghost promises a part, and the joint wears the refused ring`,
+    !hover.ghost && !hover.ghostDrawn && hover.refusedRing && !hover.yellowRing,
+    hover
+  );
+  record(`${name}: the pill says it is too close`, /^Too close/.test(hover.pill ?? ''), hover);
+  record(
+    `${name}: the click builds and saves nothing`,
+    clicked.joints === before.joints &&
+      clicked.cylinders === before.cylinders &&
+      clicked.url === before.url &&
+      clicked.canUndo === before.canUndo,
+    { before, clicked }
+  );
+  record(
+    `${name}: and says why`,
+    clicked.said.some((text) => /too close for a cylinder/.test(text)),
+    clicked.said
+  );
+  record(`${name}: the gesture stays open`, clicked.creating, clicked);
+  await cancelGesture();
+}
+
+// A free end is still lengthened as designed: the same start on C, ended on
+// empty grid at the same short distance, builds a full-size part.
+const beforeFree = await shortState();
+await menuRow(shortC, 'Cylinder');
+const freeEnd = { x: shortC.x, y: shortC.y + 60 };
+await page.mouse.move(freeEnd.x, freeEnd.y, { steps: 6 });
+await page.waitForTimeout(200);
+const freeHover = await shortState();
+await page.mouse.click(freeEnd.x, freeEnd.y);
 await page.waitForTimeout(900);
-const built = await page.evaluate(() => {
+const freeBuilt = await page.evaluate(() => {
   const srv = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
   return srv.sealedStructures().map((one) => ({ base: one.mountA.id, rodEnd: one.mountB.id }));
 });
 record(
-  'and the click builds it there: base on E, rod end on C',
-  built.some((one) => one.base === 'E' && one.rodEnd === 'C'),
-  built
+  'a short gesture from C to free grid still shows its ghost and builds',
+  freeHover.ghost && freeBuilt.length === beforeFree.cylinders + 1,
+  { freeHover, freeBuilt }
+);
+record(
+  'with the rod end on C',
+  freeBuilt.some((one) => one.rodEnd === 'C'),
+  freeBuilt
 );
 
 record('nothing threw', errors.length === 0, errors.slice(0, 2));

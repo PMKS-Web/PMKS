@@ -73,6 +73,8 @@ export function computeCreationDimensionPill(
     drawingScale: number;
     zoomOffset: number;
     nup: Pick<NumberUnitParserService, 'formatModelLength' | 'formatValueAndUnit'>;
+    /** A cylinder too short to build (#369): said, with the smallest span, in place of the readout. */
+    refusal?: { short: string; minimum: number };
   }
 ): CanvasPill | undefined {
   if (!from) return undefined;
@@ -91,8 +93,11 @@ export function computeCreationDimensionPill(
     ny = -ny;
   }
   const offset = barHalfWidth(opts.drawingScale) + opts.zoomOffset;
+  const refused = opts.refusal;
   return {
-    label: `${lengthLabel} · ${angleLabel}`,
+    label: refused
+      ? `${refused.short}: at least ${opts.nup.formatModelLength(refused.minimum, opts.lengthUnit)}`
+      : `${lengthLabel} · ${angleLabel}`,
     at: {
       x: (from.x + to.x) / 2 + nx * offset,
       y: (from.y + to.y) / 2 + ny * offset,

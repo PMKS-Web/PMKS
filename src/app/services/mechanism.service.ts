@@ -1,4 +1,5 @@
 import { CylinderGestureEnd, cylinderGestureEnds } from '../model/cylinder-gesture-ends';
+import { cylinderGestureRefusal } from '../model/cylinder-gesture-refusal';
 import { writeMechanismName } from '../model/mechanism/mechanism-name';
 import { paintOf } from '../model/joint-colors';
 import { familyReading, machineFacts } from '../model/machine-facts/machine-facts';
@@ -4489,8 +4490,14 @@ export class MechanismService {
     );
   }
 
-  /** Build the cylinder a two-point gesture drew, its base where `cylinderGestureEnds` puts it. */
+  /**
+   * Build the cylinder a two-point gesture drew, its base where
+   * `cylinderGestureEnds` puts it. A gesture too short to build (#369) builds
+   * and saves nothing.
+   */
   createCylinderFromGesture(start: CylinderGestureEnd, end: CylinderGestureEnd): void {
+    const refused = cylinderGestureRefusal(start, end, SettingsService.cylinderObjectScale);
+    if (refused) return this.sayRefused(refused);
     const ends = cylinderGestureEnds(start, end, SettingsService.cylinderObjectScale);
     const { base, rodEnd } = ends;
     if (!ends.rodHeld) {
