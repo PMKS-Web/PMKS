@@ -172,11 +172,8 @@ describe('drawingScreenBox', () => {
 describe('fitsInside', () => {
   const outer = { x: 0, y: 0, width: 100, height: 100 };
 
-  it('accepts a box within the bounds', () => {
+  it('accepts a box within the bounds and rejects one hanging out past the slack', () => {
     expect(fitsInside({ x: 10, y: 10, width: 50, height: 50 }, outer)).toBe(true);
-  });
-
-  it('rejects one that hangs out further than the slack allows', () => {
     expect(fitsInside({ x: -20, y: 10, width: 50, height: 50 }, outer, 8)).toBe(false);
     expect(fitsInside({ x: -4, y: 10, width: 50, height: 50 }, outer, 8)).toBe(true);
   });

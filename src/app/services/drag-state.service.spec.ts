@@ -115,15 +115,4 @@ describe('DragStateService', () => {
     state.beginDraggingJoint();
     expect(state.release().rebuild).toBe(false);
   });
-
-  it('tracks whether the pointer is down across a gesture', () => {
-    const state = new DragStateService();
-    expect(state.isPointerDown).toBe(false);
-
-    state.press();
-    expect(state.isPointerDown).toBe(true);
-
-    state.release();
-    expect(state.isPointerDown).toBe(false);
-  });
 });

@@ -1,12 +1,7 @@
 import { Coord } from '../../model/coord';
 import { PrisJoint, RealJoint, RevJoint } from '../../model/joint';
 import { Link, RealLink } from '../../model/link';
-import { ActiveObjService } from '../active-obj.service';
-import { MechanismService } from '../mechanism.service';
-import { SettingsService } from '../settings.service';
-import { urlGeneratorFor } from '../../../test-utils/url-encoding';
-import { MechanismBuilder } from './mechanism-builder';
-import { StringTranscoder } from './string-transcoder';
+import { decodeDrawing, encodeDrawing as encode } from '../../../test-utils/url-round-trip';
 import { MODEL_SCALE } from '../../model/render-scale';
 
 /**
@@ -24,36 +19,8 @@ import { MODEL_SCALE } from '../../model/render-scale';
 
 const S = MODEL_SCALE;
 
-function targetService(): MechanismService {
-  return {
-    joints: [],
-    links: [],
-    forces: [],
-    mechanismTimeStep: 0,
-  } as unknown as MechanismService;
-}
+const rebuild = (url: string) => decodeDrawing(url, { updateSettings: false });
 
-function encode(source: { joints: unknown; links: unknown; forces: unknown }): string {
-  return urlGeneratorFor(
-    { ...source, mechanismTimeStep: 0 } as unknown as MechanismService,
-    new SettingsService()
-  ).generateUrlQuery();
-}
-
-function rebuild(encoded: string): MechanismService {
-  const decoder = new StringTranscoder();
-  decoder.decodeURL(encoded);
-  const target = targetService();
-  new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(false);
-  return target;
-}
-
-/**
- * A slider-crank in the shape every shared URL has it: crank AB, rod BC, and at
- * C a pin with a coincident prismatic joint P joined by the block CP, which is
- * where the mass lived. `welded` is what made it a Slide rather than a
- * pin-in-slot -- the bit that is `rotates` on the joint now.
- */
 function legacySliderCrank({ welded, mass }: { welded: boolean; mass: number }) {
   const a = new RevJoint('A', 0, 0, true, true);
   const b = new RevJoint('B', 1 * S, 0);
@@ -134,7 +101,7 @@ describe('folding a three-object slider into one joint', () => {
 
   it('writes the short form afterwards, and reads its own writing back the same', () => {
     const once = rebuild(encode(legacySliderCrank({ welded: true, mass: 1.318 })));
-    const written = encode(once as unknown as { joints: unknown; links: unknown; forces: unknown });
+    const written = encode(once);
 
     // No piston record: the block is not a thing any more, so there is nothing
     // to write one from.
@@ -145,7 +112,7 @@ describe('folding a three-object slider into one joint', () => {
     // drawing as the first -- otherwise a single undo would quietly change the
     // mechanism it was undoing.
     const twice = rebuild(written);
-    const shape = (target: MechanismService) => ({
+    const shape = (target: ReturnType<typeof rebuild>) => ({
       joints: target.joints.map((joint) => ({
         id: joint.id,
         prismatic: joint instanceof PrisJoint,

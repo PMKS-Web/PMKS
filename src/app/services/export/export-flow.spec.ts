@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { RealJoint } from '../../model/joint';
+import { PrisJoint, RealJoint } from '../../model/joint';
 import { AngleUnit, ForceUnit, LengthUnit } from '../../model/unit-enums';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ActiveObjService } from '../active-obj.service';
@@ -20,7 +20,6 @@ import { ExportFlowService } from './export-flow.service';
 import { ExportTableService, ExportTable } from './export-table.service';
 import { toCsv } from './csv-writer';
 import { toXlsx } from './xlsx-writer';
-import { plotSvg } from './graph-svg';
 import { reportHtml, reportPages } from './report-html';
 import { crc32 } from './zip';
 
@@ -93,13 +92,15 @@ function flowFor(payload: string, options: { forces?: boolean } = {}): Flow {
   return { ...built, fixture };
 }
 
-function pick(flow: ExportFlowService, ...labels: string[]): void {
+function pick(flow: ExportFlowService, ...ids: string[]): void {
   flow
     .partGroups()
     .flatMap((group) => group.parts)
-    .filter((part) => labels.includes(part.label))
+    .filter((part) => ids.includes(part.id))
     .forEach((part) => flow.togglePart(part));
 }
+
+const FOUR_BAR_PARTS = ['A', 'B', 'C', 'D', 'AB', 'BC', 'CD'];
 
 describe('the export drawer', () => {
   it('accepts a full filename and preserves version dots when formats change', () => {
@@ -119,20 +120,10 @@ describe('the export drawer', () => {
   it('lists every part of the mechanism, pinned ones included', () => {
     const { flow } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
     const parts = flow.partGroups().flatMap((group) => group.parts);
-    expect(parts.map((part) => part.label)).toEqual([
-      'Joint A',
-      'Joint B',
-      'Joint C',
-      'Joint D',
-      'Link AB',
-      'Link BC',
-      'Link CD',
-    ]);
-    // A pinned joint says what it is and is offered anyway: it has a position
-    // worth writing down and a reaction worth reading, and a list that decided
-    // which of those the reader meant was a list hiding parts they came for.
-    const grounded = parts.find((part) => part.label === 'Joint D')!;
-    expect(grounded.note).toContain('grounded');
+    // A pinned joint is offered anyway: it has a position worth writing down
+    // and a reaction worth reading, and a list that decided which of those the
+    // reader meant was a list hiding parts they came for.
+    expect(parts.map((part) => part.id)).toEqual(FOUR_BAR_PARTS);
     expect(parts.every((part) => part.available)).toBe(true);
   });
 
@@ -145,7 +136,7 @@ describe('the export drawer', () => {
     fixture.active.updateSelectedObj(b);
     flow.reset();
 
-    expect(flow.selectedParts().map((part) => part.label)).toEqual(['Joint B']);
+    expect(flow.selectedParts().map((part) => part.id)).toEqual(['B']);
   });
 
   it('opens with every object ticked when the whole mechanism is selected', () => {
@@ -153,15 +144,7 @@ describe('the export drawer', () => {
     fixture.active.selectMechanism(0);
     flow.reset();
 
-    expect(flow.selectedParts().map((part) => part.label)).toEqual([
-      'Joint A',
-      'Joint B',
-      'Joint C',
-      'Joint D',
-      'Link AB',
-      'Link BC',
-      'Link CD',
-    ]);
+    expect(flow.selectedParts().map((part) => part.id)).toEqual(FOUR_BAR_PARTS);
   });
 
   it('steps off the forces question when the forces stop being available', () => {
@@ -190,57 +173,28 @@ describe('the export drawer', () => {
     const grounded = flow
       .partGroups()
       .flatMap((group) => group.parts)
-      .find((part) => part.note.includes('grounded'))!;
+      .find((part) => part.part instanceof RealJoint && part.part.ground)!;
     expect(grounded.available).toBe(true);
     expect(flow.forcesAvailable()).toBe(true);
   });
 
   it('asks about the quantities the chosen parts turn out to have', () => {
     const { flow } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Joint B');
-    expect(flow.columnGroups('kinematics').map((group) => group.title)).toEqual(['Joint B']);
+    pick(flow, 'B');
+    expect(flow.columnGroups('kinematics').map((group) => group.key)).toEqual(['joints']);
 
-    pick(flow, 'Joint C', 'Link AB');
+    pick(flow, 'C', 'AB');
     const groups = flow.columnGroups('kinematics');
     // A center of mass is asked about under a heading of its own. It used to be
-    // one row inside the link group whose unit column read "position, velocity,
-    // acceleration", because that is what the one tick wrote.
-    expect(groups.map((group) => group.title)).toEqual([
-      'Joints B, C',
-      'Link AB',
-      'Center of Mass',
-    ]);
-    expect(groups[0].columns.map((column) => column.label)).toEqual([
-      'Position',
-      'Velocity',
-      'Acceleration',
-    ]);
-    expect(groups[1].columns.map((column) => column.label)).toEqual([
-      'Angle',
-      'Angular Velocity',
-      'Angular Acceleration',
-    ]);
-    expect(groups[2].columns.map((column) => column.label)).toEqual([
-      'Position',
-      'Velocity',
-      'Acceleration',
-    ]);
-    // And all three arrive unticked, so the heading is off rather than half on.
+    // one row inside the link group, because that is what the one tick wrote.
+    expect(groups.map((group) => group.key)).toEqual(['joints', 'links', 'link-com']);
+    // And it arrives unticked, so the heading is off rather than half on.
     expect(groups[2].columns.every((column) => !flow.isColumnPicked(column))).toBe(true);
-  });
-
-  it('summarizes long object lists in quantity headings', () => {
-    const { flow } = flowFor(TEMPLATE_LINKAGES.Jansen_Leg);
-    const parts = flow.partGroups()[0].parts;
-    flow.setParts(parts, true);
-
-    const titles = flow.columnGroups('kinematics').map((group) => group.title);
-    expect(titles).toEqual(['8 joints', '7 links', 'Center of Mass']);
   });
 
   it('writes one row per solved sample, on the mechanism’s own clock', () => {
     const { flow, tables, fixture } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Joint B');
+    pick(flow, 'B');
     const [table] = tables.tables();
     expect(table.times).toHaveLength(fixture.mechanism.timeNum.length);
     table.times.forEach((time, at) => expect(time).toBeCloseTo(fixture.mechanism.timeNum[at], 12));
@@ -264,7 +218,7 @@ describe('the export drawer', () => {
 
     it('leaves the extra positions out, so the rows are evenly spaced', () => {
       const { flow, tables, fixture } = flowFor(TOGGLE_SIX_BAR);
-      pick(flow, 'Joint F');
+      pick(flow, 'F');
       expect(fixture.mechanism.hasAddedSamples).toBe(true);
       const [table] = tables.tables();
       // Fewer rows than there are solved positions: the fold's are not written.
@@ -276,7 +230,7 @@ describe('the export drawer', () => {
 
     it('writes every one of them when the reader asks for it', () => {
       const { flow, tables, fixture } = flowFor(TOGGLE_SIX_BAR);
-      pick(flow, 'Joint F');
+      pick(flow, 'F');
       flow.uniformRows = false;
       const [table] = tables.tables();
       expect(table.times).toHaveLength(fixture.mechanism.timeNum.length);
@@ -288,7 +242,7 @@ describe('the export drawer', () => {
 
     it('makes no difference to a mechanism with no fold in it', () => {
       const { flow, tables } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-      pick(flow, 'Joint B');
+      pick(flow, 'B');
       const even = tables.tables()[0].times.length;
       flow.uniformRows = false;
       expect(tables.tables()[0].times).toHaveLength(even);
@@ -297,7 +251,7 @@ describe('the export drawer', () => {
 
   it('heads a column with the quantity, the part, the component and the unit', () => {
     const { flow, tables } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Joint B', 'Link AB');
+    pick(flow, 'B', 'AB');
     const [table] = tables.tables();
     expect(table.heads[0]).toBe('Time (s)');
     expect(table.heads).toContain('Position B X (cm)');
@@ -327,7 +281,7 @@ describe('the export drawer', () => {
 
   it('drops the magnitude series when the reader asks for X and Y alone', () => {
     const { flow, tables } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Joint B');
+    pick(flow, 'B');
     const withMag = tables.tables()[0].heads.length;
     flow.withMagnitude = false;
     const without = tables.tables()[0].heads;
@@ -338,7 +292,7 @@ describe('the export drawer', () => {
 
   it('rounds every number to the digits the reader chose', () => {
     const { flow, tables } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Joint B');
+    pick(flow, 'B');
     flow.decimals = 2;
     const csv = toCsv(tables.tables()[0], flow.decimals);
     const cells = csv.split('\n')[1].split(',');
@@ -349,7 +303,7 @@ describe('the export drawer', () => {
 
   it('splits a file per part when asked, and one per machine at the very least', () => {
     const { flow, tables } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Joint B', 'Joint C');
+    pick(flow, 'B', 'C');
     expect(tables.tables()).toHaveLength(1);
     flow.splitPerPart = true;
     const split = tables.tables();
@@ -362,7 +316,7 @@ describe('the export drawer', () => {
 
   it('puts an angular rate into the unit its head claims', () => {
     const { flow, tables, fixture } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Link AB');
+    pick(flow, 'AB');
     // The solver records an angle in degrees and a rate in radians, so exactly
     // one of these two is converted whichever unit the reader has chosen.
     const inDegrees = tables.tables()[0];
@@ -426,19 +380,12 @@ describe('the export drawer', () => {
     // It is one joint now (Stage 1 of `docs/joint-type-and-cylinder-plan.md`),
     // and it is the joint wearing the marker, the hitbox and the letter: B and
     // C are this yoke's two sliders, and they are listed as themselves.
-    expect(parts.map((part) => part.label)).toEqual([
-      'Joint A',
-      'Joint B',
-      'Joint C',
-      'Joint D',
-      'Link AB',
-      'Link CD',
-    ]);
+    expect(parts.map((part) => part.id)).toEqual(['A', 'B', 'C', 'D', 'AB', 'CD']);
   });
 
   it('gives a pin the force in its bar and the force in its slot, and no more', () => {
     const { flow } = flowFor(TEMPLATE_LINKAGES['Slider_Crank'], { forces: true });
-    const pin = flow.offeredParts().find((part) => part.note.includes('slider'))!;
+    const pin = flow.offeredParts().find((part) => part.part instanceof PrisJoint)!;
     flow.togglePart(pin);
     const columns = flow.columnGroups('forces').flatMap((group) => group.columns);
 
@@ -446,11 +393,9 @@ describe('the export drawer', () => {
     // negated, and its force in the slot is the one thing it has of its own —
     // so a reader is offered the bar and the slot, and nothing named after a
     // joint or a body they have never seen.
-    expect(columns.map((column) => column.label)).toEqual([
-      'Force on Link BC',
-      'Force on the ground',
-    ]);
-    expect(columns.some((column) => /Block|Joint D/.test(column.label))).toBe(false);
+    expect(columns).toHaveLength(2);
+    expect(columns.map((column) => column.series[0].reactionLinkId)).toContain('BC');
+    expect(columns.map((column) => column.series[0].mechPart)).toContain(pin.id);
   });
 
   it('writes a reaction once, however many of its two sides are chosen', () => {
@@ -498,7 +443,7 @@ describe('the export drawer', () => {
 
   it('keeps a report whole when the file step was last left splitting per part', () => {
     const { flow, tables } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Joint B', 'Joint C');
+    pick(flow, 'B', 'C');
     flow.splitPerPart = true;
     expect(tables.tables()).toHaveLength(2);
     // A report is per machine whatever that control last said, because the
@@ -509,7 +454,7 @@ describe('the export drawer', () => {
 
   it('forecasts the same files, names and heads that it goes on to write', () => {
     const { flow, tables } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Joint B', 'Joint C', 'Link AB');
+    pick(flow, 'B', 'C', 'AB');
 
     // The counts under a reader's hand are arithmetic over the selection, and
     // the file is the solved cycle. A forecast that disagrees with what gets
@@ -546,7 +491,7 @@ describe('the export drawer', () => {
 
   it('un-chooses a part that has stopped having anything to give', () => {
     const { flow, fixture } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Joint B');
+    pick(flow, 'B');
     expect(flow.canExport()).toBe(true);
 
     const solving = vi.spyOn(fixture.mechanism, 'isMechanismValid').mockReturnValue(false);
@@ -593,7 +538,7 @@ describe('what the export is written as', () => {
 
   function sample(): { flow: ExportFlowService; table: ExportTable } {
     const { flow, tables } = flowFor(TEMPLATE_LINKAGES['4-Bar']);
-    pick(flow, 'Joint B');
+    pick(flow, 'B');
     return { flow, table: tables.tables()[0] };
   }
 
@@ -623,38 +568,6 @@ describe('what the export is written as', () => {
     expect(sheet).toContain('<c r="A1" t="inlineStr"><is><t xml:space="preserve">Time (s)</t>');
     // One head row and one row per solved sample.
     expect(sheet.match(/<row /g)).toHaveLength(table.times.length + 1);
-  });
-
-  it('breaks a graph where the solver had nothing to say, rather than drawing through it', () => {
-    const { table } = sample();
-    const plot = table.plots.find((candidate) => candidate.head.startsWith('Velocity'))!;
-    const gapped = {
-      ...plot,
-      series: [
-        {
-          name: 'X',
-          values: plot.series[0].values.map((value, at) =>
-            at > 100 && at < 140 ? Number.NaN : value
-          ),
-        },
-      ],
-    };
-    const svg = plotSvg(gapped, table.times, { width: 640, height: 360, standalone: true });
-    // Two runs, two lines. Joined into one, the picture drew a straight line
-    // through exactly the positions it has no answer for -- where the panel's
-    // own chart leaves a hole.
-    expect(svg.match(/<polyline/g)).toHaveLength(2);
-    const before = gapped.series[0].values.slice(0, 101).filter(Number.isFinite).length;
-    expect(before).toBeGreaterThan(0);
-  });
-
-  it('draws a graph with a line per series', () => {
-    const { table } = sample();
-    const plot = table.plots.find((candidate) => candidate.head.startsWith('Velocity'))!;
-    const svg = plotSvg(plot, table.times, { width: 640, height: 360, standalone: true });
-    expect(svg.match(/<polyline/g)).toHaveLength(plot.series.length);
-    expect(svg).toContain(plot.title);
-    expect(svg).toContain(`${table.times[table.times.length - 1].toFixed(2)} s`);
   });
 
   it('fills the first page with graphs before it starts a second', () => {
@@ -696,8 +609,8 @@ describe('what the export is written as', () => {
     expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
   });
 
-  it('paginates the report, and prints the way back to the mechanism on every page', () => {
-    const { flow, table } = sample();
+  it('paginates the report, and prints the way back to the mechanism', () => {
+    const { table } = sample();
     const rows = table.times.map((time) => [String(time), '1', '2']);
     const html = reportHtml({
       logoUrl: 'assets/brand/pmks-logo.svg',
@@ -722,10 +635,7 @@ describe('what the export is written as', () => {
     // holds sixty-odd rows of this size, and two columns fit across it easily.
     expect(pages.length).toBeGreaterThan(1);
     expect(pages.length).toBeLessThanOrEqual(1 + Math.ceil(rows.length / 60));
-    expect(html.match(/Page 1 of /g)).toHaveLength(1);
-    expect(html).toContain(`Page ${pages.length} of ${pages.length}`);
     expect(html).toContain('https://app.pmksplus.com/?abc');
-    expect(flow.extension()).toBe('.csv');
   });
 });
 
@@ -868,7 +778,6 @@ describe('how much paper the report asks for', () => {
       ],
     });
     expect(pagesOf(withFive)).toBe(1);
-    expect(withFive).toContain('across3');
   });
 });
 

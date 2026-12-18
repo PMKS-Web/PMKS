@@ -3,17 +3,16 @@
 import '../../model/joint';
 import { Coord } from '../../model/coord';
 import { PrisJoint, RealJoint } from '../../model/joint';
-import { Link, RealLink } from '../../model/link';
+import { RealLink } from '../../model/link';
 import { cylinderAtSeal, cylindersIn } from '../../model/cylinder';
 import { MODEL_SCALE } from '../../model/render-scale';
 import { LEGACY_TEMPLATE_PAYLOADS } from '../../../test-data/legacy-payloads';
 import { createMechanismHarness, wireGraph } from '../../../test-utils/mechanism-harness';
+import { demoteSeal, everyLink } from '../../../test-utils/old-seal-name';
 import { encodeUrlOf } from '../../../test-utils/url-encoding';
-import { ActiveObjService } from '../active-obj.service';
+import { decodeDrawing } from '../../../test-utils/url-round-trip';
 import { MechanismService } from '../mechanism.service';
 import { SettingsService } from '../settings.service';
-import { MechanismBuilder } from './mechanism-builder';
-import { StringTranscoder } from './string-transcoder';
 
 /**
  * A cylinder's seal is the square a reader selects, so it wears a letter
@@ -35,28 +34,10 @@ import { StringTranscoder } from './string-transcoder';
 
 const S = MODEL_SCALE;
 
-function decoded(url: string): MechanismService {
-  const decoder = new StringTranscoder();
-  decoder.decodeURL(url);
-  const target = {
-    joints: [],
-    links: [],
-    forces: [],
-    mechanismTimeStep: 0,
-  } as unknown as MechanismService;
-  new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(false);
-  return target;
-}
+const decoded = (url: string) => decodeDrawing(url, { updateSettings: false });
 
 function reencode(target: MechanismService): string {
   return encodeUrlOf(target, new SettingsService());
-}
-
-/** Every leaf and compound at or under these roots. */
-function everyLink(roots: Link[]): Link[] {
-  return roots.flatMap((link) =>
-    link instanceof RealLink && link.subset.length > 0 ? [link, ...everyLink(link.subset)] : [link]
-  );
 }
 
 /**
@@ -95,28 +76,6 @@ function oldStyleDrawing(options: { welded?: boolean } = {}) {
   demoteSeal(service);
   wireGraph(service);
   return { harness, service, bracketId: bracket.id, tipId: tip.id };
-}
-
-/**
- * Put the seal's name back the way the last release wrote it: an interior name
- * hung off the barrel's own mount, with every link id rebuilt around it.
- */
-function demoteSeal(service: MechanismService): string {
-  const ram = service.sealedStructures()[0];
-  const was = ram.seal.id;
-  const demoted = `${ram.mountA.id}2`;
-  ram.seal.id = demoted;
-  for (const link of everyLink(service.links)) {
-    if (!link.joints.some((joint) => joint.id === demoted)) continue;
-    link.id = link.joints
-      .map((joint) => joint.id)
-      .sort()
-      .join('');
-    link.fixedLocations = link.fixedLocations.map((location) =>
-      location.id === was ? { id: demoted, label: demoted } : location
-    );
-  }
-  return demoted;
 }
 
 const LETTERS = /^[A-Za-z]+$/;

@@ -8,12 +8,11 @@ import { cylindersIn } from '../../model/cylinder';
 import { barrelFillOf, rodFillOf } from '../../model/cylinder-skin';
 import { MODEL_SCALE } from '../../model/render-scale';
 import { createMechanismHarness, wireGraph } from '../../../test-utils/mechanism-harness';
+import { demoteSeal } from '../../../test-utils/old-seal-name';
 import { encodeUrlOf } from '../../../test-utils/url-encoding';
-import { ActiveObjService } from '../active-obj.service';
+import { decodeDrawing, restamp, urlBody as body } from '../../../test-utils/url-round-trip';
 import { MechanismService } from '../mechanism.service';
 import { SettingsService } from '../settings.service';
-import { Checksum } from './checksum';
-import { MechanismBuilder } from './mechanism-builder';
 import { StringTranscoder } from './string-transcoder';
 
 /**
@@ -36,31 +35,10 @@ import { StringTranscoder } from './string-transcoder';
 const S = MODEL_SCALE;
 const PALE = '#b2dfdb';
 
-function decoded(url: string): MechanismService {
-  const decoder = new StringTranscoder();
-  decoder.decodeURL(url);
-  const target = {
-    joints: [],
-    links: [],
-    forces: [],
-    mechanismTimeStep: 0,
-  } as unknown as MechanismService;
-  new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(false);
-  return target;
-}
+const decoded = (url: string) => decodeDrawing(url, { updateSettings: false });
 
 function reencode(target: MechanismService): string {
   return encodeUrlOf(target, new SettingsService());
-}
-
-/** The mechanism itself, without the characters that check it. */
-function body(url: string): string {
-  return new Checksum().strip(url);
-}
-
-/** That body, checked again: how a spec hand-edits a payload and stays readable. */
-function restamped(text: string): string {
-  return new Checksum().stamp(text);
 }
 
 /** One cylinder on an empty grid, optionally welded into a bracket at its rod end. */
@@ -157,14 +135,14 @@ describe('what the reader refuses', () => {
     // reference that does not resolve is a URL this build cannot honor.
     const { url, rodId } = coloredRod();
     const decoder = new StringTranscoder();
-    expect(() => decoder.decodeURL(restamped(body(url).replace(`KR${rodId}`, 'KRZZ')))).toThrow();
+    expect(() => decoder.decodeURL(restamp(url, (b) => b.replace(`KR${rodId}`, 'KRZZ')))).toThrow();
   });
 
   it('a rod color carrying a value, which nothing writes', () => {
     const { url, rodId } = coloredRod();
     const decoder = new StringTranscoder();
     expect(() =>
-      decoder.decodeURL(restamped(body(url).replace(`KR${rodId}`, `KR${rodId}~b2dfdb`)))
+      decoder.decodeURL(restamp(url, (b) => b.replace(`KR${rodId}`, `KR${rodId}~b2dfdb`)))
     ).toThrow();
   });
 
@@ -180,7 +158,7 @@ describe('what the reader refuses', () => {
     const opened = decoded(url);
     const barrelId = cylindersIn(opened.joints)[0].barrel.id;
 
-    const moved = restamped(body(url).replace(`KR${rodId}`, `KR${barrelId}`));
+    const moved = restamp(url, (b) => b.replace(`KR${rodId}`, `KR${barrelId}`));
     const reopened = decoded(moved);
     const after = cylindersIn(reopened.joints)[0];
     expect(after.rod.ownColor, 'the rod was not asked').toBe(false);
@@ -197,38 +175,16 @@ describe('the entry is read before the seal is re-lettered', () => {
     const drawn = cylinderDrawing();
     drawn.cylinder.rod.ownColor = true;
     drawn.cylinder.rod.fill = PALE;
-    const demoted = demoteSeal(drawn.service);
-    expect(demoted.seal, 'the fixture really is an old payload').toBe('A2');
+    expect(demoteSeal(drawn.service), 'the fixture really is an old payload').toBe('A2');
+    const demotedRod = drawn.cylinder.rod.id;
 
     const url = reencode(drawn.service);
-    expect(body(url)).toContain(`KR${demoted.rod}`);
+    expect(body(url)).toContain(`KR${demotedRod}`);
 
     const opened = cylindersIn(decoded(url).joints)[0];
     expect(opened.seal.id, 'and the seal really was re-lettered').not.toBe('A2');
-    expect(opened.rod.id).not.toBe(demoted.rod);
+    expect(opened.rod.id).not.toBe(demotedRod);
     expect(opened.rod.ownColor).toBe(true);
     expect(rodFillOf(opened)).toBe(PALE);
   });
 });
-
-/**
- * Put the seal's name back the way a release before this one wrote it: an
- * interior name hung off the barrel's own mount, with every link id rebuilt
- * around it. Returns the two names the URL will then carry.
- */
-function demoteSeal(service: MechanismService): { seal: string; rod: string } {
-  const found = service.sealedStructures()[0];
-  const demoted = `${found.mountA.id}2`;
-  found.seal.id = demoted;
-  for (const link of service.links) {
-    if (!link.joints.some((joint) => joint.id === demoted)) continue;
-    link.id = link.joints
-      .map((joint) => joint.id)
-      .sort()
-      .join('');
-  }
-  const rod = service.links.find(
-    (link): link is RealLink => link instanceof RealLink && link.ownColor
-  )!;
-  return { seal: demoted, rod: rod.id };
-}

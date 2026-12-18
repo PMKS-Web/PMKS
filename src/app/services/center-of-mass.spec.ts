@@ -182,11 +182,7 @@ describe('a welded body', () => {
 
     h.service.unweldSelectedJoint();
 
-    expect(news).toHaveBeenCalledWith(
-      'weld.split-values',
-      expect.stringMatching(/custom center of mass/),
-      expect.anything()
-    );
+    expect(news).toHaveBeenCalledWith('weld.split-values', expect.any(String), expect.anything());
   });
 
   it('says nothing when nothing was set on the body', () => {
@@ -222,8 +218,10 @@ describe('a link drawn as a disc', () => {
     return { ...h, a, b, crank };
   }
 
-  it('has its center of mass on the ground pin', () => {
+  it('has its center of mass on the ground pin, and keeps it while the far joint is dragged', () => {
     const h = disc();
+    expect(at(h.crank.CoM)).toEqual([0, 0]);
+    h.grid.dragJoint(h.b, new Coord(0, 3 * S), false);
     expect(at(h.crank.CoM)).toEqual([0, 0]);
   });
 
@@ -233,12 +231,6 @@ describe('a link drawn as a disc', () => {
     const asDisc = derivedBodyOf(h.crank);
     // Rod of length L about its middle: L^2/12. Disc of radius L: L^2/2.
     expect(asDisc.moi / asBar.moi).toBeCloseTo(6, 9);
-  });
-
-  it('keeps the pin while the far joint is dragged', () => {
-    const h = disc();
-    h.grid.dragJoint(h.b, new Coord(0, 3 * S), false);
-    expect(at(h.crank.CoM)).toEqual([0, 0]);
   });
 
   it('leaves a point placed by hand where it was when the shape switches, both ways', () => {

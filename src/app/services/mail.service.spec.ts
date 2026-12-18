@@ -38,15 +38,12 @@ describe('MailService, finding the key', () => {
     expect(fetched).toEqual(['/.netlify/functions/getEmailJSKey']);
   });
 
-  it('finds none where the deploy answers without one', async () => {
-    // Exactly what an unconfigured site returns: 200, and an empty object.
-    answerWith({});
-    expect(await new MailService().key()).toBeUndefined();
-  });
-
-  it('finds none where the key is there but empty', async () => {
-    answerWith({ apiKey: '' });
-    expect(await new MailService().key()).toBeUndefined();
+  it('finds none where the deploy answers without one, or with an empty one', async () => {
+    // `{}` is exactly what an unconfigured site returns: 200, and an empty object.
+    for (const answer of [{}, { apiKey: '' }]) {
+      answerWith(answer);
+      expect(await new MailService().key()).toBeUndefined();
+    }
   });
 
   it('finds none where there is no function at all, which is a dev server', async () => {

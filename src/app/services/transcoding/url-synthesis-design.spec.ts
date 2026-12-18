@@ -1,15 +1,11 @@
 import { Coord } from '../../model/coord';
-import { Force } from '../../model/force';
-import { RevJoint } from '../../model/joint';
-import { RealLink } from '../../model/link';
 import { MODEL_SCALE } from '../../model/render-scale';
-import { MechanismService } from '../mechanism.service';
 import { SettingsService } from '../settings.service';
 import { SynthesisBuilderService } from '../synthesis/synthesis-builder.service';
 import { applySynthesisDesign } from '../synthesis/synthesis-url';
 import { COR } from '../synthesis/synthesis-util';
-import { designFor, urlGeneratorFor } from '../../../test-utils/url-encoding';
-import { Checksum } from './checksum';
+import { designFor } from '../../../test-utils/url-encoding';
+import { crankBar, encodeDrawing, restamp } from '../../../test-utils/url-round-trip';
 import { StringTranscoder } from './string-transcoder';
 
 /**
@@ -28,24 +24,8 @@ import { StringTranscoder } from './string-transcoder';
 const S = MODEL_SCALE;
 
 /** A four-bar to hang the design off, so the URL is a real one. */
-function drawing() {
-  const a = new RevJoint('A', 0, 0, true, true);
-  const b = new RevJoint('B', 2 * S, 0);
-  const bar = new RealLink('AB', [a, b], 1, 1);
-  [a, b].forEach((joint) => joint.links.push(bar));
-  a.connectedJoints.push(b);
-  b.connectedJoints.push(a);
-  return {
-    joints: [a, b],
-    links: [bar],
-    forces: [] as Force[],
-    mechanismTimeStep: 0,
-  } as unknown as MechanismService;
-}
-
-function encode(design?: SynthesisBuilderService): string {
-  return urlGeneratorFor(drawing(), new SettingsService(), design).generateUrlQuery();
-}
+const encode = (design?: SynthesisBuilderService) =>
+  encodeDrawing(crankBar(), new SettingsService(), design);
 
 /** Decode a URL and hand its design to a fresh, empty one. */
 function decodeInto(url: string): SynthesisBuilderService {
@@ -79,18 +59,12 @@ function worked(): SynthesisBuilderService {
   return design;
 }
 
-/** An edit to the mechanism, with the URL's checks brought up to date after it. */
-function restamp(encoded: string, edit: (body: string) => string): string {
-  const checksum = new Checksum();
-  return checksum.stamp(edit(checksum.strip(encoded)));
-}
-
 describe('a synthesis design in the URL', () => {
   it('adds nothing at all when no design has been started', () => {
     expect(encode(designFor(new SettingsService()))).toBe(encode());
   });
 
-  it('brings back the three positions exactly as they were placed', () => {
+  it('brings back the positions, coupler, reference, screen, rules and owned joints', () => {
     const restored = decodeInto(encode(worked()));
     const poses = restored.getAllPoses();
     expect(poses.length).toBe(3);
@@ -100,20 +74,16 @@ describe('a synthesis design in the URL', () => {
     expect(poses[1].thetaDegrees).toBeCloseTo(-37, 3);
     expect(poses[2].position.x).toBeCloseTo(7 * S, 3);
     expect(poses[2].thetaDegrees).toBeCloseTo(61.25, 3);
-  });
 
-  it('brings back the coupler, the reference point and the screen', () => {
-    const restored = decodeInto(encode(worked()));
     expect(restored.length).toBeCloseTo(6.25 * S, 3);
     expect(restored.COR).toBe(COR.FRONT);
     expect(restored.stage).toBe('working');
-  });
 
-  it('brings back what a solution has to satisfy', () => {
-    const restored = decodeInto(encode(worked()));
     expect(restored.endsOnly).toBe(false);
     expect(restored.allowDefect).toBe(true);
     expect(restored.constrain).toBe(true);
+
+    expect(restored.ownedJointIds).toEqual(['E', 'F', 'G', 'H']);
   });
 
   it('brings back the region, but only because it is required', () => {
@@ -136,11 +106,6 @@ describe('a synthesis design in the URL', () => {
     const restored = decodeInto(encode(partial));
     expect(restored.getAllPoses().length).toBe(1);
     expect(restored.getAllPoses()[0].position.y).toBeCloseTo(2 * S, 3);
-  });
-
-  it('brings back the joints the design owns on the grid', () => {
-    const restored = decodeInto(encode(worked()));
-    expect(restored.ownedJointIds).toEqual(['E', 'F', 'G', 'H']);
   });
 
   it('says nothing about ownership when the design has inserted nothing', () => {

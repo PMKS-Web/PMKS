@@ -1,13 +1,12 @@
-import '../../model/joint';
-import { Joint, RevJoint } from '../../model/joint';
-import { Force } from '../../model/force';
-import { ComAnchor, Link, RealLink } from '../../model/link';
-import { ActiveObjService } from '../active-obj.service';
-import { MechanismService } from '../mechanism.service';
-import { SettingsService } from '../settings.service';
-import { urlGeneratorFor } from '../../../test-utils/url-encoding';
-import { MechanismBuilder } from './mechanism-builder';
-import { Checksum } from './checksum';
+import { ComAnchor, RealLink } from '../../model/link';
+import { RevJoint } from '../../model/joint';
+import {
+  crankBar,
+  decodeDrawing as decode,
+  encodeDrawing,
+  restamp,
+  urlBody as body,
+} from '../../../test-utils/url-round-trip';
 import { StringTranscoder } from './string-transcoder';
 import { MODEL_SCALE } from '../../model/render-scale';
 
@@ -26,57 +25,20 @@ import { MODEL_SCALE } from '../../model/render-scale';
 const S = MODEL_SCALE;
 
 function source(anchor: ComAnchor | undefined) {
-  const a = new RevJoint('A', 0, 0, true, true);
-  const b = new RevJoint('B', 2 * S, 0);
-  const bar = new RealLink('AB', [a, b], 1, 1);
-  [a, b].forEach((joint) => joint.links.push(bar));
-  a.connectedJoints.push(b);
-  b.connectedJoints.push(a);
+  const drawing = crankBar();
   if (anchor !== undefined) {
-    bar.placeCustomCoM({ x: 0.5 * S, y: 0.25 * S });
-    bar.comAnchor = anchor;
-    bar.captureComOffset();
+    drawing.bar.placeCustomCoM({ x: 0.5 * S, y: 0.25 * S });
+    drawing.bar.comAnchor = anchor;
+    drawing.bar.captureComOffset();
   }
-  return { joints: [a, b], links: [bar], forces: [] as Force[] };
+  return drawing;
 }
 
 function encode(anchor: ComAnchor | undefined): string {
-  return urlGeneratorFor(
-    { ...source(anchor), mechanismTimeStep: 0 } as unknown as MechanismService,
-    new SettingsService()
-  ).generateUrlQuery();
-}
-
-function decode(encoded: string): { joints: Joint[]; links: Link[] } {
-  const decoder = new StringTranscoder();
-  decoder.decodeURL(encoded);
-  const target = {
-    joints: [] as Joint[],
-    links: [] as Link[],
-    forces: [] as Force[],
-    mechanismTimeStep: 0,
-  } as unknown as MechanismService;
-  new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(true);
-  return target;
-}
-
-/** The URL minus its checksum character, which is a function of length alone. */
-/** The mechanism itself, without the characters that check it. */
-function body(encoded: string): string {
-  return new Checksum().strip(encoded);
+  return encodeDrawing(source(anchor));
 }
 
 describe('a center-of-mass anchor in the URL', () => {
-  it('round-trips holding the point on the drawing', () => {
-    const opened = decode(encode('grid'));
-    expect((opened.links[0] as RealLink).comAnchor).toBe('grid');
-  });
-
-  it('round-trips holding the point on one pin', () => {
-    const opened = decode(encode({ joint: 'B' }));
-    expect((opened.links[0] as RealLink).comAnchor).toEqual({ joint: 'B' });
-  });
-
   it('writes nothing when every center rides its own link', () => {
     // A hand-placed center held the way one always was records nothing: that
     // is the spelling every URL in circulation already has.
@@ -90,11 +52,8 @@ describe('a center-of-mass anchor in the URL', () => {
 
   it('sits alongside lock marks without either reading the other', () => {
     const withBoth = source('grid');
-    withBoth.joints[0].locked = true;
-    const encoded = urlGeneratorFor(
-      { ...withBoth, mechanismTimeStep: 0 } as unknown as MechanismService,
-      new SettingsService()
-    ).generateUrlQuery();
+    withBoth.a.locked = true;
+    const encoded = encodeDrawing(withBoth);
 
     expect(body(encoded)).toContain('.JA,CGAB');
     const opened = decode(encoded);
@@ -106,11 +65,13 @@ describe('a center-of-mass anchor in the URL', () => {
     // Fail closed, as the lock section does: a reference that does not resolve
     // would otherwise decode as a center quietly held against nothing.
     const decoder = new StringTranscoder();
-    expect(() => decoder.decodeURL(encode({ joint: 'B' }).replace('CJAB~B', 'CJAB~Z'))).toThrow();
-    expect(() => decoder.decodeURL(encode('grid').replace('CGAB', 'CGZZ'))).toThrow();
+    const edited = (anchor: ComAnchor, from: string, to: string) =>
+      restamp(encode(anchor), (url) => url.replace(from, to));
+    expect(() => decoder.decodeURL(edited({ joint: 'B' }, 'CJAB~B', 'CJAB~Z'))).toThrow();
+    expect(() => decoder.decodeURL(edited('grid', 'CGAB', 'CGZZ'))).toThrow();
   });
 
-  it('holds the point where the URL put it through the first rebuild', () => {
+  it('round-trips the anchor and holds the point through the first rebuild', () => {
     // The URL carries the coordinate and the anchor but not the offset between
     // them, and a non-centroid anchor with no offset reads exactly like one
     // whose pin has left the link -- so a decode that did not capture it put
@@ -126,8 +87,14 @@ describe('a center-of-mass anchor in the URL', () => {
     });
   });
 
-  it('opens a URL written before anchors existed with every center on its link', () => {
-    const opened = decode(encode(undefined));
-    expect((opened.links[0] as RealLink).comAnchor).toBe('centroid');
+  it('opens a hand-placed center from before anchors existed riding its link', () => {
+    // Before anchors, a hand-placed center was the coordinate alone: the same
+    // URL without its 'C' entry.
+    const legacy = restamp(encode('grid'), (url) => url.replace('.CGAB', ''));
+    const bar = decode(legacy).links[0] as RealLink;
+
+    expect(bar.comAnchor).toBe('centroid');
+    expect(bar.CoM.x).toBeCloseTo(0.5 * S, 6);
+    expect(bar.CoM.y).toBeCloseTo(0.25 * S, 6);
   });
 });

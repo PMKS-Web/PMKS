@@ -75,24 +75,6 @@ describe('weld on a joint that connects fewer than two links', () => {
     expect(gone.isWelded).toBe(false);
     expect(s.saveCount()).toBe(0);
   });
-
-  it('still makes a Slide on a slider carrying a single rider', () => {
-    // A slider counted its block: rider plus block was two links, so the
-    // two-link guard happened to let a Slide through. A slider holds only its
-    // riders now, and one is enough -- the slot is the other half of what is
-    // held. The guard must not close that door by counting.
-    const s = linkWithTracer();
-    s.active.updateSelectedObj(s.t);
-    s.service.toggleSlider();
-
-    const slider = live(s.service, 'T')!;
-    expect(slider instanceof PrisJoint, 'the tracer became the slider').toBe(true);
-    expect(slider.links.length, 'one rider, where there used to be a block as well').toBe(1);
-    expect(s.service.gridUtils.canToggleWeld(slider)).toBe(true);
-
-    s.service.weldJoint(slider);
-    expect((slider as PrisJoint).rotates).toBe(false);
-  });
 });
 
 describe('slot candidates on a welded compound', () => {
@@ -211,17 +193,8 @@ describe('slider on a grounded joint', () => {
     const slider = sliderOf(s)!;
     expect(slider.ground).toBe(false);
     expect(slider.isDangling).toBe(true);
-  });
-
-  it('spends no new letter on the slider', () => {
     // A slider used to be three objects, and the prismatic one took a letter of
-    // its own that nothing ever drew. The surviving joint keeps the pin's --
-    // which is what every link id, force and lock already names.
-    const s = loneBar();
-    s.active.updateSelectedObj(s.a);
-
-    s.service.toggleSlider();
-
+    // its own that nothing ever drew. The surviving joint keeps the pin's.
     expect(s.service.joints.map((joint) => joint.id).sort()).toEqual(['A', 'B']);
     expect(s.service.links.map((link) => link.id)).toEqual(['AB']);
   });

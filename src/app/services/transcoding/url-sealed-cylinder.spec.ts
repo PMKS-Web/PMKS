@@ -10,26 +10,13 @@ import {
   cylindersIn,
   derivedInterior,
 } from '../../model/cylinder';
-import { ActiveObjService } from '../active-obj.service';
-import { MechanismService } from '../mechanism.service';
-import { SettingsService } from '../settings.service';
-import { urlGeneratorFor } from '../../../test-utils/url-encoding';
-import { MechanismBuilder } from './mechanism-builder';
+import { decodeDrawing, encodeDrawing as encode } from '../../../test-utils/url-round-trip';
 import { StringTranscoder } from './string-transcoder';
 import { MODEL_SCALE } from '../../model/render-scale';
 
 // Models are built in internal model units (user units x MODEL_SCALE) so the
 // encoded URLs carry the same user-unit numbers they always have.
 const S = MODEL_SCALE;
-
-function targetService(): MechanismService {
-  return {
-    joints: [],
-    links: [],
-    forces: [],
-    mechanismTimeStep: 0,
-  } as unknown as MechanismService;
-}
 
 /**
  * A sealed cylinder tilted off the axes, so the codec's 3-decimal user-unit
@@ -94,20 +81,7 @@ function sealedSource(options: { sealed?: boolean; angle?: number; reversedSlot?
   };
 }
 
-function encode(source: ReturnType<typeof sealedSource>): string {
-  return urlGeneratorFor(
-    { ...source, mechanismTimeStep: 0 } as unknown as MechanismService,
-    new SettingsService()
-  ).generateUrlQuery();
-}
-
-function rebuild(encoded: string): MechanismService {
-  const decoder = new StringTranscoder();
-  decoder.decodeURL(encoded);
-  const target = targetService();
-  new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(false);
-  return target;
-}
+const rebuild = (url: string) => decodeDrawing(url, { updateSettings: false });
 
 describe('sealed cylinder URL round-trip', () => {
   it('keeps the sealed bit through encode → decode → rebuild', () => {
@@ -165,14 +139,13 @@ describe('sealed cylinder URL round-trip', () => {
   it('leaves a slot that is already in order alone, however often it is replayed', () => {
     // Undo and redo replay URLs, so the ordering pass runs again on every step
     // of the history: a second look has to be a no-op.
-    const once = rebuild(encode(sealedSource()));
-    const first = cylinderAtSeal(once.joints.find((joint) => joint.id === 'C')!)!;
-    expect(first.mountA.id).toBe('A');
+    const ordered = encode(rebuild(encode(sealedSource({ reversedSlot: true }))));
+    const replayed = encode(rebuild(ordered));
+    expect(replayed).toBe(ordered);
 
-    const twice = rebuild(encode(sealedSource({ reversedSlot: true })));
-    const again = cylinderAtSeal(twice.joints.find((joint) => joint.id === 'C')!)!;
-    expect(again.mountA.id).toBe('A');
-    expect(again.inner.id).toBe('B');
+    const found = cylinderAtSeal(rebuild(replayed).joints.find((joint) => joint.id === 'C')!)!;
+    expect(found.mountA.id).toBe('A');
+    expect(found.inner.id).toBe('B');
   });
 
   it('leaves an unsealed welded slide unsealed — and unskinned', () => {

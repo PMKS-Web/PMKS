@@ -58,6 +58,24 @@ function rng(seed: number) {
 type Candidate = ReturnType<typeof enumerateCandidates>['candidates'][number];
 
 /**
+ * Four hundred random designs from one seed, enumerated once and shared by the
+ * sweeps below: each sweep reads the first `count` of them.
+ */
+let seededCache: Candidate[][] | undefined;
+function seededDesigns(count: number): Candidate[][] {
+  if (!seededCache) {
+    const next = rng(20260821);
+    seededCache = Array.from({ length: 400 }, () => {
+      const poses = [0, 1, 2].map(() =>
+        pose(next() * 24 - 12, next() * 24 - 12, next() * 360 - 180)
+      );
+      return enumerateCandidates({ poses, length: LENGTH, endsOnly: next() < 0.5 }).candidates;
+    });
+  }
+  return seededCache.slice(0, count);
+}
+
+/**
  * Drive the linkage across its travel and report how near it came to each
  * position, and whether it came apart on the way.
  *
@@ -240,17 +258,8 @@ describe('every solution offered can be driven through what it claims', () => {
   }
 
   it('measures over the shortest travel between the positions, not the long way round', () => {
-    const next = rng(20260821);
     const wrong: string[] = [];
-    for (let n = 0; n < 300; n++) {
-      const poses = [0, 1, 2].map(() =>
-        pose(next() * 24 - 12, next() * 24 - 12, next() * 360 - 180)
-      );
-      const { candidates } = enumerateCandidates({
-        poses,
-        length: LENGTH,
-        endsOnly: next() < 0.5,
-      });
+    seededDesigns(300).forEach((candidates, n) => {
       candidates
         .filter((c) => c.range.full)
         .forEach((c) => {
@@ -267,22 +276,13 @@ describe('every solution offered can be driven through what it claims', () => {
             );
           }
         });
-    }
+    });
     expect(wrong.slice(0, 5)).toEqual([]);
   });
 
   it('reports a transmission angle that a dense independent measure agrees with', () => {
-    const next = rng(20260821);
     const disagreements: string[] = [];
-    for (let n = 0; n < 300; n++) {
-      const poses = [0, 1, 2].map(() =>
-        pose(next() * 24 - 12, next() * 24 - 12, next() * 360 - 180)
-      );
-      const { candidates } = enumerateCandidates({
-        poses,
-        length: LENGTH,
-        endsOnly: next() < 0.5,
-      });
+    seededDesigns(300).forEach((candidates, n) => {
       candidates.forEach((cand) => {
         const measured = measuredWorst(cand);
         // Half a degree of slack for the dense sweep's own step.
@@ -292,22 +292,13 @@ describe('every solution offered can be driven through what it claims', () => {
           );
         }
       });
-    }
+    });
     expect(disagreements.slice(0, 5)).toEqual([]);
   });
 
   it('never offers one that a dense measure says stalls', () => {
-    const next = rng(20260821);
     const stalling: string[] = [];
-    for (let n = 0; n < 300; n++) {
-      const poses = [0, 1, 2].map(() =>
-        pose(next() * 24 - 12, next() * 24 - 12, next() * 360 - 180)
-      );
-      const { candidates } = enumerateCandidates({
-        poses,
-        length: LENGTH,
-        endsOnly: next() < 0.5,
-      });
+    seededDesigns(300).forEach((candidates, n) => {
       candidates
         .filter((c) => c.defectFree)
         // Measured independently, so this is not the code agreeing with itself.
@@ -316,23 +307,14 @@ describe('every solution offered can be driven through what it claims', () => {
         // is defined to make impossible: it could not have failed.
         .filter((c) => measuredWorst(c) < BINDING_ANGLE - 0.5)
         .forEach((c) => stalling.push(`design ${n} ${c.key} at ${measuredWorst(c).toFixed(2)}°`));
-    }
+    });
     expect(stalling.slice(0, 5)).toEqual([]);
   });
 
   it('over four hundred designs, every claim survives being driven', () => {
-    const next = rng(20260821);
     const broken: string[] = [];
     let claims = 0;
-    for (let n = 0; n < 400; n++) {
-      const poses = [0, 1, 2].map(() =>
-        pose(next() * 24 - 12, next() * 24 - 12, next() * 360 - 180)
-      );
-      const { candidates } = enumerateCandidates({
-        poses,
-        length: LENGTH,
-        endsOnly: next() < 0.5,
-      });
+    seededDesigns(400).forEach((candidates, n) => {
       candidates
         .filter((c) => c.defectFree)
         .forEach((cand) => {
@@ -345,7 +327,7 @@ describe('every solution offered can be driven through what it claims', () => {
             );
           }
         });
-    }
+    });
     expect(claims).toBeGreaterThan(100);
     expect(broken.slice(0, 5)).toEqual([]);
   });

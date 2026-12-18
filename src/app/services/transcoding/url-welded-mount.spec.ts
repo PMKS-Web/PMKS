@@ -5,11 +5,9 @@ import { RealLink } from '../../model/link';
 import { cylinderAtSeal, cylindersIn } from '../../model/cylinder';
 import { createMechanismHarness, wireGraph } from '../../../test-utils/mechanism-harness';
 import { encodeUrlOf } from '../../../test-utils/url-encoding';
-import { ActiveObjService } from '../active-obj.service';
+import { decodeDrawing } from '../../../test-utils/url-round-trip';
 import { MechanismService } from '../mechanism.service';
 import { SettingsService } from '../settings.service';
-import { MechanismBuilder } from './mechanism-builder';
-import { StringTranscoder } from './string-transcoder';
 import { MODEL_SCALE } from '../../model/render-scale';
 
 const S = MODEL_SCALE;
@@ -57,17 +55,7 @@ function weldedMountDrawing() {
 }
 
 function reopen(source: MechanismService): MechanismService {
-  const encoded = encodeUrlOf(source, new SettingsService());
-  const decoder = new StringTranscoder();
-  decoder.decodeURL(encoded);
-  const target = {
-    joints: [],
-    links: [],
-    forces: [],
-    mechanismTimeStep: 0,
-  } as unknown as MechanismService;
-  new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(false);
-  return target;
+  return decodeDrawing(encodeUrlOf(source, new SettingsService()), { updateSettings: false });
 }
 
 describe('a welded mount through the URL', () => {

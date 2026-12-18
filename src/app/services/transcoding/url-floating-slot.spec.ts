@@ -1,12 +1,14 @@
-import '../../model/joint';
 import { Coord } from '../../model/coord';
 import { PrisJoint, RevJoint } from '../../model/joint';
 import { Link, RealLink } from '../../model/link';
 import { ActiveObjService } from '../active-obj.service';
 import { MechanismService } from '../mechanism.service';
 import { SettingsService } from '../settings.service';
-import { urlGeneratorFor } from '../../../test-utils/url-encoding';
-import { Checksum } from './checksum';
+import {
+  decodeDrawing,
+  encodeDrawing as encode,
+  restamp,
+} from '../../../test-utils/url-round-trip';
 import { MechanismBuilder } from './mechanism-builder';
 import { StringTranscoder } from './string-transcoder';
 import { MODEL_SCALE } from '../../model/render-scale';
@@ -15,25 +17,6 @@ import { MODEL_SCALE } from '../../model/render-scale';
 // encoded URLs carry the same user-unit numbers they always have.
 const S = MODEL_SCALE;
 
-/** A hand-built body, stamped the way the encoder stamps one. */
-function withChecksum(raw: string): string {
-  return new Checksum().stamp(raw);
-}
-
-function targetService(): MechanismService {
-  return {
-    joints: [],
-    links: [],
-    forces: [],
-    mechanismTimeStep: 0,
-  } as unknown as MechanismService;
-}
-
-/**
- * A crank AB driving a block that slides in a slot cut along the lever CD —
- * the inverted slider-crank shape, and the smallest thing that exercises all
- * three tokens.
- */
 function invertedSliderCrank() {
   const a = new RevJoint('A', 0, 0, true, true);
   const b = new RevJoint('B', 1 * S, 0);
@@ -59,20 +42,7 @@ function invertedSliderCrank() {
   return { joints: [a, b, c, d, slot], links: [ab, cd, block], forces: [], slot };
 }
 
-function encode(source: { joints: unknown; links: unknown; forces: unknown }): string {
-  return urlGeneratorFor(
-    { ...source, mechanismTimeStep: 0 } as unknown as MechanismService,
-    new SettingsService()
-  ).generateUrlQuery();
-}
-
-function rebuild(encoded: string): MechanismService {
-  const decoder = new StringTranscoder();
-  decoder.decodeURL(encoded);
-  const target = targetService();
-  new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(false);
-  return target;
-}
+const rebuild = (url: string) => decodeDrawing(url, { updateSettings: false });
 
 describe('floating slot URL round-trip', () => {
   it('restores the carrier and both slot joints as the rebuilt objects', () => {
@@ -131,8 +101,7 @@ describe('floating slot URL round-trip', () => {
   it('reads a URL written before slots existed as a grounded slider', () => {
     // Strip the three tokens off a floating slot and what is left is exactly
     // the record shape every previously shared URL has.
-    const encoded = encode(invertedSliderCrank());
-    const legacy = withChecksum(new Checksum().strip(encoded).replace(',CD,C,D', ''));
+    const legacy = restamp(encode(invertedSliderCrank()), (body) => body.replace(',CD,C,D', ''));
 
     const target = rebuild(legacy);
     const slot = target.joints.find((joint) => joint.id === 'B') as PrisJoint;
@@ -144,49 +113,28 @@ describe('floating slot URL round-trip', () => {
 });
 
 describe('floating slot decode validation', () => {
-  function corrupt(replace: (raw: string) => string): () => void {
-    const encoded = encode(invertedSliderCrank());
-    const raw = replace(new Checksum().strip(encoded));
-    return () => new StringTranscoder().decodeURL(withChecksum(raw));
+  const CORRUPTIONS: [string, string, RegExp][] = [
+    ['has lost one of its three tokens', ',CD,C', /missing its carrier or slot joints/],
+    ['names a carrier that does not exist', ',ZZ,C,D', /carrier link is missing/],
+    ['names a defining joint that does not exist', ',CD,C,Q', /defining joints are missing/],
+    ['is defined by one joint named twice', ',CD,C,C', /one joint twice/],
+    ['has defining joints that are not on the carrier', ',AB,C,D', /not on its carrier/],
+    ['is defined by the sliding joint itself', ',CD,C,P', /defined by the sliding joint itself/],
+  ];
+
+  for (const [what, slot, error] of CORRUPTIONS) {
+    it(`refuses a slot that ${what}`, () => {
+      const url = restamp(encode(invertedSliderCrank()), (body) => body.replace(',CD,C,D', slot));
+      expect(() => new StringTranscoder().decodeURL(url)).toThrow(error);
+    });
   }
-
-  it('refuses a slot that has lost one of its three tokens', () => {
-    expect(corrupt((raw) => raw.replace(',CD,C,D', ',CD,C'))).toThrow(
-      /missing its carrier or slot joints/
-    );
-  });
-
-  it('refuses a slot whose carrier does not exist', () => {
-    expect(corrupt((raw) => raw.replace(',CD,C,D', ',ZZ,C,D'))).toThrow(/carrier link is missing/);
-  });
-
-  it('refuses a slot whose defining joint does not exist', () => {
-    expect(corrupt((raw) => raw.replace(',CD,C,D', ',CD,C,Q'))).toThrow(
-      /defining joints are missing/
-    );
-  });
-
-  it('refuses a slot defined by one joint named twice', () => {
-    expect(corrupt((raw) => raw.replace(',CD,C,D', ',CD,C,C'))).toThrow(/one joint twice/);
-  });
-
-  it('refuses defining joints that are not on the carrier', () => {
-    expect(corrupt((raw) => raw.replace(',CD,C,D', ',AB,C,D'))).toThrow(/not on its carrier/);
-  });
-
-  it('refuses a slot defined by the sliding joint itself', () => {
-    expect(corrupt((raw) => raw.replace(',CD,C,D', ',CD,C,P'))).toThrow(
-      /defined by the sliding joint itself/
-    );
-  });
 
   it('builds no mechanism at all from a broken slot', () => {
     // The failure §2.4a exists to prevent: a half-decoded slot reaching the
     // builder and coming out as a working grounded slider, which moves
     // differently from the mechanism that was actually shared.
-    const encoded = encode(invertedSliderCrank());
-    const raw = withChecksum(new Checksum().strip(encoded).replace(',CD,C,D', ',CD,C'));
-    const target = targetService();
+    const raw = restamp(encode(invertedSliderCrank()), (body) => body.replace(',CD,C,D', ',CD,C'));
+    const target = { joints: [], links: [], forces: [] } as unknown as MechanismService;
 
     expect(() => {
       const decoder = new StringTranscoder();

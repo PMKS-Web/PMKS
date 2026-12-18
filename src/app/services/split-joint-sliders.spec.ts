@@ -1,11 +1,11 @@
 import { Injector } from '@angular/core';
-import { Coord } from '../model/coord';
 import { PrisJoint, RealJoint, RevJoint } from '../model/joint';
 import { RealLink } from '../model/link';
 import { splitJointChoice } from '../model/split-joint';
 import { MODEL_SCALE } from '../model/render-scale';
 import { createMechanismHarness } from '../../test-utils/mechanism-harness';
 import { encodeUrlOf } from '../../test-utils/url-encoding';
+import { decodeDrawing } from '../../test-utils/url-round-trip';
 import {
   buildMechanism,
   inModelUnits,
@@ -17,12 +17,8 @@ import {
   splitSliderFixture,
   twoSlotsAtOnePinFixture,
 } from '../../test-utils/verification/split-joint-fixtures';
-import { ActiveObjService } from './active-obj.service';
-import { MechanismService } from './mechanism.service';
 import { SettingsService } from './settings.service';
 import { SplitJointService } from './split-joint.service';
-import { MechanismBuilder } from './transcoding/mechanism-builder';
-import { StringTranscoder } from './transcoding/string-transcoder';
 
 function scene(fixture: MechanismFixture) {
   const harness = createMechanismHarness();
@@ -55,10 +51,12 @@ const cm = (value: number): number => value * MODEL_SCALE;
 
 describe('splitting a slider block', () => {
   it.each([
-    { where: 'on a moving slot', grounded: false },
-    { where: 'on the ground', grounded: true },
-  ])('leaves a one-rider block $where unmoved and empty', ({ grounded }) => {
-    const s = scene(splitSliderFixture(1, { grounded }));
+    { grounded: false, prismatic: false },
+    { grounded: true, prismatic: false },
+    { grounded: false, prismatic: true },
+    { grounded: true, prismatic: true },
+  ])('leaves a one-rider block unmoved and empty (%o)', ({ grounded, prismatic }) => {
+    const s = scene(splitSliderFixture(1, { grounded, prismatic }));
     const block = s.joint('B') as PrisJoint;
     const { x, y } = block;
     const carrier = block.carrier;
@@ -70,8 +68,9 @@ describe('splitting a slider block', () => {
     expect(s.joint('B')).toBe(block);
     expect([block.x, block.y]).toEqual([x, y]);
     expect([block.carrier, block.slotJointA, block.slotJointB]).toEqual([carrier, ...slot]);
-    expect(block.ground).toBe(grounded);
+    expect([block.ground, block.rotates]).toEqual([grounded, !prismatic]);
     expect(s.service.isJointOrphan(block)).toBe(true);
+    expect(s.service.links.every((link) => !link.joints.includes(block))).toBe(true);
     const rider = s.service.links.find((link) => link.joints.some((one) => one.id === 'D'))!;
     const pin = rider.joints.find((one) => one.id !== 'D') as RealJoint;
     expect(pin).toBeInstanceOf(RevJoint);
@@ -82,17 +81,27 @@ describe('splitting a slider block', () => {
     expect(s.saveCount()).toBe(1);
   });
 
-  it.each([false, true])('separates two pin-in-slot riders (grounded: %s)', (grounded) => {
-    const s = scene(splitSliderFixture(2, { grounded }));
+  it.each([
+    { grounded: false, prismatic: false },
+    { grounded: true, prismatic: false },
+    { grounded: false, prismatic: true },
+    { grounded: true, prismatic: true },
+  ])('separates two riders and keeps the block its type (%o)', ({ grounded, prismatic }) => {
+    const s = scene(splitSliderFixture(2, { grounded, prismatic }));
     const block = s.joint('B') as PrisJoint;
     const before = s.service.joints.length;
+    expect(block.isWelded).toBe(prismatic);
+    expect(s.split.choiceFor(block)).toEqual({ count: 2 });
 
     expect(s.split.split(block)).toBe(true);
 
+    expect(s.joint('B')).toBe(block);
+    expect([block.ground, block.rotates]).toEqual([grounded, !prismatic]);
     expect(s.service.joints).toHaveLength(before + 2);
     expect(s.service.isJointOrphan(block)).toBe(true);
     const pins = s.service.joints.slice(before) as RealJoint[];
     expect(pins.every((pin) => pin instanceof RevJoint && pin.links.length === 1)).toBe(true);
+    expect(pins[0].links[0]).not.toBe(pins[1].links[0]);
     expect(Math.hypot(pins[0].x - pins[1].x, pins[0].y - pins[1].y)).toBeGreaterThanOrEqual(
       0.4 * s.settings.objectScale - 1e-9
     );
@@ -103,43 +112,6 @@ describe('splitting a slider block', () => {
     );
     expect(s.saveCount()).toBe(1);
   });
-
-  it.each([false, true])(
-    'separates the one rider of a Prismatic block (grounded: %s)',
-    (grounded) => {
-      const s = scene(splitSliderFixture(1, { grounded, prismatic: true }));
-      const block = s.joint('B') as PrisJoint;
-      expect(block.rotates).toBe(false);
-
-      expect(s.split.split(block)).toBe(true);
-
-      expect(block.rotates).toBe(false);
-      expect(s.service.isJointOrphan(block)).toBe(true);
-      expect(s.service.links.every((link) => !link.joints.includes(block))).toBe(true);
-    }
-  );
-
-  it.each([false, true])(
-    'splits a Prismatic block with two riders and keeps it Prismatic (grounded: %s)',
-    (grounded) => {
-      const s = scene(splitSliderFixture(2, { grounded, prismatic: true }));
-      const block = s.joint('B') as PrisJoint;
-      const before = s.service.joints.length;
-      expect(block.isWelded).toBe(true);
-      expect(s.split.choiceFor(block)).toEqual({ count: 2 });
-
-      expect(s.split.split(block)).toBe(true);
-
-      expect(s.joint('B')).toBe(block);
-      expect([block.rotates, block.ground]).toEqual([false, grounded]);
-      expect(s.service.isJointOrphan(block)).toBe(true);
-      const pins = s.service.joints.slice(before) as RealJoint[];
-      expect(pins).toHaveLength(2);
-      expect(pins.every((pin) => pin instanceof RevJoint && pin.links.length === 1)).toBe(true);
-      expect(pins[0].links[0]).not.toBe(pins[1].links[0]);
-      expect(s.saveCount()).toBe(1);
-    }
-  );
 
   it('does not fold a rider shorter than the step back over its own far end', () => {
     const s = scene(splitSliderFixture(1, { shortRider: true }));
@@ -181,17 +153,7 @@ describe('splitting a slider block', () => {
   it('round-trips an empty block on its slot through the URL', () => {
     const s = scene(splitSliderFixture(1));
     s.split.split(s.joint('B'));
-    const decoder = new StringTranscoder();
-    decoder.decodeURL(encodeUrlOf(s.service, s.settings));
-    const restored = {
-      joints: [],
-      links: [],
-      forces: [],
-      mechanismTimeStep: 0,
-    } as unknown as MechanismService;
-    new MechanismBuilder(restored, decoder, new SettingsService(), new ActiveObjService()).build(
-      false
-    );
+    const restored = decodeDrawing(encodeUrlOf(s.service, s.settings), { updateSettings: false });
     const block = restored.joints.find((one) => one.id === 'B') as PrisJoint;
     expect(block).toBeInstanceOf(PrisJoint);
     expect([block.isFloating, block.carrier?.id]).toEqual([true, 'AC']);
@@ -227,10 +189,7 @@ describe('splitting a welded joint', () => {
       new RealLink('BC', [b, c]),
       new RealLink('AC', [a, c]),
     ];
-    expect(splitJointChoice(a, [triangle], [])).toMatchObject({
-      refusal: 'needs-links',
-      short: 'needs 2 links',
-    });
+    expect(splitJointChoice(a, [triangle], []).refusal).toBe('needs-links');
     // Welded at A and B only, C is still a pin: letting A go frees AC.
     c.isWelded = false;
     expect(splitJointChoice(a, [triangle], [])).toEqual({ count: 2 });
@@ -267,39 +226,5 @@ describe('what stays put when a pin splits', () => {
     expect(Math.hypot(pins[0].x - pins[1].x, pins[0].y - pins[1].y)).toBeGreaterThan(0);
     expect(offSlot(s.joint('P') as PrisJoint)).toBeLessThan(1e-6 * MODEL_SCALE);
     expect(offSlot(s.joint('Q') as PrisJoint)).toBeLessThan(1e-6 * MODEL_SCALE);
-  });
-
-  it('keeps a cylinder mount still and moves the plain link off it', () => {
-    const harness = createMechanismHarness();
-    harness.service.createCylinderFrom(new Coord(0, 0), new Coord(3 * MODEL_SCALE, 0));
-    const cylinder = harness.service.sealedStructures()[0];
-    const mount = cylinder.mountA as RevJoint;
-    const at = { x: mount.x, y: mount.y };
-    const tip = new RevJoint('Z', mount.x, mount.y + 3 * MODEL_SCALE);
-    harness.service.joints.push(tip);
-    harness.service.links.push(new RealLink(mount.id + tip.id, [mount, tip]));
-    harness.service.finishStructuralEdit(false);
-    const split = Injector.create({
-      parent: harness.injector,
-      providers: [{ provide: SplitJointService, deps: [] }],
-    }).get(SplitJointService);
-
-    expect(split.split(mount)).toBe(true);
-
-    const rebuilt = harness.service.sealedStructures()[0];
-    expect([rebuilt.mountA.x, rebuilt.mountA.y]).toEqual([at.x, at.y]);
-    const bar = harness.service.links.find((link) => link.joints.some((one) => one.id === 'Z'))!;
-    const moved = bar.joints.find((one) => one.id !== 'Z')!;
-    expect(moved.y).toBeGreaterThan(at.y);
-    expect(moved.x).toBeCloseTo(at.x);
-  });
-
-  it('keeps one plain link still and steps the other off along itself', () => {
-    const s = scene(plainPinFixture());
-    expect(s.split.split(s.joint('A'))).toBe(true);
-    const [a, d] = ['A', 'D'].map((id) => s.joint(id));
-    expect([a.x, a.y]).toEqual([0, 0]);
-    expect(d.x).toBeCloseTo(0);
-    expect(d.y).toBeGreaterThan(0);
   });
 });

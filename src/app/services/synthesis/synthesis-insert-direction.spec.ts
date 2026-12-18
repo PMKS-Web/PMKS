@@ -59,25 +59,15 @@ describe('inserting a synthesized linkage', () => {
     return joint;
   };
 
-  it('has something to insert', () => {
-    expect(solution.driven()).not.toBeNull();
-  });
-
-  it('lands turning clockwise when the preview did', () => {
-    settings.isInputCW.next(false);
-    solution.clockwise = true;
-    expect(solution.insert(true)).toBe('done');
-    expect(mechanism.driveSpeedOf(driven())).toBeLessThan(0);
-    expect(settings.isInputCW.value).toBe(true);
-  });
-
-  it('lands turning counterclockwise when the preview did', () => {
-    settings.isInputCW.next(true);
-    solution.clockwise = false;
-    expect(solution.insert(true)).toBe('done');
-    expect(mechanism.driveSpeedOf(driven())).toBeGreaterThan(0);
-    expect(settings.isInputCW.value).toBe(false);
-  });
+  for (const clockwise of [true, false]) {
+    it(`lands turning ${clockwise ? 'clockwise' : 'counterclockwise'} when the preview did`, () => {
+      settings.isInputCW.next(!clockwise);
+      solution.clockwise = clockwise;
+      expect(solution.insert(true)).toBe('done');
+      expect(mechanism.driveSpeedOf(driven()) < 0).toBe(clockwise);
+      expect(settings.isInputCW.value).toBe(clockwise);
+    });
+  }
 
   it('keeps the document speed, since the preview never had one', () => {
     settings.inputSpeed.next(12);

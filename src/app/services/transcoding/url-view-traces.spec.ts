@@ -1,10 +1,10 @@
 import { createMechanismHarness } from '../../../test-utils/mechanism-harness';
 import { urlGeneratorFor } from '../../../test-utils/url-encoding';
+import { restamp, urlBody as body } from '../../../test-utils/url-round-trip';
 import { TEMPLATE_LINKAGES } from '../../component/MODALS/templates/template-linkages';
 import { LinkTraceService } from '../link-trace.service';
 import { MechanismBuilder } from './mechanism-builder';
 import { StringTranscoder } from './string-transcoder';
-import { Checksum } from './checksum';
 import { readViewTraces, writeViewTraces } from './view-traces';
 
 /**
@@ -33,8 +33,6 @@ function encoded(harness: ReturnType<typeof opened>): string {
     harness.injector.get(LinkTraceService)
   ).generateUrlQuery();
 }
-
-const body = (url: string) => new Checksum().strip(url);
 
 describe('trace switches in the URL', () => {
   const fourBar = TEMPLATE_LINKAGES['4-Bar'];
@@ -95,10 +93,7 @@ describe('trace switches in the URL', () => {
       'velocity'
     );
     const url = encoded(author);
-    const edited = (to: string) => {
-      const checksum = new Checksum();
-      return checksum.stamp(checksum.strip(url).replace('VvJC', to));
-    };
+    const edited = (to: string) => restamp(url, (b) => b.replace('VvJC', to));
     const decode = (payload: string) => () => new StringTranscoder().decodeURL(payload);
     expect(decode(edited('VvJZ'))).toThrowError(/draws a trace/);
     // A reaction is carried at a joint; a joint's path is its own flag.

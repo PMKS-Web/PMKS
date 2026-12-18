@@ -302,6 +302,16 @@ describe('MechanismService welded links and force ownership', () => {
   });
 });
 
+/** A link over `joints`, with each joint's links and neighbors updated to match. */
+function wire(id: string, joints: RevJoint[]): RealLink {
+  const link = new RealLink(id, joints);
+  joints.forEach((joint) => {
+    joint.links.push(link);
+    joints.filter((other) => other !== joint).forEach((other) => joint.connectedJoints.push(other));
+  });
+  return link;
+}
+
 /**
  * An open chain A-B-C plus a short stub D-E parked next to C. Dragging E onto C
  * is the gesture that closes it into a four-bar, which is the shape Gate 1 asks
@@ -314,17 +324,6 @@ function createOpenFourBar() {
   const c = new RevJoint('C', 4, 2);
   const d = new RevJoint('D', 5, 0, false, true);
   const e = new RevJoint('E', 4.05, 2.05);
-
-  const wire = (id: string, joints: RevJoint[]) => {
-    const link = new RealLink(id, joints);
-    joints.forEach((joint) => {
-      joint.links.push(link);
-      joints
-        .filter((other) => other !== joint)
-        .forEach((other) => joint.connectedJoints.push(other));
-    });
-    return link;
-  };
 
   const links = [wire('AB', [a, b]), wire('BC', [b, c]), wire('DE', [d, e])];
   harness.service.joints = [a, b, c, d, e];
@@ -502,14 +501,6 @@ describe('MechanismService merging onto sliders and welds', () => {
     // survivor of a merge can no longer be welded.
     const z = new RevJoint('Z', 10, 10, false, true);
     const w = new RevJoint('W', 12, 10);
-    const wire = (id: string, joints: RevJoint[]) => {
-      const link = new RealLink(id, joints);
-      joints.forEach((joint) => {
-        joint.links.push(link);
-        joints.filter((o) => o !== joint).forEach((o) => joint.connectedJoints.push(o));
-      });
-      return link;
-    };
     harness.service.joints = [a, b, c, x, y, z, w];
     harness.service.links = [
       wire('AB', [a, b]),
@@ -612,14 +603,6 @@ describe('MechanismService merging onto sliders and welds', () => {
     const c = new RevJoint('C', 2.9, 2.2);
     const g = new RevJoint('G', 0.7, 0.8);
     const f = new RevJoint('F', 1, 4);
-    const wire = (id: string, joints: RevJoint[]) => {
-      const link = new RealLink(id, joints);
-      joints.forEach((joint) => {
-        joint.links.push(link);
-        joints.filter((o) => o !== joint).forEach((o) => joint.connectedJoints.push(o));
-      });
-      return link;
-    };
     harness.service.joints = [b, c, g, f];
     harness.service.links = [wire('BCG', [b, c, g]), wire('BF', [b, f])];
 
@@ -635,14 +618,6 @@ describe('MechanismService declining a weld that pins a pair twice', () => {
     const a = new RevJoint('A', 0, 0);
     const b = new RevJoint('B', 4, 0);
     const c = new RevJoint('C', 2, 3);
-    const wire = (id: string, joints: RevJoint[]) => {
-      const link = new RealLink(id, joints);
-      joints.forEach((joint) => {
-        joint.links.push(link);
-        joints.filter((o) => o !== joint).forEach((o) => joint.connectedJoints.push(o));
-      });
-      return link;
-    };
     harness.service.joints = [a, b, c];
     harness.service.links = [wire('AB', [a, b]), wire('BC', [b, c]), wire('AC', [a, c])];
     return { ...harness, a, b, c };
@@ -662,15 +637,14 @@ describe('MechanismService declining a weld that pins a pair twice', () => {
     expect(scene.saveCount()).toBe(1);
   });
 
-  it('names the pair it just pinned twice', () => {
+  it('warns that it just pinned a pair twice', () => {
     const scene = triangle();
     const notify = vi.spyOn(NotificationService.prototype, 'warning').mockImplementation(() => {});
 
     scene.service.weldJoint(scene.b);
 
     expect(notify).toHaveBeenCalledTimes(1);
-    // The id is first now, the sentence second.
-    expect(notify.mock.calls[0][1]).toMatch(/\bA and C\b/);
+    expect(notify.mock.calls[0][0]).toBe('weld.pinned-twice');
     notify.mockRestore();
   });
 
@@ -679,14 +653,6 @@ describe('MechanismService declining a weld that pins a pair twice', () => {
   // it, or every later edit would warn about joints nowhere near the click.
   it('says nothing about redundancy that was already there', () => {
     const harness = createHarness();
-    const wire = (id: string, joints: RevJoint[]) => {
-      const link = new RealLink(id, joints);
-      joints.forEach((joint) => {
-        joint.links.push(link);
-        joints.filter((o) => o !== joint).forEach((o) => joint.connectedJoints.push(o));
-      });
-      return link;
-    };
     // P and Q are held twice before anything is welded.
     const [p, q, r] = [new RevJoint('P', 0, 0), new RevJoint('Q', 2, 0), new RevJoint('R', 1, 2)];
     // An unrelated chain, where welding Y is perfectly ordinary.
@@ -708,13 +674,15 @@ describe('MechanismService declining a weld that pins a pair twice', () => {
   });
 
   // The mechanism still has to move — that is the whole reason for allowing it.
+  // ABC and AC both turn about ground pin A and are pinned together at C, so
+  // they swing as one body: one freedom, though Gruebler counts none.
   it('leaves the welded result mobile', () => {
     const scene = triangle();
     scene.a.ground = true;
     scene.service.weldJoint(scene.b);
     scene.service.updateMechanism();
 
-    expect(scene.service.mechanisms[0].dof).toBeGreaterThanOrEqual(0);
+    expect(scene.service.mechanisms[0].dof).toBe(1);
   });
 
   it('still welds where no pair would be pinned twice', () => {
@@ -849,11 +817,10 @@ describe('MechanismService keeping forces off joints that refuse them', () => {
     return force;
   }
 
+  /** The forces the rebuild said it moved off a joint, by notice id. */
   function said(service: MechanismService): string[] {
     const notify = (service as unknown as { notify: NotificationService }).notify;
-    return notify.live
-      .filter((one) => one.id.startsWith('force.moved-off-joint'))
-      .map((one) => one.text);
+    return notify.live.map((one) => one.id).filter((id) => id.startsWith('force.moved-off-joint'));
   }
 
   it('moves a tracer point’s force off the joint the tracer is merged onto', () => {
@@ -875,9 +842,7 @@ describe('MechanismService keeping forces off joints that refuse them', () => {
       (scene.c.x - scene.d.x) * (force.startCoord.y - scene.d.y) -
       (scene.c.y - scene.d.y) * (force.startCoord.x - scene.d.x);
     expect(cross).toBeCloseTo(0, 9);
-    expect(said(scene.service)).toEqual([
-      `Force F1 moved off joint C onto link CD: 2 links meet here, so it’s ambiguous which link carries the force.`,
-    ]);
+    expect(said(scene.service)).toEqual(['force.moved-off-joint.F1']);
   });
 
   it('moves a force off a tracer point grounded while paused away from the start', () => {
@@ -887,16 +852,6 @@ describe('MechanismService keeping forces off joints that refuse them', () => {
     const c = new RevJoint('C', 4, 2);
     const d = new RevJoint('D', 5, 0, false, true);
     const t = new RevJoint('T', 2.5, 3);
-    const wire = (id: string, joints: RevJoint[]) => {
-      const link = new RealLink(id, joints);
-      joints.forEach((joint) => {
-        joint.links.push(link);
-        joints
-          .filter((other) => other !== joint)
-          .forEach((other) => joint.connectedJoints.push(other));
-      });
-      return link;
-    };
     const coupler = wire('BCT', [b, c, t]);
     harness.service.joints = [a, b, c, d, t];
     harness.service.links = [wire('AB', [a, b]), coupler, wire('CD', [c, d])];
@@ -914,7 +869,7 @@ describe('MechanismService keeping forces off joints that refuse them', () => {
     expect(t.ground).toBe(true);
     expect(t.x).toBeCloseTo(2.5, 6);
     expect(Math.hypot(force.startCoord.x - t.x, force.startCoord.y - t.y)).toBeGreaterThan(0.5);
-    expect(said(harness.service)[0]).toContain('this joint is grounded');
+    expect(said(harness.service)).toEqual(['force.moved-off-joint.F1']);
   });
 
   it('moves a force off a tracer point that is then grounded', () => {
@@ -929,7 +884,7 @@ describe('MechanismService keeping forces off joints that refuse them', () => {
     expect(Math.hypot(force.startCoord.x - b.x, force.startCoord.y - b.y)).toBeGreaterThan(0);
     expect(force.startCoord.x).toBeGreaterThan(a.x);
     expect(force.startCoord.x).toBeLessThan(b.x);
-    expect(said(harness.service)[0]).toContain('this joint is grounded');
+    expect(said(harness.service)).toEqual(['force.moved-off-joint.F1']);
   });
 
   it('opens a drawing with a load on a grounded pin with the load moved off it', () => {

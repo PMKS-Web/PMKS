@@ -1,15 +1,14 @@
-import '../../model/joint';
-import { Joint, RevJoint } from '../../model/joint';
 import { Force } from '../../model/force';
 import { Coord } from '../../model/coord';
+import { Joint, RevJoint } from '../../model/joint';
 import { DEFAULT_FORCE_COLOR } from '../../model/joint-colors';
-import { Link, RealLink } from '../../model/link';
-import { ActiveObjService } from '../active-obj.service';
-import { MechanismService } from '../mechanism.service';
-import { SettingsService } from '../settings.service';
-import { urlGeneratorFor } from '../../../test-utils/url-encoding';
-import { MechanismBuilder } from './mechanism-builder';
-import { Checksum } from './checksum';
+import {
+  crankBar,
+  decodeDrawing as decode,
+  encodeDrawing,
+  restamp,
+  urlBody as body,
+} from '../../../test-utils/url-round-trip';
 import { StringTranscoder } from './string-transcoder';
 import { MODEL_SCALE } from '../../model/render-scale';
 
@@ -30,56 +29,29 @@ import { MODEL_SCALE } from '../../model/render-scale';
 const S = MODEL_SCALE;
 
 function source(colors: Record<string, string>) {
-  const a = new RevJoint('A', 0, 0, true, true);
-  const b = new RevJoint('B', 2 * S, 0);
-  const bar = new RealLink('AB', [a, b], 1, 1);
-  [a, b].forEach((joint) => joint.links.push(bar));
-  a.connectedJoints.push(b);
-  b.connectedJoints.push(a);
-  [a, b].forEach((joint) => (joint.colorFamily = colors[joint.id] ?? ''));
-  return { joints: [a, b], links: [bar], forces: [] as Force[] };
+  const drawing = crankBar();
+  drawing.joints.forEach((joint) => (joint.colorFamily = colors[joint.id] ?? ''));
+  return drawing;
 }
 
-function encode(colors: Record<string, string>): string {
-  return urlGeneratorFor(
-    { ...source(colors), mechanismTimeStep: 0 } as unknown as MechanismService,
-    new SettingsService()
-  ).generateUrlQuery();
-}
+const encode = (colors: Record<string, string>) => encodeDrawing(source(colors));
 
-function decode(encoded: string): { joints: Joint[]; links: Link[] } {
-  const decoder = new StringTranscoder();
-  decoder.decodeURL(encoded);
-  const target = {
-    joints: [] as Joint[],
-    links: [] as Link[],
-    forces: [] as Force[],
-    mechanismTimeStep: 0,
-  } as unknown as MechanismService;
-  new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(true);
-  return target;
-}
-
-/** The URL minus its checksum character, which is a function of length alone. */
-/** The mechanism itself, without the characters that check it. */
-function body(encoded: string): string {
-  return new Checksum().strip(encoded);
-}
+/** Re-stamped, so the refusal is the color rule firing rather than the checksum. */
+const refuses = (url: string, from: string, to: string) =>
+  expect(() => new StringTranscoder().decodeURL(restamp(url, (b) => b.replace(from, to))));
 
 const familyOf = (opened: { joints: Joint[] }, id: string) =>
   opened.joints.find((joint) => joint.id === id)!.colorFamily;
 
 describe('a joint color in the URL', () => {
-  it('round-trips the family onto the joint it names', () => {
+  it('round-trips the family onto each joint it names', () => {
     const opened = decode(encode({ B: 'd' }));
     expect(familyOf(opened, 'B')).toBe('d');
     expect(familyOf(opened, 'A')).toBe('');
-  });
 
-  it('carries one entry per joint that has one', () => {
-    const opened = decode(encode({ A: 'o', B: 'b' }));
-    expect(familyOf(opened, 'A')).toBe('o');
-    expect(familyOf(opened, 'B')).toBe('b');
+    const both = decode(encode({ A: 'o', B: 'b' }));
+    expect(familyOf(both, 'A')).toBe('o');
+    expect(familyOf(both, 'B')).toBe('b');
   });
 
   it('writes nothing for the family every joint already wears', () => {
@@ -93,53 +65,43 @@ describe('a joint color in the URL', () => {
 
   it('sits alongside lock marks without either reading the other', () => {
     const withBoth = source({ B: 'b' });
-    withBoth.joints[0].locked = true;
-    const encoded = urlGeneratorFor(
-      { ...withBoth, mechanismTimeStep: 0 } as unknown as MechanismService,
-      new SettingsService()
-    ).generateUrlQuery();
+    withBoth.a.locked = true;
+    const encoded = encodeDrawing(withBoth);
 
     expect(body(encoded)).toContain('.JA,KJB~b');
     const opened = decode(encoded);
     expect((opened.joints.find((joint) => joint.id === 'A') as RevJoint).locked).toBe(true);
     expect(familyOf(opened, 'B')).toBe('b');
-    expect((opened.links[0] as RealLink).id).toBe('AB');
+    expect(opened.links[0].id).toBe('AB');
   });
 
   it('refuses a color on a joint the URL does not carry', () => {
     // Fail closed, as the lock and anchor sections do: a reference that does
     // not resolve would otherwise decode as a color quietly dropped, and the
     // reader would be looking at a different drawing than the one shared.
-    const decoder = new StringTranscoder();
-    expect(() => decoder.decodeURL(encode({ B: 'o' }).replace('KJB~', 'KJZ~'))).toThrow();
+    refuses(encode({ B: 'o' }), 'KJB~', 'KJZ~').toThrow();
   });
 
   it('refuses a family this build does not have', () => {
     // Including the default's own empty id, which is never written: an entry
     // naming it is a URL saying nothing twice.
-    const decoder = new StringTranscoder();
-    expect(() => decoder.decodeURL(encode({ B: 'o' }).replace('~o', '~zz'))).toThrow();
-    expect(() => decoder.decodeURL(encode({ B: 'o' }).replace('~o', '~'))).toThrow();
+    refuses(encode({ B: 'o' }), '~o', '~zz').toThrow();
+    refuses(encode({ B: 'o' }), '~o', '~').toThrow();
   });
 });
 
 describe('a force color in the URL', () => {
   function loaded(color: string) {
     const parts = source({});
-    const force = new Force('F1', parts.links[0] as RealLink, new Coord(0, 0), new Coord(S, S));
+    const force = new Force('F1', parts.bar, new Coord(0, 0), new Coord(S, S));
     force.color = color;
     return { ...parts, forces: [force] };
   }
 
-  function encodeForce(color: string): string {
-    return urlGeneratorFor(
-      { ...loaded(color), mechanismTimeStep: 0 } as unknown as MechanismService,
-      new SettingsService()
-    ).generateUrlQuery();
-  }
+  const encodeForce = (color: string) => encodeDrawing(loaded(color));
 
   it('round-trips the color onto the force it names', () => {
-    const opened = decode(encodeForce('#26A69A')) as unknown as { forces: Force[] };
+    const opened = decode(encodeForce('#26A69A'));
     expect(opened.forces[0].color).toBe('#26A69A');
   });
 
@@ -153,28 +115,23 @@ describe('a force color in the URL', () => {
   it('shares the section with a joint color without either reading the other', () => {
     const both = loaded('#00695C');
     both.joints[1].colorFamily = 'd';
-    const encoded = urlGeneratorFor(
-      { ...both, mechanismTimeStep: 0 } as unknown as MechanismService,
-      new SettingsService()
-    ).generateUrlQuery();
+    const encoded = encodeDrawing(both);
 
     // Written exactly as the palette spells it: the link records have
     // carried these six strings verbatim since long before this section, and a
     // color that changed case between them would stop matching.
     expect(body(encoded)).toContain('.KJB~d,KFF1~00695C');
-    const opened = decode(encoded) as unknown as { joints: Joint[]; forces: Force[] };
+    const opened = decode(encoded);
     expect(familyOf(opened, 'B')).toBe('d');
     expect(opened.forces[0].color).toBe('#00695C');
   });
 
   it('refuses a color on a force the URL does not carry', () => {
-    const decoder = new StringTranscoder();
-    expect(() => decoder.decodeURL(encodeForce('#26A69A').replace('KFF1~', 'KFZZ~'))).toThrow();
-    expect(() => decoder.decodeURL(encodeForce('#26A69A').replace('~26A69A', '~teal'))).toThrow();
+    refuses(encodeForce('#26A69A'), 'KFF1~', 'KFZZ~').toThrow();
+    refuses(encodeForce('#26A69A'), '~26A69A', '~teal').toThrow();
   });
 
   it('refuses a tag naming neither a joint nor a force', () => {
-    const decoder = new StringTranscoder();
-    expect(() => decoder.decodeURL(encodeForce('#26A69A').replace('KFF1~', 'KXF1~'))).toThrow();
+    refuses(encodeForce('#26A69A'), 'KFF1~', 'KXF1~').toThrow();
   });
 });
