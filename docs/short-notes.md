@@ -2093,6 +2093,13 @@ comment on `arrowTail` says which fact it is standing for. It is a pin rather th
 neither number is the cause of the other, and writing `arrowTail: MARK.slideAlongHalf` would claim
 a driven *pin's* arrows are about a mark pins do not wear.
 
+### Share Project needs a confirmed copy
+
+`services/copy-text.ts` tries the clipboard API and falls back to `execCommand('copy')`.
+The latter can return false without throwing. On failure, show the selected link in
+`ProjectLinkComponent`. The legacy path in `e2e/share-project.mjs` checks the selection
+in the browser's `copy` event.
+
 ### `app-notification` is not a selector, so a suite counting notifications counted nothing
 
 The stack's host element is `app-notification-stack`; there is no `app-notification`. A suite
@@ -3584,12 +3591,3 @@ with `markForCheck`. The invite also waits while a tutorial runs, which says whe
 similarity, so a long first link scales the rest of the build with it. `keepInView` fits the view
 to the drawing when a placed joint lands outside the clear canvas, rather than leave it under the
 card where it cannot be clicked.
-
-### `copyText` answers whether the copy happened, and Share Project waits for it
-
-`services/copy-text.ts` tries the clipboard API and then `execCommand('copy')`, and resolves false
-when both refuse (no secure context, a denied permission, no clipboard API with `execCommand`
-answering false). Share Project used to ignore the answer and said "Link copied" over an empty
-clipboard. Now a refusal opens `ProjectLinkComponent` with the link selected, and the success
-message waits for a copy that worked. A suite cannot read the system clipboard through
-`execCommand`; `e2e/share-project.mjs` catches it from the `copy` event instead.
