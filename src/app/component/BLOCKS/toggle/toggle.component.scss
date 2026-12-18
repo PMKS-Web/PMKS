@@ -90,13 +90,19 @@
     // reason.
     &.toggle-block--disabled {
       .label {
-        color: var(--text-tertiary);
-        opacity: 0.85;
+        color: var(--text-disabled);
       }
 
       mat-slide-toggle {
-        opacity: 0.55;
+        opacity: 0.45;
         pointer-events: none;
+
+        // Material's handle sets `pointer-events: auto` inside
+        // `.mdc-switch__handle-track`, which otherwise escapes the host's
+        // `pointer-events: none`.
+        .mdc-switch__handle {
+          pointer-events: none;
+        }
       }
     }
 

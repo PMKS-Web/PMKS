@@ -627,6 +627,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
       this.frozenByPose.clear();
       held.forEach((control) => control.enable({ emitEvent: false }));
       this.syncLockDisabledFields();
+      this.syncTutorialGroundLock();
       return;
     }
     const freeze = (group: FormGroup, names: string[]) =>
@@ -663,6 +664,30 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
 
   /** The controls this freeze disabled, so unfreezing gives back only those. */
   private frozenByPose = new Set<AbstractControl>();
+  private groundFrozenByTutorial = false;
+
+  /**
+   * Hold `ground` disabled whenever the active tutorial step locks it, and give
+   * it back once the step moves on or closes. Owning it here alongside the pose
+   * freeze keeps selection-sync passes and pose unfreezes from re-enabling the
+   * switch behind `<toggle-block>`'s back.
+   */
+  private syncTutorialGroundLock(): void {
+    const control = this.jointForm.get('ground');
+    if (!control) return;
+    const locked = this.groundLockedByTutorial();
+    if (locked) {
+      if (control.enabled) {
+        control.disable({ emitEvent: false });
+        this.groundFrozenByTutorial = true;
+      }
+    } else if (this.groundFrozenByTutorial) {
+      this.groundFrozenByTutorial = false;
+      if (control.disabled && !this.frozenByPose.has(control)) {
+        control.enable({ emitEvent: false });
+      }
+    }
+  }
 
   /** Whether any machine on the grid is running. */
   playingNow(): boolean {
@@ -730,6 +755,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
    * card is: `animate()` mutates the joints in place and publishes on nothing.
    */
   ngDoCheck(): void {
+    this.syncTutorialGroundLock();
     this.freezePoseBoundFields();
     this.freezeMassesWhilePlaying();
     this.freezeWeldedMemberMass();
@@ -996,14 +1022,12 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     if (!wantsAngle && this.jointForm.get('prisAngle')?.enabled) {
       this.jointForm.get('prisAngle')?.disable({ emitEvent: true });
     }
-    if (this.jointForm.get('ground')?.disabled) {
-      this.jointForm.get('ground')?.enable({ emitEvent: false });
-    }
     // Nothing to do for the joint's type: which types it can take is asked of
     // the refusal model by the Joint Type choice each time it is drawn, not
     // kept on a control that could go stale.
 
     this.syncLockDisabledFields();
+    this.syncTutorialGroundLock();
     // Last, so it is the outer authority: a lock and a displaced pose can both
     // hold the same field, and the pose freeze must not be undone by the lock
     // rules deciding that particular field is free.

@@ -360,7 +360,7 @@
                     [formGroup]="jointForm"
                     _formControl="ground"
                     ariaLabel="Grounded"
-                    [disabled]="groundLockedByTutorial()"
+                    [disabled]="structureRefused() || groundLockedByTutorial()"
                     [class.tutorial-next]="tutorialGroundActive()"
                     tooltip="Fixes this joint to the frame, so nothing can move it."
                   >

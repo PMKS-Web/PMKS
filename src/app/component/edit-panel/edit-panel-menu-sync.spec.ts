@@ -15,6 +15,8 @@ import {
 } from '../../services/context-menu-builder.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { MechanismService } from '../../services/mechanism.service';
+import { TutorialService } from '../../services/tutorial.service';
+import { TutorialEditorGuide } from '../../model/tutorial-editor-guide';
 import { EditPanelComponent } from './edit-panel.component';
 
 /**
@@ -169,4 +171,33 @@ describe('the Edit panel and the context menu agree', () => {
       });
     });
   }
+
+  it('keeps Grounded disabled when a tutorial step locks it, even after selection field sync and pose unfreeze', () => {
+    let guide: TutorialEditorGuide | undefined = { action: 'attach', joints: [parts.o] };
+    vi.spyOn(TestBed.inject(TutorialService), 'editorGuide').mockImplementation(() => guide);
+    let editState: EditState = { ...STATES['at the start'] };
+    vi.spyOn(TestBed.inject(EditPermissionService), 'state').mockImplementation(() => editState);
+
+    select(parts.a);
+    const panel = fixture.componentInstance;
+    panel.disableAndEnableJointFields();
+    fixture.detectChanges();
+
+    expect(panel.jointForm.controls['ground'].disabled).toBe(true);
+    expect(panelButton('Grounded').disabled).toBe(true);
+
+    // Entering and returning from a displaced pose must not release a tutorial lock.
+    editState = { ...STATES['paused mid-cycle'] };
+    fixture.detectChanges();
+    editState = { ...STATES['at the start'] };
+    fixture.detectChanges();
+    expect(panel.jointForm.controls['ground'].disabled).toBe(true);
+    expect(panelButton('Grounded').disabled).toBe(true);
+
+    // Advancing to a grounding step for this joint (or closing the tutorial) re-enables it.
+    guide = { action: 'ground', joints: [parts.a] };
+    fixture.detectChanges();
+    expect(panel.jointForm.controls['ground'].disabled).toBe(false);
+    expect(panelButton('Grounded').disabled).toBe(false);
+  });
 });

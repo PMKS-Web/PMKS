@@ -743,12 +743,16 @@
 
   &.nativeSwitchRow--disabled {
     .nativeSwitchRow__label {
-      opacity: 0.5;
+      color: var(--text-disabled);
     }
 
     mat-slide-toggle {
-      opacity: 0.38;
+      opacity: 0.45;
       pointer-events: none;
+
+      .mdc-switch__handle {
+        pointer-events: none;
+      }
     }
   }
 }
