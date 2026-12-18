@@ -100,7 +100,9 @@ mid-drag. On a drawing large enough that Edit puts the solve off, the question w
 
 `app_start` is sent after the address has been decoded, so a link whose payload fails its checksum
 is `bad_link`, not `link`, and an address carrying only someone else's query parameters
-(`?utm_source=…`) is `blank`.
+(`?utm_source=…`) is `blank`. Those parameters beside a mechanism or `library` change nothing:
+`?<mechanism>&utm_source=…` is `link` and `?library&utm_source=…` is `library`. Two pieces that
+are not `key=value` are ambiguous and count as `bad_link`.
 
 ### Names that changed
 

@@ -27,6 +27,15 @@ describe('a pasted link', () => {
     expect(readPastedLink('not a link at all', here).kind).toBe('foreign');
     expect(readPastedLink('https://app.pmksplus.com/', here).kind).toBe('foreign');
     expect(readPastedLink('https://app.pmksplus.com/?utm_source=x', here).kind).toBe('foreign');
+    expect(readPastedLink('https://app.pmksplus.com/?library&utm_source=x', here).kind).toBe(
+      'foreign'
+    );
+  });
+
+  it('opens a mechanism a share decorated with its own parameters', () => {
+    const decorated = readPastedLink(`${fourBar}&utm_source=web#top`, here);
+    expect(decorated.kind).toBe('opened');
+    expect(readPastedLink(`${fourBar}&${TEMPLATE_LINKAGES['Four_Bar']}`, here).kind).toBe('broken');
   });
 
   it('is cut short when a PMKS link will not decode', () => {
