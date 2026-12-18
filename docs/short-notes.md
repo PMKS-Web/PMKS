@@ -2937,6 +2937,15 @@ change as "this slide may no longer turn" is the same thing only for one rider; 
 pin carries a link and a jaw, and the advice offered a Prismatic change that counted one and made
 the drawing over-constrained. `prismaticAt` fuses the riders' bodies as well.
 
+### Making a Prismatic joint Pin-in-slot splits its riders, so the count assigns bodies again
+
+The reverse change is the reverse trap. Two riders on a Prismatic joint are one compound link, and
+Pin-in-slot takes that compound apart (`unweldTopology`) before the riders may turn. Counted with
+only `rotates` overridden, the riders stayed one body, and the advice held back a Pin-in-slot that
+would have run (Steam_Locomotive with L grounded; #337). `pinInSlotAt` assigns the
+bodies again with the override (`assignBodies`' `rotates`) and splits the compound as `unweldedAt`
+does; the mobility sweep and `followAdvice` apply the change the same way.
+
 ### A slot let go of still leaves its riders pinned together
 
 `aloneWith` asks whether the input's own part can move with the rest of the drawing let go. A

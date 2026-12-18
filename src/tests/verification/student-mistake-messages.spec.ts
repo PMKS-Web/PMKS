@@ -32,6 +32,9 @@ import {
   strayLinkFixture,
   plateHeldByAGroundedLinkFixture,
   plateWithTwoHangingLinksFixture,
+  inputPlateGroundedThriceFixture,
+  ridersWeldedAtPrismaticFixture,
+  ridersWeldedAtPrismaticWithChainFixture,
   twoInputsFixture,
   unweldedKneeFixture,
   weldedCouplerPinFixture,
@@ -321,6 +324,25 @@ describe('what the drawer says about a mistake it has learned to name', () => {
     const [issue] = unassignedOf(plateGroundedEverywhereFixture());
     expect(issue.title).toBe('Link ABC is grounded at every joint');
     expect(issue.fixes).toEqual(['Turn off Grounded for joint A and joint B']);
+  });
+
+  it('lets go of every other ground on a plate the input is on, in one fix', () => {
+    // Either of B and C alone leaves the plate pinned at two joints, still frame.
+    const [issue] = said(inputPlateGroundedThriceFixture()).issues;
+    expect(issue.title).toBe("Input at joint A can't turn");
+    expect(issue.fixes).toEqual(['Turn off Grounded for joint B and joint C']);
+  });
+
+  it('counts Pin-in-slot on the riders it splits, not the compound they were', () => {
+    const [issue] = said(ridersWeldedAtPrismaticFixture()).issues;
+    expect(issue.title).toBe("Over-constrained, can't move");
+    expect(issue.fixes).toEqual(['Set joint C to Pin-in-slot']);
+  });
+
+  it('frees a stuck input by splitting the riders of a Prismatic slider', () => {
+    const [issue] = said(ridersWeldedAtPrismaticWithChainFixture()).issues;
+    expect(issue.title).toBe("Input at joint A can't turn");
+    expect(issue.fixes).toEqual(['Set joint C to Pin-in-slot']);
   });
 
   it('runs once the drawer is done with it, every one', () => {

@@ -38,7 +38,7 @@ import {
   stuckIssue,
   tooFree,
 } from './mobility-sentences';
-import { SetupIssue } from './setup-issue';
+import { MOST_FIXES, SetupIssue } from './setup-issue';
 
 /** A named number about a mechanism, for the overview grid. */
 export interface MechanismFact {
@@ -414,8 +414,32 @@ function inputOnFrameIssue(joint: RealJoint, partition: MechanismPartition): Set
         : prose`Every link on ${jointRef(joint)} is also grounded at ${listOf(pins)}.`,
     explain:
       "A link grounded at two joints is part of the frame. It can't move, so an input on it has nothing to turn.",
-    fixes: pins.slice(0, 3).map((pin) => prose`Turn off Grounded for ${pin}`),
+    fixes: frameFreeings(joint).map((pins) => prose`Turn off Grounded for ${listOf(pins)}`),
   };
+}
+
+/**
+ * One fix for each link on the input: every other pin that grounds it, let go
+ * together. A plate grounded at the input and at two more joints is still
+ * frame with only one of them ungrounded, so naming them one at a time offered
+ * fixes that fix nothing. The input's own ground stays: it is what the input
+ * turns against.
+ */
+function frameFreeings(joint: RealJoint): PartRef[][] {
+  const seen = new Set<string>();
+  return joint.links
+    .map((link) => groundPinsElsewhere(link, joint))
+    .filter((pins) => {
+      const key = pins
+        .map((pin) => pin.id)
+        .sort()
+        .join();
+      if (pins.length === 0 || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, MOST_FIXES)
+    .map((pins) => pins.map(jointRef));
 }
 
 /**

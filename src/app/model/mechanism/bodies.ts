@@ -33,7 +33,13 @@ export function assignBodies(
    * what ungrounding one joint would do, and a bar pinned down at both ends
    * stops being frame the moment one of them is not.
    */
-  groundedAt: (joint: RealJoint) => boolean = (joint) => joint.ground
+  groundedAt: (joint: RealJoint) => boolean = (joint) => joint.ground,
+  /**
+   * Which sliders let their riders turn. The drawing's own answer unless a
+   * caller is counting a change of joint type before making it: a Pin-in-slot
+   * stops holding its riders rigid with each other, so they are bodies again.
+   */
+  rotates?: (joint: PrisJoint) => boolean
 ): BodyAssignment {
   /**
    * Whether this joint holds its point still.
@@ -57,7 +63,7 @@ export function assignBodies(
     .filter((link) => link.joints.length > 0 && link.joints.every(pinnedDown))
     .map((link) => link.id);
   const rigidBody = groupRigidBodies(links, [
-    ...slideAssemblies(joints).map(assemblyBodyIds),
+    ...slideAssemblies(joints, rotates).map(assemblyBodyIds),
     anchored,
   ]);
 
