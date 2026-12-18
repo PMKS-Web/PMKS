@@ -62,7 +62,10 @@ const force = () =>
       // Unrounded, for "did not move": a head at 241.5 rounds to 242 before a
       // drag and to 241 after one that left it 6e-14 lower.
       exactEnd: [held.endCoord.x, held.endCoord.y],
-      snapped: grid.forceSnappedJoint(held)?.id,
+      // The joint the anchor sits on, if it sits on one.
+      snapped: held.link.joints.find(
+        (joint) => Math.hypot(joint.x - held.startCoord.x, joint.y - held.startCoord.y) < 1e-6
+      )?.id,
       link: held.link.id,
     };
   });
