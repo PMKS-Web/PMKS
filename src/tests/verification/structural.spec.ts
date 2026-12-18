@@ -4,20 +4,16 @@ import '../../app/model/joint';
 import { PrisJoint, RevJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
 import { Link } from '../../app/model/link';
-import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
 import { ForceSolver } from '../../app/model/mechanism/force-solver';
 import { KinematicsSolver } from '../../app/model/mechanism/kinematic-solver';
 import { PositionSolver } from '../../app/model/mechanism/position-solver';
 import { Loop } from '../../app/model/mechanism/loop-solver';
 import { circleCircleIntersection } from '../../app/model/utils';
-import {
-  ForceData,
-  JointData,
-  JOINT_TYPE,
-  LinkData,
-  LINK_TYPE,
-} from '../../app/services/transcoding/transcoder-data';
-import { buildMechanism, BuiltMechanism } from '../../test-utils/verification/fixture';
+import { buildMechanism } from '../../test-utils/verification/fixture';
+import { fixturePayload } from '../../test-utils/verification/fixture-gallery';
+import { mechanismSection } from '../../test-utils/verification/mechanism-section';
+import { urlGeneratorFor } from '../../test-utils/url-encoding';
+import { buildMechanismFixture } from '../fixtures/mechanism-fixtures';
 import {
   sliderCrankTracerFixture,
   stephensonIiiEx2Fixture,
@@ -282,164 +278,15 @@ describe('focused solver regressions', () => {
   });
 });
 
-describe('URL transcoder round-trip', () => {
-  const expectCodecDecimal = (actual: number, original: number, label: string) => {
-    expect(actual, label).toBe(original);
-  };
-  function encode(built: BuiltMechanism): string {
-    const encoder = new StringTranscoder();
-    built.joints.forEach((joint) => {
-      if (joint instanceof PrisJoint) {
-        encoder.addJoint(
-          new JointData(
-            JOINT_TYPE.PRISMATIC,
-            joint.id,
-            joint.name,
-            joint.x,
-            joint.y,
-            joint.ground,
-            joint.input,
-            // The weld bit of a prismatic record is the Slide: the rider held
-            // rigid against the slot rather than free to turn in it. It used to
-            // ride the coincident pin, which is the object a slider no longer
-            // has, so `isWelded` on a slider means nothing and this is what the
-            // encoder writes in its place.
-            !joint.rotates,
-            joint.angle_rad,
-            joint.showCurve,
-            '',
-            '',
-            '',
-            false,
-            joint.driveSpeed,
-            // The block's mass, which the joint carries now.
-            joint.mass
-          )
-        );
-      } else if (joint instanceof RevJoint) {
-        encoder.addJoint(
-          new JointData(
-            JOINT_TYPE.REVOLUTE,
-            joint.id,
-            joint.name,
-            joint.x,
-            joint.y,
-            joint.ground,
-            joint.input,
-            joint.isWelded,
-            0,
-            joint.showCurve
-          )
-        );
-      }
-    });
-    // Only real bodies. Nothing writes a piston record any more -- the block
-    // that was one is gone -- so a fixture that reaches this loop with a
-    // `SliderBlock` in it would be a fixture built the old way.
-    built.links.forEach((link) => {
-      if (link instanceof RealLink) {
-        encoder.addLink(
-          new LinkData(
-            true,
-            LINK_TYPE.REAL,
-            link.id,
-            link.name,
-            link.mass,
-            link.massMoI,
-            link.CoM.x,
-            link.CoM.y,
-            link.fill,
-            link.joints.map((j) => j.id),
-            []
-          )
-        );
-      }
-    });
-    built.forces.forEach((force) => {
-      encoder.addForce(
-        new ForceData(
-          force.id,
-          force.link.id,
-          force.name,
-          force.startCoord.x,
-          force.startCoord.y,
-          force.endCoord.x,
-          force.endCoord.y,
-          force.local,
-          force.arrowOutward,
-          force.mag
-        )
-      );
-    });
-    return encoder.encodeURL();
-  }
-
+describe('URL round trip', () => {
+  // Through the real generator and MechanismBuilder: what has to survive is
+  // the trip out to Joint and Link objects and back.
   for (const [name, fixture] of FIXTURES) {
-    it(`${name} survives encode/decode`, () => {
-      const built = buildMechanism(fixture);
-      const url = encode(built);
-      const decoder = new StringTranscoder();
-      decoder.decodeURL(url);
-
-      const joints = decoder.getJoints();
-      expect(joints.length).toBe(built.joints.length);
-      built.joints.forEach((joint, i) => {
-        const decoded = joints[i];
-        expect(decoded.id, `${name} joint ${joint.id} id`).toBe(joint.id);
-        expect(decoded.type).toBe(
-          joint instanceof PrisJoint ? JOINT_TYPE.PRISMATIC : JOINT_TYPE.REVOLUTE
-        );
-        expectCodecDecimal(decoded.x, joint.x, `${name} joint ${joint.id} x`);
-        expectCodecDecimal(decoded.y, joint.y, `${name} joint ${joint.id} y`);
-        expect(decoded.isGrounded).toBe((joint as RevJoint).ground);
-        expect(decoded.isInput).toBe((joint as RevJoint).input);
-        if (joint instanceof PrisJoint) {
-          expectCodecDecimal(
-            decoded.angleRadians,
-            joint.angle_rad,
-            `${name} joint ${joint.id} angle`
-          );
-          // The two things a slider gained when it stopped being three objects:
-          // the Slide, in the bit its coincident pin used to carry, and the
-          // mass, which was the block's.
-          expect(decoded.isWelded, `${name} joint ${joint.id} slide`).toBe(!joint.rotates);
-          expectCodecDecimal(decoded.mass, joint.mass, `${name} joint ${joint.id} mass`);
-        }
-      });
-
-      const links = decoder.getLinks();
-      expect(links.length).toBe(built.links.length);
-      built.links.forEach((link, i) => {
-        const decoded = links[i];
-        expect(decoded.id, `${name} link ${link.id} id`).toBe(link.id);
-        expect(decoded.jointIDs, `${name} link ${link.id} joints`).toEqual(
-          link.joints.map((j) => j.id)
-        );
-        // Every link is a real body: a slider-crank writes two bars and no
-        // piston, where it used to write two bars and a block.
-        expect(decoded.type, `${name} link ${link.id} type`).toBe(LINK_TYPE.REAL);
-        if (link instanceof RealLink) {
-          expectCodecDecimal(decoded.mass, link.mass, `${name} link ${link.id} mass`);
-          expectCodecDecimal(decoded.massMoI, link.massMoI, `${name} link ${link.id} massMoI`);
-          expectCodecDecimal(decoded.xCoM, link.CoM.x, `${name} link ${link.id} CoM x`);
-          expectCodecDecimal(decoded.yCoM, link.CoM.y, `${name} link ${link.id} CoM y`);
-        }
-      });
-
-      const forces = decoder.getForces();
-      expect(forces.length).toBe(built.forces.length);
-      built.forces.forEach((force, i) => {
-        const decoded = forces[i];
-        expect(decoded.id).toBe(force.id);
-        expect(decoded.linkID).toBe(force.link.id);
-        expectCodecDecimal(decoded.startX, force.startCoord.x, `${name} force ${force.id} start x`);
-        expectCodecDecimal(decoded.startY, force.startCoord.y, `${name} force ${force.id} start y`);
-        expectCodecDecimal(decoded.endX, force.endCoord.x, `${name} force ${force.id} end x`);
-        expectCodecDecimal(decoded.endY, force.endCoord.y, `${name} force ${force.id} end y`);
-        expect(decoded.isLocal).toBe(force.local);
-        expect(decoded.isFacingOut).toBe(force.arrowOutward);
-        expectCodecDecimal(decoded.magnitude, force.mag, `${name} force ${force.id} magnitude`);
-      });
+    it(`${name} rebuilds from its URL and re-encodes byte-identically`, () => {
+      const first = fixturePayload(fixture);
+      const rebuilt = buildMechanismFixture(first);
+      const reencoded = urlGeneratorFor(rebuilt.service, rebuilt.settings).generateUrlQuery();
+      expect(mechanismSection(reencoded)).toBe(mechanismSection(first));
     });
   }
 });

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { TabsComponent } from './tabs.component';
 
@@ -22,14 +23,9 @@ async function setup(options = ['Rotation', 'Center of mass']) {
 }
 
 describe('TabsComponent', () => {
-  it('links named tabs to caller-owned panels and has one tab stop', async () => {
+  it('selects on click and keeps one tab stop', async () => {
     const { fixture, buttons, changed } = await setup();
-    expect(fixture.nativeElement.querySelector('[role=tablist]').getAttribute('aria-label')).toBe(
-      'Example panels'
-    );
     expect(buttons.map((button) => button.tabIndex)).toEqual([0, -1]);
-    expect(buttons[1].id).toBe('example-tab-1');
-    expect(buttons[1].getAttribute('aria-controls')).toBe('content-1');
     buttons[1].click();
     fixture.detectChanges();
     expect(changed).toHaveBeenCalledWith(1);

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { createMechanismHarness } from '../../../test-utils/mechanism-harness';
@@ -10,7 +11,7 @@ import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ActiveObjService } from '../../services/active-obj.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { SettingsService } from '../../services/settings.service';
-import { AnalysisSetupComponent, POINT_MASS_NOTE } from './analysis-setup.component';
+import { AnalysisSetupComponent } from './analysis-setup.component';
 
 /** The force drawer's Masses table over a real drawing. */
 async function createMasses(payload: string) {
@@ -75,7 +76,7 @@ describe('AnalysisSetupComponent masses', () => {
     fixture.destroy();
   });
 
-  it('leaves a slider’s inertia empty and says why, with no grayed zero', async () => {
+  it('leaves a slider’s inertia without a field', async () => {
     const { fixture } = await createMasses(TEMPLATE_LINKAGES['Slider_Crank']);
     const slider = all(fixture, '.massRow').find((row) =>
       row.querySelector('.massName')?.textContent?.includes('Slider')
@@ -84,18 +85,15 @@ describe('AnalysisSetupComponent masses', () => {
     // Name, mass, inertia: the inertia cell holds no field at all.
     expect(cells[2].matches('.pointMass')).toBe(true);
     expect(cells[2].querySelector('input')).toBeNull();
-    expect(cells[2].getAttribute('title')).toBe(POINT_MASS_NOTE);
-    expect(slider.textContent).not.toContain('0.00');
     fixture.destroy();
   });
 
-  it('lists one machine’s bodies under no heading', async () => {
-    const { fixture } = await createMasses(TEMPLATE_LINKAGES['Slider_Crank']);
-    expect(all(fixture, '.massGroup')).toHaveLength(0);
-    fixture.destroy();
-  });
+  it('groups the bodies by machine when the drawing holds several, and one under no heading', async () => {
+    const lone = await createMasses(TEMPLATE_LINKAGES['Slider_Crank']);
+    expect(all(lone.fixture, '.massGroup')).toHaveLength(0);
+    lone.fixture.destroy();
+    TestBed.resetTestingModule();
 
-  it('groups the bodies by machine when the drawing holds several', async () => {
     const { fixture, harness } = await createMasses(TEMPLATE_LINKAGES['Three_Machines']);
     const service = harness.service;
     const headings = all(fixture, '.massGroup').map((node) => node.textContent?.trim());

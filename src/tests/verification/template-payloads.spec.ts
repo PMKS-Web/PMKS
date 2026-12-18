@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   LIBRARY_TEMPLATE_IDS,
+  LibraryTemplateID,
   TEMPLATE_IDS,
   TEMPLATE_LINKAGES,
 } from '../../app/component/MODALS/templates/template-linkages';
@@ -16,15 +17,21 @@ import {
   libraryTemplateEntry,
   libraryTemplateMasses,
 } from '../../test-utils/verification/template-fixtures';
-import { buildMechanism } from '../../test-utils/verification/fixture';
-import { PrisJoint } from '../../app/model/joint';
+import { buildDrawing } from '../../test-utils/verification/fixture';
+import { Joint, PrisJoint, RealJoint } from '../../app/model/joint';
 import { libraryTemplateFills, logicalFills } from '../../test-utils/verification/template-colors';
 import { urlGeneratorFor } from '../../test-utils/url-encoding';
 import { Link, RealLink } from '../../app/model/link';
+import { refuseForceOnJoint } from '../../app/model/force-on-joint';
+import { barHalfWidth } from '../../app/model/joint-marks';
+import { assignBodies } from '../../app/model/mechanism/bodies';
+import { freedomsOf } from '../../app/model/mechanism/freedoms';
+import { MAX_MECHANISM_NAME, mechanismName } from '../../app/model/mechanism/mechanism-name';
 import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
 import { buildMechanismFixture } from '../fixtures/mechanism-fixtures';
 import { partitionMechanisms } from '../../app/model/mechanism/mechanism-partition';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
+import { decodeDrawing, EVERY_TEMPLATE } from '../../test-utils/verification/template-drawing';
 
 /** Any non-zero input: this asks whether a machine solves, not how fast. */
 const SOLVED_INPUT_ANG_VEL = (10 * Math.PI) / 30;
@@ -187,9 +194,9 @@ describe('the five force studies the library publishes', () => {
   // being applied.
   for (const id of FORCE_STUDY_TEMPLATES) {
     it(`${id} scales every massive part, sliders included`, () => {
-      const { service } = buildMechanismFixture(TEMPLATE_LINKAGES[id]);
+      const decoded = decodeDrawing(TEMPLATE_LINKAGES[id]);
       const entry = libraryTemplateEntry(id);
-      const source = buildMechanism(entry.fixture);
+      const source = buildDrawing(entry.fixture);
       const scale = (libraryTemplateMasses(id) as { mass: number }).mass;
 
       const wanted = new Map<string, number>();
@@ -199,8 +206,8 @@ describe('the five force studies the library publishes', () => {
       });
 
       const got = new Map<string, number>();
-      service.links.forEach((link) => got.set(`link:${link.id}`, link.mass));
-      service.joints.forEach((joint) => {
+      decoded.links.forEach((link) => got.set(`link:${link.id}`, link.mass));
+      decoded.joints.forEach((joint) => {
         if (joint instanceof PrisJoint) got.set(`joint:${joint.id}`, joint.mass);
       });
 
@@ -212,62 +219,163 @@ describe('the five force studies the library publishes', () => {
 });
 
 describe('every template the library dialog offers', () => {
+  const NAME_RULE = /^[a-zA-Z0-9][a-zA-Z0-9 ()_-]*$/;
+  const LIBRARY_SET = new Set<string>(LIBRARY_TEMPLATE_IDS);
+
   for (const id of TEMPLATE_IDS) {
-    describe(id, () => {
-      it('decodes without throwing', () => {
-        const decoder = new StringTranscoder();
-        expect(() => decoder.decodeURL(TEMPLATE_LINKAGES[id])).not.toThrow();
-        expect(decoder.getJoints().length).toBeGreaterThan(1);
-      });
+    // One decode per template: checks inertia defaults, load placement (#138),
+    // machine names, and playable solves without double-solving.
+    it(`${id} opens as playable machines with valid loads, names, and inertia`, () => {
+      const { joints, links, forces, objectScale } = decodeDrawing(TEMPLATE_LINKAGES[id]);
+      const custom: string[] = [];
+      const visit = (link: Link): void => {
+        if (!(link instanceof RealLink)) return;
+        if (link.mass === 0 && (link.moiIsCustom || link.comIsCustom)) custom.push(link.id);
+        link.subset.forEach(visit);
+      };
+      links.forEach(visit);
+      expect(custom).toEqual([]);
 
-      it('leaves every massless body to follow its shape', () => {
-        // A fixture link is built custom so its MATLAB numbers survive, and
-        // the library once published it that way: every template's Mass
-        // Settings read "Custom" over a center of mass sitting on the
-        // centroid, and a mass given to one of its bars came with the zero
-        // inertia it was published at. Only a force study's deliberately
-        // placed bodies, which carry mass, are allowed to say Custom.
-        const { service } = buildMechanismFixture(TEMPLATE_LINKAGES[id]);
-        const custom: string[] = [];
-        const visit = (link: Link): void => {
-          if (!(link instanceof RealLink)) return;
-          if (link.mass === 0 && (link.moiIsCustom || link.comIsCustom)) custom.push(link.id);
-          link.subset.forEach(visit);
-        };
-        service.links.forEach(visit);
-        expect(custom).toEqual([]);
-      });
+      // No template puts a load on a joint that refuses one (#138).
+      const reach = barHalfWidth(objectScale);
+      const onRefused = forces.flatMap((force) =>
+        joints
+          .filter((joint) => joint instanceof RealJoint && !!refuseForceOnJoint(joint))
+          .filter(
+            (joint) =>
+              Math.hypot(force.startCoord.x - joint.x, force.startCoord.y - joint.y) < reach
+          )
+          .map((joint) => `${force.name || force.id} on ${joint.id}`)
+      );
+      expect(onRefused).toEqual([]);
 
-      it('opens as machines the user can play, every one of them', () => {
-        // A template that opens to a mechanism the user cannot play is worse
-        // than no template: the dialog promises a working example.
-        //
-        // Asked of each machine rather than of the drawing, because a drawing
-        // may hold several. Three independent four-bars are three one-DoF
-        // machines and a three-DoF document, and it is the machines the reader
-        // presses play on.
-        const { service } = buildMechanismFixture(TEMPLATE_LINKAGES[id]);
-        const partitioning = partitionMechanisms(service.joints, service.links, service.forces);
-        expect(partitioning.mechanisms.length).toBeGreaterThan(0);
-        expect(partitioning.unassigned.looseJoints.length).toBe(0);
+      const partitioning = partitionMechanisms(joints, links, forces);
+      expect(partitioning.mechanisms.length).toBeGreaterThan(0);
+      expect(partitioning.unassigned.looseJoints.length).toBe(0);
 
-        partitioning.mechanisms.forEach((partition) => {
-          const machine = new Mechanism(
-            partition.joints,
-            partition.links,
-            partition.forces,
-            [],
-            true,
-            'cm',
-            SOLVED_INPUT_ANG_VEL,
-            'adaptive',
-            new Set(partition.ownJoints.map((joint: { id: string }) => joint.id))
-          );
-          expect(machine.dof).toBe(1);
-          expect(machine.isMechanismValid()).toBe(true);
-          expect(machine.joints.length).toBeGreaterThan(20);
-        });
+      if (LIBRARY_SET.has(id)) {
+        const names = partitioning.mechanisms.map((machine) => mechanismName(machine));
+        expect(names.every((name) => !!name)).toBe(true);
+        expect([...names].sort()).toEqual(
+          Object.values(LIBRARY_TEMPLATE_NAMES[id as LibraryTemplateID]).sort()
+        );
+        for (const name of names as string[]) {
+          expect(name).toMatch(NAME_RULE);
+          expect(name.length).toBeLessThanOrEqual(MAX_MECHANISM_NAME);
+        }
+        const taken = [...joints, ...links, ...forces].map((part) =>
+          String(part.name || part.id).toLowerCase()
+        );
+        const lower = (names as string[]).map((name) => name.toLowerCase());
+        expect(new Set(lower).size).toBe(lower.length);
+        expect(lower.filter((name) => taken.includes(name))).toEqual([]);
+      }
+
+      partitioning.mechanisms.forEach((partition) => {
+        const machine = new Mechanism(
+          partition.joints,
+          partition.links,
+          partition.forces,
+          [],
+          true,
+          'cm',
+          SOLVED_INPUT_ANG_VEL,
+          'adaptive',
+          new Set(partition.ownJoints.map((joint: { id: string }) => joint.id))
+        );
+        expect(machine.dof).toBe(1);
+        expect(machine.isMechanismValid()).toBe(true);
+        expect(machine.joints.length).toBeGreaterThan(20);
       });
     });
   }
+
+  it('keeps every template load off refused joints, including developer templates', () => {
+    for (const [id, payload] of EVERY_TEMPLATE) {
+      const { joints, forces, objectScale } = decodeDrawing(payload);
+      const reach = barHalfWidth(objectScale);
+      const onRefused = forces.flatMap((force) =>
+        joints
+          .filter((joint) => joint instanceof RealJoint && !!refuseForceOnJoint(joint))
+          .filter(
+            (joint) =>
+              Math.hypot(force.startCoord.x - joint.x, force.startCoord.y - joint.y) < reach
+          )
+          .map((joint) => `${id}: ${force.name || force.id} on ${joint.id}`)
+      );
+      expect(onRefused).toEqual([]);
+    }
+  });
+
+  // A library template that names a real machine opens at that machine's size (#308).
+  it('opens real-size library templates scaled by their factor and nothing else', () => {
+    const ids = Object.keys(LIBRARY_TEMPLATE_SIZES) as LibraryTemplateID[];
+    for (const id of ids) {
+      const { unit, factor } = LIBRARY_TEMPLATE_SIZES[id]!;
+      const published = decodeDrawing(TEMPLATE_LINKAGES[id]);
+      const entry = libraryTemplateEntry(id);
+      const fixture = decodeDrawing(
+        fixturePayload(
+          entry.fixture,
+          entry.objectScale,
+          entry.speed,
+          libraryTemplateMasses(id),
+          libraryTemplateFills(id, entry.fixture),
+          unit,
+          LIBRARY_TEMPLATE_NAMES[id]
+        )
+      );
+      expect(published.settings.lengthUnit.value, id).toBe(unit);
+      fixture.joints.forEach((joint, index) => {
+        const twin = published.joints[index];
+        expect(twin.id).toBe(joint.id);
+        expect(twin.x, `${id} ${joint.id}.x`).toBeCloseTo(joint.x * factor, 1);
+        expect(twin.y, `${id} ${joint.id}.y`).toBeCloseTo(joint.y * factor, 1);
+        if (joint instanceof PrisJoint) {
+          expect((twin as PrisJoint).driveSpeed).toBeCloseTo(joint.driveSpeed * factor, 3);
+        }
+      });
+      expect(published.settings.linearInputSpeed.value).toBeCloseTo(
+        fixture.settings.linearInputSpeed.value * factor,
+        3
+      );
+      expect(published.objectScale).toBeCloseTo(fixture.objectScale * factor, 1);
+      const masses = (links: Link[]) =>
+        links.map((link) => (link instanceof RealLink ? link.mass : 0));
+      expect(masses(published.links)).toEqual(masses(fixture.links));
+      expect(published.settings.inputSpeed.value).toBe(fixture.settings.inputSpeed.value);
+    }
+  });
+
+  // Decision S30: geometry's DoF count must stay stable under small nudges.
+  it('keeps every template DoF count stable when joints are nudged', () => {
+    const dofs = ({ joints, links }: { joints: Joint[]; links: Link[] }) =>
+      partitionMechanisms(joints, links, []).mechanisms.map(
+        (p) => freedomsOf(p.joints, p.links, assignBodies(p.joints, p.links)).dof
+      );
+    const out: string[] = [];
+    let rng = 1;
+    const rand = () => {
+      rng = (rng * 16807) % 2147483647;
+      return rng / 2147483647 - 0.5;
+    };
+    for (const [id, url] of EVERY_TEMPLATE) {
+      const base = dofs(decodeDrawing(url));
+      for (const eps of [1e-9, 1e-6, 1e-4]) {
+        for (let trial = 0; trial < 3; trial++) {
+          const nudged = decodeDrawing(url);
+          nudged.joints.forEach((j) => {
+            if (j instanceof RealJoint) {
+              j.x += eps * 200 * rand();
+              j.y += eps * 200 * rand();
+            }
+          });
+          const got = dofs(nudged);
+          if (JSON.stringify(got) !== JSON.stringify(base))
+            out.push(`${id} eps ${eps}: ${JSON.stringify(base)} -> ${JSON.stringify(got)}`);
+        }
+      }
+    }
+    expect(out).toEqual([]);
+  });
 });

@@ -78,15 +78,11 @@ describe('whether a weld may be made at a joint', () => {
     expect(refuseJointOperation(elbow, 'weld', context)).toBeUndefined();
   });
 
-  it('refuses a joint with nothing to fuse, and says which kind of nothing', () => {
+  it('refuses a joint with one link or none, which has nothing to fuse', () => {
     const { lone, context } = drawing();
-    expect(refuseJointOperation(lone, 'weld', context)?.short).toBe('needs 2 links');
-    expect(refuseJointOperation(lone, 'weld', context)?.long).toContain('only one meets here');
-
-    const loose = new RevJoint('X', 50, 50);
-    expect(refuseJointOperation(loose, 'weld', context)?.long).toContain(
-      'isn’t connected to any links'
-    );
+    for (const joint of [lone, new RevJoint('X', 50, 50)]) {
+      expect(refuseJointOperation(joint, 'weld', context)?.code).toBe('weld.needs-two-links');
+    }
   });
 
   /**
@@ -120,13 +116,13 @@ describe('whether a weld may be made at a joint', () => {
   it('refuses a Slide with nothing riding the slot to hold', () => {
     const { context } = drawing();
     const bare = new PrisJoint('V', 80, 80);
-    expect(refuseJointOperation(bare, 'weld', context)?.short).toBe('nothing rides it');
+    expect(refuseJointOperation(bare, 'weld', context)?.code).toBe('weld.needs-a-rider');
   });
 
   it('refuses a driven joint, because a weld says the opposite of an input', () => {
     const { elbow, context } = drawing();
     elbow.input = true;
-    expect(refuseJointOperation(elbow, 'weld', context)?.short).toBe('it is an input');
+    expect(refuseJointOperation(elbow, 'weld', context)?.code).toBe('weld.is-driven');
   });
 
   it('allows welding an input grounded pin: the fused bars turn together against ground', () => {
@@ -148,12 +144,9 @@ describe('whether a weld may be made at a joint', () => {
     // A mount with one link on it is refused for arithmetic, not for being a
     // mount -- a weld fuses what meets at a joint, and one bar does not meet.
     for (const mount of [barrelFar, rodFar]) {
-      expect(refuseJointOperation(mount, 'weld', context)?.short).toBe('needs 2 links');
+      expect(refuseJointOperation(mount, 'weld', context)?.code).toBe('weld.needs-two-links');
     }
-
-    const refused = refuseJointOperation(barrelNear, 'weld', context);
-    expect(refused?.short).toBe('inside a cylinder');
-    expect(refused?.code).toBe('cylinder.sealed-weld');
+    expect(refuseJointOperation(barrelNear, 'weld', context)?.code).toBe('cylinder.sealed-weld');
   });
 });
 
@@ -225,9 +218,7 @@ describe('whether a joint may be grounded', () => {
     // somebody will press (decision D9) rather than a rule nothing can reach.
     const { pin, barrelNear, context } = drawing();
     for (const inside of [pin, barrelNear]) {
-      const refused = refuseGround(inside, context);
-      expect(refused?.short, inside.id).toBe('ground an end joint instead');
-      expect(refused?.code, inside.id).toBe('cylinder.ground-an-end-joint');
+      expect(refuseGround(inside, context)?.code, inside.id).toBe('cylinder.ground-an-end-joint');
       // The same answer through the operation table, so the menu and the panel
       // can ask whichever way suits them.
       expect(refuseJointOperation(inside, 'ground', context)?.code).toBe(
@@ -245,15 +236,15 @@ describe('whether a joint may be grounded', () => {
 });
 
 describe('whether a joint may have something attached to it', () => {
-  it('sends a new body to the ends of the part, in the same four words', () => {
+  it('sends a new body to the ends of the part', () => {
     // The Attach rows on the seal's card (D9). A third body there would be
     // carried by a joint the cylinder places rather than solves for, so there
     // is nothing for the solver to honor it with.
     const { pin, barrelNear, context } = drawing();
     for (const inside of [pin, barrelNear]) {
-      const refused = refuseAttach(inside, context);
-      expect(refused?.short, inside.id).toBe('inside a cylinder');
-      expect(refused?.code, inside.id).toBe('cylinder.attach-at-an-end-joint');
+      expect(refuseAttach(inside, context)?.code, inside.id).toBe(
+        'cylinder.attach-at-an-end-joint'
+      );
       expect(refuseJointOperation(inside, 'attach', context)?.code).toBe(
         'cylinder.attach-at-an-end-joint'
       );
@@ -278,7 +269,7 @@ describe('whether a joint may have something attached to it', () => {
     const crank = new RealLink('AB', [pivot, tip]);
     pivot.links.push(crank);
     tip.links.push(crank);
-    expect(refuseAttach(pivot, context)?.short).toBe('input already connected');
+    expect(refuseAttach(pivot, context)?.code).toBe('input.two-bodies');
     // The far end of the crank is not driven, and takes a coupler as usual.
     expect(refuseAttach(tip, context)).toBeUndefined();
 

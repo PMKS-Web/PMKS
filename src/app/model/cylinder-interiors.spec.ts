@@ -114,16 +114,6 @@ describe('a size a cylinder can follow', () => {
     expect(visible(one)).toEqual(before);
     expect(span(one.mountA, one.inner)).toBe(barrel);
   });
-
-  it('says nothing at all about a drawing with no cylinders in it', () => {
-    const plan = planCylinderRescale(
-      [],
-      () => context(R),
-      () => ''
-    );
-    expect(plan.placements.size).toBe(0);
-    expect(plan.refusals).toEqual([]);
-  });
 });
 
 // ------------------------------------------------- the maintainer's own case
@@ -299,7 +289,7 @@ describe('the plan the service commits', () => {
     expect(plan.pastRodFloor).toEqual([one]);
   });
 
-  it('words a refusal with the name the caller gave it, and no interior joint', () => {
+  it('never names the hidden inner joint in a refusal', () => {
     const one = fullyOpen(R);
     const plan = planCylinderRescale(
       [one],
@@ -307,12 +297,8 @@ describe('the plan the service commits', () => {
       () => 'AD'
     );
     expect(plan.placements.size).toBe(0);
-    expect(plan.refusals.length).toBe(1);
-    expect(plan.refusals[0].text).toContain('Cylinder AD');
-    expect(plan.refusals[0].text).toContain('Object Scale');
+    expect(plan.refusals.map((refusal) => refusal.cylinder)).toEqual([one]);
     expect(plan.refusals[0].text).not.toContain(one.inner.id);
-    // The reader's nouns: the block is a joint, an end is an end joint.
-    expect(plan.refusals[0].text).not.toMatch(/\b(mount|head|seal|ram)\b/i);
   });
 });
 

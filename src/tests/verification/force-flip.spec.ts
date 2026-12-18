@@ -1,7 +1,7 @@
 import '../../app/model/joint';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
 import { ForceAnalysisSeries } from '../../app/model/mechanism/force-solver';
-import { buildMechanism } from '../../test-utils/verification/fixture';
+import { buildDrawing } from '../../test-utils/verification/fixture';
 import { offsetLoadFourBarFixture } from '../../test-utils/verification/force-fixtures';
 
 // An offset load exercises moments as well as both force components. Changing
@@ -10,7 +10,7 @@ function loadedRocker(local: boolean, flips: number, keepVector: boolean, gravit
   const fixture = offsetLoadFourBarFixture();
   fixture.load!.local = local;
   fixture.gravity = gravity;
-  const built = buildMechanism(fixture);
+  const built = buildDrawing(fixture);
   const force = built.forces[0];
   const anchor = force.startCoord.clone();
   for (let i = 0; i < flips; i++) force.flipForce();
@@ -40,31 +40,50 @@ function expectSameLoads(actual: ForceAnalysisSeries, expected: ForceAnalysisSer
   expect(
     Math.max(...expected.frames.map((frame) => Math.abs(frame.inputEffort!.valueSI)))
   ).toBeGreaterThan(1);
-  const same = (value: number, reference: number) => {
-    expect(Number.isFinite(value)).toBe(true);
-    expect(Math.abs(value - sign * reference)).toBeLessThan(
-      1e-8 * Math.max(1, Math.abs(reference))
-    );
+  const mismatches: string[] = [];
+  const check = (label: string, value: number, reference: number) => {
+    if (
+      !Number.isFinite(value) ||
+      Math.abs(value - sign * reference) >= 1e-8 * Math.max(1, Math.abs(reference))
+    ) {
+      if (mismatches.length < 5)
+        mismatches.push(`${label}: got ${value}, want ${sign * reference}`);
+    }
   };
   actual.frames.forEach((frame, index) => {
     const reference = expected.frames[index];
-    expect(frame.status).toBe('ok');
-    expect(frame.timeSeconds).toBe(reference.timeSeconds);
-    expect(frame.inputEffort!.jointId).toBe(reference.inputEffort!.jointId);
-    expect(frame.inputEffort!.kind).toBe(reference.inputEffort!.kind);
-    same(frame.inputEffort!.valueSI, reference.inputEffort!.valueSI);
-    expect([...frame.jointReactionsByLink.keys()]).toEqual([
-      ...reference.jointReactionsByLink.keys(),
-    ]);
+    if (
+      frame.status !== 'ok' ||
+      frame.timeSeconds !== reference.timeSeconds ||
+      frame.inputEffort?.jointId !== reference.inputEffort?.jointId ||
+      frame.inputEffort?.kind !== reference.inputEffort?.kind
+    ) {
+      if (mismatches.length < 5) mismatches.push(`frame ${index}: metadata mismatch`);
+      return;
+    }
+    check(`frame ${index} effort`, frame.inputEffort!.valueSI, reference.inputEffort!.valueSI);
+    if (frame.jointReactionsByLink.size !== reference.jointReactionsByLink.size) {
+      if (mismatches.length < 5) mismatches.push(`frame ${index}: joint count mismatch`);
+      return;
+    }
     reference.jointReactionsByLink.forEach((byLink, joint) => {
-      const reactions = frame.jointReactionsByLink.get(joint)!;
-      expect([...reactions.keys()]).toEqual([...byLink.keys()]);
+      const reactions = frame.jointReactionsByLink.get(joint);
+      if (!reactions || reactions.size !== byLink.size) {
+        if (mismatches.length < 5) mismatches.push(`frame ${index} ${joint}: link count mismatch`);
+        return;
+      }
       byLink.forEach((reaction, link) => {
-        same(reactions.get(link)![0], reaction[0]);
-        same(reactions.get(link)![1], reaction[1]);
+        const got = reactions.get(link);
+        if (!got) {
+          if (mismatches.length < 5) mismatches.push(`frame ${index} ${joint}/${link}: missing`);
+          return;
+        }
+        check(`frame ${index} ${joint}/${link}.x`, got[0], reaction[0]);
+        check(`frame ${index} ${joint}/${link}.y`, got[1], reaction[1]);
       });
     });
   });
+  expect(mismatches).toEqual([]);
 }
 
 describe('flipped force solver equivalence', () => {

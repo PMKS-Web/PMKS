@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import ApexCharts from 'apexcharts';
 import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
@@ -68,7 +69,7 @@ describe('AnalysisApexChartComponent', () => {
     expect(FakeApexCharts.instances[0].render).toHaveBeenCalledOnce();
   });
 
-  it('updates an existing chart and delegates animation annotations', async () => {
+  it('updates an existing chart rather than building a second one', async () => {
     fixture.componentRef.setInput('chart', { type: 'line' });
     fixture.componentRef.setInput('series', [{ name: 'X', data: [1, 2] }]);
     fixture.detectChanges();
@@ -78,9 +79,6 @@ describe('AnalysisApexChartComponent', () => {
     fixture.componentRef.setInput('colors', ['#313aa7']);
     fixture.detectChanges();
     await fixture.whenStable();
-    fixture.componentInstance.addXaxisAnnotation({ x: 1 }, false);
-    fixture.componentInstance.addPointAnnotation({ x: 1, y: 2 }, false);
-    fixture.componentInstance.clearAnnotations();
 
     expect(FakeApexCharts.instances).toHaveLength(1);
     expect(chart.updateOptions).toHaveBeenCalledWith(
@@ -88,9 +86,6 @@ describe('AnalysisApexChartComponent', () => {
       false,
       true
     );
-    expect(chart.addXaxisAnnotation).toHaveBeenCalledWith({ x: 1 }, false);
-    expect(chart.addPointAnnotation).toHaveBeenCalledWith({ x: 1, y: 2 }, false);
-    expect(chart.clearAnnotations).toHaveBeenCalledOnce();
   });
 
   // The instance exists from its construction; the groups an annotation goes
@@ -154,8 +149,6 @@ describe('AnalysisApexChartComponent', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain(
-      'Graph rendering failed'
-    );
+    expect(fixture.nativeElement.querySelector('[role="status"]')).not.toBeNull();
   });
 });

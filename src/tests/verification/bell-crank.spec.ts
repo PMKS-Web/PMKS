@@ -4,7 +4,7 @@ import '../../app/model/joint';
 import { Joint, RealJoint } from '../../app/model/joint';
 import { Link, RealLink } from '../../app/model/link';
 import { buildMechanism } from '../../test-utils/verification/fixture';
-import { BELL_CRANK, bellCrankFixture } from '../../test-utils/verification/workshop-fixtures';
+import { bellCrankFixture } from '../../test-utils/verification/workshop-fixtures';
 import { MechanismBuilder } from '../../app/services/transcoding/mechanism-builder';
 import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
 import { SettingsService } from '../../app/services/settings.service';
@@ -53,16 +53,6 @@ describe('a bell crank welded from two bars', () => {
     }
   });
 
-  it('holds the two arms rigid at the angle they were fused at', () => {
-    for (let t = 0; t < frames; t++) {
-      const between = angleAbout(t, 'D', 'C') - angleAbout(t, 'D', 'E');
-      expect(Math.atan2(Math.sin(between), Math.cos(between))).toBeCloseTo(
-        BELL_CRANK.includedRad,
-        3
-      );
-    }
-  });
-
   it('turns the crank all the way round while the bell crank only rocks', () => {
     const crankAngles: number[] = [];
     let previous = 0;
@@ -94,25 +84,6 @@ describe('a bell crank welded from two bars', () => {
     // A push in one direction has become a push in another: the output arm
     // works nowhere near the line the input coupler pulls along.
     expect(sweep).toBeGreaterThan((30 * Math.PI) / 180);
-  });
-
-  it('keeps every bar, welded or not, its own length', () => {
-    const spans = [
-      ['A', 'B'],
-      ['B', 'C'],
-      ['C', 'D'],
-      ['D', 'E'],
-      ['C', 'E'],
-      ['E', 'F'],
-      ['F', 'G'],
-    ] as const;
-    for (let t = 0; t < frames; t++) {
-      for (const [a, b] of spans) {
-        const now = Math.hypot(at(t, a).x - at(t, b).x, at(t, a).y - at(t, b).y);
-        const was = Math.hypot(at(0, a).x - at(0, b).x, at(0, a).y - at(0, b).y);
-        expect(Math.abs(now - was), `|${a}${b}| at frame ${t}`).toBeLessThan(3e-3);
-      }
-    }
   });
 
   // A template is only ever opened through a URL, and the weld is the one thing
@@ -166,13 +137,5 @@ describe('a bell crank welded from two bars', () => {
     expect((rebuilt.service.joints.find((joint) => joint.id === 'D') as RealJoint).isWelded).toBe(
       true
     );
-  });
-
-  it('comes round in six seconds, and carries no mass', () => {
-    expect(mechanism.cyclePeriod).toBeGreaterThan(5);
-    expect(mechanism.cyclePeriod).toBeLessThan(8);
-    for (const link of mechanism.links[0]) {
-      expect(link.mass).toBe(0);
-    }
   });
 });

@@ -104,18 +104,10 @@ describe('sizing the driver dyad for a synthesised four-bar', () => {
     }
   });
 
-  it('says why when the swing is too wide for any one crank', () => {
+  it('refuses a swing too wide for any one crank, and a crank that is not there', () => {
     // Past half a turn the two turning points cannot both be kept off the arc,
     // whatever the placement — so this is a refusal, not a worse answer.
-    const tooWide = driverDyadFor(pivot, [0, 100, 200].map(pinAt));
-    expect('refusal' in tooWide).toBe(true);
-    if ('refusal' in tooWide) {
-      expect(tooWide.refusal).toContain('°');
-      expect(tooWide.refusal).toContain('drive from the other pin');
-    }
-  });
-
-  it('says why when there is no crank to drive', () => {
+    expect('refusal' in driverDyadFor(pivot, [0, 100, 200].map(pinAt))).toBe(true);
     const collapsed = driverDyadFor(pivot, [new Coord(0, 0), new Coord(0, 0)]);
     expect('refusal' in collapsed).toBe(true);
   });

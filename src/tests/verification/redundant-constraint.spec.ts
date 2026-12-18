@@ -39,16 +39,12 @@ describe('four-bar with an over-closed coupler', () => {
     expect(mechanism.joints.length).toBeGreaterThan(1);
   });
 
-  it('reduces to the single four-bar loop through the merged coupler', () => {
-    const { mechanism } = buildMechanismFixture(OVER_CLOSED_COUPLER_MECHANISM);
-    expect(mechanism.requiredLoops.map((loop) => loop.id)).toEqual(['H-D-C-J']);
-  });
-
-  it('names a link for every step of that loop', () => {
+  it('reduces to the single four-bar loop through the merged coupler, a link for every step', () => {
     // The redundant pin means two links span C-D; the loop must commit to one
     // of them rather than leaving the step ambiguous, which the old letter
     // format could not express.
     const { mechanism } = buildMechanismFixture(OVER_CLOSED_COUPLER_MECHANISM);
+    expect(mechanism.requiredLoops.map((loop) => loop.id)).toEqual(['H-D-C-J']);
     const [loop] = mechanism.requiredLoops;
 
     expect(loop.edges.map((edge) => [edge.fromId, edge.toId])).toEqual([

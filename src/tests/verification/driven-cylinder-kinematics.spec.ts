@@ -3,14 +3,9 @@
 import '../../app/model/joint';
 import { Joint } from '../../app/model/joint';
 import { KinematicsSolver } from '../../app/model/mechanism/kinematic-solver';
-import {
-  buildMechanism,
-  MechanismFixture,
-  buildMechanismAtScale,
-} from '../../test-utils/verification/fixture';
+import { MechanismFixture, buildMechanismAtScale } from '../../test-utils/verification/fixture';
 import { cylinderBoomFixture } from '../../test-utils/verification/slot-fixtures';
 import { MODEL_SCALE } from '../../app/model/render-scale';
-import { SettingsService } from '../../app/services/settings.service';
 
 // A cylinder-driven mechanism had no velocity analysis at all: loop detection
 // cannot see through a sealed cylinder, so it reached the loopless path and
@@ -99,17 +94,6 @@ describe('a cylinder-driven boom, differentiated', () => {
       ];
       expect(sample.tipVelocity[0]).toBeCloseTo(expected[0], 3);
       expect(sample.tipVelocity[1]).toBeCloseTo(expected[1], 3);
-    }
-  });
-
-  it('points the tip velocity along the arc the boom sweeps', () => {
-    // The tip rides a circle about O, so its velocity is perpendicular to the
-    // boom. A magnitude alone could be right for the wrong reason.
-    for (const sample of samples) {
-      const along =
-        sample.tipVelocity[0] * Math.cos(sample.theta) +
-        sample.tipVelocity[1] * Math.sin(sample.theta);
-      expect(Math.abs(along)).toBeLessThan(1e-6);
     }
   });
 

@@ -7,6 +7,7 @@ import { FlagPacker } from '../../app/services/transcoding/flag-packer';
 import { BoolSetting } from '../../app/services/transcoding/stored-settings';
 import { createMechanismHarness, MechanismHarness } from '../../test-utils/mechanism-harness';
 import { read } from '../../test-utils/verification/issue-text';
+import { IssueKind } from '../../app/model/mechanism/setup-issue';
 
 // What the Force tab asks for before it will call itself ready, now that
 // gravity is a load and a massless link is an idealization rather than a sin.
@@ -42,22 +43,16 @@ function fourBar(harness: MechanismHarness): RealLink[] {
   return links;
 }
 
-/** The issue with this title, as read, or nothing when it is not outstanding. */
-const issue = (harness: MechanismHarness, title: string) =>
-  harness.service
-    .forceSetupIssues()
-    .map(read)
-    .find((one) => one.title === title);
+/** The outstanding force-setup issue of this kind, or nothing. */
+const issue = (harness: MechanismHarness, kind: IssueKind) =>
+  harness.service.forceSetupIssues().find((one) => one.kind === kind);
 
 describe('force analysis setup, as a fresh drawing meets it', () => {
   it('starts unloaded: massless everywhere, gravity with nothing to pull on', () => {
     const harness = createMechanismHarness();
     fourBar(harness);
 
-    const load = issue(harness, 'Nothing loads the mechanism')!;
-    expect(load.summary).toBe('No force is applied and every link is massless.');
-    // Both ways out, kept short: attach a force, or give a link mass.
-    expect(load.fixes).toEqual(['Attach Force to any link', 'Type a mass in the Masses table']);
+    expect(issue(harness, 'no-load')).toBeDefined();
     expect(harness.service.forceAnalysisReady()).toBe(false);
   });
 
@@ -67,7 +62,7 @@ describe('force analysis setup, as a fresh drawing meets it', () => {
     links[1].mass = 5;
     harness.service.updateMechanism();
 
-    expect(issue(harness, 'Nothing loads the mechanism')).toBeUndefined();
+    expect(issue(harness, 'no-load')).toBeUndefined();
     expect(harness.service.forceAnalysisReady()).toBe(true);
   });
 
@@ -77,13 +72,9 @@ describe('force analysis setup, as a fresh drawing meets it', () => {
     links[1].mass = 5;
     harness.service.updateMechanism();
 
-    const massless = issue(harness, '2 links are massless')!;
+    const massless = issue(harness, 'massless-links')!;
     expect(massless.severity).toBe('warning');
-    // Names the links, and says the idealization is allowed.
-    expect(massless.summary).toBe(
-      'Link AB and link CD weigh nothing, so gravity and inertia skip them.'
-    );
-    expect(massless.explain).toContain('fine idealization');
+    expect(read(massless).parts).toEqual(['AB', 'CD']);
     expect(harness.service.forceAnalysisReady()).toBe(true);
   });
 
@@ -96,13 +87,8 @@ describe('force analysis setup, as a fresh drawing meets it', () => {
     harness.settings.isGravity.next(false);
     harness.service.updateMechanism();
 
-    expect(issue(harness, 'Nothing loads the mechanism')).toBeUndefined();
-    const inertia = issue(harness, 'Only inertia loads the mechanism')!;
-    expect(inertia.severity).toBe('warning');
-    expect(inertia.summary).toBe(
-      'Gravity is off and no force is applied, so every Static reading is zero.'
-    );
-    expect(inertia.fixes[0]).toBe('Turn on Gravity in the Settings panel');
+    expect(issue(harness, 'no-load')).toBeUndefined();
+    expect(issue(harness, 'inertia-only')?.severity).toBe('warning');
     expect(harness.service.forceAnalysisReady()).toBe(true);
     const dynamic = harness.service.mechanisms[0].getForceAnalysis('dynamic');
     const peak = Math.max(
@@ -115,16 +101,14 @@ describe('force analysis setup, as a fresh drawing meets it', () => {
 
   it('asks for a mass or a force where nothing has either, gravity on or off', () => {
     // Gravity off over a drawing with no mass anywhere: turning it on pulls on
-    // nothing, so it is not a fix. The same two ways out as with it on.
+    // nothing, so it is not a fix. The same ways out as with it on.
     const harness = createMechanismHarness();
     fourBar(harness);
+    const withGravity = issue(harness, 'no-load')!.fixes;
     harness.settings.isGravity.next(false);
     harness.service.updateMechanism();
 
-    expect(issue(harness, 'Nothing loads the mechanism')!.fixes).toEqual([
-      'Attach Force to any link',
-      'Type a mass in the Masses table',
-    ]);
+    expect(issue(harness, 'no-load')!.fixes).toEqual(withGravity);
   });
 
   it('feeds the gravity setting into the solved mechanism itself', () => {
@@ -212,7 +196,7 @@ describe('mass on a slider', () => {
     harness.service.links.push(...links);
     harness.service.updateMechanism();
 
-    expect(issue(harness, 'Nothing loads the mechanism')).toBeUndefined();
+    expect(issue(harness, 'no-load')).toBeUndefined();
   });
 });
 

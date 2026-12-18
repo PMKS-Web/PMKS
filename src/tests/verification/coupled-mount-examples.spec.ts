@@ -8,7 +8,6 @@ import {
   BRACKET_ARM,
   BRACKET_REACH,
   CARRIER,
-  MOUNT_INPUT_SPEED,
   OBLIQUE,
   obliqueGuideFixture,
   permuted,
@@ -960,20 +959,6 @@ describe('a drawing whose cylinder mounts are welded or riding slots', () => {
           expect(span, `stroke at ${where}`).toBeGreaterThan(part.rest - part.reach - 1e-3);
           expect(span, `stroke at ${where}`).toBeLessThan(part.rest + part.reach + 1e-3);
         }
-      });
-
-      it('is driven by the ram, or by something else that drives the ram to its stop', () => {
-        // Both arrangements are here on purpose. Two of the five command the
-        // ram directly; the other two command something else and leave the
-        // ram's length to follow, so what ends the motion is a part nothing is
-        // asking anything of, refusing.
-        const fixture = example.make(SCALE);
-        const sliders = fixture.sliders ?? [];
-        expect(
-          fixture.joints.some((joint) => joint.input) || sliders.some((spec) => spec.input)
-        ).toBe(true);
-        const ramIsDriven = sliders.some((spec) => spec.input && spec.sealed);
-        expect(ramIsDriven).toBe(!example.passiveRam);
       });
 
       it('reaches both of its stops, so the stroke bound is what turned it round', () => {

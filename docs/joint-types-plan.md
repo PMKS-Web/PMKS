@@ -992,13 +992,13 @@ parallel rails is both what makes the gripper over-constrained *and* a permanent
 closed-form primitives — locating the second pin intersects a circle with a line whose distance from
 the center is exactly the radius, at every pose rather than at one of them, so the discriminant sits
 on zero and rounding decides its sign. Counting it correctly does not make it solvable.
-[`pivoting-gripper.spec.ts`](../src/tests/verification/pivoting-gripper.spec.ts) is the same gripper
+The pivoting gripper (`oracle.spec.ts`, `gallery.gripper-with-the-redundancy-removed`) is the same gripper
 with the rails taken off the jaws, and runs; the two are published as URLs to open side by side.
 
 ### Phase 7a — Reach the simultaneous solver from an ordinary crank
 
 **Not started, and it blocks the linkage library.** Found by rebuilding the MotionGen library's
-"Elliptical Crank" ([`elliptical-crank.spec.ts`](../src/tests/verification/elliptical-crank.spec.ts)):
+"Elliptical Crank" (`oracle.spec.ts`, `gallery.elliptical-crank`):
 a six-bar with a grounded crank and one fixed guide, counted correctly at DOF 1, that will not solve.
 
 No joint in it is locatable from two already-known ones, so it is the case §2.7a exists for. The

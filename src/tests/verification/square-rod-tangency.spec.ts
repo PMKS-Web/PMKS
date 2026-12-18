@@ -64,15 +64,12 @@ describe('a slider-crank whose rod comes square to its guide', () => {
     }
   });
 
-  it('keeps the rod rigid and the slider on its guide', () => {
+  it('keeps the slider on its guide', () => {
     // True of the broken version too -- both roots are legal assemblies. This
     // is here so that a failure below is read as the wrong root and not as a
-    // linkage that has come apart.
+    // linkage that has come apart; the rod's length is gallery-rigidity's.
     for (let t = 0; t < samples; t++) {
-      const b = at(t, 'B');
-      const c = at(t, 'C');
-      expect(Math.abs(Math.hypot(b.x - c.x, b.y - c.y) - ROD)).toBeLessThan(3e-4);
-      expect(Math.abs(c.y)).toBeLessThan(3e-4);
+      expect(Math.abs(at(t, 'C').y)).toBeLessThan(3e-4);
     }
   });
 

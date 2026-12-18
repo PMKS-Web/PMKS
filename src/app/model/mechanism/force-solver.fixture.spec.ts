@@ -1,9 +1,6 @@
 import { Mechanism } from './mechanism';
 import { ForceAnalysisMode } from './force-solver';
-import {
-  BUILT_IN_TEMPLATE_IDS,
-  TEMPLATE_LINKAGES,
-} from '../../component/MODALS/templates/template-linkages';
+import { TEMPLATE_LINKAGES } from '../../component/MODALS/templates/template-linkages';
 import {
   buildMechanismFixture,
   COMPLEX_WELDED_MECHANISM,
@@ -18,35 +15,43 @@ function expectForceAnalysis(mechanism: Mechanism, mode: ForceAnalysisMode) {
   expect(result.successfulFrames).toBeGreaterThanOrEqual(2);
   expect(result.diagnostic).toBeUndefined();
 
+  const issues: string[] = [];
   result.frames.forEach((frame, index) => {
-    expect(frame.mode).toBe(mode);
-    expect(frame.timeSeconds).toBe(mechanism.timeNum[index]);
-    expect(['ok', 'singular']).toContain(frame.status);
+    if (frame.mode !== mode || frame.timeSeconds !== mechanism.timeNum[index]) {
+      issues.push(`frame ${index}: mismatched mode/time`);
+      return;
+    }
+    if (frame.status !== 'ok' && frame.status !== 'singular') {
+      issues.push(`frame ${index}: unexpected status ${frame.status}`);
+      return;
+    }
     if (frame.status !== 'ok') return;
 
-    expect(frame.rank).toBeGreaterThan(0);
-    expect(Number.isFinite(frame.residual)).toBe(true);
-    if (frame.sharedSupport) {
-      // The evenest split of a shared support (the gripper's two rails at one
-      // height) balances the loads to a part in a thousand rather than to
-      // round-off, and has no pivot to report.
-      expect(frame.residual).toBeLessThanOrEqual(1e-3);
-    } else {
-      expect(frame.residual).toBeLessThanOrEqual(1e-8);
-      // Healthy solves stay an order of magnitude above the singularity
-      // tolerance (corpus-wide minimum measured 1.3e-2 against the 1e-4 line),
-      // so the cross-browser determinism guard cannot refuse real frames.
-      expect(frame.minPivot).toBeGreaterThan(1e-3);
+    const maxResidual = frame.sharedSupport ? 1e-3 : 1e-8;
+    if (frame.rank <= 0 || !Number.isFinite(frame.residual) || frame.residual > maxResidual) {
+      issues.push(`frame ${index}: rank=${frame.rank} residual=${frame.residual}`);
     }
-    expect(frame.inputEffort).toBeDefined();
-    expect(Number.isFinite(frame.inputEffort!.valueSI)).toBe(true);
+    // Healthy solves stay an order of magnitude above the singularity tolerance
+    // (corpus-wide minimum measured 1.3e-2 against the 1e-4 line).
+    if (!frame.sharedSupport && (frame.minPivot ?? 0) <= 1e-3) {
+      issues.push(`frame ${index}: minPivot=${frame.minPivot}`);
+    }
+    if (!frame.inputEffort || !Number.isFinite(frame.inputEffort.valueSI)) {
+      issues.push(`frame ${index}: invalid inputEffort`);
+    }
     frame.jointReactionsByLink.forEach((byLink) =>
       byLink.forEach((reaction) => {
-        expect(reaction).toHaveLength(2);
-        expect(reaction.every(Number.isFinite)).toBe(true);
+        if (
+          reaction.length !== 2 ||
+          !Number.isFinite(reaction[0]) ||
+          !Number.isFinite(reaction[1])
+        ) {
+          issues.push(`frame ${index}: invalid reaction ${JSON.stringify(reaction)}`);
+        }
       })
     );
   });
+  expect(issues.slice(0, 5)).toEqual([]);
 }
 
 describe('force analysis production fixtures', () => {
@@ -74,7 +79,10 @@ describe('force analysis production fixtures', () => {
     expect(() => expectForceAnalysis(mechanism, 'dynamic')).not.toThrow();
   });
 
-  for (const templateID of BUILT_IN_TEMPLATE_IDS) {
+  // Representative built-in templates (revolute, slider, six-bar, cylinder);
+  // every template's static and dynamic forces are also compared against Exudyn
+  // in oracle.spec.ts.
+  for (const templateID of ['4-Bar', 'Slider_Crank', 'Watt_I', 'Cylinder_Boom'] as const) {
     it(`analyzes every timestep of the ${templateID} built-in template`, () => {
       const { mechanism } = buildMechanismFixture(TEMPLATE_LINKAGES[templateID]);
       expect(mechanism.isMechanismValid()).toBe(true);

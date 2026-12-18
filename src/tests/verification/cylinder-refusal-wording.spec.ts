@@ -10,6 +10,10 @@ import { cylindersIn, Cylinder } from '../../app/model/cylinder';
 import { RealJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
 import { Coord } from '../../app/model/coord';
+import {
+  CYLINDER_IN_A_TRIANGLE,
+  TWO_RAMS_ONE_BRACKET,
+} from '../../test-utils/verification/maintainer-cylinder-payloads';
 
 /**
  * What the planner says when it says no.
@@ -22,18 +26,6 @@ import { Coord } from '../../app/model/coord';
  * end no drawing ever draws (D14, S11), so the sentence offered a joint they
  * could not find and a fix that did not apply.
  */
-
-/**
- * A cylinder whose two end joints are in two bodies that meet again elsewhere:
- * barrel `C-C1` welded into `CC1F`, rod `E-D` welded into `DEF`, and the two
- * bodies sharing the pin `F`. Nothing can move `C` and `D` apart.
- */
-const CYLINDER_IN_A_TRIANGLE =
-  '2v.2_,1E8.5,0.1011.8C,C,0e3,Y4,0.0C1,C1,0W8,ZA,0.8D,D,0N8,aQ,0.fE,E,0UR,ZP,0,CC1F,C,C1.0F,F,0W8,RF,0..ARCC1F,CC1F,0,0,0a6,We,303e9f,C,C1,F,,CC1,CF.ARDEF,DEF,0,0,0RD,Xt,303e9f,E,D,F,,DE,DF.aRCC1,CC1,0,0,0a6,Yd,303e9f,C,C1,,.aRCF,CF,0,0,0a5,Ug,c5cae9,C,F,,.aRDE,DE,0,0,0Qn,Zw,303e9f,E,D,,.aRDF,DF,0,0,0Re,Vr,303e9f,D,F,,...N_D*3spB6m';
-
-/** The maintainer's two cylinders whose barrels are leaves of one bracket. */
-const TWO_RAMS_ONE_BRACKET =
-  '2v.4A,Fe.5,0.1011.8T,T,Ec,18D,0.0T1,T1,hw,1I-,0.0U,U,1PA,1Zf,0.fV,V,UW,1E3,0,TT1T2W,T,T1.0W,W,3b,wE,0.0T2,T2,SK,wV,0.0X,X,az,nt,0.fY,Y,NE,-a,0,TT1T2W,T,T2..ARUV,UV,0,0,xr,1Os,26A69A,V,U,,.ARXY,XY,0,0,U5,uj,0d125a,Y,X,,.ARTT1T2W,TT1T2W,0,0,Jx,15O,26A69A,T,T1,W,T2,,TT1,TW,TT2.aRTT1,TT1,0,0,TG,1Dc,26A69A,T,T1,,.aRTW,TW,0,0,95,11D,c5cae9,T,W,,.aRTT2,TT2,0,0,LT,11M,0d125a,T,T2,,...N_9*2JUZvL';
 
 /** A joint the drawing never draws: a letter with a number hung off it. */
 const INTERIOR_NAME = /[A-Za-z]\d/;
@@ -152,32 +144,23 @@ describe('every refusal a cylinder edit can raise, over welded barrels', () => {
     return harness.said();
   }
 
-  it('says something, and says nothing about a joint nobody can see', () => {
+  it('says something, names no hidden joint, says what to do, in the app’s words', () => {
     const sayings = everySaying();
     expect(sayings.length).toBeGreaterThan(0);
     for (const saying of sayings) {
       expect(saying.text, saying.code).not.toMatch(INTERIOR_NAME);
-    }
-  });
-
-  it('says what to do about it, every time', () => {
-    for (const saying of everySaying()) {
       // Every refusal ends on a move the reader can make, in the words of the
       // control that makes it (ui-vocabulary.md): a Joint Type value, Unlock,
       // Release, Move. A weld is undone by setting the joint to Revolute.
       expect(saying.text, saying.code).toMatch(/to Revolute|Unlock|Release|Move|Shorten|Give/);
-    }
-  });
-
-  it('calls a cylinder a cylinder, and a joint a joint', () => {
-    for (const saying of everySaying()) {
+      // A cylinder is a cylinder, and a joint a joint.
       expect(saying.text, saying.code).not.toMatch(/\bram\b|\bmount\b|\bseal\b/i);
     }
   });
 });
 
 describe('a Lock on something a body drag would carry', () => {
-  it('names the locked joint and the way out of it', () => {
+  it('is refused, and nothing moves', () => {
     const harness = build(TWO_RAMS_ONE_BRACKET);
     (harness.joint('W') as RealJoint).locked = true;
     harness.mechanism.updateMechanism(false);
@@ -186,12 +169,8 @@ describe('a Lock on something a body drag would carry', () => {
 
     harness.grid.dragCylinder(ram, 3, 2);
 
-    const [refusal] = harness.said();
-    expect(refusal.code).toBe('cylinder.pose-locked');
-    expect(refusal.text).toContain('joint W');
-    expect(refusal.text).toContain('Unlock');
-    // And nothing moved: a refusal is the app's word for nothing having
-    // happened.
+    expect(harness.said()[0]?.code).toBe('cylinder.pose-locked');
+    // A refusal is the app's word for nothing having happened.
     expect(harness.joint('T').x).toBeCloseTo(wasT.x, 6);
     expect(harness.joint('T').y).toBeCloseTo(wasT.y, 6);
   });

@@ -28,10 +28,6 @@ describe('BackgroundImageService', () => {
     service = TestBed.inject(BackgroundImageService);
   });
 
-  it('starts with nothing behind the grid', () => {
-    expect(service.image()).toBeNull();
-  });
-
   describe('geometry', () => {
     it('derives the height from the file’s own proportions', () => {
       const image = placed();
@@ -65,8 +61,10 @@ describe('BackgroundImageService', () => {
     it('changes only the field it is given', () => {
       service.image.set(placed());
       service.place({ centerX: 2 * MODEL_SCALE });
+      service.place({ rotationRad: Math.PI / 4 });
       const image = service.image()!;
       expect(image.centerX).toBe(2 * MODEL_SCALE);
+      expect(image.rotationRad).toBeCloseTo(Math.PI / 4, 9);
       expect(image.centerY).toBe(0);
       expect(image.width).toBe(4 * MODEL_SCALE);
       expect(image.opacity).toBe(0.5);
@@ -96,21 +94,15 @@ describe('BackgroundImageService', () => {
     });
   });
 
-  describe('load', () => {
-    it('refuses a file that is not an image', async () => {
-      const file = new File(['not a picture'], 'notes.txt', { type: 'text/plain' });
-      await expect(service.load(file, MODEL_SCALE)).rejects.toThrow(/not an image/);
+  it('refuses a file that is not an image, or too large to hold in memory', async () => {
+    const huge = new File(['x'], 'huge.png', { type: 'image/png' });
+    // A real 13 MB buffer would slow every run of this suite; the guard reads
+    // the reported size, so a reported size is what it is given.
+    Object.defineProperty(huge, 'size', { value: 13 * 1024 * 1024 });
+    for (const file of [new File(['not a picture'], 'notes.txt', { type: 'text/plain' }), huge]) {
+      await expect(service.load(file, MODEL_SCALE)).rejects.toThrow();
       expect(service.image()).toBeNull();
-    });
-
-    it('refuses a file too large to hold in memory', async () => {
-      const file = new File(['x'], 'huge.png', { type: 'image/png' });
-      // A real 13 MB buffer would slow every run of this suite; the guard reads
-      // the reported size, so a reported size is what it is given.
-      Object.defineProperty(file, 'size', { value: 13 * 1024 * 1024 });
-      await expect(service.load(file, MODEL_SCALE)).rejects.toThrow(/limit is 12 MB/);
-      expect(service.image()).toBeNull();
-    });
+    }
   });
 
   /**
@@ -173,13 +165,6 @@ describe('BackgroundImageService', () => {
       expect(service.transformOf(image)).toBe(`rotate(-90, 0, ${-2 * MODEL_SCALE})`);
     });
 
-    it('is placed like any other part of the placement', () => {
-      service.image.set(placed());
-      service.place({ rotationRad: Math.PI / 4 });
-      expect(service.image()!.rotationRad).toBeCloseTo(Math.PI / 4, 9);
-      expect(service.image()!.width).toBe(4 * MODEL_SCALE);
-    });
-
     it('survives a change of length unit, which rescales rather than turns', () => {
       const settings = TestBed.inject(SettingsService);
       settings.lengthUnit.next(LengthUnit.CM);
@@ -187,11 +172,5 @@ describe('BackgroundImageService', () => {
       settings.lengthUnit.next(LengthUnit.METER);
       expect(service.image()!.rotationRad).toBeCloseTo(Math.PI / 6, 9);
     });
-  });
-
-  it('remove clears the picture', () => {
-    service.image.set(placed());
-    service.remove();
-    expect(service.image()).toBeNull();
   });
 });

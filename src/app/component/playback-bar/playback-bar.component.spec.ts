@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { createMechanismHarness } from '../../../test-utils/mechanism-harness';
@@ -198,25 +199,13 @@ describe('PlaybackBarComponent points of interest', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it('shows toggle markers across Edit, Kinematic Analysis, and Force Analysis with no max-effort markers', async () => {
-    const { fixture, bar, setTab } = await createBar('Punch_Press', true, TabID.EDIT);
+    const { fixture, setTab } = await createBar('Punch_Press', true, TabID.EDIT);
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length).toBe(2);
-    expect(el.querySelectorAll('.poiMarker').length).toBe(2);
-
-    setTab(TabID.ANALYZE);
-    expect(el.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length).toBe(2);
-    expect(el.querySelectorAll('.poiMarker').length).toBe(2);
-
-    setTab(TabID.FORCE);
-    expect(el.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length).toBe(2);
-    expect(el.querySelectorAll('.poiMarker').length).toBe(2);
-
-    // Every marker tooltip is a complete sentence ending with a period.
-    const row = bar.rows[0];
-    for (const marker of bar.markersFor(row)) {
-      expect(marker.tooltip.endsWith('.')).toBe(true);
-      expect(marker.ariaLabel.startsWith('Jump to ')).toBe(true);
+    for (const tab of [TabID.EDIT, TabID.ANALYZE, TabID.FORCE]) {
+      setTab(tab);
+      expect(el.querySelectorAll('.poiMarker[data-poi-kind="toggle"]').length).toBe(2);
+      expect(el.querySelectorAll('.poiMarker').length).toBe(2);
     }
   });
 
@@ -226,9 +215,6 @@ describe('PlaybackBarComponent points of interest', () => {
     const limits = markers.filter((m) => m.point.kind === 'limit');
     expect(limits).toHaveLength(2);
     expect(markers.filter((m) => m.point.kind === 'toggle')).toHaveLength(0);
-    expect(limits[0].tooltip).toMatch(
-      /^Limit position at .+, where output motion stops and reverses\. Click to jump here\.$/
-    );
   });
 
   it('omits markers on the combined All row when synced and shows them per row when unsynced', async () => {

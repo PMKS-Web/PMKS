@@ -91,18 +91,6 @@ describe('a slotted lever pinned off its slot', () => {
     expect(signs.size).toBe(1);
   });
 
-  it('keeps the pivot on the frame and the lever rigid about it', () => {
-    const cd = span(frames[0], 'C', 'D');
-    const ce = span(frames[0], 'C', 'E');
-    for (const frame of frames) {
-      expect(at(frame, 'C').x).toBe(3);
-      expect(at(frame, 'C').y).toBe(0);
-      // To the four decimals every solved position is recorded at.
-      expect(span(frame, 'C', 'D')).toBeCloseTo(cd, 3);
-      expect(span(frame, 'C', 'E')).toBeCloseTo(ce, 3);
-    }
-  });
-
   it('keeps the block on the slot, one unit from the pivot as drawn', () => {
     // The closed form: the slot line stays a fixed signed distance from the
     // pivot, and passes through the crank pin. Both at every sample, to the

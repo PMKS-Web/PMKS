@@ -1,24 +1,23 @@
-import DxfParser from 'dxf-parser';
-import { IEntity } from 'dxf-parser';
-import { LengthUnit } from '../../../model/unit-enums';
-import { buildMechanism } from '../../../../test-utils/verification/fixture';
+import DxfParser, { IEntity } from 'dxf-parser';
+import { Force } from '../../../model/force';
+import { Joint } from '../../../model/joint';
+import { Link, RealLink } from '../../../model/link';
+import { MODEL_SCALE } from '../../../model/render-scale';
+import { TEMPLATE_LINKAGES } from '../../../component/MODALS/templates/template-linkages';
+import { buildDrawing } from '../../../../test-utils/verification/fixture';
 import { FIXTURE_GALLERY } from '../../../../test-utils/verification/fixture-gallery';
+import { decodeDrawing } from '../../../../test-utils/verification/template-drawing';
+import { DxfEntity, DxfLine, DxfPoint } from './dxf-model';
 import { DxfExportChoices, DXF_PRESETS, NEUTRAL_DXF_OPTIONS } from './dxf-options';
-import { buildSemanticDxf } from './semantic-dxf';
+import { buildSemanticDxf, centimetersIn, DXF_LAYER, originShift } from './semantic-dxf';
 import { writeDxf } from './dxf-writer';
 
 /**
  * Every published mechanism, exported and read back by a parser that knows
- * nothing about how it was written.
+ * nothing about how it was written, plus the stray-centerline invariant (#292).
  *
- * This is the in-CI stand-in for "does CAD accept it". It cannot be the whole
- * answer -- `dxf-parser` is lenient where a real translator is strict, which is
- * exactly how the R2000 output went a long time with tables an auditor silently
- * repaired on the way in. `docs/domain-facts.md` carries the ezdxf audit
- * script for that, and it stays a manual step. What this catches is the class
- * of thing that breaks when a mechanism is *unusual* rather than when the
- * writer is wrong: a slot with no travel, a link collapsed onto a point, a
- * welded compound with a hole in it, an outline that never closed.
+ * Uses `buildDrawing` / `decodeDrawing` (no kinematic solve) because DXF export
+ * only reads the static pose at timestep 0.
  */
 const PRESETS: { name: string; choices: Partial<DxfExportChoices> }[] = [
   { name: 'build parts', choices: DXF_PRESETS.build },
@@ -40,79 +39,115 @@ function coordinatesOf(entity: IEntity): number[] {
   ];
 }
 
+function linesAlongABody(
+  entities: DxfEntity[],
+  joints: Joint[],
+  links: Link[],
+  choices: { origin: string; originJointId?: string }
+): number {
+  const unitScale = centimetersIn('cm') / MODEL_SCALE;
+  const shift = originShift({ joints }, choices, unitScale);
+  const at = (joint: Joint): DxfPoint => ({
+    x: joint.x * unitScale - shift.x,
+    y: joint.y * unitScale - shift.y,
+  });
+  const bodies: RealLink[] = [];
+  const visit = (link: Link) => {
+    if (!(link instanceof RealLink)) return;
+    bodies.push(link);
+    link.subset.forEach(visit);
+  };
+  links.forEach(visit);
+  const near = (a: DxfPoint, b: DxfPoint) => Math.hypot(a.x - b.x, a.y - b.y) < 1e-6;
+  const along = (line: DxfLine, body: RealLink) =>
+    body.joints.some((from, i) =>
+      body.joints.some((to, j) => i !== j && near(line.start, at(from)) && near(line.end, at(to)))
+    );
+  return entities.filter(
+    (entity): entity is DxfLine =>
+      entity.type === 'LINE' && bodies.some((body) => along(entity, body))
+  ).length;
+}
+
+function strayCenterlines(entities: DxfEntity[], joints: Joint[], links: Link[]): number {
+  const options = { ...NEUTRAL_DXF_OPTIONS, ...DXF_PRESETS.build };
+  const shared = entities.filter(
+    (entity) => entity.type === 'LINE' && entity.layer === DXF_LAYER.links
+  ).length;
+  return shared + linesAlongABody(entities, joints, links, options);
+}
+
+function expectValidR12(text: string): void {
+  expect(text).toContain('$ACADVER\r\n1\r\nAC1009');
+  const parsed = new DxfParser().parseSync(text);
+  expect(parsed).not.toBeNull();
+  expect(parsed!.entities.length).toBeGreaterThan(0);
+
+  const declared = new Set(Object.keys(parsed!.tables.layer.layers));
+  for (const entity of parsed!.entities) {
+    expect(declared.has(entity.layer), `undeclared layer ${entity.layer}`).toBe(true);
+    for (const value of coordinatesOf(entity)) {
+      expect(Number.isFinite(value), 'non-finite coordinate').toBe(true);
+    }
+    if (entity.type !== 'POLYLINE') continue;
+    const loop = entity as unknown as {
+      shape: boolean;
+      vertices: { x: number; y: number; bulge?: number }[];
+    };
+    if (!loop.shape) continue;
+    expect(loop.vertices.length).toBeGreaterThanOrEqual(2);
+    if (loop.vertices.length === 2) {
+      expect(loop.vertices.every((vertex) => (vertex.bulge ?? 0) !== 0)).toBe(true);
+    }
+  }
+}
+
+function exportDoc(
+  joints: Joint[],
+  links: Link[],
+  forces: Force[],
+  choices: Partial<DxfExportChoices>
+) {
+  return buildSemanticDxf({
+    joints,
+    links,
+    forces,
+    lengthUnit: 'cm',
+    defaultInputClockwise: false,
+    options: { ...NEUTRAL_DXF_OPTIONS, ...choices },
+  });
+}
+
 describe('every published mechanism, exported and parsed back', () => {
-  FIXTURE_GALLERY.forEach((entry) => {
-    PRESETS.forEach((preset) => {
-      it(`${entry.name} survives a round trip as a ${preset.name}`, () => {
-        const built = buildMechanism(entry.fixture);
-        const text = writeDxf(
-          buildSemanticDxf({
-            joints: built.joints,
-            links: built.links,
-            forces: built.forces,
-            lengthUnit: 'cm',
-            defaultInputClockwise: false,
-            options: { ...NEUTRAL_DXF_OPTIONS, ...preset.choices },
-          })
-        );
-
-        // It is R12, and it parses.
-        expect(text).toContain('$ACADVER\r\n1\r\nAC1009');
-        const parsed = new DxfParser().parseSync(text);
-        expect(parsed).not.toBeNull();
-        expect(parsed!.entities.length).toBeGreaterThan(0);
-
-        // Nothing is drawn on a layer the file's own table never declared.
-        const declared = new Set(Object.keys(parsed!.tables.layer.layers));
-        parsed!.entities.forEach((entity) => expect(declared).toContain(entity.layer));
-
-        // No coordinate that would land the geometry somewhere unrecoverable.
-        // Most importers accept a NaN silently, which is the worst of both.
-        parsed!.entities.forEach((entity) =>
-          coordinatesOf(entity).forEach((value) => expect(Number.isFinite(value)).toBe(true))
-        );
-
-        // Every closed loop really is closed, and has enough vertices to be a
-        // shape: a two-point "loop" is a line pretending, and CAD will not
-        // offer it as a face.
-        parsed!.entities
-          .filter((entity) => entity.type === 'POLYLINE')
-          .forEach((entity) => {
-            const loop = entity as unknown as {
-              shape: boolean;
-              vertices: { x: number; y: number; bulge?: number }[];
-            };
-            if (!loop.shape) return;
-            expect(loop.vertices.length).toBeGreaterThanOrEqual(2);
-            // Two vertices is only a shape when both of them curve -- that is
-            // how a circle is written as a polyline.
-            if (loop.vertices.length === 2) {
-              expect(loop.vertices.every((vertex) => (vertex.bulge ?? 0) !== 0)).toBe(true);
-            }
-          });
-      });
-    });
+  it('survives R12 round-trip for both presets, emits link bodies, and leaves no stray centerlines', () => {
+    const emptyBodies: string[] = [];
+    for (const entry of FIXTURE_GALLERY) {
+      const built = buildDrawing(entry.fixture);
+      for (const preset of PRESETS) {
+        const doc = exportDoc(built.joints, built.links, built.forces, preset.choices);
+        expectValidR12(writeDxf(doc));
+        if (preset.name === 'build parts') {
+          const bodies = doc.entities.filter(
+            (entity) => entity.type === 'POLYLINE' && /^PMKS_LINK_/.test(entity.layer)
+          );
+          if (bodies.length === 0) emptyBodies.push(entry.name);
+          expect(strayCenterlines(doc.entities, built.joints, built.links), entry.name).toBe(0);
+        }
+      }
+    }
+    expect(emptyBodies).toEqual([]);
   });
 
-  it('gives every link a body of its own to build, wherever it can', () => {
-    // The point of the build preset, asserted once across the whole gallery
-    // rather than per mechanism: a closed outline on a layer per link.
-    const withBodies = FIXTURE_GALLERY.map((entry) => {
-      const built = buildMechanism(entry.fixture);
-      const document = buildSemanticDxf({
-        joints: built.joints,
-        links: built.links,
-        forces: built.forces,
-        lengthUnit: 'cm',
-        defaultInputClockwise: false,
-        options: { ...NEUTRAL_DXF_OPTIONS, ...DXF_PRESETS.build },
+  it('leaves no centerline beside an outline in any library card', () => {
+    for (const [name, payload] of Object.entries(TEMPLATE_LINKAGES)) {
+      const { joints, links, forces } = decodeDrawing(payload);
+      // The canvas builds compound outlines on render; build them here so a
+      // compound does not read as collapsed and keep its centerline.
+      links.forEach((link) => {
+        if (link instanceof RealLink && link.subset.length > 0) link.getCompoundPathString();
       });
-      const bodies = document.entities.filter(
-        (entity) => entity.type === 'POLYLINE' && /^PMKS_LINK_/.test(entity.layer)
-      );
-      return { name: entry.name, bodies: bodies.length };
-    });
-    const empty = withBodies.filter((one) => one.bodies === 0);
-    expect(empty).toEqual([]);
+      const doc = exportDoc(joints, links, forces, DXF_PRESETS.build);
+      expect(strayCenterlines(doc.entities, joints, links), name).toBe(0);
+    }
   });
 });

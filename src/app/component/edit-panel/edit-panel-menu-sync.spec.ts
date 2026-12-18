@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { wireGraph } from '../../../test-utils/mechanism-harness';
@@ -188,6 +189,19 @@ describe('the Edit panel and the context menu agree', () => {
       });
     });
   }
+
+  it('keeps a load when a negative magnitude is typed', () => {
+    // A negative magnitude must not silently erase a load while the field
+    // continues to show the rejected number.
+    select(parts.force);
+    const before = parts.force.mag;
+    const magnitude = fixture.componentInstance.forceForm.controls['magnitude'];
+    const shown = magnitude.value;
+    magnitude.setValue('-5 N');
+    fixture.detectChanges();
+    expect(parts.force.mag).toBe(before);
+    expect(magnitude.value).toBe(shown);
+  });
 
   it('agrees about attaching a link while playing', () => {
     vi.spyOn(TestBed.inject(EditPermissionService), 'state').mockReturnValue({

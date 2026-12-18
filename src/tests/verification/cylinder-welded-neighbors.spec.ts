@@ -114,21 +114,14 @@ describe('the two drawings the report arrived as', () => {
 describe('image 1: a bar welded to a cylinder’s barrel end joint', () => {
   const scene = () => open(fixturePayload(weldedBracketCylinderFixture()));
 
-  it('is the drawing the report describes', () => {
+  it('leaves J alone when B, the far end, is dragged', () => {
+    // The first half of the report, in one gesture. The premise first: one
+    // body holding the barrel and the bar, which is what the weld at A leaves.
     const shown = scene();
     const [cylinder] = shown.cylinders();
-    expect(cylinder.mountA.id).toBe('A');
-    expect(cylinder.seal.id).toBe('C');
-    expect(cylinder.mountB.id).toBe('B');
-    // One body holding the barrel and the bar, which is what the weld at A
-    // leaves behind.
+    expect([cylinder.mountA.id, cylinder.seal.id, cylinder.mountB.id]).toEqual(['A', 'C', 'B']);
     expect(cylinder.barrelRoot.id).not.toBe(cylinder.barrel.id);
     expect(cylinder.barrelRoot.joints.map((one) => one.id).sort()).toEqual(['A', 'J', 'N']);
-  });
-
-  it('leaves J alone when B, the far end, is dragged', () => {
-    // The first half of the report, in one gesture.
-    const shown = scene();
     const was = shown.pose();
     const barrel = shown.span('A', 'N');
     const rod = shown.span('C', 'B');
@@ -299,19 +292,14 @@ describe('a bar holding its length on a cylinder’s end joint', () => {
 describe('image 2: two cylinders whose barrels are welded at one end joint', () => {
   const scene = () => open(fixturePayload(twoCylindersOneBracketFixture()));
 
-  it('is the drawing the report describes', () => {
-    const shown = scene();
-    const parts = shown.cylinders();
-    expect(parts).toHaveLength(2);
-    expect(parts.every((one) => one.mountA.id === 'A')).toBe(true);
-    // One body holding both barrels.
-    expect(parts[0].barrelRoot.id).toBe(parts[1].barrelRoot.id);
-  });
-
   it('moves A alone when A is dragged: B and E both stay', () => {
     // The report's second half. `E` used to be carried while `B` stood still,
-    // which is the inconsistency it names.
+    // which is the inconsistency it names. The premise first: one body holding
+    // both barrels, which share the end joint A.
     const shown = scene();
+    const parts = shown.cylinders();
+    expect(parts.map((one) => one.mountA.id)).toEqual(['A', 'A']);
+    expect(parts[0].barrelRoot.id).toBe(parts[1].barrelRoot.id);
     const was = shown.pose();
 
     shown.grid.dragJoint(shown.joint('A'), new Coord(-1, 1.5));

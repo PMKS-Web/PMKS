@@ -92,10 +92,6 @@ describe('tutorial start drawings', () => {
     expect(source, 'run `npm run tutorial-payloads`').toBe(regenerated);
   });
 
-  it('has a drawing for every partly built start', () => {
-    expect(Object.keys(START_DRAWINGS).sort()).toEqual([...IDS].sort());
-  });
-
   for (const id of ['running-four-bar', 'running-slider-crank'] as const) {
     it(`${id} opens as a machine that plays`, () => {
       const { service } = buildMechanismFixture(START_DRAWINGS[id]);

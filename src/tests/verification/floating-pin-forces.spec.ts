@@ -31,11 +31,8 @@ describe('a motor on a pin between two moving links', () => {
     .map((frame, index) => ({ frame, index }))
     .filter(({ frame }) => frame.status === 'ok');
 
-  it('is solved at every sample', () => {
+  it('is solved at every sample, and exerts no torque on the machine as a whole', () => {
     expect(solved.length).toBe(series.frames.length);
-  });
-
-  it('exerts no torque on the machine as a whole', () => {
     for (const { frame, index } of solved) {
       const at = (id: string): [number, number] => {
         const joint = mechanism.joints[index].find((candidate) => candidate.id === id)!;

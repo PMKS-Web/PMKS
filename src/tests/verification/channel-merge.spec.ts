@@ -63,6 +63,12 @@ describe('a grounded guide crossed by another', () => {
     // middle -- the drawing convention for the member passing behind.
     expect(crossed.dashedRails.length).toBe(2);
     expect(crossed.rails.length).toBe(4);
+
+    // A guide nothing crosses stays entirely solid, hatch included.
+    const clear = railGeometry(0.15, 3, [{ ...band, x: 100 }]);
+    expect(clear.dashedRails.length).toBe(0);
+    expect(clear.rails.length).toBe(2);
+    expect(clear.ticks.length).toBe(alone.ticks.length);
   });
 
   it('drops the hatch that would fall inside the other guide', () => {
@@ -79,14 +85,6 @@ describe('a grounded guide crossed by another', () => {
         expect(Math.abs(y) <= band.halfLength && Math.abs(x) <= band.halfWidth).toBe(false);
       }
     }
-  });
-
-  it('leaves a guide nothing crosses entirely solid', () => {
-    const clear = railGeometry(0.15, 3, [{ ...band, x: 100 }]);
-
-    expect(clear.dashedRails.length).toBe(0);
-    expect(clear.rails.length).toBe(2);
-    expect(clear.ticks.length).toBe(railGeometry(0.15, 3).ticks.length);
   });
 });
 

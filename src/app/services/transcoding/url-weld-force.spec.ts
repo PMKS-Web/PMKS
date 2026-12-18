@@ -5,12 +5,9 @@ import { RevJoint } from '../../model/joint';
 import { RealLink } from '../../model/link';
 import { ForceUnit, GlobalUnit, LengthUnit } from '../../model/unit-enums';
 import { ActiveObjService } from '../active-obj.service';
-import { MechanismService } from '../mechanism.service';
 import { SettingsService } from '../settings.service';
-import { urlGeneratorFor } from '../../../test-utils/url-encoding';
-import { Checksum } from './checksum';
+import { decodeDrawing, encodeDrawing, restamp, urlBody } from '../../../test-utils/url-round-trip';
 import { FlagPacker } from './flag-packer';
-import { MechanismBuilder } from './mechanism-builder';
 import { BoolSetting, EnumSetting } from './stored-settings';
 import { StringTranscoder } from './string-transcoder';
 import { LEGACY_FORCE_MECHANISM } from '../../../tests/fixtures/mechanism-fixtures';
@@ -21,19 +18,6 @@ import { MODEL_SCALE } from '../../model/render-scale';
 const S = MODEL_SCALE;
 
 /** A hand-built body, stamped the way the encoder stamps one. */
-function withChecksum(raw: string): string {
-  return new Checksum().stamp(raw);
-}
-
-function targetService(): MechanismService {
-  return {
-    joints: [],
-    links: [],
-    forces: [],
-    mechanismTimeStep: 0,
-  } as unknown as MechanismService;
-}
-
 function weldedSource() {
   const a = new RevJoint('A', 0, 0);
   const b = new RevJoint('B', 1 * S, 0);
@@ -59,30 +43,33 @@ function weldedSource() {
   return { joints: [a, b, c], links: [root], forces: [force], force };
 }
 
+/** The welded drawing's URL with its enum section (units) rewritten, re-stamped. */
+const withEnums = (edit: (enums: string) => string) =>
+  restamp(encodeDrawing(weldedSource()), (body) => {
+    const sections = body.split('.');
+    sections[3] = edit(sections[3]);
+    return sections.join('.');
+  });
+
 describe('welded force URL compatibility', () => {
   it('round-trips production welded forces and the last enum, carrying no selection', () => {
     const source = weldedSource();
-    const sourceService = {
-      ...source,
-      mechanismTimeStep: 0,
-    } as unknown as MechanismService;
     const settings = new SettingsService();
     settings.lengthUnit.next(LengthUnit.METER);
     settings.forceUnit.next(ForceUnit.NEWTON);
     settings.globalUnit.next(GlobalUnit.SI);
     const active = new ActiveObjService();
     active.updateSelectedObj(source.force);
-    const encoded = urlGeneratorFor(sourceService, settings).generateUrlQuery();
+    const encoded = encodeDrawing(source, settings);
 
     const decoder = new StringTranscoder();
     decoder.decodeURL(encoded);
     expect(decoder.getBoolSetting(BoolSetting.IS_FORCES)).toBe(true);
     expect(decoder.getEnumSetting(EnumSetting.GLOBAL_UNIT, GlobalUnit)).toBe(GlobalUnit.SI);
 
-    const target = targetService();
     const targetSettings = new SettingsService();
     const targetActive = new ActiveObjService();
-    new MechanismBuilder(target, decoder, targetSettings, targetActive).build(true);
+    const target = decodeDrawing(encoded, { settings: targetSettings, active: targetActive });
 
     expect(target.links).toHaveLength(1);
     expect((target.links[0] as RealLink).subset.map((link) => link.id).sort()).toEqual([
@@ -107,17 +94,7 @@ describe('welded force URL compatibility', () => {
   it('round-trips an inward force without moving its two endpoints', () => {
     const source = weldedSource();
     source.force.flipForce();
-    const settings = new SettingsService();
-    const encoded = urlGeneratorFor(
-      { ...source, mechanismTimeStep: 0 } as unknown as MechanismService,
-      settings
-    ).generateUrlQuery();
-    const decoder = new StringTranscoder();
-    decoder.decodeURL(encoded);
-    const target = targetService();
-    new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(
-      false
-    );
+    const target = decodeDrawing(encodeDrawing(source), { updateSettings: false });
     const force = target.forces[0];
     expect(force.arrowOutward).toBe(false);
     expect(force.startCoord.x).toBeCloseTo(source.force.startCoord.x, 3);
@@ -129,60 +106,41 @@ describe('welded force URL compatibility', () => {
   });
 
   it('maps legacy subset-owned forces to the compound root', () => {
-    const source = weldedSource();
-    const settings = new SettingsService();
-    const active = new ActiveObjService();
-    const encoded = urlGeneratorFor(
-      { ...source, mechanismTimeStep: 0 } as unknown as MechanismService,
-      settings
-    ).generateUrlQuery();
-    const raw = new Checksum().strip(encoded).replace('F1,ABC,', 'F1,AB,');
-    const decoder = new StringTranscoder();
-    decoder.decodeURL(withChecksum(raw));
-    const target = targetService();
-    new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(
-      false
+    const legacy = restamp(encodeDrawing(weldedSource()), (body) =>
+      body.replace('F1,ABC,', 'F1,AB,')
     );
+    const target = decodeDrawing(legacy, { updateSettings: false });
     expect(target.forces[0].link).toBe(target.links[0]);
     expect((target.links[0] as RealLink).forces).toEqual(target.forces);
   });
 
   it('loads URLs without an active-object section and ignores the legacy force-disable bit', () => {
-    const source = weldedSource();
-    const encoded = urlGeneratorFor(
-      { ...source, mechanismTimeStep: 0 } as unknown as MechanismService,
-      new SettingsService()
-    ).generateUrlQuery();
-    let raw = new Checksum().strip(encoded);
-    raw = raw.slice(0, raw.lastIndexOf('.'));
-    const boolEnd = raw.indexOf('.');
-    const flags = FlagPacker.unpack(raw.slice(0, boolEnd), 8);
-    flags[BoolSetting.IS_FORCES] = false;
-    raw = FlagPacker.pack(flags) + raw.slice(boolEnd);
+    const legacy = restamp(encodeDrawing(weldedSource()), (body) => {
+      const raw = body.slice(0, body.lastIndexOf('.'));
+      const boolEnd = raw.indexOf('.');
+      const flags = FlagPacker.unpack(raw.slice(0, boolEnd), 8);
+      flags[BoolSetting.IS_FORCES] = false;
+      return FlagPacker.pack(flags) + raw.slice(boolEnd);
+    });
 
     const decoder = new StringTranscoder();
-    decoder.decodeURL(withChecksum(raw));
+    decoder.decodeURL(legacy);
     expect(decoder.getBoolSetting(BoolSetting.IS_FORCES)).toBe(false);
-    const target = targetService();
     const active = new ActiveObjService();
-    new MechanismBuilder(target, decoder, new SettingsService(), active).build(false);
+    const target = decodeDrawing(legacy, { active, updateSettings: false });
     expect(target.forces).toHaveLength(1);
     expect(active.objType).toBe('Grid');
   });
 
   it('derives Metric/Newton settings from a legacy three-enum URL', () => {
-    const source = weldedSource();
-    const encoded = urlGeneratorFor(
-      { ...source, mechanismTimeStep: 0 } as unknown as MechanismService,
-      new SettingsService()
-    ).generateUrlQuery();
-    const sections = new Checksum().strip(encoded).split('.');
-    expect(sections[3]).toHaveLength(4);
-    sections[3] = sections[3].slice(0, 3);
-    const decoder = new StringTranscoder();
-    decoder.decodeURL(withChecksum(sections.join('.')));
     const settings = new SettingsService();
-    new MechanismBuilder(targetService(), decoder, settings, new ActiveObjService()).build(true);
+    decodeDrawing(
+      withEnums((enums) => {
+        expect(enums).toHaveLength(4);
+        return enums.slice(0, 3);
+      }),
+      { settings }
+    );
 
     expect(settings.lengthUnit.value).toBe(LengthUnit.CM);
     expect(settings.forceUnit.value).toBe(ForceUnit.NEWTON);
@@ -190,17 +148,12 @@ describe('welded force URL compatibility', () => {
   });
 
   it('normalizes contradictory four-enum settings from the encoded length unit', () => {
-    const source = weldedSource();
-    const encoded = urlGeneratorFor(
-      { ...source, mechanismTimeStep: 0 } as unknown as MechanismService,
-      new SettingsService()
-    ).generateUrlQuery();
-    const sections = new Checksum().strip(encoded).split('.');
-    sections[3] = '1002'; // centimeter, degrees, lbf, SI
-    const decoder = new StringTranscoder();
-    decoder.decodeURL(withChecksum(sections.join('.')));
     const settings = new SettingsService();
-    new MechanismBuilder(targetService(), decoder, settings, new ActiveObjService()).build(true);
+    // centimeter, degrees, lbf, SI
+    decodeDrawing(
+      withEnums(() => '1002'),
+      { settings }
+    );
 
     expect(settings.lengthUnit.value).toBe(LengthUnit.CM);
     expect(settings.forceUnit.value).toBe(ForceUnit.NEWTON);
@@ -208,12 +161,7 @@ describe('welded force URL compatibility', () => {
   });
 
   it('terminates and loads the pre-active-object legacy force URL', () => {
-    const decoder = new StringTranscoder();
-    expect(() => decoder.decodeURL(LEGACY_FORCE_MECHANISM)).not.toThrow();
-    const target = targetService();
-    new MechanismBuilder(target, decoder, new SettingsService(), new ActiveObjService()).build(
-      false
-    );
+    const target = decodeDrawing(LEGACY_FORCE_MECHANISM, { updateSettings: false });
     expect(target.forces).toHaveLength(1);
     expect(target.forces[0].link.id).toBe('bc');
   });
@@ -227,15 +175,8 @@ describe('welded force URL compatibility', () => {
     settings.lengthUnit.next(LengthUnit.CM);
     settings.globalUnit.next(GlobalUnit.METRIC);
     settings.forceUnit.next(ForceUnit.KGF);
-    const encoded = urlGeneratorFor(
-      { ...source, mechanismTimeStep: 0 } as unknown as MechanismService,
-      settings
-    ).generateUrlQuery();
-
-    const decoder = new StringTranscoder();
-    decoder.decodeURL(encoded);
     const restored = new SettingsService();
-    new MechanismBuilder(targetService(), decoder, restored, new ActiveObjService()).build(true);
+    decodeDrawing(encodeDrawing(source, settings), { settings: restored });
 
     expect(restored.forceUnit.value).toBe(ForceUnit.KGF);
     expect(restored.lengthUnit.value).toBe(LengthUnit.CM);
@@ -249,22 +190,19 @@ describe('welded force URL compatibility', () => {
     settings.lengthUnit.next(LengthUnit.INCH);
     settings.globalUnit.next(GlobalUnit.ENGLISH);
     settings.forceUnit.next(ForceUnit.KGF);
-    const encoded = urlGeneratorFor(
-      { ...source, mechanismTimeStep: 0 } as unknown as MechanismService,
-      settings
-    ).generateUrlQuery();
+    const encoded = encodeDrawing(source, settings);
 
     const decoder = new StringTranscoder();
     decoder.decodeURL(encoded);
     expect(decoder.getEnumSetting(EnumSetting.FORCE_UNIT, ForceUnit)).toBe(ForceUnit.LBF);
     const restored = new SettingsService();
-    new MechanismBuilder(targetService(), decoder, restored, new ActiveObjService()).build(true);
+    decodeDrawing(encoded, { settings: restored });
     expect(restored.forceUnit.value).toBe(ForceUnit.LBF);
   });
 
   it('rejects malformed or corrupted data instead of partially decoding it', () => {
     const decoder = new StringTranscoder();
     expect(() => decoder.decodeURL('not-a-mechanism')).toThrow();
-    expect(() => decoder.decodeURL(new Checksum().strip(LEGACY_FORCE_MECHANISM) + '0')).toThrow();
+    expect(() => decoder.decodeURL(urlBody(LEGACY_FORCE_MECHANISM) + '0')).toThrow();
   });
 });

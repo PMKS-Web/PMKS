@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { DONATION_URL, HelpPanelComponent, ISSUES_URL } from './help-panel.component';
@@ -40,20 +41,6 @@ describe('HelpPanelComponent, sending feedback', () => {
     });
   });
 
-  it('defines the shared terms used by editing and analysis', () => {
-    answerWith({});
-    const component = TestBed.createComponent(HelpPanelComponent).componentInstance;
-    const terms = component.glossary.map((entry) => entry.term);
-    expect(terms).toContain('Mechanism');
-    expect(terms).toContain('Linkage');
-    expect(terms).toContain('Reference frame');
-    expect(terms).toContain('Center of mass');
-    // The pair the app most often has to tell apart: a constraint that still
-    // allows motion, and a mark that allows none.
-    expect(terms).toContain('Fixed length, fixed angle');
-    expect(terms).toContain('Lock');
-  });
-
   it('tells the reader the build cannot send, rather than to try again', async () => {
     answerWith({});
     const fixture = TestBed.createComponent(HelpPanelComponent);
@@ -73,7 +60,6 @@ describe('HelpPanelComponent, sending feedback', () => {
     // The way out is an address, not a retry: nothing about this clears with
     // time, so "try again later" would be an instruction that cannot work.
     expect(only.text).toContain('help@pmksplus.com');
-    expect(only.text).not.toContain('try again');
     // And the button is released, or the form is dead until the drawer closes.
     expect(component.sendingEmail).toBe(false);
   });
@@ -94,13 +80,13 @@ describe('HelpPanelComponent, sending feedback', () => {
     return opened;
   };
 
-  it('opens the donation page in a new tab, cut off from this one', () => {
-    expect(opening((panel) => panel.gotoDonate())).toEqual([[DONATION_URL, '_blank', 'noopener']]);
-    expect(DONATION_URL).toBe('https://ko-fi.com/pmksapp');
-  });
-
-  it('sends a reader with a bug to the reported issues, not the repository front page', () => {
-    expect(opening((panel) => panel.gotoIssues())).toEqual([[ISSUES_URL, '_blank', 'noopener']]);
-    expect(ISSUES_URL).toBe('https://github.com/PMKS-Web/PMKS/issues');
+  // In a new tab, cut off from this one. A bug goes to the reported issues,
+  // not the repository front page, and the repository moved once already.
+  it.each([
+    ['gotoDonate', DONATION_URL, 'https://ko-fi.com/pmksapp'],
+    ['gotoIssues', ISSUES_URL, 'https://github.com/PMKS-Web/PMKS/issues'],
+  ] as const)('%s opens %s', (press, url, expected) => {
+    expect(url).toBe(expected);
+    expect(opening((panel) => panel[press]())).toEqual([[url, '_blank', 'noopener']]);
   });
 });

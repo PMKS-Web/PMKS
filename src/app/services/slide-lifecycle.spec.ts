@@ -38,19 +38,62 @@ function live(harness: ReturnType<typeof sliderWithRider>, id: string): RealJoin
   return found instanceof RealJoint ? found : undefined;
 }
 
+/** `sliderWithRider`, with C welded into a Slide. */
+function slide() {
+  const s = sliderWithRider();
+  s.active.updateSelectedObj(s.c);
+  s.service.weldJoint();
+  return s;
+}
+
+/** A second rider CE on the same slider, so a weld has links to fuse. */
+function twoRiders() {
+  const s = sliderWithRider();
+  const e = new RevJoint('E', 4, 0);
+  s.service.joints.push(e);
+  s.service.links.push(new RealLink('CE', [s.c, e], 1, 1, new Coord(3, 0)));
+  wireGraph(s.service);
+  return s;
+}
+
+/** A free bar EF beside the drawing, to drop onto the slider. */
+function addFreeBar(s: ReturnType<typeof sliderWithRider>) {
+  const e = new RevJoint('E', 4, 0);
+  const f = new RevJoint('F', 4, 2);
+  s.service.joints.push(e, f);
+  s.service.links.push(new RealLink('EF', [e, f], 1, 1, new Coord(4, 1)));
+  wireGraph(s.service);
+  return e;
+}
+
+/** The post-reconcile shape of a one-rider Slide at this joint. */
+function expectSlideInvariants(joint: RealJoint) {
+  const assembly = slideAssemblyAt(joint)!;
+  expect(assembly, 'resolves').toBeDefined();
+  // The sliding joint *is* the assembly's joint: there is no coincident pin
+  // to keep in step with it any more.
+  expect(assembly.slider).toBe(joint);
+  expect(assembly.riders.length).toBe(1);
+  expect(assembly.riders[0].joints.map((member) => member.id)).toContain(joint.id);
+  // A slot never rides the link it belongs to.
+  expect(assembly.riders.some((rider) => rider.id === assembly.slider.carrier?.id)).toBe(false);
+}
+
 describe('welding a slider', () => {
-  it('holds its rider against the slot without building a compound', () => {
+  it('holds its rider against the slot without building a compound, in one undo entry', () => {
     const s = sliderWithRider();
     s.active.updateSelectedObj(s.c);
+    const before = s.saveCount();
 
     s.service.weldJoint();
 
     expect(s.c.rotates).toBe(false);
+    expect(s.saveCount() - before).toBe(1);
     // Only one RealLink meets at C, so there is nothing to fuse -- `rotates` is
     // the whole of the Slide, and no compound is built to record it.
     expect(s.service.links.map((link) => link.id).sort()).toEqual(['AB', 'CD']);
     expect(s.c.isWelded, 'no compound, so no compound flag').toBe(false);
-    expect(slideAssemblyAt(s.c)).toBeDefined();
+    expectSlideInvariants(s.c);
   });
 
   it('is offered on a slider carrying a single rider', () => {
@@ -100,9 +143,7 @@ describe('welding a slider', () => {
     // `unweldJointTopology` reports failure when it finds no compound, having
     // already cleared the flag -- so routed there, an unweld would drop the
     // Slide with no rebuild and no undo entry.
-    const s = sliderWithRider();
-    s.active.updateSelectedObj(s.c);
-    s.service.weldJoint();
+    const s = slide();
 
     s.service.unweldSelectedJoint();
 
@@ -114,39 +155,15 @@ describe('welding a slider', () => {
   it('is reached by Unweld All too', () => {
     // A one-rider Slide builds no compound and so sets no `isWelded`, which is
     // what that walk used to select on.
-    const s = sliderWithRider();
-    s.active.updateSelectedObj(s.c);
-    s.service.weldJoint();
+    const s = slide();
 
     s.service.unweldAll();
 
     expect(s.c.rotates).toBe(true);
   });
-
-  it('earns exactly one undo entry when it takes', () => {
-    const s = sliderWithRider();
-    s.active.updateSelectedObj(s.c);
-    const before = s.saveCount();
-
-    s.service.weldJoint();
-
-    expect(s.c.rotates).toBe(false);
-    expect(s.saveCount() - before).toBe(1);
-  });
 });
 
 describe('a Slide made where two links ride the slot', () => {
-  /** A second rider CE on the same slider, so the weld has links to fuse. */
-  function twoRiders() {
-    const s = sliderWithRider();
-    const e = new RevJoint('E', 4, 0);
-    const ce = new RealLink('CE', [s.c, e], 1, 1, new Coord(3, 0));
-    s.service.joints.push(e);
-    s.service.links.push(ce);
-    wireGraph(s.service);
-    return { ...s, e, ce };
-  }
-
   it('fuses the riders into a compound and holds that against the slot', () => {
     // Every body at the joint becomes rigid, which is what the type means.
     const s = twoRiders();
@@ -169,12 +186,7 @@ describe('a Slide whose compound has not been built yet', () => {
     // rebuilds it -- and from a decoded URL, which arrives with `rotates` set
     // and nothing built at all. Stripping here would destroy a Slide the reader
     // made; leaving it would let a malformed mechanism look settled.
-    const s = sliderWithRider();
-    const e = new RevJoint('E', 4, 0);
-    const ce = new RealLink('CE', [s.c, e], 1, 1, new Coord(3, 0));
-    s.service.joints.push(e);
-    s.service.links.push(ce);
-    wireGraph(s.service);
+    const s = twoRiders();
     s.c.rotates = false;
     expect(slideAssemblyAt(s.c)!.riders.length).toBe(2);
 
@@ -188,9 +200,7 @@ describe('a Slide whose compound has not been built yet', () => {
   it('leaves a legitimate Slide alone', () => {
     // The rule above must not fire on a working assembly. A reconcile that
     // quietly unwelded every Slide would pass most of this file.
-    const s = sliderWithRider();
-    s.active.updateSelectedObj(s.c);
-    s.service.weldJoint();
+    const s = slide();
 
     s.service.finishStructuralEdit(true);
 
@@ -204,9 +214,7 @@ describe('a compound weld left describing nothing', () => {
     // Taking the slot away turns the slider back into a pin, and the Slide's
     // `rotates` arrives on it as `isWelded` -- a pin with one link and no
     // compound, which is exactly the orphan the reconcile exists to strip.
-    const s = sliderWithRider();
-    s.active.updateSelectedObj(s.c);
-    s.service.weldJoint();
+    const s = slide();
 
     s.service.toggleSlider();
 
@@ -285,9 +293,7 @@ describe('a compound weld left describing nothing', () => {
     // joint's type are independent now (§4.1): un-grounding takes the slot's
     // direction away and nothing else, so the assembly is still an assembly --
     // a dangling one -- and the Slide still describes something real.
-    const s = sliderWithRider();
-    s.active.updateSelectedObj(s.c);
-    s.service.weldJoint();
+    const s = slide();
     s.active.updateSelectedObj(s.c);
 
     s.service.toggleGround();
@@ -304,77 +310,23 @@ describe('a Slide under a joint-onto-joint merge', () => {
     // A slider is a legal merge *target* -- dropping a pin onto one is how a
     // link comes to ride a slot -- and the survivor is the slider, so the Slide
     // rides through on the joint that carries it.
-    const s = sliderWithRider();
-    s.active.updateSelectedObj(s.c);
-    s.service.weldJoint();
-
-    const e = new RevJoint('E', 4, 0);
-    const f = new RevJoint('F', 4, 2);
-    const ef = new RealLink('EF', [e, f], 1, 1, new Coord(4, 1));
-    s.service.joints.push(e, f);
-    s.service.links.push(ef);
-    wireGraph(s.service);
+    const s = slide();
+    const e = addFreeBar(s);
 
     expect(s.service.mergeJoints(e, s.c)).toBeUndefined();
 
     expect(s.c.rotates).toBe(false);
-    const assembly = slideAssemblyAt(s.c);
-    expect(assembly).toBeDefined();
-    expect(assembly!.slider.id).toBe('C');
     // One rider, because the reconcile built the compound the merge implied.
-    expect(assembly!.riders.length).toBe(1);
+    expectSlideInvariants(s.c);
   });
 
   it('refuses to merge the slider itself away', () => {
     // The other direction: the survivor of a merge is the target, so dragging a
     // slider onto a pin would leave its slot naming a joint that is gone.
     const s = sliderWithRider();
-    const e = new RevJoint('E', 4, 0);
-    const f = new RevJoint('F', 4, 2);
-    s.service.joints.push(e, f);
-    s.service.links.push(new RealLink('EF', [e, f], 1, 1, new Coord(4, 1)));
-    wireGraph(s.service);
+    const e = addFreeBar(s);
 
     expect(s.service.mergeJoints(s.c, e)).toBe('prismatic');
     expect(live(s, 'C'), 'left exactly as it was').toBeDefined();
-  });
-});
-
-describe('the assembly invariants after every edit', () => {
-  const assertInvariants = (joint: RealJoint) => {
-    const assembly = slideAssemblyAt(joint)!;
-    expect(assembly, 'resolves').toBeDefined();
-    // The sliding joint *is* the assembly's joint: there is no coincident pin
-    // to keep in step with it any more, which is what half of these invariants
-    // used to be about.
-    expect(assembly.slider).toBe(joint);
-    // The post-reconcile shape: one rider, and the slider is one of its joints.
-    expect(assembly.riders.length).toBe(1);
-    expect(assembly.riders[0].joints.map((member) => member.id)).toContain(joint.id);
-    // A slot never rides the link it belongs to.
-    expect(assembly.riders.some((rider) => rider.id === assembly.slider.carrier?.id)).toBe(false);
-  };
-
-  it('hold after welding', () => {
-    const s = sliderWithRider();
-    s.active.updateSelectedObj(s.c);
-    s.service.weldJoint();
-
-    assertInvariants(s.c);
-  });
-
-  it('hold after a merge onto the slider', () => {
-    const s = sliderWithRider();
-    s.active.updateSelectedObj(s.c);
-    s.service.weldJoint();
-    const e = new RevJoint('E', 4, 0);
-    const f = new RevJoint('F', 4, 2);
-    s.service.joints.push(e, f);
-    s.service.links.push(new RealLink('EF', [e, f], 1, 1, new Coord(4, 1)));
-    wireGraph(s.service);
-
-    s.service.mergeJoints(e, s.c);
-
-    assertInvariants(s.c);
   });
 });

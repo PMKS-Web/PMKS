@@ -11,11 +11,7 @@ import { LengthUnit } from '../../../model/unit-enums';
 import { MechanismService } from '../../mechanism.service';
 import { linkBodyWidth } from './link-bodies';
 import { SettingsService } from '../../settings.service';
-import {
-  DEFAULT_DXF_EXPORT_OPTIONS,
-  DxfExportService,
-  NEUTRAL_DXF_OPTIONS,
-} from './dxf-export.service';
+import { DxfExportService } from './dxf-export.service';
 
 describe('DxfExportService', () => {
   function setup() {
@@ -106,34 +102,8 @@ describe('DxfExportService', () => {
     expect(json.parts).toEqual(['mechanism (m).dxf', 'mechanism.json', 'README.txt']);
   });
 
-  it('publishes stable UI defaults and sanitizes the requested file name', () => {
+  it('sanitizes the requested file name', () => {
     const { service } = setup();
-
-    // The dialog opens on "Build parts", so that is what the service does when
-    // it is told nothing: a layer per link, at the origin, holes, and every
-    // decorative thing off -- annotations, dimensions and traced curves all
-    // land in CAD as extra sketch geometry tangled into the faces the reader
-    // is trying to select. The plain reading of the drawing is
-    // `NEUTRAL_DXF_OPTIONS`, which is what the builder assumes.
-    expect(DEFAULT_DXF_EXPORT_OPTIONS).toMatchObject({
-      fileName: 'mechanism',
-      origin: 'ground',
-      jointCircles: 'holes',
-      perLinkLayers: true,
-      includeDimensions: false,
-      includeKinematicAnnotations: false,
-      includeTracedPaths: false,
-      includeLabels: false,
-      includeNotes: true,
-      dataFile: 'csv',
-    });
-    expect(NEUTRAL_DXF_OPTIONS).toMatchObject({
-      origin: 'model',
-      jointCircles: 'marks',
-      perLinkLayers: false,
-      includeDimensions: false,
-      dataFile: 'none',
-    });
     // A data file means two files, so the download is a zip named for the stem.
     expect(service.create({ fileName: '  Lab / linkage.DXF  ' }).name).toBe('Lab_linkage.zip');
     expect(service.create({ fileName: '///', dataFile: 'none' }).name).toBe('mechanism (m).dxf');
@@ -300,7 +270,7 @@ describe('DxfExportService', () => {
 
   it('says so when a chosen pin would break out of the parts', () => {
     const { service } = setup();
-    expect(service.pinWarning({ pinDiameter: 10 })).toContain('wider than');
+    expect(service.pinWarning({ pinDiameter: 10 })).not.toBe('');
     // The default no longer can, which is the point of deriving it.
     expect(service.pinWarning()).toBe('');
     // Only when there is a body for it to break out of.

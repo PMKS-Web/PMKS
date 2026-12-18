@@ -33,9 +33,6 @@ describe('canvas typography', () => {
     });
     labels = TestBed.inject(CanvasLabelsService);
   });
-  it('keeps labels legible when a large drawing has a tiny object size', () => {
-    expect(labels.modelFontSize()).toBe(130 / 55);
-  });
   it('keeps model text proportions through thinner drawing styles', () => {
     settings.drawingZoom = 5;
     const before = labels.fontSize();

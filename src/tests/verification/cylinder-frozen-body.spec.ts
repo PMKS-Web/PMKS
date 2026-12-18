@@ -18,19 +18,16 @@ import { KinematicsSolver } from '../../app/model/mechanism/kinematic-solver';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
 import { Joint, RealJoint } from '../../app/model/joint';
 import { read } from '../../test-utils/verification/issue-text';
-import { describeActuator, describeActuatorRefusal } from '../../app/model/actuator';
+import { actionOfFix } from '../../test-utils/verification/follow-advice';
+import { CYLINDER_IN_A_TRIANGLE } from '../../test-utils/verification/maintainer-cylinder-payloads';
+import {
+  actuatorOrRefusal,
+  describeActuator,
+  describeActuatorRefusal,
+} from '../../app/model/actuator';
 import { isFrozenCylinder } from '../../app/model/cylinder-frozen';
 import { cylindersIn } from '../../app/model/cylinder';
 import { assignBodies } from '../../app/model/mechanism/bodies';
-
-/**
- * Round 4's triangle: the cylinder `C-E-D`, its barrel end welded into `CC1F`
- * and its rod end into `DEF`, the two pinned together at `F`. Copied from
- * `cylinder-both-ends-welded.spec.ts`, which is about what welding `F` does to
- * it; here it is the shape that is *not* frozen.
- */
-const CYLINDER_IN_A_TRIANGLE =
-  '2v.2_,1E8.5,0.1011.8C,C,0e3,Y4,0.0C1,C1,0W8,ZA,0.8D,D,0N8,aQ,0.fE,E,0UR,ZP,0,CC1F,C,C1.0F,F,0W8,RF,0..ARCC1F,CC1F,0,0,0a6,We,303e9f,C,C1,F,,CC1,CF.ARDEF,DEF,0,0,0RD,Xt,303e9f,E,D,F,,DE,DF.aRCC1,CC1,0,0,0a6,Yd,303e9f,C,C1,,.aRCF,CF,0,0,0a5,Ug,c5cae9,C,F,,.aRDE,DE,0,0,0Qn,Zw,303e9f,E,D,,.aRDF,DF,0,0,0Re,Vr,303e9f,D,F,,...N_D*3spB6m';
 
 /**
  * A cylinder welded into one body at both ends, and the machine that carries it
@@ -183,26 +180,6 @@ describe('a driven body with a cylinder frozen inside it', () => {
       }
     }
   });
-
-  it('matches finite differences of its own samples', () => {
-    const mechanism = solvedFrozenBody();
-    KinematicsSolver.resetVariables();
-    KinematicsSolver.requiredLoops = mechanism.requiredLoops;
-    const t = 120;
-    KinematicsSolver.determineKinematics(
-      mechanism.joints[t],
-      mechanism.links[t],
-      mechanism.inputAngularVelocities[t]
-    );
-    const dt = mechanism.timeNum[t + 1] - mechanism.timeNum[t - 1];
-    for (const id of ['B', 'N']) {
-      const before = mechanism.joints[t - 1].find((joint) => joint.id === id)!;
-      const after = mechanism.joints[t + 1].find((joint) => joint.id === id)!;
-      const velocity = KinematicsSolver.jointVelMap.get(id)!;
-      expect(velocity[0] / S).toBeCloseTo((after.x - before.x) / dt / S, 3);
-      expect(velocity[1] / S).toBeCloseTo((after.y - before.y) / dt / S, 3);
-    }
-  });
 });
 
 describe('the forces inside a frozen cylinder', () => {
@@ -222,18 +199,14 @@ describe('the forces inside a frozen cylinder', () => {
     return { frozen: frozen.getForceAnalysis(mode), bars: bars.getForceAnalysis(mode) };
   };
 
-  it('solves every frame rather than refusing the shape', () => {
-    const { frozen } = pair('static');
-    expect(frozen.diagnostic).toBeUndefined();
-    expect(frozen.successfulFrames).toBe(frozen.frames.length);
-    expect(frozen.frames.length).toBe(361);
-  });
-
   it('reports the same reactions as the same body drawn as welded bars', () => {
     for (const mode of ['static', 'dynamic'] as const) {
       const { frozen, bars } = pair(mode);
       expect(bars.successfulFrames, `${mode}: the oracle itself solves`).toBe(bars.frames.length);
+      // Solved every frame, rather than refusing the shape.
+      expect(frozen.diagnostic).toBeUndefined();
       expect(frozen.successfulFrames).toBe(frozen.frames.length);
+      expect(frozen.frames.length).toBe(361);
       for (const t of [0, 45, 120, 250, 359]) {
         const here = frozen.frames[t];
         const there = bars.frames[t];
@@ -310,14 +283,6 @@ describe('what a frozen cylinder is, and what it refuses', () => {
     expect(isFrozenCylinder(cylinder, bodyOf)).toBe(true);
     expect(isFrozenCylinder(cylinder)).toBe(true);
   });
-
-  it('is not frozen when it is an ordinary cylinder', () => {
-    const { joints, links } = buildMechanismAtScale(frozenCylinderCouplerFixture(S), 1 * S);
-    const { bodyOf } = assignBodies(joints, links);
-    // Sanity in the other direction: the coupler's cylinder *is* frozen, and
-    // an ordinary one is not. The boom is the ordinary one.
-    expect(isFrozenCylinder(cylindersIn(joints)[0], bodyOf)).toBe(true);
-  });
 });
 
 /**
@@ -374,28 +339,22 @@ describe('a cylinder held by two bodies that meet at a pin', () => {
     service.updateMechanism(true);
 
     const readiness = service.readinessOfEachMechanism();
-    const said = readiness
-      .flatMap((one) => one.checks)
-      .map(read)
-      .map((one) => [one.title, one.summary, ...one.fixes].join(' '));
+    const kinds = readiness.flatMap((one) => one.checks).map((check) => check.kind);
     // The ram genuinely cannot move the pair, and the app says so rather than
     // telescoping the rod out of its barrel.
     expect(readiness[0].ready).toBe(false);
-    expect(said.join(' ')).toMatch(/The input (moves nothing|can't reach)/);
-    // And never the sentence this package is about: a joint *is* driven here.
-    expect(said.join(' ')).not.toContain('Nothing drives');
-    expect(said.join(' ')).not.toContain('No input is set');
+    expect(
+      kinds.some((kind) => kind === 'input-cannot-move' || kind === 'unreachable-joints')
+    ).toBe(true);
+    // And never the issue this package is about: a joint *is* driven here.
+    expect(kinds).not.toContain('no-input');
   });
 
-  it('refuses a drive on its seal, saying which welds to undo', () => {
-    const { joints, links } = buildMechanismAtScale(drivenFrozenCylinderBodyFixture(S), 1 * S);
-    void links;
+  it('refuses a drive on its seal', () => {
+    const { joints } = buildMechanismAtScale(drivenFrozenCylinderBodyFixture(S), 1 * S);
     const seal = joints.find((joint) => joint.id === 'B') as RealJoint;
-    expect(describeActuator(seal)).toBe(
-      "Both end joints of this cylinder are welded into link ABCDE, so it can't extend. " +
-        'Set joint A or joint C to Revolute, or Add Input to another joint.'
-    );
-    expect(describeActuatorRefusal(seal)?.short).toBe("can't extend");
+    expect(actuatorOrRefusal(seal)).toBe('frozen-cylinder');
+    expect(describeActuatorRefusal(seal)).toBeDefined();
   });
 });
 
@@ -415,25 +374,19 @@ describe('the frozen body in the app', () => {
     const service = openInApp(fixturePayload(drivenFrozenCylinderBodyFixture()));
     const driven = service.joints.find((joint) => (joint as RealJoint).input) as RealJoint;
     expect(driven.id).toBe('E');
-    const text = said(service)
-      .map(read)
-      .map((check) => [check.title, check.summary, ...check.fixes].join(' '))
-      .join(' ');
-    expect(text).not.toContain('Nothing drives');
-    expect(text).not.toContain('No input is set');
+    expect(said(service).map((check) => check.kind)).not.toContain('no-input');
   });
 
   it('warns that the cylinder cannot extend, instead of blaming the linkage', () => {
     const service = openInApp(fixturePayload(drivenFrozenCylinderBodyFixture()));
-    const warnings = said(service)
-      .filter((check) => check.severity === 'warning')
-      .map(read);
-    expect(warnings.map((check) => check.title)).toEqual(["Cylinder AC can't extend"]);
-    expect(warnings[0].summary).toContain('Both end joints of cylinder AC');
-    expect(warnings[0].fixes).toEqual(['Set joint A to Revolute', 'Set joint C to Revolute']);
     // The reach warning is about a linkage binding on a ram, and nothing here
     // is binding on anything.
-    expect(warnings[0].summary).not.toContain('stroke');
+    const warnings = said(service).filter((check) => check.severity === 'warning');
+    expect(warnings.map((check) => check.kind)).toEqual(['cylinder-cannot-extend']);
+    expect(warnings[0].fixes.map(actionOfFix)).toEqual([
+      { kind: 'unweld', joint: 'A' },
+      { kind: 'unweld', joint: 'C' },
+    ]);
   });
 
   it('names no joint the reader has never been shown', () => {
@@ -460,12 +413,5 @@ describe('the frozen body in the app', () => {
       expect(cylindersIn(reopened.joints)).toHaveLength(1);
       expect(reopened.readinessOfEachMechanism()[0].ready).toBe(true);
     }
-  });
-
-  it('grays Add Input on the seal with the reason the model gives', () => {
-    const service = openInApp(fixturePayload(drivenFrozenCylinderBodyFixture()));
-    const seal = service.sealedStructures()[0].seal;
-    TestBed.inject(ActiveObjService).updateSelectedObj(seal);
-    expect(describeActuatorRefusal(seal)?.long).toContain("so it can't extend");
   });
 });

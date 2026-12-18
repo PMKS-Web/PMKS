@@ -32,6 +32,7 @@ export function forceIssues(facts: ForceFacts): SetupIssue[] {
   if (!facts.runs) {
     return [
       {
+        kind: 'no-mechanism',
         severity: 'blocker',
         title: 'No mechanism runs yet',
         summary: prose`Forces are solved along the motion, and nothing moves yet.`,
@@ -57,6 +58,7 @@ export function forceIssues(facts: ForceFacts): SetupIssue[] {
   // cannot see. The solver takes the evenest split rather than refusing.
   if (facts.sharedSupport) {
     issues.push({
+      kind: 'supports-share-line',
       severity: 'warning',
       title: 'Two supports share a line',
       summary: prose`Statics can't split the load between them, so it's shown split evenly.`,
@@ -75,6 +77,7 @@ export function forceIssues(facts: ForceFacts): SetupIssue[] {
     const refs = facts.massless.map((link) => linkRef(link, facts.cylinders));
     const one = refs.length === 1;
     issues.push({
+      kind: 'massless-links',
       severity: 'warning',
       title: one
         ? `${capitalized(refs[0].label)} is massless`
@@ -91,6 +94,7 @@ export function forceIssues(facts: ForceFacts): SetupIssue[] {
 /** Gravity off and no force, with mass to accelerate: In-motion has a load, Static has none. */
 function inertiaAlone(): SetupIssue {
   return {
+    kind: 'inertia-only',
     severity: 'warning',
     title: 'Only inertia loads the mechanism',
     summary: prose`Gravity is off and no force is applied, so every Static reading is zero.`,
@@ -106,6 +110,7 @@ function inertiaAlone(): SetupIssue {
  */
 function unloaded(): SetupIssue {
   return {
+    kind: 'no-load',
     severity: 'blocker',
     title: 'Nothing loads the mechanism',
     summary: prose`No force is applied and every link is massless.`,
@@ -117,7 +122,11 @@ function unloaded(): SetupIssue {
 
 /** The force solver could balance no pose, said by what kind of failure it was. */
 function unbalanced(status: ForceAnalysisStatus, message: string | undefined): SetupIssue {
-  const base = { severity: 'blocker' as const, title: "Forces can't be balanced" };
+  const base = {
+    kind: 'forces-unbalanced' as const,
+    severity: 'blocker' as const,
+    title: "Forces can't be balanced",
+  };
   if (status === 'invalid-properties') {
     // The solver's own sentence names the part: keep its first sentence.
     const fact = message?.split(/(?<=\.)\s/)[0];

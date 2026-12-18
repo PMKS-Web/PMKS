@@ -67,9 +67,11 @@ describe('a mount welded to a bracket of more than one bar', () => {
     // second, silent edit the reader did not ask for.
     const h = ramWithBracket(2);
     expect(h.mount.isWelded).toBe(true);
+    const before = h.saveCount();
 
     h.service.deleteCylinder(cylindersOf(h)[0]);
 
+    expect(h.saveCount() - before, 'one undo entry').toBe(1);
     expect(cylindersOf(h)).toHaveLength(0);
     const survivor = h.service.joints.find((joint) => joint.id === h.mount.id) as RealJoint;
     expect(survivor, 'the mount itself').toBeDefined();
@@ -93,15 +95,6 @@ describe('a mount welded to a bracket of more than one bar', () => {
     const survivor = h.service.joints.find((joint) => joint.id === h.mount.id) as RealJoint;
     expect(survivor.isWelded).toBe(false);
     expect(h.service.links.map((link) => link.id)).toEqual([h.mount.id + h.tips[0].id]);
-  });
-
-  it('costs one undo entry', () => {
-    const h = ramWithBracket(2);
-    const before = h.saveCount();
-
-    h.service.deleteCylinder(cylindersOf(h)[0]);
-
-    expect(h.saveCount() - before).toBe(1);
   });
 });
 
@@ -603,45 +596,13 @@ describe('deleting a body that holds a ram and a bracket at once', () => {
     ).toEqual([]);
     expect(h.saveCount() - before, 'one entry for the whole body').toBe(1);
   });
-
-  it('and still means only the ram when the ram is the whole body', () => {
-    // A cylinder standing on its own is selected as its own barrel or rod, and
-    // Delete there has always meant the part. Nothing about that changes.
-    const h = ramWithBracket(0);
-    const barrel = h.service.links.find((link) => link.id === h.sealed.barrel.id)!;
-    h.active.updateSelectedObj(barrel);
-
-    h.service.deleteLink();
-
-    expect(cylindersOf(h)).toHaveLength(0);
-    expect(h.service.links).toHaveLength(0);
-  });
 });
 
-describe('a body that survives losing a leaf', () => {
-  it('keeps the color it was drawn in', () => {
-    // Rebuilt from its surviving leaves, a compound took the first one's fill
-    // -- so removing a ram from a bracket repainted the bracket, and where the
-    // surviving leaf had no color of its own the whole body went to the
-    // placeholder gray. The body did not change; its paint must not either.
-    const h = ramWithBracket(2);
-    const compound = h.service.links.find(
-      (link): link is RealLink => link instanceof RealLink && link.subset.length > 0
-    )!;
-    compound.fill = '#123456';
-
-    h.service.deleteCylinder(cylindersOf(h)[0]);
-
-    const survivor = h.service.links.find(
-      (link): link is RealLink => link instanceof RealLink && link.subset.length > 0
-    );
-    expect(survivor, 'the bracket is still one body').toBeDefined();
-    expect(survivor!.fill, 'in the color it was').toBe('#123456');
-  });
-
-  it('and a leaf that comes back out on its own keeps its own', () => {
-    // The other half: an unweld is not a body surviving, it is a body ending,
-    // and each bar that comes out of it is itself again.
+describe('a leaf that comes back out of a body', () => {
+  it('keeps its own color', () => {
+    // A body that survives losing a leaf keeps its paint (compound-lifecycle.spec.ts);
+    // an unweld is not a body surviving, it is a body ending, and each bar that
+    // comes out of it is itself again.
     const h = ramWithBracket(1);
     const bracketId = h.mount.id + h.tips[0].id;
     const leaf = h.service.links

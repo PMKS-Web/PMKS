@@ -38,15 +38,8 @@ function crankDegreesAt(step: number): number {
 }
 
 describe('Cycle closure', () => {
-  it('closes a full crank revolution on exactly one sample per degree', () => {
-    const { service, settings } = createLoadedService();
-    setInputSpeed(service, settings, 10);
-
+  it('closes a full crank revolution on one sample per degree, at every input speed', () => {
     // 360 one-degree steps plus the pose at t=0.
-    expect(service.mechanisms[0].joints.length).toBe(361);
-  });
-
-  it('produces an identical sample count at every input speed', () => {
     const { service, settings } = createLoadedService();
     const counts = [5, 10, 20, 60, 240].map((rpm) => {
       setInputSpeed(service, settings, rpm);
@@ -148,23 +141,11 @@ describe('Time zero stability', () => {
   const startPose = (service: MechanismService) =>
     service.mechanisms[0].joints[0].map((j) => `${j.x.toFixed(9)},${j.y.toFixed(9)}`).join('|');
 
-  it('keeps time zero fixed when a rebuild happens at a non-zero time', () => {
-    const { service } = createLoadedService();
-    const original = startPose(service);
-
-    service.animate(90);
-    expect(service.mechanismTimeStep).toBe(90);
-
-    // Opening a panel rebuilds the mechanism without any edit behind it.
-    service.updateMechanism();
-
-    expect(startPose(service)).toBe(original);
-  });
-
   it('does not drift over repeated rebuilds at a non-zero time', () => {
     const { service } = createLoadedService();
     const original = startPose(service);
 
+    // Opening a panel rebuilds the mechanism without any edit behind it.
     service.animate(45);
     for (let rebuild = 0; rebuild < 5; rebuild++) {
       service.updateMechanism();
@@ -208,21 +189,23 @@ describe('Real-time playback', () => {
   });
 
   afterEach(() => {
-    // Each test makes its own service, and playback is now that service's own
-    // state rather than a global, so there is nothing left to reset here.
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
+
+  /** Let `frames` frames of 16 ms pass on the faked clock. */
+  function tick(frames: number) {
+    for (let frame = 0; frame < frames; frame++) {
+      clockMs += 16;
+      vi.advanceTimersByTime(16);
+    }
+  }
 
   /** Play for `wallSeconds` of real time and report the crank angle reached. */
   function playFor(service: MechanismService, wallSeconds: number): number {
     service.isPlaying = true;
     service.animate(0, true);
-    const frames = Math.round((wallSeconds * 1000) / 16);
-    for (let frame = 0; frame < frames; frame++) {
-      clockMs += 16;
-      vi.advanceTimersByTime(16);
-    }
+    tick(Math.round((wallSeconds * 1000) / 16));
     service.isPlaying = false;
     return crankDegreesAt(service.mechanismTimeStep);
   }
@@ -277,8 +260,7 @@ describe('Real-time playback', () => {
 
     const seen = new Set<string>();
     for (let frame = 0; frame < 8; frame++) {
-      clockMs += 16;
-      vi.advanceTimersByTime(16);
+      tick(1);
       seen.add(service.joints.map((j) => `${j.x.toFixed(6)},${j.y.toFixed(6)}`).join('|'));
     }
     service.isPlaying = false;
@@ -297,10 +279,7 @@ describe('Real-time playback', () => {
 
     service.isPlaying = true;
     service.animate(0, true);
-    for (let frame = 0; frame < 4; frame++) {
-      clockMs += 16;
-      vi.advanceTimersByTime(16);
-    }
+    tick(4);
     // The step is still 0, but the drawn joints are blended past the start pose —
     // the one displaced pose the step alone cannot reveal.
     expect(service.mechanismTimeStep).toBe(0);
@@ -343,10 +322,7 @@ describe('Real-time playback', () => {
     service.isPlaying = true;
     service.animate(0, true);
     // The first frame only anchors the clock, so four frames advance 48 ms.
-    for (let frame = 0; frame < 4; frame++) {
-      clockMs += 16;
-      vi.advanceTimersByTime(16);
-    }
+    tick(4);
 
     const drawn = service.currentTimeSeconds();
     service.isPlaying = false;
@@ -362,8 +338,7 @@ describe('Real-time playback', () => {
 
     service.isPlaying = true;
     service.animate(0, true);
-    clockMs += 16;
-    vi.advanceTimersByTime(16);
+    tick(1);
 
     service.animate(service.mechanismTimeStep, false);
     const pausedAt = service.mechanismTimeStep;

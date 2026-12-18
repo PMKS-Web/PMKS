@@ -52,11 +52,6 @@ function expectSeparateMachines(fixture: MechanismFixture, count: number): Mecha
   return solved;
 }
 
-/** Every link's mass, blocks and welded members included. */
-function masses(fixture: MechanismFixture): number[] {
-  return buildMechanism(fixture).links.map((link) => link.mass);
-}
-
 /**
  * Does this bar go right over, or does it swing and come back?
  *
@@ -96,50 +91,9 @@ describe('one four-bar chain, each link held still in turn', () => {
     expectSeparateMachines(fourBarInversionsFixture(), 4);
   });
 
-  it('is the same four bars every time', () => {
-    // The lengths are what make this one chain rather than four linkages drawn
-    // together, and they are the premise of every claim below — so they are
-    // measured rather than trusted. Every inversion draws all four, the held
-    // one included, so there are four spans to read and no frame to infer.
-    const [heldL4, heldL2, heldL1, heldL3] = machines(fourBarInversionsFixture());
-    const chain = [1, 2, 2.5, 3];
-    expect(
-      spans(heldL4, [
-        ['A', 'B'],
-        ['B', 'C'],
-        ['C', 'D'],
-        ['A', 'D'],
-      ]).sort()
-    ).toEqual(chain);
-    expect(
-      spans(heldL2, [
-        ['E', 'F'],
-        ['F', 'G'],
-        ['G', 'H'],
-        ['E', 'H'],
-      ]).sort()
-    ).toEqual(chain);
-    expect(
-      spans(heldL1, [
-        ['I', 'J'],
-        ['J', 'K'],
-        ['K', 'L'],
-        ['I', 'L'],
-      ]).sort()
-    ).toEqual(chain);
-    expect(
-      spans(heldL3, [
-        ['M', 'N'],
-        ['N', 'O'],
-        ['O', 'P'],
-        ['M', 'P'],
-      ]).sort()
-    ).toEqual(chain);
-  });
-
   it('names each bar the same in all four, and keeps the chain in order', () => {
-    // Sorted spans prove four drawings of one set of lengths; this proves they
-    // are one chain, and that a name means one bar. L1 is 1 long, L2 2, L3 3
+    // The lengths are what make this one chain rather than four linkages drawn
+    // together, and a name means one bar. L1 is 1 long, L2 2, L3 3
     // and L4 2.5 wherever each turns up, and going round every loop the names
     // come in cyclic order, L1 beside L2 and L4 and never opposite either.
     const fixture = fourBarInversionsFixture();
@@ -179,10 +133,6 @@ describe('one four-bar chain, each link held still in turn', () => {
     expect(goesOver(heldL3, 'M', 'N')).toBe(false);
     expect(goesOver(heldL3, 'P', 'O')).toBe(false);
   });
-
-  it('carries no mass, being about motion', () => {
-    expect(masses(fourBarInversionsFixture()).every((mass) => mass === 0)).toBe(true);
-  });
 });
 
 describe('one slider-crank chain, each link held still in turn', () => {
@@ -194,14 +144,15 @@ describe('one slider-crank chain, each link held still in turn', () => {
     const [engine, whitworth, cylinder, pump] = machines(sliderCrankInversionsFixture());
     // L2 is 1.2 and L3 is 2.6 in all four, whichever of them is held and
     // whichever is doing the turning.
-    expect(spans(engine, [['A', 'B']])).toEqual([1.2]);
-    expect(spans(engine, [['B', 'C']])).toEqual([2.6]);
-    expect(spans(whitworth, [['E', 'F']])).toEqual([1.2]);
-    expect(spans(whitworth, [['F', 'G']])).toEqual([2.6]);
-    expect(spans(cylinder, [['I', 'J']])).toEqual([1.2]);
-    expect(spans(cylinder, [['I', 'K']])).toEqual([2.6]);
-    expect(spans(pump, [['P', 'Q']])).toEqual([1.2]);
-    expect(spans(pump, [['O', 'P']])).toEqual([2.6]);
+    const machinesAndBars: [Mechanism, string, string][] = [
+      [engine, 'AB', 'BC'],
+      [whitworth, 'EF', 'FG'],
+      [cylinder, 'IJ', 'IK'],
+      [pump, 'PQ', 'OP'],
+    ];
+    for (const [machine, crank, rod] of machinesAndBars) {
+      expect(spans(machine, [[...crank], [...rod]] as [string, string][])).toEqual([1.2, 2.6]);
+    }
   });
 
   it('names each link by the joints it carries, so a link is the same link in all four', () => {
@@ -276,9 +227,5 @@ describe('one slider-crank chain, each link held still in turn', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(1e-6);
     const tops = pump.joints.map((frame) => frame.find((joint) => joint.id === 'Q')!.y);
     expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(1);
-  });
-
-  it('carries no mass, being about motion', () => {
-    expect(masses(sliderCrankInversionsFixture()).every((mass) => mass === 0)).toBe(true);
   });
 });

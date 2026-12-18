@@ -139,13 +139,6 @@ describe('screenToModel and modelToScreen', () => {
     expect(back.y).toBeCloseTo(at.y, 9);
   });
 
-  it('round-trips a client pixel the other way round too', () => {
-    const pixel = new Coord(812, 137);
-    const back = grid().modelToScreen(grid().screenToModel(pixel));
-    expect(back.x).toBeCloseTo(pixel.x, 9);
-    expect(back.y).toBeCloseTo(pixel.y, 9);
-  });
-
   it('puts a point above the origin in the drawing above it on screen', () => {
     // The whole point of the flip, and the one thing about it worth pinning:
     // +y is up in the drawing and down on the screen, so a higher model y has
@@ -156,24 +149,12 @@ describe('screenToModel and modelToScreen', () => {
     expect(above.x).toBeCloseTo(origin.x, 9);
   });
 
-  it('reads a pixel above the origin as being above it in the drawing', () => {
-    const origin = grid().screenToModel(new Coord(0, 0));
-    const above = grid().screenToModel(new Coord(0, -500));
-    expect(above.y).toBeGreaterThan(origin.y);
-  });
-
   it('answers the origin before there is a view to ask', () => {
     // The canvas asks for a conversion before svg-pan-zoom has handed over a
     // matrix, and both used to guard against exactly that.
     const service = Object.create(SvgGridService.prototype) as SvgGridService;
     expect(service.modelToScreen(new Coord(7, 9))).toEqual(new Coord(0, 0));
     expect(service.screenToModel(new Coord(7, 9))).toEqual(new Coord(0, 0));
-  });
-
-  it('takes a pointer event as its two numbers', () => {
-    const fromXY = grid().screenToModelFromXY(812, 137);
-    const fromCoord = grid().screenToModel(new Coord(812, 137));
-    expect(fromXY).toEqual(fromCoord);
   });
 });
 

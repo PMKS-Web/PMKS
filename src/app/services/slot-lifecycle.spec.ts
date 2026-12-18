@@ -37,6 +37,16 @@ function slottedLever() {
   return { ...harness, a, b, c, d, slot: b, ab, cd };
 }
 
+/** `slottedLever` plus a bar AZ whose free end Z a defining joint can merge into. */
+function withSpare() {
+  const s = slottedLever();
+  const spare = new RevJoint('Z', 5, 5);
+  s.service.joints.push(spare);
+  s.service.links.push(new RealLink('AZ', [s.a, spare], 1, 1, new Coord(2.5, 2.5)));
+  wireGraph(s.service);
+  return { s, spare };
+}
+
 describe('a slot losing what defines it', () => {
   it('starts out floating on its carrier', () => {
     const s = slottedLever();
@@ -58,6 +68,7 @@ describe('a slot losing what defines it', () => {
 
     s.service.deleteLink();
 
+    expect(s.service.links.map((link) => link.id)).not.toContain('CD');
     expect(s.slot.isFloating).toBe(false);
     expect(s.slot.carrier).toBeUndefined();
     expect(s.slot.ground).toBe(false);
@@ -76,12 +87,7 @@ describe('a slot losing what defines it', () => {
     // a ram is attached to the rest of a linkage, and the mount is one of the
     // two joints its barrel's slot is measured from. Stranding the slot there
     // deleted the cylinder, silently, in the gesture that exists to connect it.
-    const s = slottedLever();
-    const spare = new RevJoint('Z', 5, 5);
-    const bar = new RealLink('AZ', [s.a, spare], 1, 1, new Coord(2.5, 2.5));
-    s.service.joints.push(spare);
-    s.service.links.push(bar);
-    wireGraph(s.service);
+    const { s, spare } = withSpare();
 
     expect(s.service.mergeJoints(s.d, spare)).toBeUndefined();
 
@@ -96,12 +102,7 @@ describe('a slot losing what defines it', () => {
     // The repair above only ever moves an endpoint to another joint; it cannot
     // put both ends on the same one, because merging one end of a carrier into
     // the other end of that same carrier is refused before any of this runs.
-    const s = slottedLever();
-    const spare = new RevJoint('Z', 5, 5);
-    const bar = new RealLink('AZ', [s.a, spare], 1, 1, new Coord(2.5, 2.5));
-    s.service.joints.push(spare);
-    s.service.links.push(bar);
-    wireGraph(s.service);
+    const { s, spare } = withSpare();
 
     expect(s.service.mergeJoints(s.d, spare)).toBeUndefined();
     const other = s.slot.slotJointA!.id === 'Z' ? s.slot.slotJointB! : s.slot.slotJointA!;
@@ -139,19 +140,6 @@ describe('a slot losing what defines it', () => {
     expect(s.slot.isDangling).toBe(true);
     expect(s.slot.carrier).toBeUndefined();
   });
-
-  it('does not leave a slider pointing at a link that is gone', () => {
-    // The failure this exists to prevent: the pointer stays valid, so nothing
-    // throws -- the slider just reads geometry from an object no longer in the
-    // mechanism, and solves against a link that is not there.
-    const s = slottedLever();
-    s.active.updateSelectedObj(s.cd);
-
-    s.service.deleteLink();
-
-    expect(s.service.links.map((link) => link.id)).not.toContain('CD');
-    expect(s.slot.carrier).toBeUndefined();
-  });
 });
 
 describe('a slot whose carrier is welded into a compound', () => {
@@ -167,24 +155,17 @@ describe('a slot whose carrier is welded into a compound', () => {
     return { ...s, e, de };
   }
 
-  it('actually welds, so the tests below are about a compound', () => {
-    // Guard on the fixture itself: an unwired joint declines every weld, and
-    // the assertions further down would then hold because nothing happened.
+  it('remaps the carrier to the compound, pointing the same way, rather than regrounding', () => {
     const s = weldableCarrier();
+    const wasPointing = s.slot.slotAngle;
     s.active.updateSelectedObj(s.d);
 
     s.service.weldJoint();
 
+    // Guard on the fixture itself: an unwired joint declines every weld, and
+    // the assertions below would then hold because nothing happened.
     expect(s.d.isWelded).toBe(true);
     expect(s.service.links.map((link) => link.id)).not.toContain('CD');
-  });
-
-  it('remaps the carrier to the compound rather than regrounding', () => {
-    const s = weldableCarrier();
-    s.active.updateSelectedObj(s.d);
-
-    s.service.weldJoint();
-
     // The slot survives: the compound is a real body and still holds both
     // defining joints, so there is nothing to give up.
     expect(s.slot.isFloating).toBe(true);
@@ -192,15 +173,6 @@ describe('a slot whose carrier is welded into a compound', () => {
     expect(s.slot.carrier!.joints.map((joint) => joint.id)).toEqual(
       expect.arrayContaining(['C', 'D'])
     );
-  });
-
-  it('keeps the slot pointing the same way through the weld', () => {
-    const s = weldableCarrier();
-    const wasPointing = s.slot.slotAngle;
-    s.active.updateSelectedObj(s.d);
-
-    s.service.weldJoint();
-
     expect(s.slot.slotAngle).toBeCloseTo(wasPointing, 9);
   });
 });

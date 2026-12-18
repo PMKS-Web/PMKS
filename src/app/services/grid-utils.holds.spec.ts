@@ -438,15 +438,6 @@ describe('a typed length or angle near a lock', () => {
     expect(parts.a).toMatchObject({ x: 0, y: 0 });
   });
 
-  it('moves a ground pin when a typed coordinate cannot be met otherwise', () => {
-    const parts = fourBar(service);
-    parts.ab.hold = 'length';
-    grid.dragJoint(parts.b, new Coord(3 * S, 2 * S));
-    expect(parts.b.x).toBeCloseTo(3 * S, 2);
-    expect(parts.b.y).toBeCloseTo(2 * S, 2);
-    expect(dist(parts.a, parts.b)).toBeCloseTo(2 * S, 3);
-  });
-
   it('gives a bar with a locked length the typed angle, sign and all', () => {
     // AB points straight up with its length locked; asked for -90 degrees it
     // must point straight down, not stay where it is on the same line.

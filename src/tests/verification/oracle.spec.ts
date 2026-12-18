@@ -3,6 +3,9 @@ import '../../app/model/joint';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { publishedCases } from '../../test-utils/oracle/published-cases';
 import { solvedDrawing } from '../../test-utils/machine-facts/drawing';
+import { bodiesUnder } from '../../app/model/link';
+import { Mechanism } from '../../app/model/mechanism/mechanism';
+import { SettingsService } from '../../app/services/settings.service';
 import {
   exportPartition,
   inputOf,
@@ -52,17 +55,43 @@ function currentOracleSource(): string {
 
 interface Machine {
   problem: OracleProblem;
-  payload: string;
-  index: number;
+  partition: ReturnType<typeof solvedDrawing>['partitions'][number];
+  mechanism: Mechanism;
+  settings: SettingsService;
+}
+
+/** Worst relative length drift of any rigid body over a machine's solved cycle. */
+function worstStretch(mechanism: Mechanism): number {
+  const at = mechanism.joints[0].map((joint) => joint.id);
+  let worst = 0;
+  for (const link of mechanism.links) {
+    for (const body of bodiesUnder(link)) {
+      for (let a = 0; a < body.joints.length; a++) {
+        for (const b of body.joints.slice(a + 1)) {
+          const p0 = body.joints[a];
+          const drawn = Math.hypot(p0.x - b.x, p0.y - b.y);
+          const i = at.indexOf(p0.id);
+          const j = at.indexOf(b.id);
+          if (i < 0 || j < 0) continue;
+          for (const frame of mechanism.joints) {
+            const now = Math.hypot(frame[i].x - frame[j].x, frame[i].y - frame[j].y);
+            worst = Math.max(worst, Math.abs(now - drawn) / Math.max(drawn, 1e-9));
+          }
+        }
+      }
+    }
+  }
+  return worst;
 }
 
 function machines(): Machine[] {
   return publishedCases().flatMap((published) => {
-    const { partitions, settings } = solvedDrawing(published.payload, 'degree');
+    const { partitions, mechanisms, settings } = solvedDrawing(published.payload, 'degree');
     return partitions.map((partition, index) => ({
       problem: exportPartition(published.id, published.title, partition, settings),
-      payload: published.payload,
-      index,
+      partition,
+      mechanism: mechanisms[index],
+      settings,
     }));
   });
 }
@@ -134,9 +163,20 @@ describe('numerical oracle', () => {
   });
 
   describe('every published machine', () => {
+    it('solves enough published machines for the rigidity sweep to mean something', () => {
+      const running = all.filter(({ mechanism }) => mechanism.isMechanismValid()).length;
+      expect(running).toBeGreaterThan(150);
+    });
+
     for (const machine of all) {
-      const { problem } = machine;
+      const { problem, partition, mechanism, settings } = machine;
       it(problem.id, () => {
+        // Every rigid body keeps its drawn shape at every solved sample, even
+        // for machines excluded from or unsupported by the Exudyn oracle.
+        if (mechanism.isMechanismValid()) {
+          expect(mechanism.joints.length, 'solved frames').toBeGreaterThan(1);
+          expect(worstStretch(mechanism), 'rigid body stretch').toBeLessThan(1e-5);
+        }
         const exclusions = exclusionsFor(problem.id);
         // A part an entry names is matched against joints and bodies alike,
         // so a name that is both would leave out more than the entry means.
@@ -159,11 +199,9 @@ describe('numerical oracle', () => {
         const path = `${referencesDir}/${problem.id}.reference.json`;
         expect(existsSync(path), 'run `npm run oracle`').toBe(true);
         const reference = readReference(path);
-        const { mechanisms, settings } = solvedDrawing(machine.payload, 'degree');
-        const mechanism = mechanisms[machine.index];
         const sweep = reference.sweep;
         const oracleRuns = !!sweep && (sweep.closesAfterTurns !== null || sweep.kMax > sweep.kMin);
-        const input = inputOf(solvedDrawing(machine.payload, 'degree').partitions[machine.index]);
+        const input = inputOf(partition);
         expect(mechanism.isMechanismValid(), 'PMKS runs it').toBe(oracleRuns);
         if (!oracleRuns || !input || !sweep) {
           outcome.set(problem.id, 'verified: neither runs');

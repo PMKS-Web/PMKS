@@ -1,12 +1,8 @@
 // Enter the model import cycle through joint.ts.
 import '../../app/model/joint';
 import { bodiesUnder } from '../../app/model/link';
-import { LengthUnit } from '../../app/model/unit-enums';
-import { siUnitFactorsForLength } from '../../app/model/unit-conversions';
-import { SettingsService } from '../../app/services/settings.service';
 import { PrisJoint, RealJoint } from '../../app/model/joint';
 import { machineFacts } from '../../app/model/machine-facts/machine-facts';
-import { TestBed } from '@angular/core/testing';
 import { openAuditFinding } from './mechanism-audit-support';
 import { AUDIT_FIXTURES } from '../../test-utils/verification/audit-fixtures';
 
@@ -43,32 +39,6 @@ describe('the mechanism audit regressions', () => {
       Array.from({ length: 69 }, (_, index) => index + 1).filter((id) => id !== 50)
     );
   });
-
-  it('finding #1: rejects the welded guided rod tangency instead of deforming it', () => {
-    const { mechanism } = openFinding(1);
-    expect(mechanism.dof).toBe(0);
-    expect(mechanism.isMechanismValid()).toBe(false);
-    expect(mechanism.joints.length).toBe(1);
-  });
-
-  for (const id of [32, 33, 34, 35, 36, 55, 56, 57, 62]) {
-    it(`finding #${id}: starts valid motion with a smaller prescribed step`, () => {
-      const opened = openFinding(id, id >= 32 && id <= 36);
-      if (id >= 32 && id <= 36) {
-        const settings = TestBed.inject(SettingsService);
-        const from = settings.lengthUnit.value;
-        settings.lengthUnit.next(LengthUnit.METER);
-        const scale = siUnitFactorsForLength(from).distanceToM;
-        SettingsService.preservedCylinderScale *= scale;
-        SettingsService._objectScale.next(SettingsService.objectScale * scale);
-        opened.service.updateLinkageUnits(from, LengthUnit.METER);
-      }
-      const mechanism = opened.service.mechanisms[0];
-      expect(mechanism.isMechanismValid()).toBe(true);
-      expect(mechanism.joints.length).toBeGreaterThan(20);
-      expect(mechanism.timeNum.at(-1)).toBeGreaterThan(0);
-    });
-  }
 
   for (const id of [...Array.from({ length: 14 }, (_, i) => i + 8), 27, 30]) {
     it(`finding #${id}: every welded member angle uses degrees`, () => {

@@ -238,25 +238,17 @@ describe('deleting a cylinder cascades to the whole assembly', () => {
     expect(h.service.joints.map((joint) => joint.id)).toEqual(['Z']);
   });
 
-  it('from the body, removing everything including orphaned mounts', () => {
-    const h = harnessWithCylinder();
+  for (const member of ['barrel', 'rod'] as const) {
+    it(`from the ${member}, removing everything including orphaned mounts`, () => {
+      const h = harnessWithCylinder();
 
-    h.active.updateSelectedObj(h.sealed.barrel as RealLink);
-    h.service.deleteLink();
+      h.active.updateSelectedObj(h.sealed[member] as RealLink);
+      h.service.deleteLink();
 
-    expect(h.service.joints).toHaveLength(0);
-    expect(h.service.links).toHaveLength(0);
-  });
-
-  it('from a member link via deleteLink on the rod', () => {
-    const h = harnessWithCylinder();
-
-    h.active.updateSelectedObj(h.sealed.rod);
-    h.service.deleteLink();
-
-    expect(h.service.joints).toHaveLength(0);
-    expect(h.service.links).toHaveLength(0);
-  });
+      expect(h.service.joints).toHaveLength(0);
+      expect(h.service.links).toHaveLength(0);
+    });
+  }
 });
 
 describe('the invariant: no write can leave a sealed cylinder bent', () => {

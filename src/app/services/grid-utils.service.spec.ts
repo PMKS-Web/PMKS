@@ -48,20 +48,13 @@ function createFourBar() {
 }
 
 describe('GridUtilsService.dragLink', () => {
-  it('translates every joint of the dragged link by the same offset', () => {
+  it('translates every joint of the dragged link, and leaves its neighbors’ other joints', () => {
     const scene = createFourBar();
 
     scene.grid.dragLink(scene.bc, 1.5, -0.5);
 
     expect([scene.b.x, scene.b.y]).toEqual([1.5, 1.5]);
     expect([scene.c.x, scene.c.y]).toEqual([5.5, 2.5]);
-  });
-
-  it('leaves the joints of neighboring links where they were', () => {
-    const scene = createFourBar();
-
-    scene.grid.dragLink(scene.bc, 1.5, -0.5);
-
     expect([scene.a.x, scene.a.y]).toEqual([0, 0]);
     expect([scene.d.x, scene.d.y]).toEqual([5, 0]);
   });
@@ -244,7 +237,7 @@ describe('GridUtilsService.dragJoint on a slider', () => {
 describe('GridUtilsService.rotateLink', () => {
   const QUARTER = Math.PI / 2;
 
-  it('holds the pivot exactly still and swings the other joint about it', () => {
+  it('holds the pivot still, swings the other joint about it and deforms the neighbors', () => {
     const scene = createFourBar();
 
     scene.grid.rotateLink(scene.bc, new Coord(scene.b.x, scene.b.y), QUARTER);
@@ -253,15 +246,10 @@ describe('GridUtilsService.rotateLink', () => {
     // C was at (4,3), which is (4,1) from B; a quarter turn puts it at (-1,4) from B.
     expect(scene.c.x).toBeCloseTo(-1, 6);
     expect(scene.c.y).toBeCloseTo(6, 6);
-  });
-
-  it('preserves the body: lengths survive the turn', () => {
-    const scene = createFourBar();
-    const before = Math.hypot(scene.c.x - scene.b.x, scene.c.y - scene.b.y);
-
-    scene.grid.rotateLink(scene.bc, new Coord(scene.b.x, scene.b.y), 0.37);
-
-    expect(Math.hypot(scene.c.x - scene.b.x, scene.c.y - scene.b.y)).toBeCloseTo(before, 6);
+    // The neighbors' far joints stay, and their lengths follow C.
+    expect([scene.a.x, scene.a.y]).toEqual([0, 0]);
+    expect([scene.d.x, scene.d.y]).toEqual([5, 0]);
+    expect(scene.cd.length).toBeCloseTo(Math.hypot(scene.c.x - 5, scene.c.y), 6);
   });
 
   it('turns a Local force with the body and leaves a Grid force’s bearing alone', () => {
@@ -283,16 +271,6 @@ describe('GridUtilsService.rotateLink', () => {
     expect(local.endCoord.x - local.startCoord.x).toBeCloseTo(0, 6);
     expect(local.endCoord.y - local.startCoord.y).toBeCloseTo(1, 6);
     expect([force.mag, local.mag]).toEqual([10, 10]);
-  });
-
-  it('deforms the neighbors rather than carrying them', () => {
-    const scene = createFourBar();
-
-    scene.grid.rotateLink(scene.bc, new Coord(scene.b.x, scene.b.y), QUARTER);
-
-    expect([scene.a.x, scene.a.y]).toEqual([0, 0]);
-    expect([scene.d.x, scene.d.y]).toEqual([5, 0]);
-    expect(scene.cd.length).toBeCloseTo(Math.hypot(scene.c.x - 5, scene.c.y), 6);
   });
 
   it('does nothing at all for a zero turn', () => {

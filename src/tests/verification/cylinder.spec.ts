@@ -31,7 +31,7 @@ const S = MODEL_SCALE;
  * The slot is declared mount-first, as creation declares it. `reversed` writes
  * it the other way round, which is the only thing that decides the roles.
  */
-function piston(options: { rodAt?: [number, number]; reversed?: boolean; sealed?: boolean } = {}) {
+function piston(options: { rodAt?: [number, number]; reversed?: boolean } = {}) {
   const [rodX, rodY] = options.rodAt ?? [7 * S, 0];
 
   const m = new RevJoint('M', -8 * S, 0);
@@ -47,7 +47,7 @@ function piston(options: { rodAt?: [number, number]; reversed?: boolean; sealed?
   // The rod cannot turn against the barrel's slot, which is what makes the
   // assembly one rigid part and what the weld at the pin used to say.
   seal.rotates = false;
-  seal.isSealed = options.sealed ?? true;
+  seal.isSealed = true;
   if (options.reversed) seal.slideOn(barrel, n, m);
   else seal.slideOn(barrel, m, n);
 
@@ -95,54 +95,47 @@ describe('reading a cylinder off its seal', () => {
     expect(cylinderAtSeal(piston({ rodAt: [4 * S, 0] }).p)).toBeDefined();
   });
 
-  it('declines a slide that is not sealed', () => {
-    expect(cylinderAtSeal(piston({ sealed: false }).p)).toBeUndefined();
-  });
-
-  it('declines a Slot — the rod has to be rigid with the slot', () => {
-    const scene = piston();
-    scene.seal.rotates = true;
-
-    expect(cylinderAtSeal(scene.p)).toBeUndefined();
-  });
-
-  it('declines a grounded slider, which has no barrel to be', () => {
-    const scene = piston();
-    scene.seal.groundAt(0);
-
-    expect(cylinderAtSeal(scene.p)).toBeUndefined();
-  });
-
-  it('declines a rod carrying more than one other joint', () => {
+  const DECLINES: [string, (scene: ReturnType<typeof piston>) => void][] = [
+    ['a slide that is not sealed', (scene) => (scene.seal.isSealed = false)],
+    // The rod has to be rigid with the slot.
+    ['a Slot', (scene) => (scene.seal.rotates = true)],
+    ['a grounded slider, which has no barrel to be', (scene) => scene.seal.groundAt(0)],
     // Three joints on the rod is a body with its own shape, and hiding it
     // inside a cylinder would lose a joint the user placed.
-    const scene = piston();
-    const extra = new RevJoint('U', 3 * S, 4 * S);
-    scene.rod.joints.push(extra);
-    extra.links.push(scene.rod);
-
-    expect(cylinderAtSeal(scene.p)).toBeUndefined();
-  });
-
-  it('declines a barrel carrying more than two joints', () => {
-    const scene = piston();
-    const extra = new RevJoint('V', -4 * S, 3 * S);
-    scene.barrel.joints.push(extra);
-    extra.links.push(scene.barrel);
-
-    expect(cylinderAtSeal(scene.p)).toBeUndefined();
-  });
-
-  it('declines a seal with two rods on it', () => {
-    // Which of them is the rod is not a question with an answer, and guessing
-    // would make the drawing depend on the order the reader drew things in.
-    const scene = piston();
-    const other = new RevJoint('W', 4 * S, 4 * S);
-    const second = new RealLink('PW', [scene.seal, other], 1, 1);
-    [scene.seal, other].forEach((joint) => joint.links.push(second));
-
-    expect(cylinderAtSeal(scene.p)).toBeUndefined();
-  });
+    [
+      'a rod carrying more than one other joint',
+      (scene) => {
+        const extra = new RevJoint('U', 3 * S, 4 * S);
+        scene.rod.joints.push(extra);
+        extra.links.push(scene.rod);
+      },
+    ],
+    [
+      'a barrel carrying more than two joints',
+      (scene) => {
+        const extra = new RevJoint('V', -4 * S, 3 * S);
+        scene.barrel.joints.push(extra);
+        extra.links.push(scene.barrel);
+      },
+    ],
+    // Which of two rods is the rod is not a question with an answer, and
+    // guessing would make the drawing depend on the order things were drawn.
+    [
+      'a seal with two rods on it',
+      (scene) => {
+        const other = new RevJoint('W', 4 * S, 4 * S);
+        const second = new RealLink('PW', [scene.seal, other], 1, 1);
+        [scene.seal, other].forEach((joint) => joint.links.push(second));
+      },
+    ],
+  ];
+  for (const [name, spoil] of DECLINES) {
+    it(`declines ${name}`, () => {
+      const scene = piston();
+      spoil(scene);
+      expect(cylinderAtSeal(scene.p)).toBeUndefined();
+    });
+  }
 
   it('reports where in its travel the seal stands, on every read', () => {
     const found = cylinderAtSeal(piston().p)!;

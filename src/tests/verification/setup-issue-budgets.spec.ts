@@ -152,8 +152,17 @@ describe('every setup message keeps to its budget', () => {
   const budget = (text: string, most: number) => wordCount(text) <= most;
   const partName = /\b(joint|link|slider|cylinder|barrel|rod) [A-Z][A-Z0-9]*\b/;
 
-  it('found a few thousand messages to check', () => {
+  it('found a few thousand messages to check, naming joints drawn as the real thing', () => {
+    // A guard on the corpus: the drawings above were built by the harness,
+    // so a joint in them is a joint the app would have made.
     expect(issues.length).toBeGreaterThan(1000);
+    expect(
+      issues.some(({ issue }) =>
+        issue.fixes
+          .flat()
+          .some((piece) => typeof piece !== 'string' && piece.part instanceof RealJoint)
+      )
+    ).toBe(true);
   });
 
   it('keeps every part to its length', () => {
@@ -231,17 +240,5 @@ describe('every setup message keeps to its budget', () => {
       if (partName.test(summaryText)) plain.add(textOf(issue.summary));
     }
     expect([...plain]).toEqual([]);
-  });
-
-  it('holds joints drawn as the real thing', () => {
-    // A guard on the corpus: the drawings above were built by the harness,
-    // so a joint in them is a joint the app would have made.
-    expect(
-      issues.some(({ issue }) =>
-        issue.fixes
-          .flat()
-          .some((piece) => typeof piece !== 'string' && piece.part instanceof RealJoint)
-      )
-    ).toBe(true);
   });
 });

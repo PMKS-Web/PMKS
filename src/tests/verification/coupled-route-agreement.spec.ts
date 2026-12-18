@@ -11,8 +11,10 @@ import {
 import {
   guidedRodOnALinkFixture,
   invertedSliderCrankFixture,
+  cylinderBoomFixture,
   offsetPivotLeverFixture,
 } from '../../test-utils/verification/slot-fixtures';
+import { MODEL_SCALE } from '../../app/model/render-scale';
 import { PositionSolver } from '../../app/model/mechanism/position-solver';
 import { KinematicsSolver } from '../../app/model/mechanism/kinematic-solver';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
@@ -56,6 +58,8 @@ const CASES: Case[] = [
   { name: 'inverted slider-crank', make: () => invertedSliderCrankFixture(), rates: true },
   { name: 'guided rod on a link', make: () => guidedRodOnALinkFixture(), rates: true },
   { name: 'offset-pivot lever', make: () => offsetPivotLeverFixture(), rates: false },
+  // A driven ram commands a length rather than stepping a neighbor.
+  { name: 'cylinder-driven boom', make: () => cylinderBoomFixture(MODEL_SCALE), rates: true },
 ];
 
 const solver = PositionSolver as unknown as {

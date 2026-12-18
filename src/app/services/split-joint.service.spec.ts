@@ -6,17 +6,29 @@ import { Coord } from '../model/coord';
 import { Force } from '../model/force';
 import { MODEL_SCALE } from '../model/render-scale';
 import { encodeUrlOf } from '../../test-utils/url-encoding';
-import { ActiveObjService } from './active-obj.service';
-import { MechanismService } from './mechanism.service';
-import { SettingsService } from './settings.service';
-import { MechanismBuilder } from './transcoding/mechanism-builder';
-import { StringTranscoder } from './transcoding/string-transcoder';
+import { decodeDrawing } from '../../test-utils/url-round-trip';
 import { createMechanismHarness } from '../../test-utils/mechanism-harness';
 import { SplitJointService } from './split-joint.service';
 
+/** A harness with a SplitJointService over it. */
+function withSplit(harness = createMechanismHarness()) {
+  const split = Injector.create({
+    parent: harness.injector,
+    providers: [{ provide: SplitJointService, deps: [] }],
+  }).get(SplitJointService);
+  return { ...harness, split };
+}
+
+/** One cylinder on an empty grid. */
+function cylinderScene() {
+  const s = withSplit();
+  s.service.createCylinderFrom(new Coord(0, 0), new Coord(3 * MODEL_SCALE, 0));
+  return { ...s, cylinder: s.service.sealedStructures()[0] };
+}
+
 describe('SplitJointService', () => {
   function scene() {
-    const harness = createMechanismHarness();
+    const harness = withSplit();
     const a = new RevJoint('A', 0, 0, true, true);
     const b = new RevJoint('B', 3 * MODEL_SCALE, 0);
     const c = new RevJoint('C', 0, 3 * MODEL_SCALE);
@@ -25,11 +37,7 @@ describe('SplitJointService', () => {
     harness.service.joints = [a, b, c];
     harness.service.links = [ab, ac];
     harness.service.finishStructuralEdit(false);
-    const injector = Injector.create({
-      parent: harness.injector,
-      providers: [{ provide: SplitJointService, deps: [] }],
-    });
-    return { ...harness, split: injector.get(SplitJointService), a, b, c, ab, ac };
+    return { ...harness, a, b, c, ab, ac };
   }
 
   it('makes one separated ordinary pin per link and one undo entry', () => {
@@ -151,10 +159,8 @@ describe('SplitJointService', () => {
     const a = new RevJoint('A', 0, 0);
     const b = new RevJoint('B', 1, 0);
     const one = new RealLink('AB', [a, b]);
-    expect(splitJointChoice(a, [one], []).short).toBe('needs 2 links');
-    expect(splitJointChoice(new RevJoint('Z', 0, 0), [], []).long).toBe(
-      'No links are on this joint, so there is nothing to split.'
-    );
+    expect(splitJointChoice(a, [one], []).refusal).toBe('needs-links');
+    expect(splitJointChoice(new RevJoint('Z', 0, 0), [], []).refusal).toBe('needs-links');
     // A weld is no reason to refuse; it is counted by what releasing it leaves.
     a.isWelded = true;
     expect(splitJointChoice(a, [one], []).refusal).toBe('needs-links');
@@ -163,48 +169,40 @@ describe('SplitJointService', () => {
   });
 
   it.each(['mountA', 'mountB'] as const)(
-    'keeps a cylinder intact when splitting its %s end and renaming that member',
+    'keeps a cylinder intact and its %s still when splitting that end, renaming the member',
     (role) => {
-      const harness = createMechanismHarness();
-      harness.service.createCylinderFrom(new Coord(0, 0), new Coord(3 * MODEL_SCALE, 0));
-      const cylinder = harness.service.sealedStructures()[0];
-      const mount = cylinder[role] as RevJoint;
-      const tip = new RevJoint('Z', mount.x, mount.y + MODEL_SCALE);
-      harness.service.joints.push(tip);
+      const s = cylinderScene();
+      const mount = s.cylinder[role] as RevJoint;
+      const at = { x: mount.x, y: mount.y };
+      const tip = new RevJoint('Z', mount.x, mount.y + 3 * MODEL_SCALE);
+      s.service.joints.push(tip);
       // Put the neighbor first: the cylinder member then receives the new
       // letter, covering the branch where its identity actually changes.
-      harness.service.links.unshift(new RealLink(mount.id + tip.id, [mount, tip]));
-      harness.service.finishStructuralEdit(false);
-      const split = Injector.create({
-        parent: harness.injector,
-        providers: [{ provide: SplitJointService, deps: [] }],
-      }).get(SplitJointService);
+      s.service.links.unshift(new RealLink(mount.id + tip.id, [mount, tip]));
+      s.service.finishStructuralEdit(false);
 
-      expect(split.split(mount)).toBe(true);
-      expect(harness.service.sealedStructures()).toHaveLength(1);
-      const rebuilt = harness.service.sealedStructures()[0];
+      expect(s.split.split(mount)).toBe(true);
+      expect(s.service.sealedStructures()).toHaveLength(1);
+      const rebuilt = s.service.sealedStructures()[0];
       expect(rebuilt.seal.isSealed).toBe(true);
-      expect(
-        Math.hypot(rebuilt.mountA.x - rebuilt.mountB.x, rebuilt.mountA.y - rebuilt.mountB.y)
-      ).toBeGreaterThan(0);
+      // The mount stays put; the plain link is the one that moves off it.
+      expect([rebuilt[role].x, rebuilt[role].y]).toEqual([at.x, at.y]);
+      const bar = s.service.links.find((link) => link.joints.some((one) => one.id === 'Z'))!;
+      const moved = bar.joints.find((one) => one.id !== 'Z')!;
+      expect(moved.y).toBeGreaterThan(at.y);
+      expect(moved.x).toBeCloseTo(at.x);
     }
   );
 
   it('refuses the visible seal and hidden interior without saving', () => {
-    const harness = createMechanismHarness();
-    harness.service.createCylinderFrom(new Coord(0, 0), new Coord(3 * MODEL_SCALE, 0));
-    const cylinder = harness.service.sealedStructures()[0];
-    const split = Injector.create({
-      parent: harness.injector,
-      providers: [{ provide: SplitJointService, deps: [] }],
-    }).get(SplitJointService);
-    const before = harness.saveCount();
+    const s = cylinderScene();
+    const before = s.saveCount();
 
-    expect(split.choiceFor(cylinder.seal).short).toBe('inside a cylinder');
-    expect(split.choiceFor(cylinder.inner as RevJoint).short).toBe('inside a cylinder');
-    expect(split.split(cylinder.seal)).toBe(false);
-    expect(split.split(cylinder.inner as RevJoint)).toBe(false);
-    expect(harness.saveCount()).toBe(before);
+    for (const inside of [s.cylinder.seal, s.cylinder.inner as RevJoint]) {
+      expect(s.split.choiceFor(inside).refusal).toBe('cylinder');
+      expect(s.split.split(inside)).toBe(false);
+    }
+    expect(s.saveCount()).toBe(before);
   });
 
   it('rebinds another floating slot when its carrier endpoint receives the new pin', () => {
@@ -253,17 +251,7 @@ describe('SplitJointService', () => {
   it('round-trips the separated pins and their separate link memberships through the URL', () => {
     const s = scene();
     s.split.split(s.a);
-    const decoder = new StringTranscoder();
-    decoder.decodeURL(encodeUrlOf(s.service, s.settings));
-    const restored = {
-      joints: [],
-      links: [],
-      forces: [],
-      mechanismTimeStep: 0,
-    } as unknown as MechanismService;
-    new MechanismBuilder(restored, decoder, new SettingsService(), new ActiveObjService()).build(
-      false
-    );
+    const restored = decodeDrawing(encodeUrlOf(s.service, s.settings), { updateSettings: false });
 
     const a = restored.joints.find((joint) => joint.id === 'A')!;
     const d = restored.joints.find((joint) => joint.id === 'D')!;

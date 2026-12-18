@@ -77,22 +77,12 @@ describe('moving the input from one joint to another', () => {
     const held = inputs(harness);
     const before = harness.saveCount();
 
-    // A joint where three bodies meet cannot be driven — "driven" would not say
-    // which pair moves — so this click is refused. It must not cost the
-    // mechanism the input it already had.
-    const crowded = (harness.service.joints as RealJoint[]).find((joint) => joint.links.length > 2);
-    if (!crowded) {
-      // The four-bar has no such joint; weld one into existence rather than
-      // skipping the case, so this never passes by not running.
-      const joint = (harness.service.joints as RealJoint[]).find((j) => !j.ground)!;
-      joint.isWelded = true;
-      harness.active.selectedJoint = joint;
-      harness.service.adjustInput();
-      expect(inputs(harness)).toEqual(held);
-      expect(harness.saveCount()).toBe(before);
-      return;
-    }
-    harness.active.selectedJoint = crowded;
+    // A welded joint cannot be driven -- "driven" would not say which pair
+    // moves -- so this click is refused. It must not cost the mechanism the
+    // input it already had.
+    const joint = (harness.service.joints as RealJoint[]).find((j) => !j.ground)!;
+    joint.isWelded = true;
+    harness.active.selectedJoint = joint;
     harness.service.adjustInput();
 
     expect(inputs(harness)).toEqual(held);

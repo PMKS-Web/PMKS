@@ -338,7 +338,7 @@ inertia by its square. Masses and loads keep their numbers and are read in the n
 system, so a force study moved from centimeters to meters reads kilograms rather than grams and
 needs its loads raised a thousandfold to keep the same share of the weight (`Crane_Two_Loads`).
 A gallery link and a template card are therefore the same mechanism at different sizes.
-`template-sizes.spec.ts` holds the template to its fixture times the factor, and
+`template-payloads.spec.ts` holds the template to its fixture times the factor, and
 `legacy-payloads.spec.ts` divides the factor back out before comparing an old payload.
 
 Two sizes were not free to choose, and both are the solver's doing rather than the machine's. A
@@ -593,7 +593,7 @@ joint and says where it went (`force.moved-off-joint.F1`), which is also what a 
 drawing arriving with a load on a pin gets. "On" is the pin's radius in object scales (0.075, a
 joint being 0.15 across), capped at a quarter of the way to the pin's furthest neighbor so a short
 bar keeps most of its length; the load goes 0.3 object scales off, or half the way to the
-neighbor. `template-loads.spec.ts` reads every template's *published* payload, before the rebuild
+neighbor. `template-payloads.spec.ts` reads every template's *published* payload, before the rebuild
 could hide one, and the punch press and slotted tool drive fixtures had to move their loads off
 their sliders for it. `e2e/force-on-joint.mjs` guards the gestures.
 
@@ -657,7 +657,7 @@ just took of the visited pose) or *jumped* (moved further than the jump limit, w
 assembly a rocker's limit offers, not a wheel turning on). A continuous move onto the other branch
 is kept. Not the jump limit as the retrace test: just past a dead center the two branches stand
 about two steps apart, well under 5% of the span, and the first cut reinstated the retrace anyway.
-`piston-driven-wheels.spec.ts` requires a monotone full turn; `linear-actuator-rocker.spec.ts` is
+`piston-driven-wheels.spec.ts` requires a monotone full turn; `oracle.spec.ts` (`gallery.screw-jack`) is
 the rocker that must still retrace; the template baselines pin every cylinder's out-and-back.
 
 ### A toggle block's `disabled` goes through its form control, and hands back only what it took
@@ -1076,7 +1076,7 @@ so the whole carriage could ride up and down as the barrel swung, and the jaws' 
 their own width apart held each jaw level a second time, which paid for it in the count. The
 geometry is now believed wherever it finds more, and the gripper is redrawn: barrel welded to a
 bar grounded along its axis, rod welded to the carriage, each jaw on one rail. A near neighbor once
-flipped between 1 and 2 on a 1e-9 nudge, so `template-count-stability.spec.ts` nudges every
+flipped between 1 and 2 on a 1e-9 nudge, so `template-payloads.spec.ts` nudges every
 template's joints and requires the count to hold.
 
 ### The mobility count reads a floating slot's live direction
@@ -1164,7 +1164,7 @@ measuring to the answer, since the step is about to move the whole assembly. A *
 outside it is a fine reference, unlike the `'member'` case where reading travel from a seeded
 member reports the assembly permanently at rest.
 
-`guided-rod-on-a-link.spec.ts` is the primitive in its smallest form, checked against a closed
+`oracle.spec.ts` (`gallery.guided-rod-pushed-by-a-link`) is the primitive in its smallest form, checked against a closed
 form and its hand-differentiated derivative; the same spec shows that unwelding the rod leaves two
 freedoms, which is why the weld is what makes the arrangement a mechanism at all.
 
@@ -2602,7 +2602,7 @@ single letter (`N`) instead, and every reader-facing name still drops it because
 
 ### A published cylinder fixture has to carry its colors
 
-`cylinder-rod-color.spec.ts` sweeps `FIXTURE_GALLERY` for S15 — a cylinder is
+`cylinder-slot-order.spec.ts` sweeps `FIXTURE_GALLERY` for S15 — a cylinder is
 one color — and a fixture that says nothing about `fill` gets the palette
 cursor's next color per link, so its barrel and rod come out different and the
 sweep fails. Write the fills the drawing was shared with: the barrel, the rod
@@ -3065,7 +3065,7 @@ the partition which machine owns that joint and writes the name to its holder
 apostrophe in a typed name, and the URL carries one, but a template's payload sits in single quotes
 in `template-linkages.ts`, where one would end the string, and `e2e/template-payloads.mjs` reads
 the payloads back with `'([^']*)'`. So it is "Watt linkage". Commas and periods are the codec's separators and are out everywhere.
-`template-machine-names.spec.ts` reads every name back off its payload.
+`template-payloads.spec.ts` reads every name back off its payload.
 
 ### A cylinder card is solved at the size it is published at
 
@@ -3212,7 +3212,7 @@ over one half. Turning the bar is what draws the whole curve.
 The textbook way -- a crank from the crossing pinned straight to the middle of the bar -- is a
 redundant constraint, since the guides already keep the middle on that circle. Gruebler counts
 zero, `mobility.ts` finds the one freedom the exact geometry leaves, and
-`template-count-stability.spec.ts` rightly refuses it: nudged by 1e-9 it locks, and so would the
+`template-payloads.spec.ts` rightly refuses it: nudged by 1e-9 it locks, and so would the
 first joint a reader dragged. The template is a drag-link instead, crank and rod from a pivot off
 both guides to the middle of the bar (`crankedTrammelFixture`), which is one freedom by Gruebler
 alone and keeps running however its joints are moved.

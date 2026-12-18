@@ -87,6 +87,8 @@ describe('a Scotch yoke', () => {
 
   it('never lets the yoke rotate or leave its guide', () => {
     const built = buildMechanism(scotchYokeFixture());
+    // C is the pin and the block, one joint, so nothing can drift from it.
+    expect(jointAt(built, 0, 'C'), 'the yoke slides at C itself').toBeInstanceOf(PrisJoint);
 
     for (const step of SAMPLES) {
       const c = jointAt(built, step, 'C');
@@ -112,27 +114,6 @@ describe('a Scotch yoke', () => {
         SLOT_DIRECTION
       );
       expect(offset, `crank pin on the slot at step ${step}`).toBeCloseTo(0, 3);
-    }
-  });
-
-  it('keeps the sliding joint on its guide line', () => {
-    // Two things used to pull opposite ways here. The block was drawn at a
-    // joint of its own, on top of the pin it carried, and the zero-length link
-    // between them stretched a little further every timestep it was left
-    // behind; meanwhile the guide is fixed in the world, so the block may only
-    // ever move along it.
-    //
-    // The first half is gone by construction: C is the pin and the block, one
-    // joint (Stage 1 of `docs/joint-type-and-cylinder-plan.md`), and a joint
-    // cannot drift from itself. The guide is the claim that is left.
-    const built = buildMechanism(scotchYokeFixture());
-    const start = jointAt(built, 0, 'C');
-    expect(start, 'the yoke slides at C itself').toBeInstanceOf(PrisJoint);
-
-    for (const step of SAMPLES) {
-      const guide = jointAt(built, step, 'C');
-      // The guide runs horizontally, so any change in y is the joint leaving it.
-      expect(guide.y, `guide stays on its line at step ${step}`).toBeCloseTo(start.y, 6);
     }
   });
 

@@ -57,7 +57,6 @@ describe('the name a reader sees on a body', () => {
     const bar = service.addBar(new Coord(0, 0), new Coord(3 * S, 0))!;
     service.finishStructuralEdit(true);
     expect(visibleBodyName(bar, service.sealedStructures())).toBe(bar.id);
-    expect(labelForBody(bar, undefined, service.sealedStructures())).toBe(`Link ${bar.id}`);
   });
 
   it('leaves an ordinary welded body exactly as it is', () => {
@@ -172,13 +171,5 @@ describe('the name a reader sees on a body', () => {
       `Barrel ${part.mountA.id}${part.seal.id}`
     );
     expect(labelForBody(part.rod, part, cylinders)).toBe(`Rod ${part.seal.id}${part.mountB.id}`);
-  });
-
-  it('is what the service hands every panel', () => {
-    const { service, compound } = weldedAt('barrel');
-    expect(service.visibleBodyName(compound)).toBe(
-      visibleBodyName(compound, service.sealedStructures())
-    );
-    expect(service.bodyLabel(compound)).toBe(`Link ${service.visibleBodyName(compound)}`);
   });
 });

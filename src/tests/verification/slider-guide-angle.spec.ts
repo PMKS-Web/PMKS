@@ -1,7 +1,7 @@
 // joint.ts first: the model modules form an import cycle that only
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
-import { Joint, PrisJoint } from '../../app/model/joint';
+import { Joint } from '../../app/model/joint';
 import { buildMechanism, MechanismFixture } from '../../test-utils/verification/fixture';
 
 // A slider-crank has an exact closed form for any guide angle, so these cases
@@ -78,95 +78,32 @@ const GUIDES: [string, number][] = [
 
 describe('slider-crank on an arbitrary guide angle', () => {
   for (const [label, angleRad] of GUIDES) {
-    describe(label, () => {
-      it('solves, and every solved position is finite', () => {
-        const { mechanism } = buildMechanism(sliderCrankOnGuide(angleRad));
+    it(`${label}: solves, and puts the slider where the closed form does`, () => {
+      const { mechanism } = buildMechanism(sliderCrankOnGuide(angleRad));
 
-        expect(mechanism.isMechanismValid()).toBe(true);
-        expect(mechanism.dof).toBe(1);
-        expect(mechanism.joints.length).toBeGreaterThan(1);
+      expect(mechanism.isMechanismValid()).toBe(true);
+      expect(mechanism.dof).toBe(1);
+      expect(mechanism.joints.length).toBeGreaterThan(1);
 
-        mechanism.joints.forEach((joints) =>
-          joints.forEach((joint) => {
-            expect(Number.isFinite(joint.x)).toBe(true);
-            expect(Number.isFinite(joint.y)).toBe(true);
-          })
-        );
-      });
-
-      it('keeps the slider on its guide line', () => {
-        const { mechanism } = buildMechanism(sliderCrankOnGuide(angleRad));
-        const ux = Math.cos(angleRad);
-        const uy = Math.sin(angleRad);
-
-        mechanism.joints.forEach((joints, timestep) => {
-          const c = jointAt(joints, 'C');
-          // Distance from C to the guide line, via the 2D cross product.
-          const offGuide = Math.abs((c.x - SLIDER_START[0]) * uy - (c.y - SLIDER_START[1]) * ux);
-          expect(
-            offGuide,
-            `timestep ${timestep}: slider left the guide by ${offGuide}`
-          ).toBeLessThan(1e-3);
+      const first = mechanism.joints[0];
+      const couplerLength = Math.hypot(
+        jointAt(first, 'C').x - jointAt(first, 'B').x,
+        jointAt(first, 'C').y - jointAt(first, 'B').y
+      );
+      // The roots lie on the guide line at the coupler's length from B, so
+      // sitting on one is the slider on its guide and the coupler rigid too.
+      mechanism.joints.forEach((joints, timestep) => {
+        joints.forEach((joint) => {
+          expect(Number.isFinite(joint.x)).toBe(true);
+          expect(Number.isFinite(joint.y)).toBe(true);
         });
-      });
-
-      it('holds the coupler length', () => {
-        const { mechanism } = buildMechanism(sliderCrankOnGuide(angleRad));
-        const first = mechanism.joints[0];
-        const expected = Math.hypot(
-          jointAt(first, 'C').x - jointAt(first, 'B').x,
-          jointAt(first, 'C').y - jointAt(first, 'B').y
-        );
-
-        mechanism.joints.forEach((joints, timestep) => {
-          const actual = Math.hypot(
-            jointAt(joints, 'C').x - jointAt(joints, 'B').x,
-            jointAt(joints, 'C').y - jointAt(joints, 'B').y
-          );
-          expect(actual, `timestep ${timestep}`).toBeCloseTo(expected, 3);
-        });
-      });
-
-      it('matches the closed-form slider position at every timestep', () => {
-        const { mechanism } = buildMechanism(sliderCrankOnGuide(angleRad));
-        const first = mechanism.joints[0];
-        const couplerLength = Math.hypot(
-          jointAt(first, 'C').x - jointAt(first, 'B').x,
-          jointAt(first, 'C').y - jointAt(first, 'B').y
-        );
-
-        mechanism.joints.forEach((joints, timestep) => {
-          const b = jointAt(joints, 'B');
-          const c = jointAt(joints, 'C');
-          const roots = guidePositionsFor(b, angleRad, couplerLength);
-          // Both roots are geometrically valid; the solver is only required to
-          // sit on one of them, and to stay on the branch it started on.
-          const nearest = Math.min(...roots.map(([x, y]) => Math.hypot(c.x - x, c.y - y)));
-          expect(nearest, `timestep ${timestep}: C=(${c.x}, ${c.y})`).toBeLessThan(1e-3);
-        });
-      });
-
-      it('slides on one joint, with no twin that could drift from it', () => {
-        // This used to assert that the prismatic joint stayed exactly on the
-        // revolute beside it, because a slider was two coincident joints and a
-        // solve that placed them separately stretched the zero-length block
-        // between them a little further every sample. There is one joint now,
-        // so the coincidence cannot be broken -- what is left to assert is that
-        // it really is one: the slider is C itself, and nothing else stands
-        // where it stands.
-        const { mechanism } = buildMechanism(sliderCrankOnGuide(angleRad));
-
-        mechanism.joints.forEach((joints, timestep) => {
-          const c = jointAt(joints, 'C');
-          expect(c, `timestep ${timestep}`).toBeInstanceOf(PrisJoint);
-          const alsoHere = joints.filter(
-            (joint) => joint.id !== 'C' && Math.hypot(joint.x - c.x, joint.y - c.y) < 1e-9
-          );
-          expect(
-            alsoHere.map((joint) => joint.id),
-            `timestep ${timestep}`
-          ).toEqual([]);
-        });
+        const b = jointAt(joints, 'B');
+        const c = jointAt(joints, 'C');
+        const roots = guidePositionsFor(b, angleRad, couplerLength);
+        // Both roots are geometrically valid; the solver is only required to
+        // sit on one of them, and to stay on the branch it started on.
+        const nearest = Math.min(...roots.map(([x, y]) => Math.hypot(c.x - x, c.y - y)));
+        expect(nearest, `timestep ${timestep}: C=(${c.x}, ${c.y})`).toBeLessThan(1e-3);
       });
     });
   }

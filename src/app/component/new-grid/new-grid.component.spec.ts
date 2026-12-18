@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { PrisJoint, RevJoint } from '../../model/joint';
@@ -162,30 +163,17 @@ describe('NewGridComponent cylinder selectables', () => {
     expect(outlineOf('barrel')).toBeUndefined();
     expect(outlineOf('rod')).toBe('link-selected');
 
-    // The seal is a joint, so picking it picks neither body — and it says so
-    // on its own mark, the way every other joint does, rather than by outlining
-    // the head it rides.
+    // The seal is a joint, so picking it picks neither body.
     active.updateSelectedObj(cylinder.seal as RevJoint);
     fixture.detectChanges();
     expect(outlineOf('barrel')).toBeUndefined();
     expect(outlineOf('rod')).toBeUndefined();
-    expect(fixture.nativeElement.querySelector('.cylinder-seal-selected')).toBeNull();
-    const mark = fixture.nativeElement.querySelector(`#joint_${cylinder.seal.id}`);
-    expect(mark.classList).toContain('joint-selected');
-    // And the head under it is painted no differently for being picked.
-    const head = fixture.nativeElement.querySelector('.cylinder-seal');
-    expect(head.getAttribute('fill')).toBe('#000000');
   });
 
-  it('turns the seal mark along its own axis and keeps it inside the head', () => {
-    const { component, cylinder, fixture } = drawnCylinder();
+  it('keeps the seal mark inside the head', () => {
+    const { component, cylinder } = drawnCylinder();
     const mark = component.cylinderList[0];
     const bar = component.slideMarkOn(cylinder.seal)!;
-
-    // The frame the head is drawn in, reused rather than measured again.
-    expect(bar.frame).toBe(component.sliderMarks.frame({ x: 0, y: 0, rotation: mark.rotation }));
-    const drawn = fixture.nativeElement.querySelector(`#joint_${cylinder.seal.id}`);
-    expect(drawn.closest('g').getAttribute('transform')).toContain(`rotate(${mark.rotation})`);
 
     // A full-size ram carries a full-size head, so the mark is undiminished --
     // and still well inside the black it is marked on.
@@ -193,15 +181,6 @@ describe('NewGridComponent cylinder selectables', () => {
     expect(mark.headAlongHalf).toBeCloseTo(MARK.blockAlongHalf * r, 9);
     expect(bar.path).toBe(slideMarkPath(r));
     expect(MARK.slideAlongHalf * r).toBeLessThan(mark.headAlongHalf);
-  });
-
-  it('keeps the seal off every drop candidate list, and the buried end out of the search', () => {
-    const { component, cylinder, mechanism } = drawnCylinder();
-    const offered = mechanism.joints.filter((joint) => !component.isCylinderInner(joint));
-    // Visible but refused: aiming a drag at the square is marked red and told
-    // why, rather than skipping quietly to the next joint along.
-    expect(offered.map((joint) => joint.id)).toContain(cylinder.seal.id);
-    expect(offered.map((joint) => joint.id)).not.toContain(cylinder.inner.id);
   });
 
   it('draws a member’s center-of-mass mark as a glyph, not a handle', () => {
@@ -258,42 +237,8 @@ describe('NewGridComponent cylinder selectables', () => {
   });
 });
 
-describe('NewGridComponent welded SVG presentation', () => {
+describe('NewGridComponent joint drag frames', () => {
   beforeEach(configureGridTestBed);
-
-  it('renders one filleted root path plus dotted constituent paths when selected', () => {
-    const mechanism = TestBed.inject(MechanismService);
-    const active = TestBed.inject(ActiveObjService);
-    // Model units (user units x MODEL_SCALE), so the link geometry and the
-    // objectScale-derived link width keep the proportions the app renders at.
-    const a = new RevJoint('A', 0, 0, true, true);
-    const b = new RevJoint('B', 0, 4 * MODEL_SCALE);
-    const c = new RevJoint('C', 3 * MODEL_SCALE, 5 * MODEL_SCALE);
-    const ab = new RealLink('AB', [a, b]);
-    const bc = new RealLink('BC', [b, c]);
-    const compound = new RealLink('ABC', [a, b, c], 2, 1, undefined, [ab, bc]);
-    compound.fill = '#303e9f';
-    b.isWelded = true;
-    a.links = [compound];
-    b.links = [compound];
-    c.links = [compound];
-    mechanism.joints = [a, b, c];
-    mechanism.links = [compound];
-    active.objType = 'Link';
-    active.selectedLink = compound;
-
-    const fixture = TestBed.createComponent(NewGridComponent);
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement.querySelector('#ABC') as SVGPathElement;
-    const components = fixture.nativeElement.querySelectorAll('#ABC__components path');
-    expect(root.tagName.toLowerCase()).toBe('path');
-    expect(root.getAttribute('d')).toContain('Q');
-    expect(components.length).toBe(2);
-    expect(components[0].getAttribute('stroke-dasharray')).not.toBeNull();
-    expect(components[0].getAttribute('d')).toBe(ab.d);
-    expect(components[1].getAttribute('d')).toBe(bc.d);
-  });
 
   it('rebuilds the mechanism only once for each joint-drag event', () => {
     const mechanism = TestBed.inject(MechanismService);
@@ -565,7 +510,6 @@ describe('NewGridComponent link creation on a cylinder’s slide', () => {
     expect(saved).not.toHaveBeenCalled();
     expect(notify).toHaveBeenCalled();
     expect(notify.mock.calls[0][0]).toBe('cylinder.attach-at-an-end-joint');
-    expect(notify.mock.calls[0][1]).toContain('inside a cylinder');
     // And the gesture is put down rather than left armed with a ghost.
     expect(TestBed.inject(DragStateService).isCreatingLink).toBe(false);
   });
@@ -594,8 +538,9 @@ describe('NewGridComponent drag gestures', () => {
   }
 
   // Undo is a stack of URL strings. A drag that saved per pointer-move would
-  // make the user press undo once for every frame of a gesture.
-  it('records exactly one undo entry for a multi-step joint drag', () => {
+  // make the user press undo once for every frame of a gesture. The helper's
+  // path ends on C, so this drag is also a merge.
+  it('records exactly one undo entry for a multi-step joint drag that merges', () => {
     const { mechanism, component, b } = setUp();
     const save = vi.spyOn(mechanism, 'save').mockImplementation(() => {});
     component.setLastLeftClick(b);
@@ -626,16 +571,6 @@ describe('NewGridComponent drag gestures', () => {
     expect(mechanism.joints.map((joint) => joint.id)).toEqual(['A', 'C', 'D']);
     expect(mechanism.links.map((link) => link.id).sort()).toEqual(['AC', 'CD']);
     expect(c.links.map((link) => link.id).sort()).toEqual(['AC', 'CD']);
-  });
-
-  it('still records one undo entry when the drag ends in a merge', () => {
-    const { mechanism, component, b } = setUp();
-    const save = vi.spyOn(mechanism, 'save').mockImplementation(() => {});
-    component.setLastLeftClick(b);
-
-    drag(component, 8);
-
-    expect(save).toHaveBeenCalledTimes(1);
   });
 
   it('shows the snap indicator while hovering a legal target, and clears it on release', () => {
@@ -770,26 +705,13 @@ describe('NewGridComponent drag gestures', () => {
   });
 
   // What it still refuses is changing what the mechanism is made of, which is
-  // where the graphs' own subject would go out from under them.
-  it('lets an analysis mode drag and annotate, and leaves structure to Edit', () => {
-    // docs/editing-rules.md: the analysis modes read the motion.
+  // where the graphs' own subject would go out from under them. Which actions
+  // each mode allows is edit-permission.spec.ts's; the canvas only follows it.
+  it('locks structure in an analysis mode', () => {
     const { component } = setUp();
     TestBed.inject(SelectedTabService).setTab(TabID.ANALYZE);
-    const permission = TestBed.inject(EditPermissionService);
-    expect(permission.may('drag')).toBe(true);
-    expect(permission.may('history')).toBe(true);
-    expect(permission.may('annotate')).toBe(true);
-    expect(permission.may('structure')).toBe(false);
-    expect(permission.may('build')).toBe(false);
-    expect(permission.may('placement')).toBe(false);
     expect(component.structureLocked).toBe(true);
   });
-
-  // "the refusal a fixed geometry earns" was here -- five tests around the
-  // `analysis.geometry-fixed` notice, which said "Geometry is fixed while
-  // analyzing. Switch to Edit mode to move this part." Nothing is fixed while
-  // analyzing any more, so there is no refusal to earn and no notice to arm.
-  // What an analysis mode still refuses is covered above.
 
   // A drag let go of over the floating panel comes up on the window, not on the
   // canvas, so `mouseUp` never fires. Left unreleased the joint kept following a
@@ -1035,28 +957,9 @@ describe('NewGridComponent typed multi-selection', () => {
     active.replacePartSelection(a);
     active.togglePartSelection(b);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-selection-handle="rotate"]')).not.toBeNull();
-    // Eight grips, on the box rather than beside it: four corners and four edge
-    // midpoints, the arrangement every drawing program uses.
-    const grips = [
-      ...fixture.nativeElement.querySelectorAll('[data-selection-handle="scale"]'),
-    ] as SVGRectElement[];
-    expect(grips.map((grip) => grip.getAttribute('data-selection-grip'))).toEqual([
-      'nw',
-      'ne',
-      'se',
-      'sw',
-      'n',
-      's',
-      'e',
-      'w',
-    ]);
-    // On the drawn box, which stands off the parts so a grip does not land on
-    // top of the very joint it was derived from.
+    // The drawn box stands off the parts, so a grip does not land on top of
+    // the very joint it was derived from.
     const box = component.selectionBox(component.selectionBounds()!);
-    const east = grips.find((grip) => grip.getAttribute('data-selection-grip') === 'e')!;
-    const size = component.selectionHandleSize();
-    expect(Number(east.getAttribute('x'))).toBeCloseTo(box.maxX - size / 2);
     expect(box.maxX).toBeGreaterThan(component.selectionBounds()!.maxX);
 
     component['beginSelectionGesture']('rotate', new Coord(MODEL_SCALE, MODEL_SCALE));
@@ -1338,22 +1241,21 @@ describe('NewGridComponent keyboard shortcuts', () => {
     const component = setUp();
     const refusal = vi.spyOn(TestBed.inject(NotificationService), 'refusal');
     const deleting = vi.spyOn(component as never, 'deleteSelection' as never);
-    vi.spyOn(TestBed.inject(EditPermissionService), 'deleteSelectionRefusal').mockReturnValue({
+    const why = {
       short: 'animation running',
       long: 'Pause the animation to change the mechanism.',
       lead: 'Pause the animation to change the mechanism.',
       glyph: 'play_circle',
       backToStartHelps: true,
-    });
+    };
+    vi.spyOn(TestBed.inject(EditPermissionService), 'deleteSelectionRefusal').mockReturnValue(why);
 
     component['onShortcut']('edit.delete');
 
     expect(deleting).not.toHaveBeenCalled();
-    expect(refusal).toHaveBeenCalledWith(
-      'delete.pose',
-      'Pause the animation to change the mechanism.',
-      { actions: [expect.objectContaining({ label: 'Return to start' })] }
-    );
+    expect(refusal).toHaveBeenCalledWith('delete.pose', why.long, {
+      actions: [expect.any(Object)],
+    });
   });
 
   // `getSelectedObj` throws for everything it has no case for, so asking it

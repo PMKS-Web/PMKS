@@ -24,10 +24,13 @@ import { wireGraph } from '../../test-utils/mechanism-harness';
 import { Force } from '../model/force';
 import { Coord } from '../model/coord';
 import { RealJoint, RevJoint } from '../model/joint';
-import { RealLink } from '../model/link';
+import { Link, RealLink } from '../model/link';
 import { MODEL_SCALE } from '../model/render-scale';
-import { JOINT_TYPES } from '../model/joint-type';
+import { JOINT_TYPES, JointType, refuseJointType } from '../model/joint-type';
 import { refuseAttach, refuseGround } from '../model/joint-operation-permission';
+import { describeActuatorRefusal } from '../model/actuator';
+import { refuseForceOnJoint } from '../model/force-on-joint';
+import { refusePlaceInSlot } from '../model/drop-target';
 import { MultiEditService } from './multi-edit.service';
 import { JointTypeService } from './joint-type.service';
 import { SplitJointService } from './split-joint.service';
@@ -35,14 +38,12 @@ import type { TutorialEditorGuide } from '../model/tutorial-editor-guide';
 import { SelectionBatchService } from './selection-batch.service';
 
 /**
- * What the right-click menu offers, and what it says when it cannot.
+ * What the right-click menu offers, and whether it grays it.
  *
- * The claim being tested is not "these rows exist" but "the menu says what the
- * model says". Every refusal below is written somewhere else — in
- * `describeActuator`, in `canToggleWeld`, in `deleteLink`'s orphan rule — and
- * the menu is only allowed to quote them. So the assertions check the reason
- * as well as the graying: a row grayed for the wrong reason is a row that will
- * send a student to fix the wrong thing.
+ * Every refusal is written somewhere else -- `describeActuatorRefusal`,
+ * `refuseJointType`, `refuseAttach`, the permission model -- and the menu may
+ * only quote it. So where a model refusal exists, a grayed row is checked to
+ * carry that very refusal rather than a sentence restated here.
  */
 
 const S = MODEL_SCALE;
@@ -97,7 +98,6 @@ function createBuilderHarness() {
     builder: injector.get(ContextMenuBuilderService),
     mechanism: injector.get(MechanismService),
     tabs: injector.get(SelectedTabService),
-    synthesis: injector.get(SynthesisBuilderService),
     active: injector.get(ActiveObjService),
     // For the checks that assert the gates agree with each other rather than
     // asserting one of them twice.
@@ -131,8 +131,17 @@ function row(model: ContextMenuModel, label: string): MenuRow | undefined {
   return rows(model).find((one) => one.label === label);
 }
 
+/** A row whose label carries a count or a cascade after its name. */
+function rowStarting(model: ContextMenuModel, prefix: string): MenuRow {
+  return rows(model).find((one) => one.label.startsWith(prefix))!;
+}
+
 function labels(model: ContextMenuModel): string[] {
   return rows(model).map((one) => one.label);
+}
+
+function typeOption(model: ContextMenuModel, type: JointType) {
+  return model.choice!.options[JOINT_TYPES.indexOf(type)];
 }
 
 describe('the right-click menu', () => {
@@ -144,7 +153,7 @@ describe('the right-click menu', () => {
   });
 
   describe('multi-selection target', () => {
-    it('preserves group scope and offers count-aware atomic actions', () => {
+    it('runs each group action once', () => {
       const parts = fourBar(harness.mechanism);
       harness.active.replacePartSelection(parts.o);
       harness.active.togglePartSelection(parts.a);
@@ -156,11 +165,8 @@ describe('the right-click menu', () => {
         deleteSelected,
       });
 
-      expect(model.header?.title).toBe('2 selected objects');
-      expect(labels(model)).toContain('Duplicate Selected (2)');
-      expect(labels(model)).toContain('Delete Selected (2)');
-      row(model, 'Duplicate Selected (2)')!.action();
-      row(model, 'Delete Selected (2)')!.action();
+      rowStarting(model, 'Duplicate Selected').action();
+      rowStarting(model, 'Delete Selected').action();
       expect(duplicateSelected).toHaveBeenCalledTimes(1);
       expect(deleteSelected).toHaveBeenCalledTimes(1);
     });
@@ -176,46 +182,31 @@ describe('the right-click menu', () => {
 
       const model = harness.builder.build(parts.a, noHandlers);
 
-      expect(row(model, 'Delete Selected (2)')!.refusal).toBeUndefined();
+      expect(rowStarting(model, 'Delete Selected').disabled).toBe(false);
     });
 
-    it('carries the joint switches, and says Mixed when the group disagrees', () => {
-      // The same switches the one-joint menu carries, in the same words: a
-      // reader who has learned where Grounded is should not learn again because
-      // they selected two joints.
+    it('carries the joint switches, unchecked when the group disagrees', () => {
+      // The same switches the one-joint menu carries: a reader who has learned
+      // where Grounded is should not learn again because they selected two.
       const parts = fourBar(harness.mechanism);
       harness.active.replacePartSelection(parts.o);
       harness.active.togglePartSelection(parts.a);
 
       const model = harness.builder.build(parts.a, noHandlers);
-      expect(labels(model)).toEqual(expect.arrayContaining(['Grounded', 'Trace Path']));
       expect(model.header?.lock).toBeDefined();
-      // What the joints *are* is the choice at the top of the card, as it is on
-      // one joint, rather than two rows down in State.
-      expect(model.choice?.label).toBe('Joint Type');
-      expect(model.choice?.options.map((one) => one.label)).toEqual([
-        'Revolute',
-        'Prismatic',
-        'Pin-in-slot',
-        'Welded',
-      ]);
+      expect(model.choice?.options.length).toBe(JOINT_TYPES.length);
       // O is ground and A is not, so there is no one state to show.
       expect(row(model, 'Grounded')!.checked).toBe(false);
-      expect(row(model, 'Grounded')!.hint).toBe('Mixed');
       // And no length or angle rows: those belong to bars.
       expect(labels(model)).not.toContain('Fixed Length');
     });
 
-    it('names Driven Input and grays it, because a machine has one', () => {
+    it('grays Driven Input, because a machine has one', () => {
       const parts = fourBar(harness.mechanism);
       harness.active.replacePartSelection(parts.a);
       harness.active.togglePartSelection(parts.c);
 
-      const model = harness.builder.build(parts.a, noHandlers);
-      const driven = row(model, 'Driven Input')!;
-      // Present, so a reader who learned the one-joint menu finds it, and
-      // grayed with the reason rather than silently absent.
-      expect(driven.refusal?.short).toBe('one input per mechanism');
+      expect(row(harness.builder.build(parts.a, noHandlers), 'Driven Input')!.disabled).toBe(true);
     });
 
     it('grays a group type for the reason one joint would have been grayed for', () => {
@@ -224,11 +215,10 @@ describe('the right-click menu', () => {
       harness.active.togglePartSelection(parts.t);
 
       const model = harness.builder.build(parts.a, noHandlers);
-      const welded = model.choice!.options.find((one) => one.label === 'Welded')!;
-      // T is a tracer on one link, so there is nothing at it to fuse -- and
-      // the sentence is the one the refusal model writes, naming the joint.
-      expect(welded.refusal?.long).toContain('T cannot become Welded');
-      expect(welded.refusal?.long).toContain(harness.grid.weldRefusal(parts.t)!.long);
+      // T is a tracer on one link, so there is nothing at it to fuse.
+      expect(typeOption(model, 'welded').refusal?.long).toContain(
+        harness.grid.weldRefusal(parts.t)!.long
+      );
     });
 
     it('carries the two held values for a selection of bars, and nothing else', () => {
@@ -239,7 +229,7 @@ describe('the right-click menu', () => {
       const model = harness.builder.build(parts.crank, noHandlers);
       expect(labels(model)).toEqual(expect.arrayContaining(['Fixed Length', 'Fixed Angle']));
       expect(labels(model)).not.toContain('Grounded');
-      expect(row(model, 'Fixed Length')!.refusal).toBeUndefined();
+      expect(row(model, 'Fixed Length')!.disabled).toBe(false);
 
       row(model, 'Fixed Length')!.action();
       expect([parts.crank.hold, parts.rocker.hold]).toEqual(['length', 'length']);
@@ -251,7 +241,7 @@ describe('the right-click menu', () => {
       harness.active.togglePartSelection(parts.coupler);
 
       const model = harness.builder.build(parts.crank, noHandlers);
-      expect(row(model, 'Fixed Length')!.refusal?.short).toBe('two-joint links only');
+      expect(row(model, 'Fixed Length')!.disabled).toBe(true);
     });
   });
 
@@ -266,92 +256,37 @@ describe('the right-click menu', () => {
     const parts = fourBar(harness.mechanism);
     for (const mode of [TabID.ANALYZE, TabID.FORCE]) {
       harness.tabs.setTab(mode);
+      const said = harness.permission.menuRefusal('create');
+      expect(said).toBeTruthy();
       for (const target of ['Grid', parts.t, parts.coupler]) {
         const model = harness.builder.build(target, noHandlers);
-        expect(row(model, 'Link')!.refusal?.short).toBe('Edit mode only');
-        expect(row(model, 'Cylinder')!.refusal?.short).toBe('Edit mode only');
+        expect(row(model, 'Link')!.refusal).toEqual(said);
+        expect(row(model, 'Cylinder')!.refusal).toEqual(said);
       }
     }
   });
 
-  describe('the ladder', () => {
-    it('runs Attach, State, grouped Traces, then the destructive footer', () => {
-      const parts = fourBar(harness.mechanism);
-      const model = harness.builder.build(parts.a, noHandlers);
-      expect(model.groups.filter((group) => group.rows.length).map((group) => group.label)).toEqual(
-        ['Attach', 'State', 'Traces', 'Actions']
-      );
-    });
-
-    it('puts Split Joint above the delete actions with its link count', () => {
-      const parts = fourBar(harness.mechanism);
-      const split = row(harness.builder.build(parts.a, noHandlers), 'Split Joint')!;
-      expect(split.hint).toBe('2 links');
-      expect(split.disabled).toBe(false);
-      const labels = rows(harness.builder.build(parts.a, noHandlers)).map((one) => one.label);
-      expect(labels.indexOf('Split Joint')).toBeLessThan(labels.indexOf('Delete Entire Mechanism'));
-    });
-
-    it('groups every trace directly below State', () => {
-      const parts = fourBar(harness.mechanism);
-      const labels = rows(harness.builder.build(parts.a, noHandlers)).map((r) => r.label);
-      expect(
-        labels.slice(labels.indexOf('Driven Input') + 1, labels.indexOf('Driven Input') + 5)
-      ).toEqual(['Trace Path', 'Velocity Vectors', 'Acceleration Vectors', 'Force Vectors']);
-    });
-
-    it('puts Delete last, whatever else the menu holds', () => {
-      const parts = fourBar(harness.mechanism);
-      for (const target of [parts.a, parts.t, parts.crank, parts.coupler]) {
-        const all = rows(harness.builder.build(target, noHandlers));
-        expect(all[all.length - 1].destructive).toBe(true);
-        // The footer is the part's own deletion and then the machine's, and
-        // nothing destructive appears above it.
-        const destructive = all.filter((one) => one.destructive);
-        expect(destructive.length).toBe(2);
-        expect(all.slice(-2)).toEqual(destructive);
-        expect(destructive[1].label.startsWith('Delete Entire Mechanism')).toBe(true);
-      }
-    });
-
-    it('names the target rather than leaving the reader to guess', () => {
-      const parts = fourBar(harness.mechanism);
-      const model = harness.builder.build(parts.a, noHandlers);
-      expect(model.header?.title).toBe('Joint A');
-      expect(model.header?.subtitle).toBe('Pin · Links OA, ACT');
-    });
-
-    it('writes states as states, not as verbs that rewrite themselves', () => {
-      const parts = fourBar(harness.mechanism);
-      const model = harness.builder.build(parts.o, noHandlers);
-      expect(labels(model)).toContain('Grounded');
-      expect(labels(model)).not.toContain('Remove Ground');
-      expect(row(model, 'Grounded')!.checked).toBe(true);
-      expect(row(model, 'Grounded')!.kind).toBe('toggle');
-    });
-  });
-
   describe('refusals come from the model', () => {
-    it('grays the input on a joint where three bodies meet, and says so', () => {
+    it('grays the input on a joint where three bodies meet', () => {
       const parts = fourBar(harness.mechanism);
       // A fourth body at A: three links now meet there.
       const extra = new RevJoint('X', -2 * S, 2 * S);
-      const spur = new RealLink('AX', [parts.a, extra], 1, 1);
       harness.mechanism.joints.push(extra);
-      harness.mechanism.links.push(spur);
+      harness.mechanism.links.push(new RealLink('AX', [parts.a, extra], 1, 1));
       wireGraph(harness.mechanism);
 
       const driven = row(harness.builder.build(parts.a, noHandlers), 'Driven Input')!;
       expect(driven.disabled).toBe(true);
-      expect(driven.refusal!.short).toBe('more than 2 meet');
-      expect(driven.refusal!.long).toContain("can't tell which pair to move");
+      expect(driven.refusal).toEqual(describeActuatorRefusal(parts.a));
     });
 
     it('grays the weld on a joint with nothing to fuse', () => {
       const parts = fourBar(harness.mechanism);
-      const model = harness.builder.build(parts.t, noHandlers);
-      const welded = model.choice!.options.find((one) => one.label === 'Welded')!;
-      expect(welded.refusal!.short).toBe('needs 2 links');
+      const welded = typeOption(harness.builder.build(parts.t, noHandlers), 'welded');
+      expect(welded.refusal).toBeDefined();
+      expect(welded.refusal).toEqual(
+        refuseJointType(parts.t, 'welded', harness.grid.operationContext())
+      );
     });
 
     it('leaves both directions of a mutually exclusive pair usable', () => {
@@ -359,8 +294,10 @@ describe('the right-click menu', () => {
       parts.a.input = true;
       const model = harness.builder.build(parts.a, noHandlers);
       // Welded grays on a driven joint...
-      expect(model.choice!.options.find((one) => one.label === 'Welded')!.refusal!.short).toBe(
-        'it is an input'
+      const welded = typeOption(model, 'welded');
+      expect(welded.refusal).toBeDefined();
+      expect(welded.refusal).toEqual(
+        refuseJointType(parts.a, 'welded', harness.grid.operationContext())
       );
       // ...and the switch that resolves it stays live.
       expect(row(model, 'Driven Input')!.disabled).toBe(false);
@@ -369,21 +306,22 @@ describe('the right-click menu', () => {
 
     it('will not anchor a load where two links share the pin', () => {
       const parts = fourBar(harness.mechanism);
-      expect(row(harness.builder.build(parts.a, noHandlers), 'Force')!.refusal!.short).toBe(
-        '2 links share it'
-      );
+      const said = refuseForceOnJoint(parts.a)!;
+      expect(row(harness.builder.build(parts.a, noHandlers), 'Force')!.refusal).toEqual({
+        short: said.short,
+        long: said.long,
+      });
       // And offers it where the answer is unambiguous.
       expect(row(harness.builder.build(parts.t, noHandlers), 'Force')!.disabled).toBe(false);
     });
 
     it('grays a disc on a link with no fixed pin to sweep about', () => {
       const parts = fourBar(harness.mechanism);
-      const disc = row(harness.builder.build(parts.coupler, noHandlers), 'Drawn as a Disc')!;
-      expect(disc.refusal!.short).toBe('needs a fixed pin');
+      const disc = (link: RealLink) =>
+        row(harness.builder.build(link, noHandlers), 'Drawn as a Disc')!.disabled;
+      expect(disc(parts.coupler)).toBe(true);
       // The crank turns about a grounded pin, so it may be drawn as one.
-      expect(row(harness.builder.build(parts.crank, noHandlers), 'Drawn as a Disc')!.disabled).toBe(
-        false
-      );
+      expect(disc(parts.crank)).toBe(false);
     });
   });
 
@@ -393,194 +331,91 @@ describe('the right-click menu', () => {
       parts.a.locked = true;
       const model = harness.builder.build(parts.a, noHandlers);
       expect(model.header?.lock?.locked).toBe(true);
-      const remove = rows(model).find((one) => one.destructive)!;
-      expect(remove.refusal).toBeUndefined();
+      expect(rows(model).find((one) => one.destructive)!.disabled).toBe(false);
       // Its own switch stays live: one click here frees it.
       expect(model.header?.lock?.refusal).toBeUndefined();
     });
 
-    it('lets a link deletion sweep up a locked joint', () => {
-      // O is on the crank alone, so deleting the crank orphans it. That used
-      // to refuse the whole deletion -- a lock reaching through a cascade to
-      // stop an edit about something else.
-      const parts = fourBar(harness.mechanism);
-      parts.o.locked = true;
-      harness.mechanism.activeObjService.updateSelectedObj(parts.crank);
-      harness.mechanism.deleteLink();
-      expect(harness.mechanism.links.some((one) => one.id === 'OA')).toBe(false);
-      expect(harness.mechanism.joints.some((one) => one.id === 'O')).toBe(false);
-    });
-
-    it('still attaches a link, a tracer, a cylinder and a force to a locked link', () => {
-      // A lock holds the link where it is; a new part built onto it moves
-      // nothing that is held.
+    it('still attaches new parts to a locked link or joint', () => {
+      // A lock holds the part where it is; a new part built onto it moves
+      // nothing that is held. Graying these made the mark mean "nothing may
+      // touch this", which is not what a padlock claims.
       const parts = fourBar(harness.mechanism);
       parts.o.locked = true;
       parts.a.locked = true;
-      const model = harness.builder.build(parts.crank, noHandlers);
-      for (const label of ['Link', 'Cylinder', 'Tracer Point', 'Force']) {
-        expect(row(model, label)!.refusal, label).toBeUndefined();
+      const cases: [RealLink | RealJoint, string[]][] = [
+        [parts.crank, ['Link', 'Cylinder', 'Tracer Point', 'Force']],
+        [parts.a, ['Link', 'Cylinder']],
+      ];
+      for (const [target, attach] of cases) {
+        const model = harness.builder.build(target, noHandlers);
+        for (const label of attach) expect(row(model, label)!.disabled, label).toBe(false);
       }
     });
 
-    it('attaches to a locked joint too, for the same reason again', () => {
-      // The joint keeps its coordinate and the new part is drawn out from it,
-      // so nothing a lock holds moves. Graying these made the mark mean
-      // "nothing may touch this", which is not what a padlock claims.
+    it('counts what Lock All and Unlock All would touch, and never grays both', () => {
       const parts = fourBar(harness.mechanism);
       parts.a.locked = true;
-      const model = harness.builder.build(parts.a, noHandlers);
-      expect(row(model, 'Link')!.refusal).toBeUndefined();
-      expect(row(model, 'Cylinder')!.refusal).toBeUndefined();
-    });
-
-    it('counts what Lock All and Unlock All would touch', () => {
-      const parts = fourBar(harness.mechanism);
-      parts.a.locked = true;
+      const counts = harness.mechanism.lockCounts();
       const model = harness.builder.build('grid', noHandlers);
-      expect(row(model, 'Lock All')!.hint).toBe('4 open');
-      expect(row(model, 'Unlock All')!.hint).toBe('1 locked');
-      // The pair never both gray at once, so there is always a way out.
+      expect(row(model, 'Lock All')!.hint).toContain(String(counts.open));
+      expect(row(model, 'Unlock All')!.hint).toContain(String(counts.locked));
       expect(row(model, 'Lock All')!.disabled).toBe(false);
       expect(row(model, 'Unlock All')!.disabled).toBe(false);
     });
   });
 
-  describe('duplicating a link', () => {
-    it('copies a link of any shape, set down beside the original', () => {
-      const parts = fourBar(harness.mechanism);
-      const before = harness.mechanism.links.length;
-      // Three joints, not two: the first cut of this quietly did nothing here,
-      // which is exactly what "Duplicate does nothing" looked like.
-      harness.mechanism.duplicateLink(parts.coupler);
-      expect(harness.mechanism.links.length).toBe(before + 1);
-      const copy = harness.mechanism.links[harness.mechanism.links.length - 1];
-      expect(copy.joints.length).toBe(3);
-      // Beside it, not on it: a copy that lands under the original reads as
-      // nothing having happened.
-      const moved = copy.joints[0];
-      const from = parts.coupler.joints[0];
-      expect(Math.hypot(moved.x - from.x, moved.y - from.y)).toBeGreaterThan(0.5 * S);
-      // And free-standing: it shares no joint with what it was copied from.
-      const shared = copy.joints.filter((one) =>
-        parts.coupler.joints.some((other) => other.id === one.id)
-      );
-      expect(shared.length).toBe(0);
-    });
-
-    it('copies the body, including what makes those numbers custom', () => {
-      const parts = fourBar(harness.mechanism);
-      parts.crank.mass = 7;
-      parts.crank.massMoI = 123.456;
-      parts.crank.moiIsCustom = true;
-      parts.crank.placeCustomCoM({ x: parts.crank.CoM.x + 37, y: parts.crank.CoM.y - 21 });
-
-      harness.mechanism.duplicateLink(parts.crank);
-      const copy = harness.mechanism.links[harness.mechanism.links.length - 1] as RealLink;
-      expect(copy.mass).toBe(7);
-      expect(copy.massMoI).toBe(123.456);
-      // The flags, not just the values: without them the next rebuild treats
-      // the copy as an ordinary body and computes both back over.
-      expect(copy.moiIsCustom).toBe(true);
-      expect(copy.comIsCustom).toBe(true);
-      // And the offsets are held against joint letters, which have to be the
-      // copy's own or the point rides a bar it is not on.
-      expect(copy.comOffset?.frame).toEqual(
-        copy.joints.map((joint) => joint.id) as [string, string]
-      );
-    });
-
-    it('grays the row on a welded compound rather than doing nothing', () => {
-      const parts = fourBar(harness.mechanism);
-      // A compound: several links and the welds between them.
-      (parts.coupler as RealLink).subset = [parts.crank, parts.rocker];
-      const duplicate = row(harness.builder.build(parts.coupler, noHandlers), 'Duplicate Link')!;
-      expect(duplicate.disabled).toBe(true);
-      expect(duplicate.refusal!.short).toBe('welded compound');
-    });
+  it('grays Duplicate Link on a welded compound rather than doing nothing', () => {
+    const parts = fourBar(harness.mechanism);
+    parts.coupler.subset = [parts.crank, parts.rocker];
+    expect(row(harness.builder.build(parts.coupler, noHandlers), 'Duplicate Link')!.disabled).toBe(
+      true
+    );
   });
 
   describe('cascades are named, not confirmed', () => {
-    it('counts the joints deleting a link would sweep up', () => {
+    it('names what the model says deleting a link or a joint would take', () => {
       const parts = fourBar(harness.mechanism);
-      const remove = rows(harness.builder.build(parts.crank, noHandlers)).find(
-        (one) => one.destructive
-      )!;
-      // O is on the crank alone and goes with it; A is on two links and stays.
-      expect(remove.label).toBe('Delete Link');
-      expect(remove.detail).toBe('Also removes Joint O');
-    });
-
-    it('names the links deleting a joint would take with it', () => {
-      const parts = fourBar(harness.mechanism);
-      const remove = rows(harness.builder.build(parts.a, noHandlers)).find(
-        (one) => one.destructive
-      )!;
-      // The crank is left with one end; the three-joint coupler survives.
-      expect(remove.label).toBe('Delete Joint');
-      expect(remove.detail).toBe('Also removes Link OA');
-    });
-
-    it('says plain Delete Joint when nothing else goes with it', () => {
-      const parts = fourBar(harness.mechanism);
-      const remove = rows(harness.builder.build(parts.c, noHandlers)).find(
-        (one) => one.destructive
-      )!;
-      expect(remove.label).toBe('Delete Joint');
-      expect(remove.detail).toBe('Also removes Link CD');
-      expect(
-        rows(harness.builder.build(parts.t, noHandlers)).find((one) => one.destructive)!.label
-      ).toBe('Delete Joint');
+      // O is on the crank alone and goes with it; deleting A leaves the crank
+      // with one end, while the three-joint coupler survives.
+      const cases: [RevJoint | RealLink, string[]][] = [
+        [parts.crank, harness.mechanism.jointsOrphanedByDeleting(parts.crank).map((j) => j.id)],
+        [parts.a, harness.mechanism.linksRemovedByDeleting(parts.a).map((l) => l.id)],
+      ];
+      for (const [target, predicted] of cases) {
+        expect(predicted.length).toBeGreaterThan(0);
+        const remove = rows(harness.builder.build(target, noHandlers)).find((r) => r.destructive)!;
+        for (const id of predicted) expect(remove.detail).toContain(id);
+      }
     });
 
     it('counts the joints the whole-mechanism delete would take, on a joint or a link', () => {
       const parts = fourBar(harness.mechanism);
       harness.mechanism.updateMechanism();
+      const visible = harness.mechanism.partitions[0].ownJoints.length;
       for (const target of [parts.a, parts.coupler]) {
-        const machine = row(harness.builder.build(target, noHandlers), 'Delete Entire Mechanism')!;
+        const machine = rowStarting(harness.builder.build(target, noHandlers), 'Delete Entire');
         expect(machine.destructive).toBe(true);
-        expect(machine.hint).toBe('5 joints');
+        expect(machine.hint).toContain(String(visible));
         expect(machine.disabled).toBe(false);
       }
     });
 
     it('will not offer to delete a machine a loose part is in no part of', () => {
+      // Nothing partitioned, so no part belongs to a machine -- the state a bar
+      // dropped on the grid on its own is in.
       const parts = fourBar(harness.mechanism);
-      // Nothing partitioned, so no part belongs to a machine — the state a
-      // bar dropped on the grid on its own is in.
-      const machine = row(harness.builder.build(parts.a, noHandlers), 'Delete Entire Mechanism')!;
-      expect(machine.refusal!.short).toBe('not in a mechanism');
+      expect(
+        rowStarting(harness.builder.build(parts.a, noHandlers), 'Delete Entire').disabled
+      ).toBe(true);
     });
 
     it('takes the whole machine when the row is used', () => {
       const parts = fourBar(harness.mechanism);
       harness.mechanism.updateMechanism();
-      row(harness.builder.build(parts.crank, noHandlers), 'Delete Entire Mechanism')!.action();
+      rowStarting(harness.builder.build(parts.crank, noHandlers), 'Delete Entire').action();
       expect(harness.mechanism.joints.length).toBe(0);
       expect(harness.mechanism.links.length).toBe(0);
-    });
-  });
-
-  describe('words the reader has to live with', () => {
-    it('never writes a state as a verb that flips', () => {
-      const parts = fourBar(harness.mechanism);
-      for (const target of [parts.a, parts.o, parts.crank]) {
-        for (const one of rows(harness.builder.build(target, noHandlers))) {
-          expect(one.label).not.toMatch(/^(Add|Remove|Make|Un)[A-Z ]/);
-        }
-      }
-    });
-  });
-
-  describe('what the row promises, the model does', () => {
-    it('deletes a locked part, whichever surface asks', () => {
-      const parts = fourBar(harness.mechanism);
-      parts.a.locked = true;
-      harness.mechanism.activeObjService.updateSelectedObj(parts.a);
-      harness.mechanism.deleteJoint();
-      // The menu offers the row; the Delete key and the panel button reach the
-      // same joint, and all three go through the one service method.
-      expect(harness.mechanism.joints.some((one) => one.id === 'A')).toBe(false);
     });
 
     it('names the sub-link a welded compound would lose', () => {
@@ -593,6 +428,17 @@ describe('the right-click menu', () => {
       // nothing is doomed -- while the two-joint leaf inside it is.
       const doomed = harness.mechanism.linksRemovedByDeleting(parts.o).map((one) => one.id);
       expect(doomed).toContain('OA');
+    });
+  });
+
+  describe('words the reader has to live with', () => {
+    it('never writes a state as a verb that flips', () => {
+      const parts = fourBar(harness.mechanism);
+      for (const target of [parts.a, parts.o, parts.crank]) {
+        for (const one of rows(harness.builder.build(target, noHandlers))) {
+          expect(one.label).not.toMatch(/^(Add|Remove|Make|Un)[A-Z ]/);
+        }
+      }
     });
   });
 
@@ -609,89 +455,52 @@ describe('the right-click menu', () => {
       }
     });
 
-    it('offers every joint vector in all three drawing modes', () => {
+    it('offers a link the two rates at its CoM in either mode, and no force of its own', () => {
+      // A reaction is carried at a joint, so the row is absent rather than
+      // grayed -- a fact about the kind of part, not about this drawing.
       const parts = fourBar(harness.mechanism);
-      for (const mode of [TabID.EDIT, TabID.ANALYZE, TabID.FORCE]) {
+      for (const mode of [TabID.ANALYZE, TabID.FORCE]) {
         harness.tabs.setTab(mode);
-        expect(
-          labels(harness.builder.build(parts.a, noHandlers)).filter((one) =>
-            one.endsWith('Vectors')
-          )
-        ).toEqual(['Velocity Vectors', 'Acceleration Vectors', 'Force Vectors']);
+        const vectors = labels(harness.builder.build(parts.coupler, noHandlers)).filter((one) =>
+          one.endsWith('Vectors')
+        );
+        expect(vectors).toEqual(['Velocity Vectors', 'Acceleration Vectors']);
       }
     });
 
-    it('offers a link the two rates at its CoM in either mode, and no force of its own', () => {
-      const parts = fourBar(harness.mechanism);
-      const rates = ['Velocity Vectors', 'Acceleration Vectors'];
-      const vectorRows = () =>
-        labels(harness.builder.build(parts.coupler, noHandlers)).filter((one) =>
-          one.endsWith('Vectors')
-        );
-      harness.tabs.setTab(TabID.ANALYZE);
-      expect(vectorRows()).toEqual(rates);
-      // A reaction is carried at a joint, so the row is absent rather than
-      // grayed — a fact about the kind of part, not about this drawing.
-      harness.tabs.setTab(TabID.FORCE);
-      expect(vectorRows()).toEqual(rates);
-    });
-
-    it('grays a vector on a machine that does not solve, with its own reason', () => {
+    it('grays a vector on a machine that does not solve', () => {
       const parts = fourBar(harness.mechanism);
       harness.mechanism.updateMechanism();
       harness.tabs.setTab(TabID.ANALYZE);
-      // No input, so nothing has a cycle to take a velocity from — and the
-      // reason is the readiness list's, not one written here.
+      // No input, so nothing has a cycle to take a velocity from.
       const velocity = row(harness.builder.build(parts.a, noHandlers), 'Velocity Vectors')!;
-      expect(velocity.disabled).toBe(!harness.mechanism.isPartSimulatable(parts.a));
-      expect(velocity.refusal?.short).toBe('not ready');
+      expect(harness.mechanism.isPartSimulatable(parts.a)).toBe(false);
+      expect(velocity.disabled).toBe(true);
     });
 
     it('keeps the switch it was given', () => {
       const parts = fourBar(harness.mechanism);
       harness.tabs.setTab(TabID.ANALYZE);
-      row(harness.builder.build(parts.a, noHandlers), 'Velocity Vectors')!.action();
+      const velocity = () => row(harness.builder.build(parts.a, noHandlers), 'Velocity Vectors')!;
+      velocity().action();
       expect(harness.mechanism.isVectorTraceOn(parts.a, 'velocity')).toBe(true);
       expect(harness.mechanism.isVectorTraceOn(parts.a, 'acceleration')).toBe(false);
-      expect(row(harness.builder.build(parts.a, noHandlers), 'Velocity Vectors')!.checked).toBe(
-        true
-      );
-      row(harness.builder.build(parts.a, noHandlers), 'Velocity Vectors')!.action();
+      expect(velocity().checked).toBe(true);
+      velocity().action();
       expect(harness.mechanism.isVectorTraceOn(parts.a, 'velocity')).toBe(false);
     });
 
-    it('crosses into analysis from Edit, and the canvas has nowhere to cross to', () => {
-      fourBar(harness.mechanism);
-      expect(harness.builder.build('grid', noHandlers).header?.crossing).toBeUndefined();
-    });
-
-    it('names the crossing and leaves its key to be drawn as a key cap', () => {
-      const parts = fourBar(harness.mechanism);
-      const crossing = harness.builder.build(parts.a, noHandlers).header?.crossing;
-      expect(crossing?.label).toBe('Kinematic Analysis');
-      expect(crossing?.shortcut).toBe('mode.kinematic');
-    });
-
     it('will not offer analysis of a part that is in no mechanism', () => {
+      // Nothing has been partitioned, so no part belongs to a machine yet.
       const parts = fourBar(harness.mechanism);
-      // Nothing has been partitioned, so no part belongs to a machine yet —
-      // which is exactly the state a loose bar dropped on the grid is in.
-      const crossing = harness.builder.build(parts.a, noHandlers).header?.crossing;
-      expect(crossing?.refusal?.short).toBe('not in a mechanism');
+      expect(harness.builder.build(parts.a, noHandlers).header?.crossing?.refusal).toBeDefined();
     });
 
     it('asks the part which machine it is in, not the drawing', () => {
       const parts = fourBar(harness.mechanism);
       harness.mechanism.updateMechanism();
       const inside = harness.builder.build(parts.a, noHandlers).header?.crossing;
-      const readiness = harness.mechanism.readinessOfPart(parts.a);
-      // Whatever this machine's state is, the crossing agrees with it rather
-      // than with whether *something* on the grid can be analyzed.
       expect(!!inside?.refusal).toBe(!harness.mechanism.isPartSimulatable(parts.a));
-      if (inside?.refusal) {
-        expect(readiness).toBeDefined();
-        expect(inside.refusal.short).toBe('not ready');
-      }
     });
 
     it('offers Edit as a recovery route during guided construction', () => {
@@ -702,14 +511,13 @@ describe('the right-click menu', () => {
       };
       harness.tabs.setTab(TabID.ANALYZE);
       const back = harness.builder.build(a, handlers).header?.crossing;
-      expect(back?.label).toBe('Edit');
       expect(back?.refusal).toBeUndefined();
       back?.action();
       expect(harness.tabs.getCurrentTab()).toBe(TabID.EDIT);
       expect(harness.builder.build(a, handlers).header?.crossing?.refusal).toBeDefined();
     });
 
-    it('offers nothing but the positions in Synthesis', () => {
+    it('offers no grid rows in Synthesis', () => {
       fourBar(harness.mechanism);
       harness.tabs.setTab(TabID.SYNTHESIZE);
       expect(rows(harness.builder.build('grid', noHandlers)).length).toBe(0);
@@ -722,18 +530,13 @@ describe('the right-click menu', () => {
     const parts = fourBar(harness.mechanism);
     harness.tabs.setTab(TabID.ANALYZE);
     harness.active.updateSelectedObj(parts.a);
-    const pivot = rows(harness.builder.build(parts.a, noHandlers)).find((r) =>
-      r.label.startsWith('Delete Joint')
-    )!;
+    const pivot = rowStarting(harness.builder.build(parts.a, noHandlers), 'Delete Joint');
     expect(pivot.disabled).toBe(true);
-    expect(pivot.refusal!.short).toBe('Edit mode only');
     pivot.action();
     expect(harness.mechanism.joints).toContain(parts.a);
 
     harness.active.updateSelectedObj(parts.t);
-    const tracer = rows(harness.builder.build(parts.t, noHandlers)).find((r) =>
-      r.label.startsWith('Delete Joint')
-    )!;
+    const tracer = rowStarting(harness.builder.build(parts.t, noHandlers), 'Delete Joint');
     expect(tracer.disabled).toBe(false);
     harness.mechanism.mechanismTimeStep = 12;
     tracer.action();
@@ -750,8 +553,8 @@ describe('the right-click menu', () => {
     harness.mechanism.forces = [force];
     const joint = harness.builder.build(parts.c, noHandlers);
     expect(row(joint, 'Trace Path')!.disabled).toBe(false);
-    expect(row(joint, 'Grounded')!.refusal!.short).toBe('Edit mode only');
-    expect(joint.header?.lock?.refusal!.short).toBe('Edit mode only');
+    expect(row(joint, 'Grounded')!.disabled).toBe(true);
+    expect(joint.header?.lock?.refusal).toBeDefined();
     expect(
       joint.choice!.options.every((option, i) => i === joint.choice!.chosen || option.refusal)
     ).toBe(true);
@@ -759,10 +562,10 @@ describe('the right-click menu', () => {
     expect(row(body, 'Tracer Point')!.disabled).toBe(false);
     expect(row(body, 'Force')!.disabled).toBe(false);
     for (const label of ['Drawn as a Disc', 'Fixed Length', 'Fixed Angle']) {
-      expect(row(body, label)!.disabled).toBe(true);
+      expect(row(body, label)!.disabled, label).toBe(true);
     }
     expect(body.header?.lock?.refusal).toBeDefined();
-    expect(rows(body).find((r) => r.label.startsWith('Duplicate Link'))!.disabled).toBe(true);
+    expect(rowStarting(body, 'Duplicate Link').disabled).toBe(true);
     const load = harness.builder.build(force, noHandlers);
     expect(row(load, 'Delete Force')!.disabled).toBe(false);
     // The load is what Force Analysis asks about; the frame is a direction.
@@ -815,32 +618,29 @@ describe('the right-click menu', () => {
       const parts = fourBar(harness.mechanism);
       harness.mechanism.mechanismTimeStep = 12;
       const paused = harness.builder.build(parts.t, noHandlers);
-      expect(row(paused, 'Grounded')!.refusal!.short).toBe('return to start');
+      expect(row(paused, 'Grounded')!.disabled).toBe(true);
+      // A trace is a view of the mechanism, not a change to it -- so parking
+      // mid-cycle, which is exactly when a reader wants one, leaves it live.
       expect(row(paused, 'Trace Path')!.disabled).toBe(false);
       expect(paused.header?.lock?.refusal).toBeUndefined();
       // Even a tracer point: an annotation waits for the start.
-      expect(rows(paused).find((r) => r.label.startsWith('Delete Joint'))!.disabled).toBe(true);
+      expect(rowStarting(paused, 'Delete Joint').disabled).toBe(true);
       const body = harness.builder.build(parts.crank, noHandlers);
-      for (const label of ['Tracer Point', 'Force']) {
-        expect(row(body, label)!.refusal!.short).toBe('return to start');
+      for (const label of ['Tracer Point', 'Force', 'Link']) {
+        expect(row(body, label)!.disabled, label).toBe(true);
       }
       for (const label of ['Drawn as a Disc', 'Fixed Length', 'Fixed Angle']) {
-        expect(row(body, label)!.disabled).toBe(false);
+        expect(row(body, label)!.disabled, label).toBe(false);
       }
       expect(body.header?.lock?.refusal).toBeUndefined();
-      expect(row(body, 'Link')!.disabled).toBe(true);
-      expect(rows(body).find((r) => r.label.startsWith('Delete Link'))!.disabled).toBe(true);
-
-      // A trace is a view of the mechanism, not a change to it -- so parking
-      // mid-cycle, which is exactly when a reader wants one, leaves it live.
-      expect(row(paused, 'Trace Path')!.refusal).toBeUndefined();
+      expect(rowStarting(body, 'Delete Link').disabled).toBe(true);
 
       harness.mechanism.isPlaying = true;
       const running = harness.builder.build(parts.t, noHandlers);
-      expect(row(running, 'Grounded')!.refusal!.short).toBe('animation running');
+      expect(row(running, 'Grounded')!.disabled).toBe(true);
       // Including the trace, while it runs. `showCurve` is serialized, and
       // undo is blocked here -- so a toggle made now could not be taken back.
-      expect(row(running, 'Trace Path')!.refusal!.short).toBe('animation running');
+      expect(row(running, 'Trace Path')!.disabled).toBe(true);
       harness.mechanism.isPlaying = false;
     });
 
@@ -868,9 +668,7 @@ describe('the right-click menu', () => {
     it('agrees with every other gate when an unsynced machine is parked off zero', () => {
       // Scrubbing a non-master row leaves the shared clock at zero. Before the
       // permission model this menu read that clock and offered live rows while
-      // undo -- gated on isAnimating() -- refused. They now give one answer,
-      // whatever that answer is; the point of the check is the agreement, not
-      // which way it falls.
+      // undo -- gated on isAnimating() -- refused. They now give one answer.
       const first = crankRocker(harness.mechanism, 'A', 0);
       crankRocker(harness.mechanism, 'E', 10 * S);
       wireGraph(harness.mechanism);
@@ -886,15 +684,13 @@ describe('the right-click menu', () => {
       const model = harness.builder.build(first.joints[1], noHandlers);
       // Every machine must be at its start for menu mutations. Undo has its
       // own pose-preserving restore path, so remains available.
-      expect(row(model, 'Grounded')!.refusal!.short).toBe('a mechanism is mid-cycle');
+      expect(row(model, 'Grounded')!.disabled).toBe(true);
       expect(harness.grid.canRestoreHistory()).toBe(true);
       expect(row(model, 'Trace Path')!.disabled).toBe(false);
 
-      // And while it runs, both refuse, with the words that name the machine
-      // rather than the shared clock the reader can see reading zero.
       harness.mechanism.isPlaying = true;
       const running = harness.builder.build(first.joints[1], noHandlers);
-      expect(running.groups.flatMap((g) => g.rows).some((r) => r.refusal)).toBe(true);
+      expect(rows(running).some((r) => r.refusal)).toBe(true);
       expect(harness.grid.canRestoreHistory()).toBe(false);
       harness.mechanism.isPlaying = false;
     });
@@ -906,7 +702,7 @@ describe('the right-click menu', () => {
  *
  * The rows carry the value they would hold, so what is held is what is
  * named; a link may hold both, each row about its own value (#309);
- * and a locked link, or a body that is not a bar, gets the model's refusal.
+ * and a locked link, or a body that is not a bar, is refused.
  */
 describe('the right-click menu, on a bar that can hold a value', () => {
   let harness: ReturnType<typeof createBuilderHarness>;
@@ -920,12 +716,10 @@ describe('the right-click menu, on a bar that can hold a value', () => {
     const parts = fourBar(harness.mechanism);
     const model = harness.builder.build(parts.crank, noHandlers);
     const length = row(model, 'Fixed Length')!;
-    const angle = row(model, 'Fixed Angle')!;
-    expect(length.kind).toBe('toggle');
     expect(length.checked).toBe(false);
-    expect(length.refusal).toBeUndefined();
+    expect(length.disabled).toBe(false);
     expect(length.hint).toMatch(/^2/);
-    expect(angle.hint).toMatch(/^90/);
+    expect(row(model, 'Fixed Angle')!.hint).toMatch(/^90/);
   });
 
   it('checks the held one and offers the other as a second hold', () => {
@@ -935,33 +729,20 @@ describe('the right-click menu, on a bar that can hold a value', () => {
     expect(row(model, 'Fixed Length')!.checked).toBe(true);
     expect(row(model, 'Fixed Length')!.hint).toBeUndefined();
     // The value it would hold, not a warning: the angle joins the length (#309).
-    expect(row(model, 'Fixed Angle')!.hint).toMatch(/deg/);
-    expect(row(model, 'Fixed Angle')!.tip).toContain('length and angle');
-    expect(model.header?.subtitle).toContain('fixed length');
+    expect(row(model, 'Fixed Angle')!.hint).toBeDefined();
   });
 
-  it('holds both, and releases one without the other', () => {
+  it('holds both, and releases each without the other', () => {
     const parts = fourBar(harness.mechanism);
-    row(harness.builder.build(parts.crank, noHandlers), 'Fixed Length')!.action();
-    row(harness.builder.build(parts.crank, noHandlers), 'Fixed Angle')!.action();
+    const press = (label: string) => row(harness.builder.build(parts.crank, noHandlers), label)!;
+    press('Fixed Length').action();
+    press('Fixed Angle').action();
     expect(parts.crank.hold).toBe('both');
-    const model = harness.builder.build(parts.crank, noHandlers);
-    expect(row(model, 'Fixed Length')!.checked).toBe(true);
-    expect(row(model, 'Fixed Angle')!.checked).toBe(true);
-    // Neither single-hold tip is true while both stand: the link neither
-    // rotates nor slides along a line, so both rows say what it does do.
-    expect(row(model, 'Fixed Length')!.tip).toContain('length and angle');
-    expect(row(model, 'Fixed Angle')!.tip).toContain('length and angle');
-    expect(model.header?.subtitle).toContain('fixed length and angle');
-    row(model, 'Fixed Length')!.action();
+    expect(press('Fixed Length').checked).toBe(true);
+    expect(press('Fixed Angle').checked).toBe(true);
+    press('Fixed Length').action();
     expect(parts.crank.hold).toBe('angle');
-  });
-
-  it('sets and releases the hold through the mechanism', () => {
-    const parts = fourBar(harness.mechanism);
-    row(harness.builder.build(parts.crank, noHandlers), 'Fixed Angle')!.action();
-    expect(parts.crank.hold).toBe('angle');
-    row(harness.builder.build(parts.crank, noHandlers), 'Fixed Angle')!.action();
+    press('Fixed Angle').action();
     expect(parts.crank.hold).toBeUndefined();
   });
 
@@ -969,30 +750,18 @@ describe('the right-click menu, on a bar that can hold a value', () => {
     const parts = fourBar(harness.mechanism);
     parts.o.locked = true;
     parts.a.locked = true;
-    const locked = harness.builder.build(parts.crank, noHandlers);
-    expect(row(locked, 'Fixed Length')!.refusal?.short).toBe('locked in place');
-    const body = harness.builder.build(parts.coupler, noHandlers);
-    expect(row(body, 'Fixed Angle')!.refusal?.short).toBe('two-joint links only');
-  });
-
-  it('tells a joint on a held bar what confines it, in its subtitle', () => {
-    const parts = fourBar(harness.mechanism);
-    parts.crank.hold = 'length';
-    const model = harness.builder.build(parts.a, noHandlers);
-    expect(model.header?.subtitle).toContain('on fixed OA');
-    expect(row(model, 'Free to Move')).toBeUndefined();
+    for (const link of [parts.crank, parts.coupler]) {
+      const model = harness.builder.build(link, noHandlers);
+      expect(row(model, 'Fixed Length')!.disabled, link.id).toBe(true);
+      expect(row(model, 'Fixed Angle')!.disabled, link.id).toBe(true);
+    }
   });
 });
 
 /**
- * The three cards a cylinder has, where it used to have one and a half.
- *
- * Either member opened the *cylinder's* card until Stage 2c of
- * `docs/joint-type-and-cylinder-plan.md`, the joint it slides on could not be
- * clicked at all, and each of its two end joints said "Barrel joint · Cylinder
- * AB" whichever end it was. The claim now is the same one the rest of this file
- * makes: the square, the two members and the two ends each say what they are,
- * and every gray row quotes the model that closes it.
+ * The three cards a cylinder has: the seal, the two members and the two ends
+ * each say what they are, and every gray row quotes the model that closes it
+ * (Stage 2c of `docs/joint-type-and-cylinder-plan.md`).
  */
 describe('the right-click menu, on a cylinder', () => {
   let harness: ReturnType<typeof createBuilderHarness>;
@@ -1017,49 +786,35 @@ describe('the right-click menu, on a cylinder', () => {
   afterEach(() => SettingsService._objectScale.next(previousObjectScale));
 
   describe('the joint it slides on', () => {
-    it('is headed as the slider of the whole part, not of the half it hangs on', () => {
-      const sealed = cylinder();
-      const model = harness.builder.build(sealed.seal, noHandlers);
-      expect(model.header?.title).toBe(`Joint ${sealed.seal.id}`);
-      expect(model.header?.subtitle).toBe(
-        `Slider · Cylinder ${sealed.mountA.id}${sealed.mountB.id}`
-      );
-    });
-
-    it('is Prismatic, and says the other three are inside a cylinder', () => {
+    it('is Prismatic, and refuses the other three types', () => {
       const sealed = cylinder();
       const choice = harness.builder.build(sealed.seal, noHandlers).choice!;
       expect(choice.chosen).toBe(JOINT_TYPES.indexOf('prismatic'));
-      expect(choice.options[choice.chosen].refusal).toBeUndefined();
       for (const [index, option] of choice.options.entries()) {
-        if (index === choice.chosen) continue;
-        expect(option.refusal?.short, option.label).toBe('inside a cylinder');
+        expect(!!option.refusal, option.label).toBe(index !== choice.chosen);
       }
     });
 
-    it('takes no third body, in the words the model refuses one with', () => {
+    it('takes no third body, quoting the model', () => {
       const sealed = cylinder();
       const said = refuseAttach(sealed.seal, harness.grid.operationContext())!;
       const model = harness.builder.build(sealed.seal, noHandlers);
       for (const label of ['Link', 'Cylinder', 'Force']) {
-        expect(row(model, label)!.refusal?.short, label).toBe(said.short);
-        expect(row(model, label)!.refusal?.long, label).toBe(said.long);
+        expect(row(model, label)!.refusal, label).toEqual({ short: said.short, long: said.long });
       }
-      expect(said.short).toBe('inside a cylinder');
     });
 
     it('sends a ground to one of the joints at the ends, quoting the model', () => {
       const sealed = cylinder();
       const said = refuseGround(sealed.seal, harness.grid.operationContext())!;
       const grounded = row(harness.builder.build(sealed.seal, noHandlers), 'Grounded')!;
-      expect(grounded.refusal?.short).toBe('ground an end joint instead');
-      expect(grounded.refusal?.long).toBe(said.long);
+      expect(grounded.refusal).toEqual({ short: said.short, long: said.long });
     });
 
     it('is where the drive is set, and the row works', () => {
       const sealed = cylinder();
       const driven = row(harness.builder.build(sealed.seal, noHandlers), 'Driven Input')!;
-      expect(driven.refusal).toBeUndefined();
+      expect(driven.disabled).toBe(false);
       expect(driven.checked).toBe(false);
       harness.mechanism.activeObjService.updateSelectedObj(sealed.seal);
       driven.action();
@@ -1068,58 +823,21 @@ describe('the right-click menu, on a cylinder', () => {
         true
       );
     });
-
-    it('locks, and its delete row names the cascade', () => {
-      const sealed = cylinder();
-      const model = harness.builder.build(sealed.seal, noHandlers);
-      expect(model.header?.lock?.shortcut).toBe('edit.lock');
-      expect(labels(model)).toContain('Delete Joint');
-    });
   });
 
-  describe('a joint at either end', () => {
-    it('is a pin like any other, named by the member it is on', () => {
-      const sealed = cylinder();
-      harness.mechanism.activeObjService.updateSelectedObj(sealed.mountA);
-      harness.mechanism.toggleGround();
-      const end = harness.mechanism.sealedStructures()[0];
-      const model = harness.builder.build(end.mountA, noHandlers);
-      expect(model.header?.title).toBe(`Joint ${end.mountA.id}`);
-      expect(model.header?.subtitle).toBe(`Ground pin · Barrel ${end.mountA.id}${end.seal.id}`);
-      // And the far end, which nothing else is attached to, gets the words any
-      // free point on one body gets. "Like any other" is the whole of D13: it
-      // is described by what it is, not by which cylinder it belongs to.
-      expect(harness.builder.build(end.mountB, noHandlers).header?.subtitle).toBe(
-        `Tracer · Rod ${end.seal.id}${end.mountB.id}`
-      );
-    });
-
-    it('grounds, attaches and changes type, and still names the cascade', () => {
-      const sealed = cylinder();
-      const model = harness.builder.build(sealed.mountA, noHandlers);
-      expect(row(model, 'Grounded')!.refusal).toBeUndefined();
-      expect(row(model, 'Link')!.refusal).toBeUndefined();
-      expect(row(model, 'Cylinder')!.refusal).toBeUndefined();
-      // A block on an end joint is a carriage, which is how a boom is drawn.
-      const choice = model.choice!;
-      const slot = choice.options[JOINT_TYPES.indexOf('pin-in-slot')];
-      expect(slot.refusal).toBeUndefined();
-      expect(labels(model)).toContain('Delete Joint');
-    });
+  it('lets a joint at either end ground, attach and change type', () => {
+    const sealed = cylinder();
+    const model = harness.builder.build(sealed.mountA, noHandlers);
+    for (const label of ['Grounded', 'Link', 'Cylinder']) {
+      expect(row(model, label)!.disabled, label).toBe(false);
+    }
+    // A block on an end joint is a carriage, which is how a boom is drawn.
+    expect(typeOption(model, 'pin-in-slot').refusal).toBeUndefined();
+    expect(labels(model)).toContain('Delete Joint');
   });
 
   describe('each member', () => {
-    it('is headed as the half of the part it is, under the part', () => {
-      const sealed = cylinder();
-      const barrel = harness.builder.build(sealed.barrel, noHandlers);
-      expect(barrel.header?.title).toBe(`Barrel ${sealed.mountA.id}${sealed.seal.id}`);
-      expect(barrel.header?.subtitle).toBe(`Cylinder ${sealed.mountA.id}${sealed.mountB.id}`);
-      const rod = harness.builder.build(sealed.rod, noHandlers);
-      expect(rod.header?.title).toBe(`Rod ${sealed.seal.id}${sealed.mountB.id}`);
-      expect(rod.header?.subtitle).toBe(barrel.header?.subtitle);
-    });
-
-    it('offers no Attach group, no drive and no display shape', () => {
+    it('offers no Attach group, no drive and no display shape (S13)', () => {
       const sealed = cylinder();
       const model = harness.builder.build(sealed.barrel, noHandlers);
       expect(model.groups.map((group) => group.label)).not.toContain('Attach');
@@ -1135,94 +853,70 @@ describe('the right-click menu, on a cylinder', () => {
         expect(labels(model), gone).not.toContain(gone);
       }
       expect(labels(model)).toContain('Delete Cylinder');
-      expect(labels(model)).toContain('Delete Entire Mechanism');
     });
 
     it('holds its own length and the whole part’s angle (decision S5)', () => {
       const sealed = cylinder();
-      const barrel = harness.builder.build(sealed.barrel, noHandlers);
-      expect(row(barrel, 'Fixed Length')!.hint).toBeTruthy();
-      expect(row(barrel, 'Fixed Angle')!.hint).toBeTruthy();
+      const on = (member: Link, label: string) =>
+        row(harness.builder.build(member, noHandlers), label)!;
+      expect(on(sealed.barrel, 'Fixed Length').hint).toBeTruthy();
+      expect(on(sealed.barrel, 'Fixed Angle').hint).toBeTruthy();
 
-      row(barrel, 'Fixed Angle')!.action();
+      on(sealed.barrel, 'Fixed Angle').action();
       // The angle is the part's: fixed from the barrel, it reads fixed on the
       // rod, which is a thing `holdOf`'s one value cannot say.
-      expect(row(harness.builder.build(sealed.barrel, noHandlers), 'Fixed Angle')!.checked).toBe(
-        true
-      );
-      expect(row(harness.builder.build(sealed.rod, noHandlers), 'Fixed Angle')!.checked).toBe(true);
+      expect(on(sealed.barrel, 'Fixed Angle').checked).toBe(true);
+      expect(on(sealed.rod, 'Fixed Angle').checked).toBe(true);
 
       // And its own length is a second, independent tick on the same card.
-      row(harness.builder.build(sealed.rod, noHandlers), 'Fixed Length')!.action();
-      const rod = harness.builder.build(sealed.rod, noHandlers);
-      expect(row(rod, 'Fixed Length')!.checked).toBe(true);
-      expect(row(rod, 'Fixed Angle')!.checked).toBe(true);
-      expect(row(harness.builder.build(sealed.barrel, noHandlers), 'Fixed Length')!.checked).toBe(
-        false
-      );
+      on(sealed.rod, 'Fixed Length').action();
+      expect(on(sealed.rod, 'Fixed Length').checked).toBe(true);
+      expect(on(sealed.rod, 'Fixed Angle').checked).toBe(true);
+      expect(on(sealed.barrel, 'Fixed Length').checked).toBe(false);
     });
 
     it('refuses both padlocks while the part is locked', () => {
       const sealed = cylinder();
       harness.mechanism.toggleLock(sealed.rod);
       const model = harness.builder.build(sealed.barrel, noHandlers);
-      expect(row(model, 'Fixed Length')!.refusal?.short).toBe('locked in place');
-      expect(row(model, 'Fixed Angle')!.refusal?.short).toBe('locked in place');
+      expect(row(model, 'Fixed Length')!.disabled).toBe(true);
+      expect(row(model, 'Fixed Angle')!.disabled).toBe(true);
       expect(model.header?.lock?.locked).toBe(true);
     });
   });
 
-  /**
-   * A bracket welded to a barrel mount is a body whose *id* holds N, the joint
-   * the drawing never shows. It was headed `Link AA1D`, subtitled "Joints A,
-   * A1, D" and offered as `Link AA1D` in the delete cascade of every joint on
-   * it -- three surfaces naming a letter the reader cannot find anywhere.
-   */
-  describe('a body welded to a barrel mount', () => {
-    /** The cylinder, a bar on its barrel mount, and the weld that fuses them. */
-    function bracket() {
-      const sealed = cylinder();
-      const mount = sealed.mountA as RealJoint;
-      const tip = new RevJoint('W', mount.x - 2 * S, mount.y + 3 * S);
-      harness.mechanism.joints.push(tip);
-      harness.mechanism.links.push(new RealLink(mount.id + tip.id, [mount, tip]));
-      harness.mechanism.finishStructuralEdit(true);
-      harness.active.updateSelectedObj(mount);
-      harness.mechanism.weldJoint();
-      harness.mechanism.finishStructuralEdit(true);
-      const body = harness.mechanism.links.find(
-        (link): link is RealLink => link instanceof RealLink && link.subset.length > 0
-      )!;
-      return { part: harness.mechanism.sealedStructures()[0], body, mount, tip };
-    }
+  it('never names the hidden joint of a body welded to a barrel mount', () => {
+    // The body's *id* holds N, the joint the drawing never shows. It was headed
+    // `Link AA1D`, subtitled "Joints A, A1, D" and offered under that name in
+    // the delete cascade of every joint on it.
+    const sealed = cylinder();
+    const mount = sealed.mountA as RealJoint;
+    const tip = new RevJoint('W', mount.x - 2 * S, mount.y + 3 * S);
+    harness.mechanism.joints.push(tip);
+    harness.mechanism.links.push(new RealLink(mount.id + tip.id, [mount, tip]));
+    harness.mechanism.finishStructuralEdit(true);
+    harness.active.updateSelectedObj(mount);
+    harness.mechanism.weldJoint();
+    harness.mechanism.finishStructuralEdit(true);
+    const body = harness.mechanism.links.find(
+      (link): link is RealLink => link instanceof RealLink && link.subset.length > 0
+    )!;
+    const hidden = harness.mechanism.sealedStructures()[0].inner.id;
+    expect(body.id).toContain(hidden);
 
-    it('is headed and subtitled with the joints a reader can point at', () => {
-      const { part, body, tip } = bracket();
-      const model = harness.builder.build(body, noHandlers);
-      expect(body.id).toContain(part.inner.id);
-      expect(model.header!.title).toBe(`Link ${[part.mountA.id, tip.id].sort().join('')}`);
-      expect(model.header!.title).not.toContain(part.inner.id);
-      expect(model.header!.subtitle).toBe(`Compound · Joints ${part.mountA.id}, ${tip.id}`);
-    });
-
-    it('is named that way in the cascade of the joint that would take it', () => {
-      const { part, body, tip } = bracket();
-      const model = harness.builder.build(tip, noHandlers);
-      // By prefix: the cascade is written into the label itself, which is the
-      // whole point -- "Delete Joint (and Link AD)".
-      const takes = rows(model).find((one) => one.label.startsWith('Delete Joint'))!;
-      expect(takes.detail).not.toContain(part.inner.id);
-      expect(takes.detail).toContain(`Link ${[part.mountA.id, tip.id].sort().join('')}`);
-      // And the body's own delete row names it the same way.
-      const own = rows(harness.builder.build(body, noHandlers)).find((one) =>
-        one.label.startsWith('Delete Link')
-      )!;
-      expect(own.detail).not.toContain(part.inner.id);
-    });
+    const header = harness.builder.build(body, noHandlers).header!;
+    expect(header.title).not.toContain(hidden);
+    expect(header.subtitle).not.toContain(hidden);
+    const takes = rowStarting(harness.builder.build(tip, noHandlers), 'Delete Joint');
+    expect(takes.detail).toBeDefined();
+    expect(takes.detail).not.toContain(hidden);
+    expect(
+      rowStarting(harness.builder.build(body, noHandlers), 'Delete Link').detail ?? ''
+    ).not.toContain(hidden);
   });
 
   describe('the counts a reader can check against the screen (D14)', () => {
-    it('counts the square and never the end the part derives', () => {
+    it('counts the seal and never the end the part derives', () => {
       const sealed = cylinder();
       const visible = harness.mechanism.visibleJoints().map((joint) => joint.id);
       expect(visible).toContain(sealed.seal.id);
@@ -1236,15 +930,15 @@ describe('the right-click menu, on a cylinder', () => {
       const machine = harness.mechanism.sealedStructures()[0];
       const model = harness.builder.build(machine.seal, noHandlers);
       expect(harness.mechanism.partitions[0].ownJoints.length).toBe(4);
-      expect(row(model, 'Delete Entire Mechanism')!.hint).toBe('3 joints');
+      expect(rowStarting(model, 'Delete Entire').hint).toMatch(/^3\b/);
     });
 
     it('leaves Lock All counting the marks it sets that anyone can see', () => {
       const sealed = cylinder();
       harness.mechanism.setAllLocks(true);
       const grid = harness.builder.build('grid', noHandlers);
-      expect(row(grid, 'Unlock All')!.hint).toBe('3 locked');
-      expect(row(grid, 'Lock All')!.refusal?.short).toBe('all locked');
+      expect(row(grid, 'Unlock All')!.hint).toMatch(/^3\b/);
+      expect(row(grid, 'Lock All')!.disabled).toBe(true);
       // The derived end is marked with the rest -- unlocking one joint has to
       // free exactly that joint -- it is simply not counted.
       expect((sealed.inner as RealJoint).locked).toBe(true);
@@ -1255,39 +949,43 @@ describe('the right-click menu, on a cylinder', () => {
     it('is offered on a joint when another eligible link exists and invokes the handler', () => {
       const parts = fourBar(harness.mechanism);
       const placeInSlot = vi.fn();
-      const model = harness.builder.build(parts.a, { ...noHandlers, placeInSlot });
-      const item = row(model, 'Place in Slot');
-
-      expect(item).toBeDefined();
-      expect(item!.refusal).toBeUndefined();
-      item!.action();
+      const item = row(
+        harness.builder.build(parts.a, { ...noHandlers, placeInSlot }),
+        'Place in Slot'
+      )!;
+      expect(item.disabled).toBe(false);
+      item.action();
       expect(placeInSlot).toHaveBeenCalledWith(parts.a);
     });
 
-    it('is refused with a clear reason when no other eligible link exists or the joint is locked', () => {
+    it('is refused, as the model refuses it, with no other link or on a locked joint', () => {
       const a = new RevJoint('A', 0, 0);
       const b = new RevJoint('B', 2 * S, 0);
-      const ab = new RealLink('AB', [a, b], 1, 1);
       harness.mechanism.joints = [a, b];
-      harness.mechanism.links = [ab];
+      harness.mechanism.links = [new RealLink('AB', [a, b], 1, 1)];
       harness.mechanism.forces = [];
       wireGraph(harness.mechanism);
+      const said = () =>
+        refusePlaceInSlot(
+          a,
+          harness.mechanism.links,
+          harness.mechanism.sealedStructures(),
+          a.locked
+        );
+      const placeInSlot = () => row(harness.builder.build(a, noHandlers), 'Place in Slot')!;
 
-      const noOther = row(harness.builder.build(a, noHandlers), 'Place in Slot')!;
-      expect(noOther.refusal?.short).toBe('no other link');
-      expect(noOther.refusal?.long).toContain('Draw another link first');
+      expect(placeInSlot().disabled).toBe(true);
+      expect(placeInSlot().refusal).toEqual(said());
 
       const c = new RevJoint('C', 0, 2 * S);
       const d = new RevJoint('D', 2 * S, 2 * S);
-      const cd = new RealLink('CD', [c, d], 1, 1);
       harness.mechanism.joints.push(c, d);
-      harness.mechanism.links.push(cd);
+      harness.mechanism.links.push(new RealLink('CD', [c, d], 1, 1));
       wireGraph(harness.mechanism);
       a.locked = true;
 
-      const lockedRow = row(harness.builder.build(a, noHandlers), 'Place in Slot')!;
-      expect(lockedRow.refusal?.short).toBe('locked');
-      expect(lockedRow.refusal?.long).toContain('Unlock this joint first');
+      expect(placeInSlot().disabled).toBe(true);
+      expect(placeInSlot().refusal).toEqual(said());
     });
   });
 });

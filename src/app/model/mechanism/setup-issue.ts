@@ -14,7 +14,47 @@ import { opening, Prose, textOf } from '../prose';
 /** Blockers stop the analysis, warnings do not, and unassigned parts are left out of it. */
 export type IssueSeverity = 'blocker' | 'warning' | 'unassigned' | 'note';
 
+/**
+ * Which problem this is, independent of how it is worded, so code and tests can
+ * tell issues apart without matching a title a writer is free to change.
+ */
+export type IssueKind =
+  | 'unsolvable'
+  | 'slider-without-slot'
+  | 'no-input'
+  | 'nothing-grounded'
+  | 'cylinder-without-travel'
+  | 'no-first-step'
+  | 'starts-at-limit'
+  | 'never-repeats'
+  | 'unreachable-joints'
+  | 'too-many-machines'
+  | 'input-cannot-turn'
+  | 'input-misplaced'
+  | 'input-turns-several-links'
+  | 'several-inputs'
+  | 'stroke-use'
+  | 'rapid-motion'
+  | 'cylinder-cannot-extend'
+  | 'wrong-freedom'
+  | 'over-constrained'
+  | 'input-cannot-move'
+  | 'moves-on-its-own'
+  | 'not-joined'
+  | 'joints-beside-each-other'
+  | 'link-attached-to-nothing'
+  | 'chain-never-grounded'
+  | 'link-grounded-throughout'
+  | 'joint-without-link'
+  | 'no-mechanism'
+  | 'supports-share-line'
+  | 'massless-links'
+  | 'inertia-only'
+  | 'no-load'
+  | 'forces-unbalanced';
+
 export interface SetupIssue {
+  kind: IssueKind;
   severity: IssueSeverity;
   /** What is wrong, in 3 to 7 words. Sentence case, no final period. */
   title: string;

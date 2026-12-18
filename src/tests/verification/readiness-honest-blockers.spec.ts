@@ -121,7 +121,7 @@ describe('readiness never says a driven mechanism is not driven', () => {
       // Moving the input elsewhere is fair advice for a driven machine; being
       // asked to set one is not.
       expect(said).not.toMatch(/Set joint \S+ as the input|then set it as the input/);
-      expect(said).not.toContain('No input is set');
+      expect(readiness.checks.map((check) => check.kind)).not.toContain('no-input');
       // And it still says *something*: a red chip with nothing under it is the
       // other half of what this file is about.
       expect(
@@ -133,18 +133,14 @@ describe('readiness never says a driven mechanism is not driven', () => {
 
   it('mentions the joint that is driven when the solver says none is', () => {
     const readiness = readinessOf(drivenPartition(), failing('not-driven'), helpers);
-    const blocker = read(readiness.checks[0]);
-    expect(blocker.title).toBe("The mechanism couldn't be solved");
-    expect(blocker.summary).toBe('The input is joint E and the count is 1, but nothing moved.');
-    expect(blocker.parts).toContain('E');
+    expect(readiness.checks[0].kind).toBe('unsolvable');
+    expect(read(readiness.checks[0]).parts).toContain('E');
   });
 
   it('still says it for a machine that really has no input joint', () => {
     const readiness = readinessOf(undrivenPartition(), failing('not-driven'), helpers);
-    expect(readiness.checks[0].title).toBe('No input is set');
-    expect(read(readiness.checks[0]).fixes[0]).toMatch(
-      /^(Add Input to joint [A-Z]|Ground a joint, then Add Input to it)$/
-    );
+    expect(readiness.checks[0].kind).toBe('no-input');
+    expect(readiness.checks[0].fixes.length).toBeGreaterThan(0);
   });
 });
 
@@ -154,10 +150,8 @@ describe('a drive that cannot be driven is the cause, not a symptom', () => {
     // the solve as "nothing moves when the input turns" -- which is true, and
     // sends the reader to check connections that are perfectly sound.
     const readiness = readinessOf(refusedPartition(), failing('nothing-can-move'), helpers);
-    expect(readiness.checks.map((check) => check.title)).toEqual(["Joint D can't be the input"]);
-    expect(read(readiness.checks[0]).summary).toBe(
-      'Only one link meets at joint D, so it has nothing to turn against.'
-    );
+    expect(readiness.checks.map((check) => check.kind)).toEqual(['input-misplaced']);
+    expect(read(readiness.checks[0]).parts).toContain('D');
     expect(readiness.ready).toBe(false);
   });
 
@@ -165,7 +159,7 @@ describe('a drive that cannot be driven is the cause, not a symptom', () => {
     const valid = failing(undefined);
     Object.assign(valid, { mechanismValid: true });
     const readiness = readinessOf(refusedPartition(), valid, helpers);
-    expect(readiness.checks[0].title).toBe("Joint D can't be the input");
+    expect(readiness.checks[0].kind).toBe('input-misplaced');
     expect(readiness.ready).toBe(false);
   });
 });
@@ -174,25 +168,11 @@ describe('the fallback when nothing here has a sentence', () => {
   it('says what is known, and what to try, for an invalid build with no failure', () => {
     const readiness = readinessOf(drivenPartition(), failing(undefined, 1), helpers);
     expect(readiness.ready).toBe(false);
-    expect(readiness.checks).toHaveLength(1);
-    expect(read(readiness.checks[0])).toEqual(
-      expect.objectContaining({
-        severity: 'blocker',
-        title: "The mechanism couldn't be solved",
-        summary: 'The input is joint E and the count is 1, but nothing moved.',
-        fixes: [
-          'Drag a joint to change the starting pose',
-          'Undo the last change and make it in smaller steps',
-        ],
-      })
-    );
-  });
-
-  it('says what it knows when there is no ground and no drive either', () => {
-    const readiness = readinessOf(undrivenPartition(), failing(undefined, NaN), helpers);
-    expect(read(readiness.checks[0]).summary).toBe(
-      'Nothing is grounded, and nothing moved from the drawn pose.'
-    );
+    expect(readiness.checks.map((check) => [check.kind, check.severity])).toEqual([
+      ['unsolvable', 'blocker'],
+    ]);
+    expect(readiness.checks[0].fixes).toHaveLength(2);
+    expect(read(readiness.checks[0]).parts).toContain('E');
   });
 
   it('uses no internal word for what went wrong', () => {
@@ -235,7 +215,7 @@ describe('a solve that throws', () => {
 
     const readiness = readinessOf(partition, mechanism, helpers);
     expect(readiness.ready).toBe(false);
-    expect(readiness.checks[0].title).toBe("The mechanism couldn't be solved");
-    expect(read(readiness.checks[0]).summary).toContain('The input is joint E');
+    expect(readiness.checks[0].kind).toBe('unsolvable');
+    expect(read(readiness.checks[0]).parts).toContain('E');
   });
 });

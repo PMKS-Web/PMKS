@@ -2,10 +2,9 @@
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
 import { Joint } from '../../app/model/joint';
-import { buildMechanism, buildMechanismAtScale } from '../../test-utils/verification/fixture';
+import { buildMechanismAtScale } from '../../test-utils/verification/fixture';
 import { gripperFixture } from '../../test-utils/verification/slot-fixtures';
 import { MODEL_SCALE } from '../../app/model/render-scale';
-import { SettingsService } from '../../app/services/settings.service';
 
 // §2.7a: the first mechanism in this suite that no chain of dyads can solve.
 //
@@ -63,37 +62,17 @@ describe('a cylinder-driven gripper', () => {
     expect(solved.length).toBeGreaterThan(20);
   });
 
+  // Built at MODEL_SCALE rather than the gallery's scale 1, so the gallery's
+  // rigidity sweep does not cover this drawing.
   it('keeps every member the length it was drawn', () => {
-    const bars: [string, string][] = [
-      ['A', 'B'],
-      ['C', 'D'],
-      ['G', 'M'],
-      ['H', 'Q'],
-      ['I', 'T'],
-      ['J', 'V'],
-    ];
-    const plate: [string, string][] = [
-      ['D', 'G'],
-      ['D', 'H'],
-      ['D', 'I'],
-      ['D', 'J'],
-      ['G', 'H'],
-      ['I', 'J'],
-    ];
-    const arms: [string, string][] = [
-      ['M', 'Q'],
-      ['M', 'S'],
-      ['Q', 'S'],
-      ['T', 'V'],
-      ['T', 'X'],
-      ['V', 'X'],
-    ];
+    // Bars, then the plate DGHIJ, then the two arms.
+    const pairs = 'AB CD GM HQ IT JV DG DH DI DJ GH IJ MQ MS QS TV TX VX'.split(' ');
     // Bound rather than decimal places: solved positions are rounded to four
     // decimals in model units, and a length is a difference of two of them, so
     // a few of those quanta is as exact as a member can be.
     const rounding = 1e-4 / MODEL_SCALE;
     for (const frame of solved) {
-      for (const [a, b] of [...bars, ...plate, ...arms]) {
+      for (const [a, b] of pairs) {
         expect(
           Math.abs(distance(frame.at(a), frame.at(b)) - distance(first.at(a), first.at(b)))
         ).toBeLessThan(20 * rounding);

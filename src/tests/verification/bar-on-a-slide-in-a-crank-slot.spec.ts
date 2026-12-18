@@ -34,30 +34,8 @@ const BAR_ON_A_SLIDE_IN_A_CRANK_SLOT =
   '2v.43,1E8.2,0.1011.6A,A,0s9,0Ch,0,,,,0VG.0B,B,0G3,Ca,0.GC,C,0nH,H2,0.DD,D,04E,Uh,0.1E,E,0UP,EW,0,ABC,B,C..ARABC,ABC,0,0,0dq,5f,c5cae9,A,B,C,,.ARDE,DE,0,0,0HJ,Mc,303e9f,D,E,,...N_s*0g65fY';
 
 describe("a bar on a grounded Slide whose far end rides the crank's slot", () => {
-  it('is that shape: a Slide at D holding DE, and E a pin-in-slot on the crank body', () => {
-    // The premise, so a later change to the drawing cannot leave the rest of
-    // this file asserting something about a mechanism it no longer describes.
-    const { service } = buildMechanismFixture(BAR_ON_A_SLIDE_IN_A_CRANK_SLOT);
-    const block = service.joints.find((joint) => joint.id === 'D') as PrisJoint;
-    expect(block).toBeInstanceOf(PrisJoint);
-    expect(block.ground, 'on a guide fixed in the world').toBe(true);
-    expect(block.rotates, 'and welded to the bar it carries').toBe(false);
-    expect(block.angle_rad, 'the guide is horizontal').toBe(0);
-    expect(block.links.map((link) => link.id)).toEqual(['DE']);
-
-    const farEnd = service.joints.find((joint) => joint.id === 'E') as PrisJoint;
-    expect(farEnd).toBeInstanceOf(PrisJoint);
-    expect(farEnd.rotates, 'free to turn in its slot').toBe(true);
-    expect(farEnd.carrier?.id, 'the slot is cut into the crank body').toBe('ABC');
-    expect([farEnd.slotJointA?.id, farEnd.slotJointB?.id]).toEqual(['B', 'C']);
-    expect(farEnd.links.map((link) => link.id)).toEqual(['DE']);
-
-    const crank = service.joints.find((joint) => joint.id === 'A') as RealJoint;
-    expect(crank.ground && crank.input, 'driven at a grounded pivot').toBe(true);
-  });
-
   describe('solved', () => {
-    const { mechanism } = buildMechanismFixture(BAR_ON_A_SLIDE_IN_A_CRANK_SLOT);
+    const { service, mechanism } = buildMechanismFixture(BAR_ON_A_SLIDE_IN_A_CRANK_SLOT);
     const frames = mechanism.joints;
     const at = (frame: Joint[], id: string) => frame.find((joint) => joint.id === id)!;
     const drawn = frames[0];
@@ -82,7 +60,24 @@ describe("a bar on a grounded Slide whose far end rides the crank's slot", () =>
       );
     const solved = frames.filter((frame) => !isDrawnPose(frame));
 
-    it('is a mechanism, and is solved as one', () => {
+    it('is that shape, a mechanism, and is solved as one', () => {
+      // The premise, so a later change to the drawing cannot leave the rest of
+      // this file asserting something about a mechanism it no longer describes:
+      // a Slide at D on a horizontal grounded guide holding DE, and E a
+      // pin-in-slot on the crank body ABC, driven at grounded A.
+      const block = service.joints.find((joint) => joint.id === 'D') as PrisJoint;
+      expect(block).toBeInstanceOf(PrisJoint);
+      expect([block.ground, block.rotates, block.angle_rad]).toEqual([true, false, 0]);
+      expect(block.links.map((link) => link.id)).toEqual(['DE']);
+      const farEnd = service.joints.find((joint) => joint.id === 'E') as PrisJoint;
+      expect(farEnd).toBeInstanceOf(PrisJoint);
+      expect(farEnd.rotates).toBe(true);
+      expect(farEnd.carrier?.id).toBe('ABC');
+      expect([farEnd.slotJointA?.id, farEnd.slotJointB?.id]).toEqual(['B', 'C']);
+      expect(farEnd.links.map((link) => link.id)).toEqual(['DE']);
+      const crank = service.joints.find((joint) => joint.id === 'A') as RealJoint;
+      expect(crank.ground && crank.input).toBe(true);
+
       expect(mechanism.dof).toBe(1);
       expect(mechanism.isMechanismValid()).toBe(true);
       expect(frames.length).toBeGreaterThan(300);

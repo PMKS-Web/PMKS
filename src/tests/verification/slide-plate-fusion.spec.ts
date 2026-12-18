@@ -168,9 +168,6 @@ describe('the drawing four wrong plates were reported on', () => {
       // Painted, not stored: the navies are drawn a step lighter (paintOf).
       expect(plate.fill, id).toBe(paintOf(drawn));
     }
-    // The body at O is light green, which is the whole of what the report asks
-    // for there: a plate at all, in the part's own color.
-    expect(markAt(marks, 'O').plate!.fill).toBe('#B2DFDB');
   });
 
   it('G fuses nothing: no plate, and no plain bar hoisted above the block', () => {

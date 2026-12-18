@@ -99,7 +99,7 @@ describe('JointTypeService', () => {
     const before = harness.saveCount();
 
     // A has one link, so there is nothing at it for a weld to fuse.
-    expect(types.refusal(live('A'), 'welded')?.short).toBe('needs 2 links');
+    expect(types.refusal(live('A'), 'welded')?.code).toBe('weld.needs-two-links');
     expect(types.set(live('A'), 'welded')).toBe(false);
 
     expect(types.typeOf(live('A'))).toBe('revolute');
@@ -205,7 +205,6 @@ describe('JointTypeService', () => {
     expect(slider instanceof PrisJoint).toBe(true);
     expect(slider.ground, 'the slot is what is grounded').toBe(true);
     expect(types.isGrounded(slider)).toBe(true);
-    expect(types.choiceFor(slider).icons[0]).toBe('joint_revolute_grounded');
   });
 
   it('keeps the drive when a grounded, driven slider becomes a pin', () => {

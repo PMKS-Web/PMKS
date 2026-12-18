@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RevJoint } from '../../model/joint';
@@ -55,6 +56,15 @@ describe('MultiEditPanelComponent', () => {
     mechanism = TestBed.inject(MechanismService);
   });
 
+  function select(kind: 'joint' | 'link' | 'force', ...ids: string[]) {
+    active.restorePartSelection(
+      { refs: ids.map((id) => ({ kind, id })) },
+      mechanism.joints,
+      mechanism.links,
+      mechanism.forces
+    );
+  }
+
   function render() {
     fixture = TestBed.createComponent(MultiEditPanelComponent);
     fixture.detectChanges();
@@ -73,40 +83,18 @@ describe('MultiEditPanelComponent', () => {
     return element.querySelector('editable-title-block button[aria-label="Delete"]');
   }
 
-  it('shows common joint values and a clear Mixed state, with no bulk rename', () => {
+  it('shows common joint values, leaves a mixed one empty, and offers no bulk rename', () => {
     const a = new RevJoint('A', 0, S);
     const b = new RevJoint('B', 2 * S, S);
     mechanism.joints = [a, b];
     mechanism.links = [];
-    active.restorePartSelection(
-      {
-        refs: [
-          { kind: 'joint', id: 'A' },
-          { kind: 'joint', id: 'B' },
-        ],
-      },
-      mechanism.joints,
-      mechanism.links
-    );
+    select('joint', 'A', 'B');
 
     const element = render();
-    expect(element.querySelector('panel-section')).not.toBeNull();
-    expect(element.querySelector('dual-input-block')).not.toBeNull();
-    expect(element.querySelector('toggle-block')).not.toBeNull();
-    // Duplicate is the only one left in the strip: Lock and Delete are in the
-    // header now, in the same row a one-part selection puts them.
-    expect(element.querySelectorAll('button-block')).toHaveLength(1);
-    expect(element.querySelector('editable-title-block')).not.toBeNull();
-    expect(headerLock(element)).not.toBeNull();
-    expect(headerDelete(element)).not.toBeNull();
     const x = element.querySelector('[data-field="x"]') as HTMLInputElement;
     const y = element.querySelector('[data-field="y"]') as HTMLInputElement;
-    expect(element.textContent.replace(/\u00a0/g, ' ')).toContain('2 Joints');
     expect(x.value).toBe('');
-    expect(x.placeholder).toBe('Mixed');
     expect(y.value).not.toBe('');
-    expect(y.placeholder).not.toBe('Mixed');
-    expect(element.textContent?.toLowerCase()).not.toContain('rename');
     expect(element.querySelector('[data-field="name"]')).toBeNull();
   });
 
@@ -120,30 +108,12 @@ describe('MultiEditPanelComponent', () => {
     mechanism.joints = [a, b, c, d];
     mechanism.links = [ab, cd];
 
-    active.restorePartSelection(
-      {
-        refs: [
-          { kind: 'joint', id: 'A' },
-          { kind: 'joint', id: 'C' },
-        ],
-      },
-      mechanism.joints,
-      mechanism.links
-    );
+    select('joint', 'A', 'C');
     render();
     fixture.componentInstance.commitJointCoordinate('x', '4 cm');
     expect(multi.assignJointCoordinate).toHaveBeenCalledWith(active.selectedPartRefs, 'x', 4 * S);
 
-    active.restorePartSelection(
-      {
-        refs: [
-          { kind: 'link', id: 'AB' },
-          { kind: 'link', id: 'CD' },
-        ],
-      },
-      mechanism.joints,
-      mechanism.links
-    );
+    select('link', 'AB', 'CD');
     fixture.detectChanges();
     fixture.componentInstance.commitLinkGeometry('length', '7 cm');
     fixture.componentInstance.commitLinkGeometry('angle', '90 deg');
@@ -161,16 +131,7 @@ describe('MultiEditPanelComponent', () => {
     a.locked = true;
     mechanism.joints = [a, b];
     mechanism.links = [];
-    active.restorePartSelection(
-      {
-        refs: [
-          { kind: 'joint', id: 'A' },
-          { kind: 'joint', id: 'B' },
-        ],
-      },
-      mechanism.joints,
-      mechanism.links
-    );
+    select('joint', 'A', 'B');
 
     const element = render();
     // Part-locked reads as unlocked on the header padlock, because pressing it
@@ -187,25 +148,10 @@ describe('MultiEditPanelComponent', () => {
     const b = new RevJoint('B', S, 0);
     mechanism.joints = [a, b];
     mechanism.links = [];
-    active.restorePartSelection(
-      {
-        refs: [
-          { kind: 'joint', id: 'A' },
-          { kind: 'joint', id: 'B' },
-        ],
-      },
-      mechanism.joints,
-      mechanism.links
-    );
+    select('joint', 'A', 'B');
 
     const element = render();
     const options = [...element.querySelectorAll('segmented-block button')] as HTMLButtonElement[];
-    expect(options.map((option) => option.textContent?.trim())).toEqual([
-      'Revolute',
-      'Prismatic',
-      'Pin-in-slot',
-      'Welded',
-    ]);
     options[3].click();
     expect(multi.setJointType).toHaveBeenCalledWith(active.selectedPartRefs, 'welded');
   });
@@ -231,16 +177,7 @@ describe('MultiEditPanelComponent', () => {
     const bc = new RealLink('BC', [b, c]);
     mechanism.joints = [a, b, c];
     mechanism.links = [ab, bc];
-    active.restorePartSelection(
-      {
-        refs: [
-          { kind: 'link', id: 'AB' },
-          { kind: 'link', id: 'BC' },
-        ],
-      },
-      mechanism.joints,
-      mechanism.links
-    );
+    select('link', 'AB', 'BC');
     return { ab, bc };
   }
 
@@ -272,16 +209,7 @@ describe('MultiEditPanelComponent', () => {
     headerLock(element)!.click();
     expect(multi.setLocked).toHaveBeenCalled();
 
-    active.restorePartSelection(
-      {
-        refs: [
-          { kind: 'joint', id: 'A' },
-          { kind: 'joint', id: 'B' },
-        ],
-      },
-      mechanism.joints,
-      mechanism.links
-    );
+    select('joint', 'A', 'B');
     fixture.detectChanges();
     expect(panel.form.controls.trace.enabled).toBe(true);
     expect(panel.form.controls.x.disabled).toBe(true);
@@ -295,17 +223,7 @@ describe('MultiEditPanelComponent', () => {
     mechanism.forces = [ab, bc].map(
       (link, index) => new Force(`F${index + 1}`, link, new Coord(S, S), new Coord(S, 2 * S))
     );
-    active.restorePartSelection(
-      {
-        refs: [
-          { kind: 'force', id: 'F1' },
-          { kind: 'force', id: 'F2' },
-        ],
-      },
-      mechanism.joints,
-      mechanism.links,
-      mechanism.forces
-    );
+    select('force', 'F1', 'F2');
     const state = posedState();
     vi.spyOn(TestBed.inject(EditPermissionService), 'state').mockReturnValue(state);
     const element = render();

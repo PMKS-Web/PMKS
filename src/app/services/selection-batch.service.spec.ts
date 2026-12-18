@@ -30,6 +30,17 @@ function chain(count = 4) {
   };
 }
 
+/** One cylinder on an empty grid, with a batch service over it. */
+function cylinderHarness() {
+  const harness = createMechanismHarness();
+  harness.service.createCylinderFrom(new Coord(0, 0), new Coord(600, 0));
+  return {
+    ...harness,
+    batch: runInInjectionContext(harness.injector, () => new SelectionBatchService()),
+    original: cylindersIn(harness.service.joints)[0],
+  };
+}
+
 describe('SelectionBatchService duplication', () => {
   for (const hold of ['length', 'angle'] as const) {
     for (const batch of [false, true]) {
@@ -356,12 +367,10 @@ describe('SelectionBatchService duplication', () => {
   });
 
   it('duplicates a sealed cylinder as one complete unlocked part', () => {
-    const h = createMechanismHarness();
-    h.service.createCylinderFrom(new Coord(0, 0), new Coord(600, 0));
-    const original = cylindersIn(h.service.joints)[0];
+    const h = cylinderHarness();
+    const { original, batch } = h;
     original.seal.locked = true;
     const beforeSaves = h.saveCount();
-    const batch = runInInjectionContext(h.injector, () => new SelectionBatchService());
 
     const result = batch.duplicateSelected(
       [
@@ -407,10 +416,8 @@ describe('SelectionBatchService duplication', () => {
   });
 
   it('letters a copy along the part whichever of its joints was clicked', () => {
-    const h = createMechanismHarness();
-    h.service.createCylinderFrom(new Coord(0, 0), new Coord(600, 0));
-    const original = cylindersIn(h.service.joints)[0];
-    const batch = runInInjectionContext(h.injector, () => new SelectionBatchService());
+    const h = cylinderHarness();
+    const { original, batch } = h;
 
     // Taken by the square in the middle of the part rather than by a member.
     const result = batch.duplicateSelected([{ kind: 'joint', id: original.seal.id }], {
@@ -431,11 +438,9 @@ describe('SelectionBatchService duplication', () => {
       // Whether the rod's fill is a choice or a number nobody has drawn is
       // carried by a flag, not by the color (decision S15), so a copy that
       // took only the color would come back in the wrong one either way.
-      const h = createMechanismHarness();
-      h.service.createCylinderFrom(new Coord(0, 0), new Coord(600, 0));
-      const original = cylindersIn(h.service.joints)[0];
+      const h = cylinderHarness();
+      const { original, batch } = h;
       paintCylinderMember(original.rod, '#b2dfdb', recolored ? original : undefined);
-      const batch = runInInjectionContext(h.injector, () => new SelectionBatchService());
 
       batch.duplicateSelected(
         [
@@ -593,38 +598,21 @@ describe('SelectionBatchService deletion', () => {
     expect(h.joints[0].connectedJoints.map((joint) => joint.id).sort()).toEqual(['B', 'C']);
   });
 
-  it('deletes a sealed cylinder without leaving its hidden implementation parts', () => {
-    const h = createMechanismHarness();
-    h.service.createCylinderFrom(new Coord(0, 0), new Coord(600, 0));
-    const cylinder = cylindersIn(h.service.joints)[0];
-    const beforeSaves = h.saveCount();
-    const batch = runInInjectionContext(h.injector, () => new SelectionBatchService());
+  for (const locked of [false, true]) {
+    it(`deletes a ${locked ? 'locked' : 'sealed'} cylinder and its whole closure, hidden parts included`, () => {
+      const h = cylinderHarness();
+      h.original.seal.locked = locked;
+      const beforeSaves = h.saveCount();
 
-    const result = batch.deleteSelected([{ kind: 'link', id: cylinder.rod.id }]);
+      const result = h.batch.deleteSelected([{ kind: 'link', id: h.original.rod.id }]);
 
-    expect(result.ok).toBe(true);
-    expect(cylindersIn(h.service.joints)).toHaveLength(0);
-    expect(h.service.joints).toHaveLength(0);
-    expect(h.service.links).toHaveLength(0);
-    expect(h.saveCount() - beforeSaves).toBe(1);
-  });
-
-  it('deletes a locked cylinder and its whole closure', () => {
-    const h = createMechanismHarness();
-    h.service.createCylinderFrom(new Coord(0, 0), new Coord(600, 0));
-    const cylinder = cylindersIn(h.service.joints)[0];
-    cylinder.seal.locked = true;
-    const beforeSaves = h.saveCount();
-    const batch = runInInjectionContext(h.injector, () => new SelectionBatchService());
-
-    const result = batch.deleteSelected([{ kind: 'link', id: cylinder.rod.id }]);
-
-    // All of it, or none: the assembly is one part, and a mark on its slider
-    // says where it sits rather than whether it stays.
-    expect(result.ok).toBe(true);
-    expect(cylindersIn(h.service.joints)).toHaveLength(0);
-    expect(h.service.joints).toHaveLength(0);
-    expect(h.service.links).toHaveLength(0);
-    expect(h.saveCount() - beforeSaves).toBe(1);
-  });
+      // All of it, or none: the assembly is one part, and a mark on its slider
+      // says where it sits rather than whether it stays.
+      expect(result.ok).toBe(true);
+      expect(cylindersIn(h.service.joints)).toHaveLength(0);
+      expect(h.service.joints).toHaveLength(0);
+      expect(h.service.links).toHaveLength(0);
+      expect(h.saveCount() - beforeSaves).toBe(1);
+    });
+  }
 });

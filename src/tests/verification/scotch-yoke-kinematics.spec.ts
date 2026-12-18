@@ -48,6 +48,9 @@ describe('the kinematics of a Scotch yoke', () => {
       );
       // Welded to a horizontal guide, so there is no cross-guide motion at all.
       expect(velocity[1], `C y-dot at step ${step}`).toBeCloseTo(0, 6);
+      // B, the crank pin in the yoke's slot, is the other slider: finite, not
+      // a singular solve.
+      expect(KinematicsSolver.jointVelMap.get('B')?.every(Number.isFinite)).toBe(true);
     }
   });
 
@@ -130,21 +133,6 @@ describe('the kinematics of a Scotch yoke', () => {
         -YOKE_CRANK * INPUT_SPEED * Math.sin(theta),
         3
       );
-    }
-  });
-
-  it('produces finite numbers everywhere, not a singular solve', () => {
-    const built = buildMechanism(scotchYokeFixture());
-
-    for (const step of SAMPLES) {
-      solveAt(built, step);
-      // Every joint the yoke has. B and C are the two sliders -- the crank pin
-      // in the yoke's slot and the yoke on its guide -- and each used to be a
-      // pin with a prismatic twin beside it, so this list once ran to six.
-      for (const id of ['B', 'C', 'D']) {
-        const velocity = KinematicsSolver.jointVelMap.get(id);
-        expect(velocity?.every(Number.isFinite), `${id} finite at step ${step}`).toBe(true);
-      }
     }
   });
 });

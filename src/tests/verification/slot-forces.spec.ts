@@ -27,18 +27,6 @@ describe('forces through a moving slot', () => {
     expect(series.successfulFrames).toBeGreaterThan(0);
   });
 
-  it('lists the carrier among the bodies reacting at the slot', () => {
-    // The incidence bug, stated directly: without the carrier here, the slot's
-    // reaction has only one side.
-    const { mechanism } = buildMechanism(LOADED_INVERTED_SLIDER_CRANK);
-
-    const series = mechanism.getForceAnalysis('static');
-
-    // At B, the crank pin that rides the lever's slot: it is the sliding joint
-    // itself, where the index used to be asked about the prismatic twin P.
-    expect(series.reactionIndex.linksByJoint.get('B')).toEqual(expect.arrayContaining(['CD']));
-  });
-
   it('pushes on the block and the carrier equally and oppositely', () => {
     const { mechanism } = buildMechanism(LOADED_INVERTED_SLIDER_CRANK);
     const series = mechanism.getForceAnalysis('static');
@@ -46,8 +34,8 @@ describe('forces through a moving slot', () => {
     for (let index = 0; index < Math.min(series.frames.length, 90); index++) {
       const frame = series.frames[index];
       if (frame.status !== 'ok') continue;
-      // The crank AB is what the slot pushes on; the block link BP it pushed
-      // on before is gone with the block.
+      // The crank AB is what the slot pushes on, and the carrier CD has to be
+      // listed at B too: without it, the slot's reaction had only one side.
       const onBlock = frame.jointReactionsByLink.get('B')?.get('AB');
       const onCarrier = frame.jointReactionsByLink.get('B')?.get('CD');
       expect(onBlock, `block frame=${index}`).toBeDefined();

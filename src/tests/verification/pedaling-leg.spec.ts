@@ -72,21 +72,6 @@ describe('a leg pedaling a bicycle, driven at the knee', () => {
     expect(Math.abs(last.knee - first.knee)).toBeLessThan(0.5);
   });
 
-  it('keeps the pedal on the crank circle and the leg the length it was', () => {
-    const { mechanism } = buildMechanism(pedalingLegFixture());
-    const span = (frame: Joint[], a: string, b: string) => {
-      const at = (id: string) => frame.find((joint) => joint.id === id)!;
-      return Math.hypot(at(a).x - at(b).x, at(a).y - at(b).y);
-    };
-    for (const frame of mechanism.joints) {
-      // Solved positions are kept to four decimals, so a length built from two
-      // of them cannot be held tighter than that.
-      expect(Math.abs(span(frame, 'B', 'P') - PEDAL.crank)).toBeLessThan(3e-4);
-      expect(Math.abs(span(frame, 'H', 'K') - PEDAL.thigh)).toBeLessThan(3e-4);
-      expect(Math.abs(span(frame, 'K', 'P') - PEDAL.shank)).toBeLessThan(3e-4);
-    }
-  });
-
   it('never straightens the knee, so the leg is not what stops it', () => {
     // The knee angle and the hip-to-pedal reach are the same fact twice, by the
     // cosine rule. The reach can never make the leg straight -- 7.69 against

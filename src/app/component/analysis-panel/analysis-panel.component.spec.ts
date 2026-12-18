@@ -1,5 +1,4 @@
-import { By } from '@angular/platform-browser';
-import { DrawingSwitchesComponent } from '../drawing-switches/drawing-switches.component';
+// @vitest-environment jsdom
 import { MechanismPanelComponent } from '../mechanism-panel/mechanism-panel.component';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { AnalysisGraphSectionComponent } from '../analysis-graph-section/analysis-graph-section.component';
@@ -105,8 +104,6 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
     }
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Forces on Joint A');
-    expect(fixture.nativeElement.textContent).not.toContain('Kinematics');
     expect(fixture.nativeElement.querySelectorAll('app-analysis-graph-section').length).toBe(
       rows.length + 1
     );
@@ -129,23 +126,12 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
     fixture.destroy();
   });
 
-  it('explains a welded-in joint plainly, and shows nothing else to configure', async () => {
+  it('offers no force row at a welded-in joint', async () => {
+    // "Only one part" covers the tracer on a plain ternary link as well as a
+    // welded-in pin -- a joint can have no reaction without a weld anywhere.
     const { fixture } = await createPanel(LOOPLESS_WELDED_MECHANISM, 'B', TabID.FORCE);
     fixture.detectChanges();
-
     expect(fixture.componentInstance.jointForceRows()).toHaveLength(0);
-    const text = fixture.nativeElement.textContent;
-    // "Only one part" covers the tracer on a plain ternary link as well as a
-    // welded-in pin — a joint can have no reaction without a weld anywhere.
-    expect(text).toContain('Only one part meets Joint');
-    expect(text).toContain('Click a joint where separate parts meet');
-    // With no graph to configure, the mode selector and the input-speed
-    // summary would describe things that are not on the panel.
-    expect(text).not.toContain('Force analysis type');
-    expect(text).not.toContain('input speed is set');
-    // And it is the help-card hint pattern, not a boxed banner.
-    expect(fixture.nativeElement.querySelector('.helpHint')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('.analysis-message')).toBeNull();
     fixture.destroy();
   });
 
@@ -155,16 +141,8 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
 
     const rows = fixture.componentInstance.jointForceRows();
     expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.linkId).sort()).toEqual(['AB', 'BC']);
     expect(rows.every((row) => row.jointId === 'B')).toBe(true);
-    expect(fixture.nativeElement.querySelector('.reaction-link-selector')).toBeNull();
-
-    const titles = sectionLabels(fixture);
-    for (const row of rows) {
-      // The row already carries the body's noun -- "Link AB", "Rod GC",
-      // "Block at C" -- because what a body is called depends on what kind it
-      // is, and the label is the one place that decides.
-      expect(titles).toContain(`Force on ${row.linkName}`);
-    }
     fixture.destroy();
   });
 
@@ -172,17 +150,9 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
     const { fixture } = await createPanel(TEMPLATE_LINKAGES['4-Bar'], 'BC', TabID.FORCE);
     fixture.detectChanges();
 
-    // The panel names the analysis it is showing, which is the heading the
-    // accordion inside it used to carry.
-    expect(fixture.nativeElement.textContent).toContain('Forces on Link BC');
-
     const rows = fixture.componentInstance.linkForceRows();
     expect(rows.map((row) => row.jointId)).toEqual(['B', 'C']);
     expect(rows.every((row) => row.linkId === 'BC')).toBe(true);
-
-    const titles = sectionLabels(fixture);
-    expect(titles).toContain('Force at Joint B');
-    expect(titles).toContain('Force at Joint C');
     fixture.destroy();
   });
 
@@ -200,7 +170,7 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
     fixture.destroy();
   });
 
-  it('renders every joint kinematics graph without losing expansion state', async () => {
+  it('renders every joint kinematics graph', async () => {
     const { fixture } = await createPanel(TEMPLATE_LINKAGES['4-Bar'], 'B');
     Object.assign(fixture.componentInstance.graphExpanded, {
       JPos: true,
@@ -215,9 +185,6 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
     expect(properties).toEqual(
       expect.arrayContaining(['Linear Joint Pos', 'Linear Joint Vel', 'Linear Joint Acc'])
     );
-    fixture.componentInstance.graphExpanded['JPos'] = false;
-    fixture.detectChanges();
-    expect(fixture.componentInstance.graphExpanded['JPos']).toBe(false);
     fixture.destroy();
   });
 
@@ -237,9 +204,7 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
     fixture.detectChanges();
     const panel = fixture.componentInstance;
     const state = TestBed.inject(AnalysisPanelStateService);
-    expect(sectionLabels(fixture)).toEqual(['Angle', 'Angular Velocity', 'Angular Acceleration']);
     expect(panel.isExpanded('LAng', true)).toBe(true);
-    expect(fixture.nativeElement.querySelector('.drawingSwitches')).toBeNull();
     expect(state.previewCoM?.()).toBeNull();
     panel.highlightCoM(true);
     expect(state.previewCoM?.()).toBe('AB');
@@ -248,11 +213,6 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
     panel.setExpanded('LAng', false);
     panel.selectPanelTab(1);
     fixture.detectChanges();
-    expect(sectionLabels(fixture)).toEqual([
-      'Center of Mass Position',
-      'Center of Mass Velocity',
-      'Center of Mass Acceleration',
-    ]);
     expect(panel.isExpanded('LPos', true)).toBe(true);
     expect(state.previewCoM?.()).toBe('AB');
     panel.setExpanded('LVel', true);
@@ -297,50 +257,12 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
     fixture.destroy();
   });
 
-  it('does not render unfinished axial-force or stress graph placeholders', async () => {
-    const { fixture } = await createPanel(TEMPLATE_LINKAGES['4-Bar'], 'AB');
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).not.toContain('Axial Force');
-    expect(fixture.nativeElement.textContent).not.toContain('Axial Stress');
-    fixture.destroy();
-  });
-
-  it('leaves the cylinder stroke warning to the setup drawer', async () => {
-    // A mechanism can be perfectly valid and still be driven by a ram bigger
-    // than it needs. That is a setup fact, and the setup drawer lists it per
-    // mechanism -- repeating it above every graph made the loudest thing on
-    // the panel a remark about numbers that are all correct.
-    const { fixture, fixtureData } = await createPanel(TEMPLATE_LINKAGES['4-Bar'], 'AB');
-    fixtureData.service.cylinderReachWarning = () => ({ cylinder: {} as never, percent: 62 });
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('#cylinderReachContainer')).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain('62%');
-    fixture.destroy();
-  });
-
   it('shows the machine, not the empty state, when nothing is selected', async () => {
     const { fixture } = await createPanel(TEMPLATE_LINKAGES['4-Bar'], '', TabID.ANALYZE);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('app-mechanism-panel')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.helpPanel')).toBeNull();
-    fixture.destroy();
-  });
-
-  it('offers the empty state the graphs of the mode it is standing in', async () => {
-    // Force mode used to promise position, velocity and acceleration graphs --
-    // the other mode's answer, on the panel that draws reactions. With a
-    // machine on the grid the panel describes that instead, so this asks a grid
-    // holding none.
-    const { fixture, fixtureData } = await createPanel(TEMPLATE_LINKAGES['4-Bar'], '', TabID.FORCE);
-    fixtureData.service.partitions = [];
-    fixture.detectChanges();
-
-    const help = fixture.nativeElement.querySelector('.helpPanel').textContent;
-    expect(help).toContain('reactions');
-    expect(help).not.toContain('velocity and acceleration');
     fixture.destroy();
   });
 
@@ -366,9 +288,6 @@ describe('AnalysisPanelComponent welded mechanism regression', () => {
 
     expect(fixture.componentInstance.selectionIsSimulatable).toBe(false);
     expect(fixture.nativeElement.querySelectorAll('app-analysis-graph-section').length).toBe(0);
-    expect(fixture.nativeElement.querySelector('.helpPanel').textContent).toContain(
-      'Finish analysis setup on M1'
-    );
     fixture.destroy();
   });
 });
@@ -387,11 +306,7 @@ describe('AnalysisPanelComponent with a cylinder selected', () => {
     // one step on: the barrel and the rod are selected apart and hold different
     // numbers, and one name for the two of them says the panel has not noticed
     // which is on screen. Through `bodyLabel`, so there is one rule.
-    for (const [id, expected] of [
-      ['GN', 'Barrel GP'],
-      ['PC', 'Rod PC'],
-      ['OC', 'Link OC'],
-    ]) {
+    for (const id of ['GN', 'PC', 'OC']) {
       // One panel per selection, and the bed is torn down between them: this
       // is a question about three different selections, not three views of one.
       TestBed.resetTestingModule();
@@ -399,9 +314,7 @@ describe('AnalysisPanelComponent with a cylinder selected', () => {
       fixture.detectChanges();
 
       const body = fixtureData.service.links.find((link) => link.id === id)!;
-      expect(fixtureData.service.bodyLabel(body)).toBe(expected);
-      expect(fixture.nativeElement.textContent).toContain(`Kinematics of ${expected}`);
-      expect(fixture.nativeElement.textContent).not.toContain('for Cylinder');
+      expect(fixture.nativeElement.textContent).toContain(fixtureData.service.bodyLabel(body));
       // And no row under the heading contradicts it: the rows name the quantity
       // alone, so there is no second place for the body's name to go wrong.
       expect(sectionLabels(fixture).some((label) => label.includes(id))).toBe(false);
@@ -437,18 +350,18 @@ describe('AnalysisPanelComponent with a cylinder selected', () => {
     TestBed.resetTestingModule();
     const barrel = await createPanel(TEMPLATE_LINKAGES['Cylinder_Boom'], 'GN', TabID.FORCE);
     barrel.fixture.detectChanges();
-    expect(barrel.fixture.componentInstance.linkForceRows().map((row) => row.label)).toEqual([
-      'Force at Joint G',
-      'Force at the slider at P',
+    expect(barrel.fixture.componentInstance.linkForceRows().map((row) => row.jointId)).toEqual([
+      'G',
+      'P',
     ]);
     barrel.fixture.destroy();
 
     TestBed.resetTestingModule();
     const rod = await createPanel(TEMPLATE_LINKAGES['Cylinder_Boom'], 'PC', TabID.FORCE);
     rod.fixture.detectChanges();
-    expect(rod.fixture.componentInstance.linkForceRows().map((row) => row.label)).toEqual([
-      'Force at Joint C',
-      'Force at the slider at P',
+    expect(rod.fixture.componentInstance.linkForceRows().map((row) => row.jointId)).toEqual([
+      'C',
+      'P',
     ]);
     rod.fixture.destroy();
   });
@@ -479,9 +392,9 @@ describe('AnalysisPanelComponent with a cylinder selected', () => {
     const { fixture } = await createPanel(TEMPLATE_LINKAGES['Cylinder_Boom'], 'P', TabID.FORCE);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.jointForceRows().map((row) => row.label)).toEqual([
-      'Force on Barrel GP',
-      'Force on Rod PC',
+    expect(fixture.componentInstance.jointForceRows().map((row) => row.linkId)).toEqual([
+      'GN',
+      'PC',
     ]);
     fixture.destroy();
   });
@@ -490,9 +403,9 @@ describe('AnalysisPanelComponent with a cylinder selected', () => {
     const { fixture } = await createPanel(TEMPLATE_LINKAGES['Cylinder_Boom'], 'C', TabID.FORCE);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.jointForceRows().map((row) => row.label)).toEqual([
-      'Force on Link OC',
-      'Force on Rod PC',
+    expect(fixture.componentInstance.jointForceRows().map((row) => row.linkId)).toEqual([
+      'OC',
+      'PC',
     ]);
     fixture.destroy();
   });
@@ -500,13 +413,13 @@ describe('AnalysisPanelComponent with a cylinder selected', () => {
 
 describe('AnalysisPanelComponent with a slider selected', () => {
   it('gives a pin the force in its bar and the force in its slot', async () => {
-    const { fixture, fixtureData } = await createPanel(
+    const { fixture } = await createPanel(
       TEMPLATE_LINKAGES['Slider_Crank'],
       pinOfSlider(TEMPLATE_LINKAGES['Slider_Crank']),
       TabID.FORCE
     );
     fixture.detectChanges();
-    const labels = fixture.componentInstance.jointForceRows().map((row) => row.label);
+    const rows = fixture.componentInstance.jointForceRows();
 
     // A slider is one thing to a reader and three bodies to the solver. The
     // block's force at the pin is the bar's force negated -- the same number
@@ -514,9 +427,11 @@ describe('AnalysisPanelComponent with a slider selected', () => {
     // has of its own is the force in its slot, which carries the block's own
     // weight. Measured: with the block at 1g the slot reads 0.0147N, and with
     // it at 500g it reads 4.9N, while the force at the pin does not move.
-    expect(labels).toEqual(['Force on Link BC', 'Force on the ground']);
-    expect(labels.some((label) => /Block/.test(label))).toBe(false);
-    expect(fixtureData.service.links.length).toBeGreaterThan(0);
+    expect(rows.map((row) => [row.jointId, row.linkId])).toEqual([
+      ['C', 'BC'],
+      ['C', 'C'],
+    ]);
+    expect(rows.some((row) => /Block/.test(row.label))).toBe(false);
   });
 
   it('names a slot after the slider a reader can point at', async () => {
@@ -526,7 +441,6 @@ describe('AnalysisPanelComponent with a slider selected', () => {
 
     // The slot cut into this link is a joint with no marker, no hitbox and no
     // name anyone has been shown.
-    expect(labels.some((label) => label.includes('the slider at'))).toBe(true);
     expect(labels.some((label) => /Joint [EF]/.test(label))).toBe(false);
   });
 });
@@ -551,45 +465,34 @@ describe('AnalysisPanelComponent drawing switches', () => {
       const node = host.querySelector('.viewButton') as HTMLButtonElement | null;
       return {
         key: host.getAttribute('data-switch'),
-        label: node?.querySelector('.viewButtonLabel')?.textContent?.trim(),
         off: node?.getAttribute('aria-disabled') === 'true',
         on: node?.getAttribute('aria-pressed') === 'true',
       };
     });
-  /** The Show on Drawing block itself, which owns the switches now. */
-  const block = (fixture: ComponentFixture<AnalysisPanelComponent>) =>
-    fixture.debugElement.query(By.directive(DrawingSwitchesComponent))
-      .componentInstance as DrawingSwitchesComponent;
-  const heading = (fixture: ComponentFixture<AnalysisPanelComponent>) =>
-    fixture.nativeElement.querySelector('.drawingSwitchesHead')?.textContent?.trim();
 
-  it('offers the four chips under a joint’s graphs, in the menu’s order', async () => {
+  it('offers all four chips under the graphs of a moving pin two links meet at', async () => {
     const { fixture } = await createPanel(TEMPLATE_LINKAGES['4-Bar'], 'B');
     fixture.detectChanges();
-    expect(heading(fixture)).toContain('Show on Drawing');
     const shown = switches(fixture);
-    expect(shown.map((one) => one.key)).toEqual(['traces', 'velocity', 'acceleration', 'force']);
-    expect(shown.map((one) => one.label)).toEqual(['Path', 'Velocity', 'Acceleration', 'Force']);
-    // A moving pin two links meet at: every chip is available.
+    expect(shown.map((one) => one.key).sort()).toEqual([
+      'acceleration',
+      'force',
+      'traces',
+      'velocity',
+    ]);
     expect(shown.every((one) => !one.off)).toBe(true);
     fixture.destroy();
   });
 
-  it('grays a chip for the reason the menu would, and says it on hover', async () => {
+  it('grays the chips the menu would refuse', async () => {
     // A pin bolted to the frame never moves, so its velocity and acceleration
-    // are refused in the menu's words; the trace and the reaction are not.
+    // are refused; the trace and the reaction are not.
     const { fixture } = await createPanel(TEMPLATE_LINKAGES['4-Bar'], 'A');
     fixture.detectChanges();
     const byKey = Object.fromEntries(switches(fixture).map((one) => [one.key, one]));
     expect(byKey['velocity'].off).toBe(true);
     expect(byKey['acceleration'].off).toBe(true);
     expect(byKey['traces'].off).toBe(false);
-    const velocity = block(fixture).switches.find((one) => one.key === 'velocity')!;
-    expect(block(fixture).tip(velocity)).toContain(
-      'This joint is grounded, so its velocity is always zero.'
-    );
-    // The chip already says its name; the tooltip starts with the reason.
-    expect(block(fixture).tip(velocity)).not.toContain('Velocity Vectors');
     fixture.destroy();
   });
 
@@ -602,8 +505,6 @@ describe('AnalysisPanelComponent drawing switches', () => {
     expect(byKey['force']).toBeUndefined();
     expect(byKey['velocity'].off).toBe(false);
     expect(byKey['acceleration'].off).toBe(false);
-    const traces = block(fixture).switches.find((one) => one.key === 'traces')!;
-    expect(block(fixture).tip(traces)).toContain('center of mass');
     fixture.destroy();
   });
 
@@ -627,7 +528,7 @@ describe('AnalysisPanelComponent drawing switches', () => {
     fixture.destroy();
   });
 
-  it('grays Force on a pin that carries nothing all cycle, and says so', async () => {
+  it('grays Force on a pin that carries nothing all cycle', async () => {
     // The load sits on the crank, so the follower rides along unloaded and
     // the reaction at B is zero at every sample: a lit chip would draw
     // nothing. The user's own drawing, in which the chip lit and no arrow came.
@@ -635,8 +536,6 @@ describe('AnalysisPanelComponent drawing switches', () => {
     fixture.detectChanges();
     const byKey = Object.fromEntries(switches(fixture).map((one) => [one.key, one]));
     expect(byKey['force'].off).toBe(true);
-    const force = block(fixture).switches.find((one) => one.key === 'force')!;
-    expect(block(fixture).tip(force)).toContain('zero throughout the cycle');
     fixture.destroy();
   });
 

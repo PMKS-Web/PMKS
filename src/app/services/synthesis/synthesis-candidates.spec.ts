@@ -197,9 +197,8 @@ describe('enumerateCandidates', () => {
       length: LENGTH,
       endsOnly: false,
     });
-    candidates.forEach((c) => {
-      expect(isFinite(c.errors[0]) || c.onBranchCount > 0).toBe(true);
-    });
+    expect(candidates.length).toBeGreaterThan(0);
+    candidates.forEach((c) => expect(Number.isFinite(c.errors[0])).toBe(true));
   });
 });
 

@@ -1,5 +1,5 @@
 import '../../app/model/joint';
-import { PrisJoint, RealJoint } from '../../app/model/joint';
+import { PrisJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
 import { ForceAnalysisMode } from '../../app/model/mechanism/force-solver';
 import { KinematicsSolver } from '../../app/model/mechanism/kinematic-solver';

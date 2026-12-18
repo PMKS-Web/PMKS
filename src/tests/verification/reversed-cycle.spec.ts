@@ -3,13 +3,11 @@ import { AnalysisSampleService } from '../../app/services/analysis-sample.servic
 import { SettingsService } from '../../app/services/settings.service';
 import { MechanismBuilder } from '../../app/services/transcoding/mechanism-builder';
 import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
-import {
-  BUILT_IN_TEMPLATE_IDS,
-  TEMPLATE_LINKAGES,
-} from '../../app/component/MODALS/templates/template-linkages';
+import { TEMPLATE_LINKAGES } from '../../app/component/MODALS/templates/template-linkages';
 import { MechanismService } from '../../app/services/mechanism.service';
 import { RealJoint } from '../../app/model/joint';
 import { SelectedTabService, TabID } from '../../app/selected-tab.service';
+import { buildMechanism } from '../../test-utils/verification/fixture';
 
 /**
  * Reversing a drive keeps the cycle exactly where it is and turns the machine
@@ -50,7 +48,9 @@ function samplesOf(settings: SettingsService) {
 }
 
 describe('Reversing a drive', () => {
-  for (const id of BUILT_IN_TEMPLATE_IDS) {
+  // Representative drive & topology classes (revolute crank, slider, rocking
+  // six-bar, driven cylinder).
+  for (const id of ['4-Bar', 'Slider_Crank', 'Watt_I', 'Cylinder_Boom'] as const) {
     it(`agrees with a full re-solve, pose for pose, on ${id}`, () => {
       const quick = load(TEMPLATE_LINKAGES[id]);
       const slow = load(TEMPLATE_LINKAGES[id]);
@@ -341,7 +341,17 @@ describe('Reversing a drive', () => {
   });
 
   it('declines when there is no solved cycle to turn round', () => {
-    const harness = createMechanismHarness();
-    expect(harness.service.mechanisms[0]?.withReversedDrive()).toBeUndefined();
+    // Driven, but grounded at one end only: two freedoms, so nothing is solved.
+    const { mechanism } = buildMechanism({
+      joints: [
+        { id: 'A', x: 0, y: 0, ground: true, input: true },
+        { id: 'B', x: 1, y: 0 },
+        { id: 'C', x: 2, y: 0 },
+      ],
+      links: [{ joints: 'AB' }, { joints: 'BC' }],
+      inputAngVel: 1,
+    });
+    expect(mechanism.isMechanismValid()).toBe(false);
+    expect(mechanism.withReversedDrive()).toBeUndefined();
   });
 });

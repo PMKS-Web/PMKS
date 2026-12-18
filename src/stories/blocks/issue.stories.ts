@@ -24,6 +24,7 @@ const parts = fourBarParts();
 
 const issues: Record<string, SetupIssue> = {
   oneFix: {
+    kind: 'input-misplaced',
     severity: 'blocker',
     title: "Joint C can't be the input",
     summary: prose`${jointRef(parts.c)} is welded, so the links it joins can't move against each other.`,
@@ -32,6 +33,7 @@ const issues: Record<string, SetupIssue> = {
     fixes: [prose`Set ${jointRef(parts.c)} to Revolute`],
   },
   someFixes: {
+    kind: 'wrong-freedom',
     severity: 'blocker',
     title: '2 degrees of freedom, needs 1',
     summary: prose`With the input held still, ${linkRef(parts.cd, [])} and ${linkRef(parts.de, [])} can still move.`,
@@ -44,6 +46,7 @@ const issues: Record<string, SetupIssue> = {
     ],
   },
   slider: {
+    kind: 'slider-without-slot',
     severity: 'blocker',
     title: 'Slider D has no slot',
     summary: prose`With no slot and no ground, ${sliderRef(parts.d)} has no direction to move in.`,
@@ -55,6 +58,7 @@ const issues: Record<string, SetupIssue> = {
     ],
   },
   noteOnly: {
+    kind: 'rapid-motion',
     severity: 'warning',
     title: 'Rapid motion in cycle',
     summary: prose`At some positions, a small input move causes a large output move.`,
@@ -64,6 +68,7 @@ const issues: Record<string, SetupIssue> = {
     note: 'Nothing to change. Expect sharp peaks in the velocity and acceleration graphs.',
   },
   unassigned: {
+    kind: 'link-attached-to-nothing',
     severity: 'unassigned',
     title: 'Link AB is attached to nothing',
     summary: prose`${linkRef(parts.ab, [])} reaches neither ground nor the rest of the drawing.`,

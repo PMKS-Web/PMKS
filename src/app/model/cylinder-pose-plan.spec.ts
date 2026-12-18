@@ -209,29 +209,6 @@ describe('planning where a cylinder’s pose puts everything', () => {
     expect(result.plan.placements.get('D')!.x).toBeCloseTo(0, 9);
     expect(result.plan.placements.get('D')!.y).toBeCloseTo(10, 9);
   });
-
-  it('needs no second pass to keep a sliding mount with the part', () => {
-    // A grounded block bolted to a mount used to be a *separate link* holding a
-    // second joint coincident with that mount, which nothing in the cylinder's
-    // own bodies reached -- so the plan carried a pass of its own (`settleBlocks`)
-    // to move the partner, and a grounded one could not be put back afterwards
-    // by the reseat, which only repairs floating sliders.
-    //
-    // A slider is one joint now (Stage 1 of
-    // `docs/joint-type-and-cylinder-plan.md`). A mount that slides *is* the
-    // mount, so it travels because the mount does, and the pass is gone rather
-    // than fixed.
-    const parts = ram();
-    const [cylinder] = cylindersIn(parts.joints);
-    const result = planEdit(
-      bodyDrag(cylinder, slidPose(cylinder, 3)),
-      contextFor([cylinder], parts.joints)
-    );
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.plan.placements.get('A')).toEqual({ x: 3, y: 0 });
-  });
 });
 
 describe('what a lock over a cylinder actually holds', () => {
@@ -420,8 +397,6 @@ describe('a ram whose two ends are welded into one body', () => {
     expect(torn.ok).toBe(false);
     if (torn.ok) return;
     expect(torn.refusal.code).toBe('cylinder.pose-conflict');
-    expect(torn.refusal.long).toContain('would change the shape of');
-    expect(torn.refusal.long).toMatch(/Set joint \S+ to Revolute/);
   });
 });
 

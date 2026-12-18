@@ -103,9 +103,7 @@ describe('the audit through editing, graph and export commands', () => {
     service.updateMechanism(false);
     expect(force.anchoredTo).toBe('CD');
     expect(service.partitions[0].forces).toContain(force);
-    expect(
-      service.forceSetupIssues().some((issue) => issue.title === 'Nothing loads the mechanism')
-    ).toBe(false);
+    expect(service.forceSetupIssues().map((issue) => issue.kind)).not.toContain('no-load');
     const solved = service.mechanisms[0];
     expect(solved.forces.every((frame) => frame.some((one) => one.id === force.id))).toBe(true);
     // Independent five-point load-point velocity, rather than the old
