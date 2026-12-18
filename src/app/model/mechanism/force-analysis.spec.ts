@@ -9,7 +9,9 @@ import {
   sliderCrankTracerFixture,
   teachingLabSliderCrankFixture,
 } from '../../../test-utils/verification/fixtures';
+import { forceIssues, forceRefusal } from './force-issues';
 import { ForceAnalysisFrame, ForceSolver } from './force-solver';
+import { isPart, textOf } from '../prose';
 import { MODEL_SCALE } from '../render-scale';
 import { Mechanism } from './mechanism';
 
@@ -255,6 +257,59 @@ describe('ForceSolver physical model', () => {
     expect(
       ForceSolver.analyzeFrame(missing.joints, missing.links, 'dynamic', false, 'm').status
     ).toBe('missing-kinematics');
+  });
+
+  it('hands the setup issue the solver’s own fact and remedy', () => {
+    const refusal = (model: SingleBodyModel, drawing = model) => {
+      const frame = ForceSolver.analyzeFrame(model.joints, model.links, 'static', false, 'm');
+      const [issue] = forceIssues({
+        runs: true,
+        refused: forceRefusal(
+          { frames: [frame], diagnostic: frame.message },
+          drawing.links,
+          drawing.joints
+        ),
+        sharedSupport: false,
+        massless: [],
+        cylinders: [],
+        forces: 1,
+        gravityOn: true,
+        weighted: true,
+      });
+      return {
+        summary: textOf(issue.summary),
+        part: issue.summary.find(isPart)?.part,
+        fixes: issue.fixes.map(textOf),
+      };
+    };
+
+    // An anchor that overflowed on import is fixed at the force, not in the
+    // Masses table, which has no force to edit.
+    const badForce = singleBody('m');
+    badForce.force.startCoord.x = Number.POSITIVE_INFINITY;
+    const editable = singleBody('m');
+    const force = refusal(badForce, editable);
+    expect(force.part).toBe(editable.links[0]);
+    expect(force.summary).toContain('The force on link AB');
+    expect(force.fixes).toEqual(['Select the force and re-enter its values']);
+
+    const badMass = singleBody('m');
+    badMass.links[0].mass = -1;
+    expect(refusal(badMass).fixes).toEqual(['Re-enter it in the Masses table']);
+
+    // A driven crank pinned to a second grounded bar is a truss: more
+    // reactions than equations, which the solver names as redundant support.
+    const redundant = singleBody('m');
+    const [a, b] = redundant.joints;
+    const c = new RevJoint('C', 4 * MODEL_SCALE, 0, false, true);
+    const bc = new RealLink('BC', [b, c], 1, 0.1, new Coord(3 * MODEL_SCALE, 0));
+    b.links.push(bc);
+    c.links = [bc];
+    b.connectedJoints.push(c);
+    c.connectedJoints = [b];
+    const truss = refusal({ ...redundant, joints: [a, b, c], links: [...redundant.links, bc] });
+    expect(truss.summary).toContain('A redundant support, link, or weld');
+    expect(truss.fixes).toEqual(['Remove the redundant support, link, or weld']);
   });
 
   it('keeps slider-crank production frames finite with gravity', () => {

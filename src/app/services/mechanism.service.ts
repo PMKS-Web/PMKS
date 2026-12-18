@@ -66,7 +66,7 @@ import {
 import { solveFingerprint } from '../model/mechanism/solve-fingerprint';
 import { MechanismReadiness, readinessOf } from '../model/mechanism/readiness';
 import { unassignedIssues } from '../model/mechanism/unassigned-issues';
-import { forceIssues } from '../model/mechanism/force-issues';
+import { forceIssues, forceRefusal } from '../model/mechanism/force-issues';
 import { issueText, SetupIssue } from '../model/mechanism/setup-issue';
 import { InstantCenter } from '../model/instant-center';
 import {
@@ -4187,12 +4187,7 @@ export class MechanismService {
       );
     return forceIssues({
       runs: runnable.length > 0,
-      refused: refused
-        ? {
-            status: refused.frames[0]?.status ?? 'unsupported-topology',
-            message: refused.diagnostic,
-          }
-        : undefined,
+      refused: refused ? forceRefusal(refused, this.links, this.joints) : undefined,
       sharedSupport: series.some((one) => one.sharedSupportFrames > 0),
       massless: this.links.filter(
         (link) => link instanceof RealLink && analysable.has(link.id) && !(link.mass > 0)

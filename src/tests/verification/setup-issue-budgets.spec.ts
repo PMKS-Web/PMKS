@@ -2,9 +2,11 @@
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
 import { RealJoint, RevJoint } from '../../app/model/joint';
+import { Force } from '../../app/model/force';
+import { Coord } from '../../app/model/coord';
 import { RealLink } from '../../app/model/link';
 import { forceIssues } from '../../app/model/mechanism/force-issues';
-import { SECOND_ORDER_LOCK_MESSAGE } from '../../app/model/mechanism/force-solver';
+import { ForceSolver, SECOND_ORDER_LOCK_MESSAGE } from '../../app/model/mechanism/force-solver';
 import { Mechanism, MechanismFailure } from '../../app/model/mechanism/mechanism';
 import { MechanismPartition } from '../../app/model/mechanism/mechanism-partition';
 import { readinessOf } from '../../app/model/mechanism/readiness';
@@ -112,6 +114,19 @@ describe('every setup message keeps to its budget', () => {
   const links = ['AB', 'BC', 'CD', 'DE', 'EF'].map(
     (id) => new RealLink(id, [new RevJoint(id[0], 0, 0), new RevJoint(id[1], 1, 0)])
   );
+  // Use solver refusals so a change to the actual wording is checked here.
+  const bar = links[0];
+  const solve = () => ForceSolver.analyzeFrame(bar.joints, [bar], 'static', false, 'm');
+  const unsupported = solve();
+  const force = new Force('F1', bar, new Coord(0, 0), new Coord(1, 0));
+  force.startCoord.x = Infinity;
+  bar.forces = [force];
+  const invalidForce = solve();
+  bar.forces = [];
+  bar.mass = -1;
+  const invalidMass = solve();
+  bar.mass = 0;
+
   for (const runs of [true, false]) {
     for (const refused of [
       undefined,
@@ -119,10 +134,10 @@ describe('every setup message keeps to its budget', () => {
       { status: 'singular' as const, message: 'The forces do not balance.' },
       { status: 'unsupported-topology' as const },
       { status: 'missing-kinematics' as const },
-      {
-        status: 'invalid-properties' as const,
-        message: "Link BC has a mass that isn't a usable number. Type it in the Masses table.",
-      },
+      unsupported,
+      invalidForce,
+      invalidMass,
+      { status: 'invalid-properties' as const },
     ]) {
       for (const [forces, gravityOn, weighted] of [
         [0, true, false],
