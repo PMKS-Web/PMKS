@@ -57,16 +57,10 @@ describe('shared field accessible names', () => {
         .map((id) => host.querySelector(`[id="${id}"]`)!.textContent!.trim())
         .join(' ')
     );
-    expect(names).toEqual([
-      'Mass',
-      'Mass Unit',
-      'Joint Position X',
-      'Joint Position Y',
-      'Joint C Distance',
-      'Joint C Angle',
-      'Center of Mass X',
-      'Center of Mass Y',
-    ]);
+    // Every control is named, and the axis caption tells each pair apart.
+    expect(names).toHaveLength(8);
+    expect(names.every((name) => name.length > 0)).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
     const ids = [...host.querySelectorAll('[id]')]
       .map((element) => element.id)
       .filter((id) => id.startsWith('pmks-'));

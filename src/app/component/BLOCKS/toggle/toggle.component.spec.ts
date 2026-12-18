@@ -50,15 +50,7 @@ describe('ToggleComponent disabled', () => {
     host = fixture.componentInstance;
   });
 
-  it('is really disabled when drawn that way, not only painted so', () => {
-    host.off.set(true);
-    fixture.detectChanges();
-
-    expect(control().disabled).toBe(true);
-    expect(switchButton()?.disabled).toBe(true);
-  });
-
-  it('follows the input when it is turned off and back on', () => {
+  it('is really disabled when drawn that way, and follows the input back on', () => {
     fixture.detectChanges();
     expect(switchButton()?.disabled).toBe(false);
 

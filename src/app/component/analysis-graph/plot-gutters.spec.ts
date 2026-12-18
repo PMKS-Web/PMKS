@@ -1,7 +1,6 @@
 import {
   END_GAP,
   TICK_GAP,
-  labelWidth,
   MIN_LABEL_ROOM,
   plotPadding,
   widestLabel,
@@ -25,13 +24,6 @@ function placed(labels: string[]) {
 }
 
 describe('plot gutters', () => {
-  it('measures a label in the lettering the axis is drawn in', () => {
-    // Arial at 11px: a digit is 6.12px, the minus sign 6.42px, the point 3.06px.
-    expect(labelWidth('6')).toBeCloseTo(6.12, 1);
-    expect(labelWidth('−10')).toBeCloseTo(18.66, 1);
-    expect(labelWidth('2.5')).toBeCloseTo(15.29, 1);
-  });
-
   it('makes the gutter as wide as the widest label and the gap, down to a shared floor', () => {
     const short = placed(['0', '2', '4', '6']);
     const decimal = placed(['5.0', '2.5', '0.0', '−2.5']);

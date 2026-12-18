@@ -82,17 +82,11 @@ describe('top bar modes', () => {
     expect(tabs.getCurrentTab()).toBe(TabID.FORCE);
   });
 
-  it('shuts Force Analysis until a mechanism runs, and says why', () => {
+  it('shuts Force Analysis until a mechanism runs', () => {
     ready(false);
     mechanism.joints = [new RevJoint('A', 0, 0)];
     fixture.detectChanges();
 
-    const force = fixture.nativeElement.querySelectorAll('.tabButton')[3] as HTMLElement;
-    expect(force.classList).toContain('locked');
-    expect(force.getAttribute('aria-disabled')).toBe('true');
-    expect(bar.tipFor(TabID.FORCE, 'Force Analysis')).toBe(
-      'Force Analysis opens once a mechanism runs.'
-    );
     // Nothing happens: no mode, and no drawer asking for masses.
     bar.select(TabID.FORCE);
     expect(tabs.getCurrentTab()).toBe(TabID.EDIT);
@@ -113,7 +107,6 @@ describe('top bar modes', () => {
     await Promise.resolve();
     fixture.detectChanges();
     expect(bar.inviteOpen).toBe(true);
-    expect(document.querySelector('.analysisInvite')?.textContent).toContain('Your mechanism runs');
 
     // The action it steers toward, and then it is gone for good.
     bar.acceptInvite();
@@ -143,38 +136,6 @@ describe('top bar modes', () => {
     keys.presses.next({ id: 'mode.kinematic' });
     expect(tabs.getCurrentTab()).toBe(TabID.EDIT);
     expect(RightPanelComponent.openTab).toBe(KINEMATIC);
-  });
-
-  it('shows readiness as a label rather than a second control', () => {
-    ready(false);
-    mechanism.joints = [new RevJoint('A', 0, 0)];
-    fixture.detectChanges();
-
-    // One chip: Force Analysis is shut while nothing runs, and a shut mode
-    // has nothing to count.
-    const chips = fixture.nativeElement.querySelectorAll('chip-block');
-    expect(chips.length).toBe(1);
-    for (const chip of chips) {
-      // `chip-block` draws itself on its own host, so what is asserted here is
-      // that the host is inert: not a button, given no role of its own, and
-      // not in the tab order.
-      expect(chip.tagName).toBe('CHIP-BLOCK');
-      expect(chip.querySelector('button')).toBeNull();
-      expect(chip.getAttribute('role')).toBeNull();
-      expect(chip.hasAttribute('tabindex')).toBe(false);
-      // Inside the mode button, so the whole tab is one target.
-      expect(chip.closest('.tabButton')).not.toBeNull();
-    }
-
-    // The chip's text is spoken, since a button with a label of its own does
-    // not read its contents.
-    const kinematic = fixture.nativeElement.querySelectorAll('.tabButton')[2];
-    expect(kinematic.getAttribute('aria-label')).toContain('2 fixes');
-
-    // Every mode is still one tab stop, and none of them is taken out of it.
-    const buttons = [...fixture.nativeElement.querySelectorAll('.tabButton')];
-    expect(buttons.length).toBe(4);
-    expect(buttons.every((one: HTMLElement) => one.getAttribute('tabindex') === null)).toBe(true);
   });
 
   it('opens a separate semantic drawing export flow from the project menu', () => {

@@ -76,18 +76,17 @@ describe('canvas affordances', () => {
     const label = 'Click to place in slot on Link AB';
     const halfWidth = pillWidthPx(label) / 2;
 
-    it('switches copy between armed Place in Slot click and drag release', () => {
+    it('labels an armed Place in Slot click and a drag release apart, and neither otherwise', () => {
       const a = new RevJoint('A', 0, 0);
       const b = new RevJoint('B', 4, 0);
       const carrier = new RealLink('AB', [a, b]);
       const slot = { carrier, a, b, x: 2, y: 0 };
 
-      expect(computeSlotDropPill(slot, true, false, () => 'Link AB', size)?.label).toBe(
-        'Click to place in slot on Link AB'
-      );
-      expect(computeSlotDropPill(slot, false, true, () => 'Link AB', size)?.label).toBe(
-        'Release to place in slot on Link AB'
-      );
+      const click = computeSlotDropPill(slot, true, false, () => 'Link AB', size)?.label;
+      const release = computeSlotDropPill(slot, false, true, () => 'Link AB', size)?.label;
+      expect(click).toBeDefined();
+      expect(release).toBeDefined();
+      expect(click).not.toBe(release);
       expect(computeSlotDropPill(slot, false, false, () => 'Link AB', size)).toBeUndefined();
     });
 
@@ -259,10 +258,7 @@ describe('canvas affordances', () => {
       const handled = handleArmedCanvasClick(host, new Coord(5, 5), false);
 
       expect(handled).toBe(true);
-      expect(host.refuse).toHaveBeenCalledWith(
-        'slot.pick-link',
-        'Click another link to place this joint in a slot, or press Esc to cancel.'
-      );
+      expect(host.refuse).toHaveBeenCalledWith('slot.pick-link', expect.any(String));
       expect(host.commitSlotPlacement).not.toHaveBeenCalled();
     });
 

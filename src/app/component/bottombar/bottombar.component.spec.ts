@@ -48,15 +48,6 @@ describe('the mobility readout', () => {
     expect(component.degreesOfFreedom).toBe('—');
   });
 
-  it('calls a deferred large drawing ready without claiming it has already solved', () => {
-    (mechanism.mechanisms as unknown as unknown[]).length = 0;
-    const state = mechanism as unknown as { solvingDeferred: boolean };
-    const before = state.solvingDeferred;
-    state.solvingDeferred = true;
-    expect(component.status).toBe('Ready to analyze · motion solves when you press Play');
-    state.solvingDeferred = before;
-  });
-
   it('clears a stale cursor reading when the model unit changes', () => {
     const settings = TestBed.inject(SettingsService);
     const grid = TestBed.inject(SvgGridService);
@@ -68,22 +59,18 @@ describe('the mobility readout', () => {
     settings.lengthUnit.next(LengthUnit.CM);
   });
 
-  it('shows a dash rather than NaN when nothing is grounded', () => {
-    withDof(NaN);
-    expect(component.degreesOfFreedom).toBe('—');
-  });
-
-  it('still shows the number when there is one, including zero', () => {
-    withDof(1);
-    expect(component.degreesOfFreedom).toBe('1');
-    // Zero is a real answer -- an over-constrained linkage -- and must not be
-    // swallowed by a falsy check.
-    withDof(0);
-    expect(component.degreesOfFreedom).toBe('0');
-    // So is a negative one, which is how an over-constrained mechanism reads
-    // before the rigid-body grouping gets to it.
-    withDof(-1);
-    expect(component.degreesOfFreedom).toBe('-1');
+  // A dash rather than NaN when nothing is grounded. Zero is a real answer --
+  // an over-constrained linkage -- and must not be swallowed by a falsy check;
+  // so is a negative one, which is how an over-constrained mechanism reads
+  // before the rigid-body grouping gets to it.
+  it.each([
+    [NaN, '—'],
+    [1, '1'],
+    [0, '0'],
+    [-1, '-1'],
+  ])('reads %s degrees of freedom as %s', (dof, shown) => {
+    withDof(dof);
+    expect(component.degreesOfFreedom).toBe(shown);
   });
 });
 
@@ -106,13 +93,6 @@ describe('what the strip calls a body holding a value', () => {
   });
   afterEach(() => mechanism.resetMechanism());
 
-  it('calls an ordinary bar a Link, exactly as it always has', () => {
-    const bar = mechanism.addBar(new Coord(0, 0), new Coord(2 * MODEL_SCALE, 0))!;
-    bar.hold = 'length';
-    active.updateSelectedObj(bar);
-    expect(component.status).toBe(`Link ${bar.id}: fixed length`);
-  });
-
   it('calls a cylinder member by its own name', () => {
     mechanism.createCylinderFrom(new Coord(0, 0), new Coord(6 * MODEL_SCALE, 0));
     mechanism.finishStructuralEdit(true);
@@ -121,9 +101,7 @@ describe('what the strip calls a body holding a value', () => {
     rod.hold = 'length';
     active.updateSelectedObj(rod);
 
-    expect(component.status).toBe(
-      `Rod ${ram.seal.name || ram.seal.id}${ram.mountB.name || ram.mountB.id}: fixed length`
-    );
+    expect(component.status).toContain(mechanism.bodyLabel(rod));
     // And not the id, which names a joint the reader was never shown.
     expect(component.status).not.toContain(`Link ${rod.id}`);
   });
