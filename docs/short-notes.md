@@ -1991,6 +1991,12 @@ reading built on it. A *layout* has already put the barrel above its floor and w
 arithmetic; a *reader* (the panel, the solver) wants the verdict. When they are both usable the two
 agree to the last bit.
 
+The guard itself now allows `FLOOR_TOLERANCE_R` (a billionth of R) of slack (#333): a floor barrel
+used to read as having no travel at 166 of 400 tested scales, so a drive could not be registered on
+it. The edit side asks `isBelowBarrelFloor` rather than comparing with `cylinderBarrelFloor`
+directly, so a barrel read back a few ulps under the floor is not refused either. The stroke
+formula is unchanged, and a barrel genuinely under the floor is still unusable.
+
 ### The rod's path covers the cylinder's black square exactly, so the square takes no clicks
 
 `rodBodyPath` starts at `-headHalf` and is drawn at `CYLINDER.rodHalf`, which is
