@@ -82,6 +82,7 @@ import {
   pumpingFieldFixture,
 } from './ensemble-fixtures';
 import {
+  BRACED_CYLINDER,
   cylinderOnASlotFixture,
   drivenFrozenCylinderBodyFixture,
   frozenCylinderCouplerFixture,
@@ -820,6 +821,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     speed: { rpm: LIBRARY_RPM },
     fixture: frozenCylinderCouplerFixture(),
   },
+  BRACED_CYLINDER,
   ...PASSIVE_CYLINDER_GALLERY,
   {
     name: 'Cylinder riding a slot',

@@ -17,11 +17,14 @@
  * **One body, asked once.** `mechanism/bodies.ts` is where the app decides what
  * a rigid body is, and mobility and the partition both read it so they cannot
  * disagree; this asks the same question of the seal's two sides. Handed a
- * `bodyOf` it gets that answer in full, transitive merges and all. Handed
- * nothing it falls back to the two roots alone, which is the same rule
- * (`groupRigidBodies`: one body, or two sharing two joints) minus the
- * transitivity -- enough for every door that is given a joint and no drawing,
- * and never a false positive.
+ * `bodyOf` it gets that answer in full, transitive merges and all.
+ * `isFrozenCylinder` handed nothing falls back to the two roots alone, the same
+ * rule (`groupRigidBodies`: one body, or two sharing two joints) minus the
+ * transitivity, which is cheap enough for a per-sample caller and never a false
+ * positive. `frozenCylinderAtSeal` handed nothing does not: it is what Add Input
+ * asks, and it has to give the readiness warning's answer, so it reads the
+ * bodies of everything joined to the cylinder -- a barrel and a rod pinned
+ * twice each to one third plate are one body without sharing a joint (#340).
  *
  * The two sentences a reader may see about one live here as well, beside the
  * rule they quote, so the Add Input refusal and the readiness warning cannot
@@ -29,10 +32,11 @@
  */
 
 import { Cylinder, cylinderAtSeal } from './cylinder';
-import { Joint } from './joint';
+import { Joint, PrisJoint, RealJoint } from './joint';
 import { Link } from './link';
 import { labelForBody } from './body-label';
 import { sharedJointCount } from './rigid-bodies';
+import { assignBodies } from './mechanism/bodies';
 
 /** The half of `BodyAssignment` this question needs. */
 export type BodyOfLink = (link: Link) => string;
@@ -70,7 +74,40 @@ export function isFrozenCylinder(cylinder: Cylinder, bodyOf?: BodyOfLink): boole
  */
 export function frozenCylinderAtSeal(joint: Joint, bodyOf?: BodyOfLink): Cylinder | undefined {
   const cylinder = cylinderAtSeal(joint);
-  return cylinder && isFrozenCylinder(cylinder, bodyOf) ? cylinder : undefined;
+  if (!cylinder) return undefined;
+  // The local reading is never a false positive, so it settles the common
+  // welded case without walking the drawing.
+  const frozen =
+    isFrozenCylinder(cylinder, bodyOf) ||
+    (!bodyOf && isFrozenCylinder(cylinder, bodiesAround(cylinder)));
+  return frozen ? cylinder : undefined;
+}
+
+/**
+ * `assignBodies` over everything joined to this cylinder, for a door that is
+ * handed a joint and no drawing.
+ *
+ * A body merge only ever follows shared joints, so the links reachable from
+ * the part are all that can join its barrel to its rod: the answer is the one
+ * readiness gets from the whole partition.
+ */
+function bodiesAround(cylinder: Cylinder): BodyOfLink {
+  const joints = new Set<Joint>();
+  const links = new Set<Link>();
+  const pending: Joint[] = [cylinder.seal];
+  const visitLink = (link: Link) => {
+    if (links.has(link)) return;
+    links.add(link);
+    pending.push(...link.joints);
+  };
+  while (pending.length) {
+    const next = pending.pop()!;
+    if (joints.has(next)) continue;
+    joints.add(next);
+    if (next instanceof RealJoint) next.links.forEach(visitLink);
+    if (next instanceof PrisJoint && next.carrier) visitLink(next.carrier);
+  }
+  return assignBodies([...joints], [...links]).bodyOf;
 }
 
 /** What a reader calls this cylinder: its two end joints, as the panels title it. */

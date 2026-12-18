@@ -1,4 +1,5 @@
 import { MechanismFixture } from './fixture';
+import type { GalleryEntry } from './fixture-gallery';
 import { cylinderBetween } from './slot-fixtures';
 
 /**
@@ -194,3 +195,44 @@ export function cylinderOnASlotFixture(scale: number = 1): MechanismFixture {
     inputAngVel: -0.2 * scale,
   };
 }
+
+/**
+ * Barrel and rod each pinned twice to one third plate: one body, though the
+ * barrel's root and the rod's root share no joint (#340). Add Input used to
+ * compare the two roots alone and offer a drive the readiness warning refused.
+ */
+export function bracedCylinderFixture(scale = 1): MechanismFixture {
+  const at = (x: number, y: number) => ({ x: x * scale, y: y * scale });
+  const { barrelEnd, pin } = cylinderBetween(MOUNT, EYE, 0.5);
+  return {
+    joints: [
+      { id: 'A', ...at(0, 0) },
+      { id: 'N', ...at(barrelEnd.x, barrelEnd.y) },
+      { id: 'B', ...at(pin.x, pin.y) },
+      { id: 'C', ...at(6, 0) },
+      { id: 'P', ...at(1, 3) },
+      { id: 'R', ...at(2, 3) },
+      { id: 'Q', ...at(4, 3) },
+      { id: 'T', ...at(5, 3) },
+      { id: 'O', ...at(3, -3), ground: true },
+    ],
+    links: [
+      { joints: 'ANPR', subset: [{ joints: 'AN' }, { joints: 'APR' }] },
+      { joints: 'BCQT', subset: [{ joints: 'BC' }, { joints: 'CQT' }] },
+      { joints: 'PQRT' },
+      { joints: 'OQ' },
+    ],
+    sliders: [{ at: 'B', on: { carrier: 'ANPR', a: 'A', b: 'N' }, sealed: true }],
+    welds: ['B', 'A', 'C'],
+    inputAngVel: 1,
+  };
+}
+
+export const BRACED_CYLINDER: GalleryEntry = {
+  name: 'Cylinder braced by a plate',
+  purpose: 'A plate holds both halves of a cylinder rigid, so its seal cannot drive the drawing',
+  spec: 'cylinder-frozen-body.spec.ts',
+  floatingSlot: true,
+  slide: true,
+  fixture: bracedCylinderFixture(),
+};
