@@ -38,41 +38,72 @@ function returningToThePage(): boolean {
 }
 
 /**
+ * Whether one `&`-separated piece of a query is somebody else's parameter.
+ *
+ * The codec's alphabet is letters, digits, `_` and `-`, with `.`, `,`, `~` and
+ * `*` for its separators; it never writes an `=`. So any piece carrying one --
+ * a campaign tag, a click id -- is a decoration added on the way here, never
+ * part of a mechanism.
+ */
+function isQueryParameter(piece: string): boolean {
+  return piece.includes('=');
+}
+
+/**
  * Whether this address is somebody else's query rather than a mechanism.
  *
- * The codec's alphabet is letters, digits, `_` and `-`, with `.` and `,` for
- * its separators; it never writes an `=`. So a query whose every piece is a
- * `key=value` pair is a link that was decorated on its way here -- a campaign
- * tag, a click id -- and the right answer is the empty grid `/` already gives,
+ * A query whose every piece is a `key=value` pair is a link that was decorated
+ * on its way here, and the right answer is the empty grid `/` already gives,
  * not an error about a mechanism nobody sent.
  */
 export function looksLikeQueryParameters(url: string): boolean {
   const pieces = url.split('&').filter((piece) => piece.length > 0);
-  return pieces.length > 0 && pieces.every((piece) => /^[^=]+=[^=]*$/.test(piece));
+  return pieces.length > 0 && pieces.every(isQueryParameter);
 }
+
+/** Whether a payload is the library's deep link rather than a mechanism. */
+export function namesTheLibrary(payload: string): boolean {
+  return payload.trim().toLowerCase() === LIBRARY_QUERY;
+}
+
 /**
- * The mechanism part of an address: what follows the '?' and stops at a '#'.
+ * The mechanism part of an address: the one piece of the query that is not
+ * somebody else's `key=value`.
  *
- * The fragment is not part of the query and never was, but this took
- * everything to the end of the string -- so a shared link with any anchor on
- * the end handed the decoder a payload with `#whatever` glued to it, failed
- * the checksum, and opened an empty grid saying the link could not be read.
- * Nothing in the codec's alphabet is a '#' (see `BaseNConverter.baseNChars`),
- * so the first one is always where the mechanism ends.
+ * The query stops at the first '#': nothing in the codec's alphabet is one, so
+ * a shared link with an anchor on the end still opens.
+ *
+ * A mailer, a social share or a landing page decorates links on the way out --
+ * `?<mechanism>&utm_source=web`, `?fbclid=…&<mechanism>`,
+ * `?library&utm_source=web` -- and the whole query used to be handed to the
+ * decoder, which failed the checksum and said the link could not be read. The
+ * mechanism is the one bare piece, wherever it sits. Only that piece is
+ * percent-decoded, so a malformed escape in somebody's tracking cannot spoil it
+ * or turn a front door into a bad link; and nothing is trimmed off it, so the
+ * checksum still checks every character.
+ *
+ * With no bare piece the query is handed back whole: the front door with
+ * tracking on it, which `looksLikeQueryParameters` recognizes. Two or more is
+ * ambiguous -- guessing which one was meant could open a different mechanism
+ * from the one that was sent -- so it throws, and reads as a link that could
+ * not be opened.
  *
  * Exported because the address bar is not the only place a link arrives: the
  * library's Suggest a Mechanism form reads one the reader pastes.
  */
 export function payloadOfAddress(href: string): string | null {
-  const fullURL = decodeURI(href);
-  const index = fullURL.indexOf('?');
+  const fragment = href.indexOf('#');
+  const beforeFragment = fragment === -1 ? href : href.substring(0, fragment);
+  const index = beforeFragment.indexOf('?');
   if (index === -1) return null;
-  const content = fullURL.substring(index + 1);
-  const fragment = content.indexOf('#');
-  const query = fragment === -1 ? content : content.substring(0, fragment);
+  const query = beforeFragment.substring(index + 1);
+  const pieces = query.split('&').filter((piece) => piece.length > 0);
   // A bare '?' carries nothing, and nothing is what `/` means: it opened an
   // empty grid under "that shared link could not be opened".
-  return query.length > 0 ? query : null;
+  if (pieces.length === 0) return null;
+  const bare = pieces.filter((piece) => !isQueryParameter(piece));
+  if (bare.length > 1) throw new Error('The address carries more than one payload');
+  return bare.length === 1 ? decodeURI(bare[0]) : query;
 }
 
 /** What a new tab's fragment says before the template's name. */
@@ -138,7 +169,7 @@ export class UrlProcessorService {
       this.reportInvalidURL(error);
       window.history.replaceState({}, document.title, window.location.pathname);
     }
-    this.wantsLibrary = fromAddress !== null && fromAddress.trim().toLowerCase() === LIBRARY_QUERY;
+    this.wantsLibrary = fromAddress !== null && namesTheLibrary(fromAddress);
     // Nothing in the address, and the reader did not mean to arrive: they
     // refreshed, or pressed Back. A refresh used to take everything -- the
     // document lives in memory, the address bar is stripped once a shared link

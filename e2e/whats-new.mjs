@@ -177,6 +177,59 @@ const seen = (page, selector) =>
   await context.close();
 }
 
+// --- Decorated links ---------------------------------------------------------
+
+// A mailer, a social share or the landing page adds its own `key=value` pairs.
+// The mechanism (or `library`) is the one piece without an `=`, wherever it
+// sits. FOUR_BAR carries only the length checksum, so it is also the legacy case.
+const jointsDrawn = (page) => page.locator('[id^="joint_"]').count();
+const refusals = (page) => page.locator('text=could not be opened').count();
+
+{
+  const { context, page } = await arrive(QUIET_START, '?library&utm_source=web');
+  check('?library&utm_source=web opens the library', await seen(page, '#templates'));
+  check('?library&utm_source=web is not a broken link', (await refusals(page)) === 0);
+  const address = await page.evaluate(() => window.location.search);
+  check('?library&utm_source=web leaves the address bar', address === '', `search="${address}"`);
+  await context.close();
+}
+
+for (const [label, query] of [
+  ['tracking after the mechanism', `?${FOUR_BAR}&utm_source=web&utm_medium=email`],
+  ['tracking before it, and a fragment', `?fbclid=x1&${FOUR_BAR}&gclid=y2#section`],
+  ['a malformed escape in the tracking', `?${FOUR_BAR}&utm_content=50%off`],
+]) {
+  const { context, page } = await arrive(QUIET_START, query);
+  const joints = await jointsDrawn(page);
+  check(`Decorated link (${label}) opens the mechanism`, joints === 4, `${joints} joints`);
+  check(`Decorated link (${label}) is not refused`, (await refusals(page)) === 0);
+  const address = await page.evaluate(() => window.location.search + window.location.hash);
+  check(`Decorated link (${label}) leaves the address bar`, address === '', `"${address}"`);
+  if (label.startsWith('tracking before')) {
+    await page.screenshot({ path: `${OUT}/decorated-link.png` });
+  }
+  await context.close();
+}
+
+// Only tracking is the front door: quiet, empty.
+{
+  const { context, page } = await arrive(QUIET_START, '?utm_source=web&utm_campaign=fall');
+  check('Tracking alone opens an empty grid', (await jointsDrawn(page)) === 0);
+  check('Tracking alone raises no refusal', (await refusals(page)) === 0);
+  await context.close();
+}
+
+// Two bare pieces, or one changed character, are still links that did not open.
+for (const [label, query] of [
+  ['two payloads', `?${FOUR_BAR}&${FOUR_BAR}&utm_source=web`],
+  ['a damaged payload with tracking', `?${FOUR_BAR.slice(0, -1)}A&utm_source=web`],
+]) {
+  const { context, page } = await arrive(QUIET_START, query);
+  check(`${label}: nothing opens`, (await jointsDrawn(page)) === 0);
+  check(`${label}: the link is reported unreadable`, (await refusals(page)) > 0);
+  await context.close();
+}
+
 // --- The covers -------------------------------------------------------------
 
 // The boot splash is in the HTML, so it is up before the bundle runs, and it is

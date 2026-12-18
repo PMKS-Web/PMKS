@@ -59,6 +59,13 @@ describe('malformed address recovery', () => {
     expect(entryFor(broken)).toBe('bad_link');
     // A share's tracking parameters bring no mechanism: an empty grid.
     expect(entryFor('utm_source=twitter')).toBe('blank');
+    // Beside a mechanism or the library they change nothing, on either side.
+    expect(entryFor(`fbclid=x&${good}&utm_source=web#top`)).toBe('link');
+    expect(entryFor(`${good}&utm_content=50%off`)).toBe('link');
+    expect(entryFor('library&utm_source=web')).toBe('library');
+    // The checksum still sees the whole piece, and two pieces are not a guess.
+    expect(entryFor(`${broken}&utm_source=web`)).toBe('bad_link');
+    expect(entryFor(`${good}&${good}`)).toBe('bad_link');
   });
 
   it('still opens a valid mechanism with a percent-encoded backdrop name', () => {
