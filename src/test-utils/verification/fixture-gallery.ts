@@ -234,7 +234,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Cylinder-driven boom',
     purpose: 'Gate 5: the cylinder is the drive, and the boom follows the law of cosines',
-    spec: 'driven-cylinder.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: true,
     slide: true,
     // A hand's pace. The shared default of 5 cm/s runs this ram end to end in
@@ -247,7 +247,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     name: 'Aircraft landing gear',
     purpose:
       'Two machines, one clock: a ram a side swings each leg out of the belly and stands the aircraft on it',
-    spec: 'landing-gear.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: true,
     slide: true,
     // Slow enough to watch a leg swing rather than snap. The rams are short and
@@ -271,7 +271,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Parallel gripper',
     purpose: 'Two jaws on parallelograms, closed by one ram: they stay parallel and meet flat',
-    spec: 'parallel-gripper.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     fixture: parallelGripperFixture(),
   },
@@ -279,7 +279,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     name: 'Gripper on rails',
     purpose:
       'A carriage on the ram, two vertical rails, and a jaw each side hung from the carriage by two equal links whose far pins ride the rails: the jaws stay level and meet flat',
-    spec: 'slide-gripper.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: true,
     slide: true,
     // 1.07 cm of carriage travel closes the jaws from a hand's width to touching;
@@ -290,7 +290,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Gripper the cylinder closes',
     purpose: 'Counter-rotating jaw levers: extending the cylinder pinches them shut',
-    spec: 'pinching-gripper.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: true,
     slide: true,
     // A stroke of 1.47 cm, out and back, so 0.25 cm/s closes and opens the
@@ -302,7 +302,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Backhoe bucket',
     purpose: 'A driven ram feeding an ordinary four-bar: bell crank, link, and the bucket curls',
-    spec: 'excavator-bucket.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: true,
     slide: true,
     // 7.42 cm of ram travel per curl-and-open, so 1.2 cm/s takes 6.2 s.
@@ -313,7 +313,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     name: 'Toggle press',
     purpose:
       'A ram closing a toggle onto a block: travel traded for force as it approaches straight',
-    spec: 'toggle-press.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: true,
     slide: true,
     fixture: togglePressFixture(),
@@ -322,7 +322,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     name: 'Scissor lift',
     purpose:
       'Ram, supporting block and a slot in the moving platform — all three parts, three jobs',
-    spec: 'scissor-lift.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: true,
     slide: true,
     // 7.61 cm of ram travel per lift-and-lower. A big machine is worth
@@ -358,7 +358,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Gripper with the redundancy removed',
     purpose: 'The same gripper, jaws pivoting instead of railed: DOF 1, and it runs',
-    spec: 'pivoting-gripper.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     slide: false,
     fixture: pivotingGripperFixture(),
@@ -366,7 +366,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Radial engine, five cylinders',
     purpose: 'Five sliders on one crank pin; piston stroke is exactly twice the throw',
-    spec: 'radial-engine.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     slide: false,
     // Five pistons to follow at once, so the slow end of the window: 7.5 s.
@@ -376,7 +376,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Chebyshev straight-line linkage',
     purpose: 'Approximate straight-line generation: the coupler midpoint runs flat along the top',
-    spec: 'chebyshev-straight-line.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     slide: false,
     // Slow, because the point of it is a straight line and a line is something
@@ -389,7 +389,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Windshield wiper',
     purpose: 'Crank-rocker: continuous rotation into a bounded sweep, against the closed form',
-    spec: 'windshield-wiper.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     slide: false,
     speed: { rpm: LIBRARY_RPM },
@@ -398,7 +398,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Jansen leg',
     purpose: "One leg of a Strandbeest: eight bars on Jansen's holy numbers, and the foot walks",
-    spec: 'jansen-leg.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     slide: false,
     // Jansen's holy numbers run to 65 units where the rest of the gallery is
@@ -418,7 +418,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Elliptical crank',
     purpose: 'A six-bar no dyad reaches: the coupler and its guided end have to be solved together',
-    spec: 'elliptical-crank.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     slide: false,
     speed: { rpm: LIBRARY_RPM },
@@ -451,7 +451,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     name: 'Guided rod pushed by a link',
     purpose:
       'A welded assembly located by a link onto it, rather than by a slot or by a member already placed',
-    spec: 'guided-rod-on-a-link.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     slide: true,
     fixture: guidedRodOnALinkFixture(),
@@ -541,7 +541,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     name: 'Oscillating fan',
     purpose:
       'The motor rides the head it sweeps: the driven pin turns right round, the head does not',
-    spec: 'oscillating-fan.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     speed: { rpm: LIBRARY_RPM },
     fixture: oscillatingFanFixture(),
@@ -549,7 +549,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Walking-beam pumping unit',
     purpose: 'Driven where the pitman meets the beam, and the output is a straight-line stroke',
-    spec: 'pumpjack.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     // 120 degrees of command per nod, out and back, so 3 RPM is 6.7 s.
     speed: { rpm: 3 },
@@ -627,7 +627,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     name: 'Rocker that swings more than a turn',
     purpose:
       'Not home after one revolution and stopped in the next: a rocker, not a crank with a seam',
-    spec: 'wide-swing-rocker.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     fixture: wideSwingRockerFixture(),
   },
@@ -681,7 +681,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     name: 'Peaucellier-Lipkin linkage',
     purpose:
       'Exact straight-line generation: the rhombus inverts a circle through O into a ruled line',
-    spec: 'peaucellier.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     speed: { rpm: LIBRARY_RPM },
     fixture: peaucellierFixture(),
@@ -689,7 +689,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Pantograph',
     purpose: "Pen and tracer in line with the pivot, so one draws the other's curve at half size",
-    spec: 'pantograph.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     speed: { rpm: LIBRARY_RPM },
     fixture: pantographFixture(),
@@ -697,7 +697,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Double butterfly linkage',
     purpose: 'The eight-bar with no four-bar loop in it: six joints that only solve together',
-    spec: 'double-butterfly.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     speed: { rpm: LIBRARY_RPM },
     fixture: doubleButterflyFixture(),
@@ -706,7 +706,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     name: 'Drag link',
     purpose:
       'The four-bar whose output crank goes round too: move the shortest bar to the frame and the rocker stops rocking',
-    spec: 'drag-link.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     speed: { rpm: LIBRARY_RPM },
     fixture: dragLinkFixture(),
@@ -742,7 +742,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     name: 'Elliptical trammel, cranked',
     purpose:
       'A crank and rod turn the middle of the bar, so the traced point draws the whole ellipse',
-    spec: 'trammel-ellipse.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     speed: { rpm: 20 },
     fixture: crankedTrammelFixture(),
@@ -750,7 +750,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Screw jack',
     purpose: 'A plain guided ram, no cylinder skin: the drive is a length per second, not an rpm',
-    spec: 'linear-actuator-rocker.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     speed: { unitsPerSecond: 2.2 },
     fixture: linearActuatorRockerFixture(1),
@@ -758,7 +758,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Loader bucket',
     purpose: 'Four bars welded into a scoop: a bucket is a shape, and a shape is what a weld makes',
-    spec: 'loader-bucket.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     speed: { rpm: 10 },
     fixture: loaderBucketFixture(),
@@ -782,7 +782,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Walking pair',
     purpose: 'Two Jansen legs half a cycle apart: one foot planted while the other swings',
-    spec: 'ensembles.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     objectScale: 7 * MODEL_SCALE,
     fixture: walkingPairFixture(),
@@ -790,14 +790,14 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
   {
     name: 'Approximate and exact',
     purpose: "Chebyshev's line bows and Peaucellier's does not — visible only side by side",
-    spec: 'ensembles.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     fixture: straightLinePairFixture(),
   },
   {
     name: 'Pumping field',
     purpose: 'Three beams on three clocks, drifting out of step the way a real field does',
-    spec: 'ensembles.spec.ts',
+    spec: 'oracle.spec.ts',
     floatingSlot: false,
     fixture: pumpingFieldFixture(),
   },

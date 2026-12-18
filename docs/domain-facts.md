@@ -381,7 +381,7 @@ samples leave a gap. A commanded abrupt reversal does not define a finite instan
 acceleration; neighboring samples represent branch limits. Welded leaf rates come from the root's
 rigid-body motion, and cylinder interiors from mount/axis geometry. Angular positions use degrees;
 angular velocities and accelerations use radians. Display angle conversion must preserve the data.
-`slide-gripper.spec.ts` and `mechanism-audit.spec.ts` cover these contracts; `e2e/template-graphs.mjs`
+`oracle.spec.ts` (`gallery.gripper-on-rails`) and `mechanism-audit.spec.ts` cover these contracts; `e2e/template-graphs.mjs`
 checks plotted rates against their positions.
 
 ### Solved poses keep full precision
