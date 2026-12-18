@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { MatDialog } from '@angular/material/dialog';
+import { firstValueFrom } from 'rxjs';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ViewportService } from '../../services/viewport.service';
 import { MechanismService } from '../../services/mechanism.service';
@@ -35,6 +36,7 @@ import { MatIcon } from '@angular/material/icon';
 import { KeyboardShortcutsService, ShortcutId } from '../../services/keyboard-shortcuts.service';
 import { GridUtilsService } from '../../services/grid-utils.service';
 import { DrawingExportComponent } from '../MODALS/drawing-export/drawing-export.component';
+import { ProjectLinkComponent } from '../MODALS/project-link/project-link.component';
 import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.directive';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
 import { EditPermissionService } from '../../services/edit-permission.service';
@@ -56,6 +58,9 @@ interface TabStatus {
 
 /** The shortcuts the project menu prints on its own rows, and so must honor. */
 const MENU_SHORTCUTS: ShortcutId[] = ['app.settings', 'app.help'];
+
+/** The link is the project as it is now; the reader should know an edit after sharing is not in it. */
+const LINK_COPIED = "Link copied. Later changes won't update it.";
 
 /** Written once the analysis invitation has had its say, however it ended. */
 const ANALYSIS_INVITE_KEY = 'analysisInviteSeen';
@@ -1006,10 +1011,19 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     document.body.removeChild(link);
   }
 
-  copyURL(): void {
+  /**
+   * Says "Link copied" only once the browser has said so. A refused copy opens
+   * the link selected, so the reader can still copy it by hand.
+   */
+  async copyURL(): Promise<void> {
     this.closeMenu();
     this.analytics.track('share', { method: 'copy_link', content_type: 'mechanism' });
-    this.urlGeneration.copyFullUrl();
-    this.notify.success('share.copied', 'Link copied. Copy again after your next change.');
+    this.notify.dismissId('share.copied');
+    const { url, copied } = await this.urlGeneration.copyFullUrl();
+    if (!copied) {
+      const dialog = ProjectLinkComponent.openIn(this.dialog, url);
+      if (!(await firstValueFrom(dialog.afterClosed()))) return;
+    }
+    this.notify.success('share.copied', LINK_COPIED);
   }
 }

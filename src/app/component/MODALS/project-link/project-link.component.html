@@ -1,0 +1,29 @@
+<h1 mat-dialog-title>Copy the project link</h1>
+<div mat-dialog-content>
+  <p id="projectLinkLead" class="lead">
+    Your browser didn't allow copying. Select the link and copy it yourself.
+  </p>
+  <textarea
+    #link
+    class="linkField"
+    readonly
+    rows="4"
+    aria-label="Project link"
+    aria-describedby="projectLinkLead projectLinkNote"
+    spellcheck="false"
+    [value]="data.url"
+    (click)="selectLink()"
+  ></textarea>
+  <p id="projectLinkNote" class="note">
+    The link saves the project as it is now. Later changes won't update it.
+  </p>
+  <p class="status" role="status">
+    @if (refusedAgain()) {
+      Still not copied. The link is selected, so copy it from here.
+    }
+  </p>
+</div>
+<div mat-dialog-actions align="end">
+  <button dialogButton="quiet" [mat-dialog-close]="false">Done</button>
+  <button dialogButton="filled" (click)="copy()">Copy Link</button>
+</div>
