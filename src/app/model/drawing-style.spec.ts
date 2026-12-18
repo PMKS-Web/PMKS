@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { DRAWING_STYLES, drawingScale, readDrawingStyle, storeDrawingStyle } from './drawing-style';
 
 describe('drawing styles', () => {

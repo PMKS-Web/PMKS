@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { MailService } from 'src/app/services/mail.service';

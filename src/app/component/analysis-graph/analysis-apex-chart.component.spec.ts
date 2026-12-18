@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import ApexCharts from 'apexcharts';
 import { AnalysisApexChartComponent } from './analysis-apex-chart.component';

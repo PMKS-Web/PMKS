@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { recallDrawing, rememberDrawing } from './last-drawing';
 
 describe('reload recovery belongs to one browser tab', () => {
