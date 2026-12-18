@@ -98,7 +98,7 @@ describe('a scissor lift raised by its ram', () => {
   it('keeps the cylinder a cylinder', () => {
     for (const sample of samples) {
       expect(sample.barrel).toBeCloseTo(drawn.barrel, 5);
-      expect(sample.rod).toBeCloseTo(drawn.barrel, 5);
+      expect(sample.rod).toBeCloseTo(drawn.rod, 5);
     }
   });
 

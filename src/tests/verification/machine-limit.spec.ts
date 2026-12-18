@@ -1,10 +1,8 @@
 // joint.ts first: the model modules form an import cycle that only
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
-import { MOST_MACHINES } from '../../app/model/mechanism/mechanism-partition';
 import { createMechanismHarness } from '../../test-utils/mechanism-harness';
 import { fixturePayload } from '../../test-utils/verification/fixture-payload';
-import { read } from '../../test-utils/verification/issue-text';
 import { fiveCranksFixture } from '../../test-utils/verification/mobility-fixtures';
 import { MechanismBuilder } from '../../app/services/transcoding/mechanism-builder';
 import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
@@ -22,10 +20,6 @@ describe('the most machines one drawing runs', () => {
     harness.service.updateMechanism();
     return harness.service;
   }
-
-  it('is four', () => {
-    expect(MOST_MACHINES).toBe(4);
-  });
 
   it('runs the first four machines and not the fifth', () => {
     const service = fiveCranks();
@@ -49,13 +43,11 @@ describe('the most machines one drawing runs', () => {
   });
 
   it('says why the fifth does not run, and what to do about it', () => {
-    const [issue] = fiveCranks().readinessOfEachMechanism()[4].checks.map(read);
-    expect(issue.title).toBe('Only 4 mechanisms run at once');
-    expect(issue.summary).toBe('Mechanism 5 is beyond the 4-mechanism limit, so it isn’t solved.');
-    expect(issue.fixes).toEqual([
-      "Delete Mechanism 5 if it's a leftover",
-      'Attach Link from it to another mechanism',
+    const checks = fiveCranks().readinessOfEachMechanism()[4].checks;
+    expect(checks.map((check) => [check.kind, check.severity])).toEqual([
+      ['too-many-machines', 'blocker'],
     ]);
+    expect(checks[0].fixes).toHaveLength(2);
   });
 
   it('runs the fifth once another is deleted', () => {

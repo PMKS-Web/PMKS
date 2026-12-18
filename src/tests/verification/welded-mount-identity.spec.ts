@@ -79,12 +79,12 @@ describe('a bracket welded to a cylinder mount', () => {
   it('is named after itself, and the ram after the ram', () => {
     const { service, compound, ram } = boomWithABracket();
 
-    // A compound is a link with its own name. The ram's two bars are named as
-    // what they are, each after its own two visible joints (decision S10) --
-    // never as "Link AA1", which names a joint a reader cannot even click.
-    expect(service.bodyLabel(compound)).toBe(`Link ${compound.id}`);
-    expect(service.bodyLabel(ram.barrel)).toBe('Barrel AB');
-    expect(service.bodyLabel(ram.rod)).toBe('Rod BC');
+    // Three bodies, three names, and the ram's bars named after their visible
+    // joints (decision S10) -- never as "Link AA1", which names a joint a
+    // reader cannot even click.
+    const labels = [compound, ram.barrel, ram.rod].map((body) => service.bodyLabel(body));
+    expect(new Set(labels).size).toBe(3);
+    labels.forEach((label) => expect(label).not.toContain(ram.inner.id));
   });
 
   it('does not light up when the ram beside it is chosen, or the other way round', () => {

@@ -8,6 +8,8 @@ import { changeAuditUnit, openAuditFinding } from './mechanism-audit-support';
 /** Validate the physical drawing throughout the accepted trajectory. */
 function expectRigidTrajectory(mechanism: Mechanism) {
   expect(mechanism.isMechanismValid()).toBe(true);
+  // These findings all once refused to start: the prescribed step was too big.
+  expect(mechanism.joints.length).toBeGreaterThan(20);
   const start = mechanism.joints[0];
   for (const body of bodiesUnder(mechanism.links[0])) {
     for (let a = 0; a < body.joints.length; a++) {
@@ -71,8 +73,8 @@ describe('scale-invariant startup and rigid accepted poses', () => {
         );
     });
   }
-  for (const scale of [0.01, 100]) {
-    it(`finding #1: rejects the immobile tangency at drawing scale ${scale}`, () => {
+  for (const scale of [1, 0.01, 100]) {
+    it(`finding #1: rejects the welded guided rod tangency at drawing scale ${scale}, instead of deforming it`, () => {
       const opened = openAuditFinding(1);
       opened.service.joints.forEach((joint) => {
         joint.x *= scale;
@@ -85,6 +87,7 @@ describe('scale-invariant startup and rigid accepted poses', () => {
       opened.service.updateMechanism(false);
       expect(opened.service.mechanisms[0].dof).toBe(0);
       expect(opened.service.mechanisms[0].isMechanismValid()).toBe(false);
+      expect(opened.service.mechanisms[0].joints.length).toBe(1);
     });
   }
 });

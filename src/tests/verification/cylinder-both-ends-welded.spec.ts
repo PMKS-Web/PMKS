@@ -12,6 +12,7 @@ import { ActiveObjService } from '../../app/services/active-obj.service';
 import { cylindersIn } from '../../app/model/cylinder';
 import { PrisJoint, RealJoint, RevJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
+import { CYLINDER_IN_A_TRIANGLE } from '../../test-utils/verification/maintainer-cylinder-payloads';
 
 /**
  * Welding a cylinder's two end joints into one body.
@@ -46,14 +47,6 @@ import { RealLink } from '../../app/model/link';
  * pin, which is a sliding pair still — and one a pin and a Slide together hold
  * rigid, so the span cannot change either.)*
  */
-
-/**
- * The maintainer's triangle: cylinder `C-E-D`, the barrel end `C` welded into
- * `CC1F` with the bar `CF`, the rod end `D` welded into `DEF` with `DF`, and
- * the two bodies pinned together at `F`.
- */
-const CYLINDER_IN_A_TRIANGLE =
-  '2v.2_,1E8.5,0.1011.8C,C,0e3,Y4,0.0C1,C1,0W8,ZA,0.8D,D,0N8,aQ,0.fE,E,0UR,ZP,0,CC1F,C,C1.0F,F,0W8,RF,0..ARCC1F,CC1F,0,0,0a6,We,303e9f,C,C1,F,,CC1,CF.ARDEF,DEF,0,0,0RD,Xt,303e9f,E,D,F,,DE,DF.aRCC1,CC1,0,0,0a6,Yd,303e9f,C,C1,,.aRCF,CF,0,0,0a5,Ug,c5cae9,C,F,,.aRDE,DE,0,0,0Qn,Zw,303e9f,E,D,,.aRDF,DF,0,0,0Re,Vr,303e9f,D,F,,...N_D*3spB6m';
 
 function build() {
   TestBed.resetTestingModule();

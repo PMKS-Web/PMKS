@@ -44,19 +44,10 @@ describe('a gripper whose jaws stay parallel', () => {
     expect(solved.length).toBeGreaterThan(20);
   });
 
+  // Built at MODEL_SCALE rather than the gallery's scale 1, so the gallery's
+  // rigidity sweep does not cover this drawing.
   it('keeps every member the length it was drawn', () => {
-    const bars: [string, string][] = [
-      ['B', 'D'],
-      ['C', 'E'],
-      ['D', 'E'],
-      ['E', 'F'],
-      ['A', 'D'],
-      ['G', 'I'],
-      ['H', 'J'],
-      ['I', 'J'],
-      ['J', 'K'],
-      ['A', 'I'],
-    ];
+    const bars = 'BD CE DE EF AD GI HJ IJ JK AI'.split(' ');
     for (const [from, to] of bars) {
       const spans = solved.map((frame) => distance(frame.at(from), frame.at(to)));
       const drift = Math.max(...spans) - Math.min(...spans);

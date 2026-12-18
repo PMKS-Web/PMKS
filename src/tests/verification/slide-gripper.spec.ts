@@ -54,14 +54,6 @@ describe('a gripper on rails', () => {
     expect(solved.length).toBeGreaterThan(300);
   });
 
-  it('keeps each jaw level: the two rail pins never drift apart vertically', () => {
-    const rest = (solved[0]('Q').y - solved[0]('M').y) / S;
-    for (const at of solved) {
-      expect((at('Q').y - at('M').y) / S).toBeCloseTo(rest, 2);
-      expect((at('V').y - at('T').y) / S).toBeCloseTo(-rest, 2);
-    }
-  });
-
   it('keeps every rail pin on its rail, and each jaw level', () => {
     for (const at of solved) {
       expect(at('M').x / S).toBeCloseTo(at('K').x / S, 3);

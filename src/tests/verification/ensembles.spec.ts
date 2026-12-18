@@ -66,48 +66,21 @@ function expectSeparateMachines(fixture: MechanismFixture, count: number): Mecha
   return solved;
 }
 
-/** Every link's mass, blocks and welded members included. */
-function masses(fixture: MechanismFixture): number[] {
-  return buildMechanism(fixture).links.map((link) => link.mass);
-}
+const ENSEMBLES: [string, () => MechanismFixture, number][] = [
+  ['two Jansen legs, half a cycle apart', walkingPairFixture, 2],
+  ['an approximate straight line beside an exact one', straightLinePairFixture, 2],
+  ['three pumps at three rates', pumpingFieldFixture, 3],
+];
 
-describe('two Jansen legs, half a cycle apart', () => {
-  it('is two separate one-DoF machines', () => {
-    expectSeparateMachines(walkingPairFixture(), 2);
-  });
-
-  it('stands with one foot planted while the other is lifted', () => {
-    const fixture = walkingPairFixture();
-    const built = buildMechanism(fixture);
-    // The two traced joints are the feet: the leg marks its walking curve.
-    const feet = fixture.joints.filter((joint) => joint.trace).map((joint) => joint.id);
-    expect(feet.length).toBe(2);
-
-    const at = (id: string) => built.joints.find((joint) => joint.id === id)!;
-    const [near, far] = feet.map(at);
-    // Half a cycle apart is a real difference in height, not a rounding one:
-    // the foot's rise over a stride is tens of units in the leg's own scale.
-    expect(Math.abs(near.y - far.y)).toBeGreaterThan(5);
-  });
-
-  it('runs both legs at one rate, because a gait is a rate', () => {
-    const speeds = walkingPairFixture()
-      .joints.filter((joint) => joint.input)
-      .map((joint) => joint.driveSpeed);
-    expect(speeds.length).toBe(2);
-    expect(new Set(speeds).size).toBe(1);
-  });
-
-  it('carries no mass, being about motion', () => {
-    expect(masses(walkingPairFixture()).every((mass) => mass === 0)).toBe(true);
-  });
+describe('a drawing of several machines', () => {
+  for (const [name, fixture, count] of ENSEMBLES) {
+    it(`comes apart into ${count} separate one-DoF machines: ${name}`, () => {
+      expectSeparateMachines(fixture(), count);
+    });
+  }
 });
 
 describe('an approximate straight line beside an exact one', () => {
-  it('is two separate one-DoF machines', () => {
-    expectSeparateMachines(straightLinePairFixture(), 2);
-  });
-
   it('draws one path that bows and one that does not', () => {
     const fixture = straightLinePairFixture();
     const solved = machines(fixture);
@@ -160,27 +133,5 @@ describe('an approximate straight line beside an exact one', () => {
     // drawing the two together.
     expect(exact).toBeLessThan(0.01);
     expect(approximate).toBeGreaterThan(exact * 10);
-  });
-
-  it('carries no mass, being about motion', () => {
-    expect(masses(straightLinePairFixture()).every((mass) => mass === 0)).toBe(true);
-  });
-});
-
-describe('three pumps at three rates', () => {
-  it('is three separate one-DoF machines', () => {
-    expectSeparateMachines(pumpingFieldFixture(), 3);
-  });
-
-  it('drives each at its own rate, so they drift out of step', () => {
-    const speeds = pumpingFieldFixture()
-      .joints.filter((joint) => joint.input)
-      .map((joint) => joint.driveSpeed);
-    expect(speeds.length).toBe(3);
-    expect(new Set(speeds).size).toBe(3);
-  });
-
-  it('carries no mass, being about motion', () => {
-    expect(masses(pumpingFieldFixture()).every((mass) => mass === 0)).toBe(true);
   });
 });

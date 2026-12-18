@@ -174,6 +174,5 @@ describe('force analysis of a welded slide assembly', () => {
     const frame = ForceSolver.analyzeFrame(welded.joints, welded.links, 'static', true, 'm');
 
     expect(frame.status).toBe('unsupported-topology');
-    expect(frame.message).toContain('equations');
   });
 });

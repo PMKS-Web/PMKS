@@ -99,16 +99,6 @@ function points(path: string): [number, number][] {
 }
 
 describe('the weld plate', () => {
-  it('fuses rider and block into a single closed outline', () => {
-    const plate = plateOf(true);
-
-    expect(plate).toBeDefined();
-    // One ring. Two would mean the union failed and the rider and the block
-    // were emitted side by side -- which under even-odd fill subtracts their
-    // overlap and punches a hole through the joint they share.
-    expect(subpaths(plate!.path).length).toBe(1);
-  });
-
   it('is exactly as wide as the rider it stands in for', () => {
     // The rider runs along the slot here, so across the frame the plate is as
     // wide as the rider and the block, which are now the same half-width
@@ -119,7 +109,6 @@ describe('the weld plate', () => {
     const across = points(plate!.path).map(([, y]) => Math.abs(y));
 
     expect(Math.max(...across)).toBeCloseTo(MARK.barHalf * radius(), 2);
-    expect(MARK.barHalf * radius()).toBeCloseTo(MARK.blockAcrossHalf * radius(), 12);
   });
 
   it('reaches the far joint of the rider it stands in for', () => {
@@ -220,12 +209,15 @@ describe('the weld plate', () => {
     expect(marks[0].riders).toEqual([]);
   });
 
-  it('stays a single finite outline for a rider at any angle', () => {
+  it('fuses rider and block into a single finite outline, for a rider at any angle', () => {
     for (const deg of [0, 31, 58.9, 90, 137, 180, 244, 300]) {
       const angle = (deg * Math.PI) / 180;
       const plate = plateOf(true, { x: 3 * Math.cos(angle), y: 3 * Math.sin(angle) });
 
       expect(plate, `rider at ${deg} deg`).toBeDefined();
+      // One ring. Two would mean the union failed and the rider and the block
+      // were emitted side by side -- which under even-odd fill subtracts their
+      // overlap and punches a hole through the joint they share.
       expect(subpaths(plate!.path).length, `rings at ${deg} deg`).toBe(1);
       expect(
         points(plate!.path).every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)),

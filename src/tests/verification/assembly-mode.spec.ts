@@ -1,21 +1,11 @@
 // joint.ts first: the model modules form an import cycle that only
-import { createMechanismHarness } from '../../test-utils/mechanism-harness';
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
-import { Injector } from '@angular/core';
-import { ActiveObjService } from '../../app/services/active-obj.service';
-import { ColorService } from '../../app/services/color.service';
-import { GridUtilsService } from '../../app/services/grid-utils.service';
+import { MODEL_SCALE } from '../../app/model/render-scale';
 import { MechanismService } from '../../app/services/mechanism.service';
-import { NumberUnitParserService } from '../../app/services/number-unit-parser.service';
-import { SettingsService } from '../../app/services/settings.service';
-import { SvgGridService } from '../../app/services/svg-grid.service';
-import { DragStateService } from '../../app/services/drag-state.service';
-import { SynthesisBuilderService } from '../../app/services/synthesis/synthesis-builder.service';
 import { MechanismBuilder } from '../../app/services/transcoding/mechanism-builder';
 import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
-import { MODEL_SCALE } from '../../app/model/render-scale';
-import { silentNotifications } from '../../test-utils/notification-stub';
+import { createMechanismHarness } from '../../test-utils/mechanism-harness';
 
 // The linkage from issue #199. An exact parallelogram four-bar: A->B and D->C are
 // the same vector, so every revolution the crank lines up with the ground link and
@@ -71,21 +61,30 @@ describe('Assembly mode tracking', () => {
     expect(worst.distance / MODEL_SCALE).toBeLessThan(0.5);
   });
 
-  it('keeps every link rigid across the full revolution', () => {
+  it('keeps every link rigid and the grounded joints still across the full revolution', () => {
     const service = loadMechanism(PARALLELOGRAM_FOUR_BAR);
     const frames = service.mechanisms[0].joints;
+    const at = (frame: (typeof frames)[number], id: string) => frame.find((j) => j.id === id)!;
 
     // A branch flip preserves link lengths, so this is not what caught the bug —
     // it guards the opposite failure, a solver that drifts instead of flipping.
     for (const link of service.links) {
       if (link.joints.length < 2) continue;
       const [a, b] = link.joints.map((j) => j.id);
-      const lengths = frames.map((frame) => {
-        const ja = frame.find((j) => j.id === a)!;
-        const jb = frame.find((j) => j.id === b)!;
-        return Math.hypot(jb.x - ja.x, jb.y - ja.y);
-      });
+      const lengths = frames.map((frame) =>
+        Math.hypot(at(frame, b).x - at(frame, a).x, at(frame, b).y - at(frame, a).y)
+      );
       expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThan(0.001);
+    }
+
+    const grounded = service.joints.filter((j) => (j as { ground?: boolean }).ground);
+    expect(grounded.length).toBeGreaterThan(0);
+    for (const joint of grounded) {
+      const start = at(frames[0], joint.id);
+      for (const frame of frames) {
+        const here = at(frame, joint.id);
+        expect(Math.hypot(here.x - start.x, here.y - start.y)).toBeLessThan(1e-9);
+      }
     }
   });
 
@@ -108,21 +107,6 @@ describe('Assembly mode tracking', () => {
       const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((id) => frame.find((j) => j.id === id)!);
       expect(c.x - b.x).toBeCloseTo(d.x - a.x, 2);
       expect(c.y - b.y).toBeCloseTo(d.y - a.y, 2);
-    }
-  });
-
-  it('holds grounded joints still', () => {
-    const service = loadMechanism(PARALLELOGRAM_FOUR_BAR);
-    const frames = service.mechanisms[0].joints;
-    const grounded = service.joints.filter((j) => (j as { ground?: boolean }).ground);
-    expect(grounded.length).toBeGreaterThan(0);
-
-    for (const joint of grounded) {
-      const start = frames[0].find((j) => j.id === joint.id)!;
-      for (const frame of frames) {
-        const here = frame.find((j) => j.id === joint.id)!;
-        expect(Math.hypot(here.x - start.x, here.y - start.y)).toBeLessThan(1e-9);
-      }
     }
   });
 });

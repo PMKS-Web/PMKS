@@ -50,13 +50,9 @@ describe('a gripper the cylinder closes', () => {
     expect(samples.length).toBeGreaterThan(50);
   });
 
-  it('closes the jaws as the cylinder extends', () => {
+  it('closes the jaws the whole way as the cylinder extends, and monotonically', () => {
     // The whole point of the machine, and the thing the shared design does the
     // other way round.
-    expect(byExtension[byExtension.length - 1].gap).toBeLessThan(byExtension[0].gap);
-  });
-
-  it('closes them the whole way, and monotonically', () => {
     const mostOpen = byExtension[0].gap;
     const mostClosed = byExtension[byExtension.length - 1].gap;
     expect(mostOpen).toBeGreaterThan(7);

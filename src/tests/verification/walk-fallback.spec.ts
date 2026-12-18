@@ -1,18 +1,14 @@
 // joint.ts first: the model modules form an import cycle that only
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
-import { Joint, RealJoint } from '../../app/model/joint';
-import { Link, RealLink } from '../../app/model/link';
+import { RealJoint } from '../../app/model/joint';
+import { RealLink } from '../../app/model/link';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
 import { partitionMechanisms } from '../../app/model/mechanism/mechanism-partition';
 import { PositionSolver } from '../../app/model/mechanism/position-solver';
-import { ActiveObjService } from '../../app/services/active-obj.service';
-import { MechanismService } from '../../app/services/mechanism.service';
-import { SettingsService } from '../../app/services/settings.service';
-import { MechanismBuilder } from '../../app/services/transcoding/mechanism-builder';
-import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
 import { TEMPLATE_LINKAGES } from '../../app/component/MODALS/templates/template-linkages';
 import { BuiltMechanism } from '../../test-utils/verification/fixture';
+import { decodeDrawing } from '../../test-utils/verification/template-drawing';
 import { RATE_TOLERANCE, velocityAgreesWithPositions } from '../../test-utils/verification/rates';
 
 /**
@@ -26,24 +22,9 @@ import { RATE_TOLERANCE, velocityAgreesWithPositions } from '../../test-utils/ve
  * build now asks it once before calling anything a dead position.
  */
 describe('a walk that cannot start is handed to the simultaneous route', () => {
-  const settings = new SettingsService();
-
-  function decode(id: keyof typeof TEMPLATE_LINKAGES): { joints: Joint[]; links: Link[] } {
-    const decoder = new StringTranscoder();
-    decoder.decodeURL(TEMPLATE_LINKAGES[id]);
-    const target = {
-      joints: [],
-      links: [],
-      forces: [],
-      mechanismTimeStep: 0,
-    } as unknown as MechanismService;
-    new MechanismBuilder(target, decoder, settings, new ActiveObjService()).build(true, false);
-    return { joints: target.joints, links: target.links };
-  }
-
   /** The template with its input moved to `at`, built as the service builds the machine it is in. */
   function drivenFrom(id: keyof typeof TEMPLATE_LINKAGES, at: string): Mechanism {
-    const drawing = decode(id);
+    const drawing = decodeDrawing(TEMPLATE_LINKAGES[id]);
     drawing.joints.forEach((joint) => {
       if (joint instanceof RealJoint) joint.input = joint.id === at;
     });

@@ -2602,7 +2602,7 @@ single letter (`N`) instead, and every reader-facing name still drops it because
 
 ### A published cylinder fixture has to carry its colors
 
-`cylinder-rod-color.spec.ts` sweeps `FIXTURE_GALLERY` for S15 — a cylinder is
+`cylinder-slot-order.spec.ts` sweeps `FIXTURE_GALLERY` for S15 — a cylinder is
 one color — and a fixture that says nothing about `fill` gets the palette
 cursor's next color per link, so its barrel and rod come out different and the
 sweep fails. Write the fills the drawing was shared with: the barrel, the rod

@@ -24,22 +24,6 @@ describe("Chebyshev's straight-line linkage", () => {
     expect(frames).toBeGreaterThan(100);
   });
 
-  it('keeps every bar rigid, tracer included', () => {
-    for (let t = 0; t < frames; t++) {
-      for (const [a, b, want] of [
-        // Crossed: the left pivot holds the right-hand coupler pin.
-        ['G', 'B', CHEBYSHEV.rocker],
-        ['A', 'B', CHEBYSHEV.coupler],
-        ['A', 'H', CHEBYSHEV.rocker],
-        ['A', 'M', CHEBYSHEV.coupler / 2],
-        ['B', 'M', CHEBYSHEV.coupler / 2],
-      ] as const) {
-        const now = Math.hypot(at(t, a).x - at(t, b).x, at(t, a).y - at(t, b).y);
-        expect(Math.abs(now - want)).toBeLessThan(3e-3);
-      }
-    }
-  });
-
   it('draws a straight line along the middle of its stroke', () => {
     // The tracer curves away at each end of its travel, so measuring the whole
     // path measures the turn-around rather than the line. Take the central 70%
@@ -82,14 +66,5 @@ describe("Chebyshev's straight-line linkage", () => {
     // degree of freedom, symmetric, traces a level line of much the same
     // length -- and strays 6.4% instead of 0.38%.
     expect(stray / run).toBeLessThan(0.006);
-  });
-
-  it('travels, rather than barely moving', () => {
-    // Measured along the line and not across it. This asked for a rise of half
-    // the coupler, which the linkage the file was written against duly gave --
-    // by sweeping an arc. A straight-line generator's whole point is that it has
-    // no rise, so on the real thing the demand for one was a demand to be wrong.
-    const travel = Math.max(...path.map((p) => p.x)) - Math.min(...path.map((p) => p.x));
-    expect(travel).toBeGreaterThan(CHEBYSHEV.coupler);
   });
 });

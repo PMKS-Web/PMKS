@@ -180,22 +180,11 @@ describe('every state the marks can draw', () => {
   });
 
   it('survives a round trip through the URL', () => {
+    // Grounded, floating and dangling slots all encode as "a prismatic joint";
+    // the ground flag and the three slot tokens are what keep them apart, and
+    // the table holds all three.
     for (const { name, state } of STATES) {
       expect(roundTrip(scene(state)), name).toEqual(state);
     }
-  });
-
-  it('tells the three slot states apart, which is the one the format nearly loses', () => {
-    // Grounded, floating and dangling all encode as "a prismatic joint". What
-    // separates them is the ground flag and whether the three slot tokens are
-    // written -- a format change that dropped either would collapse all three
-    // into one and every assertion above would still pass on shape alone.
-    const floating = roundTrip(scene({ slider: true }));
-    const grounded = roundTrip(scene({ slider: true, grounded: true }));
-    const dangling = roundTrip(scene({ slider: true, dangling: true }));
-
-    expect([floating.grounded, floating.dangling]).toEqual([false, false]);
-    expect([grounded.grounded, grounded.dangling]).toEqual([true, false]);
-    expect([dangling.grounded, dangling.dangling]).toEqual([false, true]);
   });
 });

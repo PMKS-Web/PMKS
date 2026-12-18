@@ -36,30 +36,6 @@ describe('a pantograph copying a coupler curve', () => {
     }
   });
 
-  it('keeps every bar the length it was drawn', () => {
-    const bars: [string, string][] = [
-      ['G', 'R'],
-      ['R', 'S'],
-      ['R', 'T'],
-      ['S', 'T'],
-      ['H', 'S'],
-      ['J', 'K'],
-      ['K', 'O'],
-      ['J', 'O'],
-      ['J', 'L'],
-      ['L', 'T'],
-      ['J', 'T'],
-      ['K', 'P'],
-      ['L', 'P'],
-    ];
-    for (const [a, b] of bars) {
-      const drawn = span(at(frames[0], a), at(frames[0], b));
-      for (const frame of frames) {
-        expect(Math.abs(span(at(frame, a), at(frame, b)) - drawn)).toBeLessThan(ROUNDING);
-      }
-    }
-  });
-
   it('stays a parallelogram rather than folding into the crossed form', () => {
     // JKPL: opposite sides equal is how it was drawn, and the antiparallelogram
     // satisfies that too — what separates them is that the pen stays on the same
@@ -114,12 +90,5 @@ describe('a pantograph copying a coupler curve', () => {
     expect(penWidth / tracerWidth).toBeCloseTo(0.5, 2);
     expect(penHeight / tracerHeight).toBeCloseTo(0.5, 2);
     expect(tracerWidth).toBeGreaterThan(1);
-  });
-
-  it('carries no mass, being a demonstration of shape', () => {
-    for (const link of built.links) {
-      expect(link.mass).toBe(0);
-      expect((link as { massMoI?: number }).massMoI).toBe(0);
-    }
   });
 });

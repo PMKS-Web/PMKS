@@ -213,60 +213,44 @@ describe('the five force studies the library publishes', () => {
 
 describe('every template the library dialog offers', () => {
   for (const id of TEMPLATE_IDS) {
-    describe(id, () => {
-      it('decodes without throwing', () => {
-        const decoder = new StringTranscoder();
-        expect(() => decoder.decodeURL(TEMPLATE_LINKAGES[id])).not.toThrow();
-        expect(decoder.getJoints().length).toBeGreaterThan(1);
-      });
+    // One build per template: the library dialog promises a playable machine
+    // whose massless bodies follow their own geometry rather than carrying
+    // fixture-authored custom inertia. Kept in one test so afterEach never
+    // resets SettingsService.objectScale between decoding and solving.
+    it(`${id} opens as playable machines with no spurious custom inertia`, () => {
+      const { service } = buildMechanismFixture(TEMPLATE_LINKAGES[id]);
+      const custom: string[] = [];
+      const visit = (link: Link): void => {
+        if (!(link instanceof RealLink)) return;
+        if (link.mass === 0 && (link.moiIsCustom || link.comIsCustom)) custom.push(link.id);
+        link.subset.forEach(visit);
+      };
+      service.links.forEach(visit);
+      expect(custom).toEqual([]);
 
-      it('leaves every massless body to follow its shape', () => {
-        // A fixture link is built custom so its MATLAB numbers survive, and
-        // the library once published it that way: every template's Mass
-        // Settings read "Custom" over a center of mass sitting on the
-        // centroid, and a mass given to one of its bars came with the zero
-        // inertia it was published at. Only a force study's deliberately
-        // placed bodies, which carry mass, are allowed to say Custom.
-        const { service } = buildMechanismFixture(TEMPLATE_LINKAGES[id]);
-        const custom: string[] = [];
-        const visit = (link: Link): void => {
-          if (!(link instanceof RealLink)) return;
-          if (link.mass === 0 && (link.moiIsCustom || link.comIsCustom)) custom.push(link.id);
-          link.subset.forEach(visit);
-        };
-        service.links.forEach(visit);
-        expect(custom).toEqual([]);
-      });
+      // Asked of each machine rather than of the drawing, because a drawing
+      // may hold several. Three independent four-bars are three one-DoF
+      // machines and a three-DoF document, and it is the machines the reader
+      // presses play on.
+      const partitioning = partitionMechanisms(service.joints, service.links, service.forces);
+      expect(partitioning.mechanisms.length).toBeGreaterThan(0);
+      expect(partitioning.unassigned.looseJoints.length).toBe(0);
 
-      it('opens as machines the user can play, every one of them', () => {
-        // A template that opens to a mechanism the user cannot play is worse
-        // than no template: the dialog promises a working example.
-        //
-        // Asked of each machine rather than of the drawing, because a drawing
-        // may hold several. Three independent four-bars are three one-DoF
-        // machines and a three-DoF document, and it is the machines the reader
-        // presses play on.
-        const { service } = buildMechanismFixture(TEMPLATE_LINKAGES[id]);
-        const partitioning = partitionMechanisms(service.joints, service.links, service.forces);
-        expect(partitioning.mechanisms.length).toBeGreaterThan(0);
-        expect(partitioning.unassigned.looseJoints.length).toBe(0);
-
-        partitioning.mechanisms.forEach((partition) => {
-          const machine = new Mechanism(
-            partition.joints,
-            partition.links,
-            partition.forces,
-            [],
-            true,
-            'cm',
-            SOLVED_INPUT_ANG_VEL,
-            'adaptive',
-            new Set(partition.ownJoints.map((joint: { id: string }) => joint.id))
-          );
-          expect(machine.dof).toBe(1);
-          expect(machine.isMechanismValid()).toBe(true);
-          expect(machine.joints.length).toBeGreaterThan(20);
-        });
+      partitioning.mechanisms.forEach((partition) => {
+        const machine = new Mechanism(
+          partition.joints,
+          partition.links,
+          partition.forces,
+          [],
+          true,
+          'cm',
+          SOLVED_INPUT_ANG_VEL,
+          'adaptive',
+          new Set(partition.ownJoints.map((joint: { id: string }) => joint.id))
+        );
+        expect(machine.dof).toBe(1);
+        expect(machine.isMechanismValid()).toBe(true);
+        expect(machine.joints.length).toBeGreaterThan(20);
       });
     });
   }

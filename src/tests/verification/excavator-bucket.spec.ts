@@ -8,7 +8,6 @@ import { BUCKET, excavatorBucketFixture } from '../../test-utils/verification/li
 import { turningPoints } from '../../test-utils/verification/compare';
 import { cylindersIn } from '../../app/model/cylinder';
 import { MODEL_SCALE } from '../../app/model/render-scale';
-import { SettingsService } from '../../app/services/settings.service';
 
 // A backhoe bucket, driven by its own ram. The suite already drives a boom with
 // a cylinder, where the ram and the member it moves are the only two bodies;
@@ -41,10 +40,8 @@ interface Sample {
   barrel: number;
   rod: number;
   pinOffAxis: number;
-  bellCrankArm: number;
   link: number;
   bucketEar: number;
-  bucketTip: number;
   /** The gap the link and the bucket ear have to span between them. */
   armToHinge: number;
 }
@@ -68,10 +65,8 @@ function sampleMotion(): { samples: Sample[]; cylinders: number; frames: number 
       barrel: Math.hypot(b.x - a.x, b.y - a.y) / S,
       rod: Math.hypot(d.x - c.x, d.y - c.y) / S,
       pinOffAxis: Math.abs((c.x - a.x) * axisY - (c.y - a.y) * axisX) / S,
-      bellCrankArm: Math.hypot(h.x - g.x, h.y - g.y) / S,
       link: Math.hypot(k.x - h.x, k.y - h.y) / S,
       bucketEar: Math.hypot(k.x - j.x, k.y - j.y) / S,
-      bucketTip: Math.hypot(t.x - j.x, t.y - j.y) / S,
       armToHinge: Math.hypot(h.x - j.x, h.y - j.y) / S,
     };
   });
@@ -91,15 +86,6 @@ describe('a backhoe bucket curled by its cylinder', () => {
     // cylinder rather than as three bars that happen to line up.
     expect(cylinders).toBe(1);
     expect(frames).toBeGreaterThan(300);
-  });
-
-  it('keeps every member the length it was drawn', () => {
-    for (const sample of samples) {
-      expect(sample.bellCrankArm).toBeCloseTo(drawn.bellCrankArm, 5);
-      expect(sample.link).toBeCloseTo(drawn.link, 5);
-      expect(sample.bucketEar).toBeCloseTo(drawn.bucketEar, 5);
-      expect(sample.bucketTip).toBeCloseTo(drawn.bucketTip, 5);
-    }
   });
 
   it('keeps the cylinder a cylinder: straight, and both halves their own length', () => {

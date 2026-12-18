@@ -9,7 +9,6 @@ import {
 } from '../../test-utils/verification/fixture';
 import { cylinderBetween, cylinderBoomFixture } from '../../test-utils/verification/slot-fixtures';
 import { MODEL_SCALE } from '../../app/model/render-scale';
-import { SettingsService } from '../../app/services/settings.service';
 import { SAMPLES_PER_STROKE } from '../../app/model/mechanism/position-solver';
 import { HEAD_CLEARANCE_R, cylinderHeadHalf } from '../../app/model/cylinder';
 
@@ -36,9 +35,9 @@ import { HEAD_CLEARANCE_R, cylinderHeadHalf } from '../../app/model/cylinder';
 //   s^2 = BASE^2 + BOOM^2 - 2 * BASE * BOOM * cos(theta)
 //
 // Every assertion below is either that identity, or the thing that identity
-// silently assumes: that the members really did keep their lengths, that the
-// cylinder stayed straight, and that the commanded length advanced at a
-// constant rate rather than wherever the solve happened to land.
+// silently assumes: that the cylinder stayed straight, and that the commanded
+// length advanced at a constant rate rather than wherever the solve happened
+// to land. (That the members kept their lengths is gallery-rigidity.spec.ts.)
 
 const S = MODEL_SCALE;
 
@@ -73,8 +72,6 @@ interface Sample {
   span: number;
   /** Boom angle from the ground line O -> G. */
   theta: number;
-  boomLength: number;
-  baseLength: number;
   barrelLength: number;
   rodLength: number;
   /** How far the pin sits off the barrel's axis. */
@@ -97,8 +94,6 @@ function sampleMotion(): { samples: Sample[]; period: number; frames: number } {
     return {
       span: Math.hypot(c.x - g.x, c.y - g.y) / S,
       theta: Math.atan2(c.y - o.y, c.x - o.x),
-      boomLength: Math.hypot(c.x - o.x, c.y - o.y) / S,
-      baseLength: Math.hypot(g.x - o.x, g.y - o.y) / S,
       barrelLength: Math.hypot(n.x - g.x, n.y - g.y) / S,
       rodLength: Math.hypot(c.x - p.x, c.y - p.y) / S,
       pinOffAxis: Math.abs((p.x - g.x) * axisY - (p.y - g.y) * axisX) / S,
@@ -127,13 +122,6 @@ describe('a boom driven by its cylinder', () => {
   it('matches the law-of-cosines solution at every sample', () => {
     for (const sample of samples) {
       expect(sample.theta).toBeCloseTo(thetaFor(sample.span), 6);
-    }
-  });
-
-  it('keeps the rigid members rigid', () => {
-    for (const sample of samples) {
-      expect(sample.boomLength).toBeCloseTo(BOOM, 6);
-      expect(sample.baseLength).toBeCloseTo(BASE, 6);
     }
   });
 

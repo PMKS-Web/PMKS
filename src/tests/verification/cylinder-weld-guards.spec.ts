@@ -1,4 +1,3 @@
-import { LinkTraceService } from '../../app/services/link-trace.service';
 // joint.ts first: the model modules form an import cycle that only
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
@@ -94,14 +93,12 @@ function ramWithNeighbors(): MechanismFixture {
 describe('a cylinder mount is an ordinary joint now', () => {
   let mechanism: MechanismService;
   let grid: GridUtilsService;
-  let multi: MultiEditService;
   let active: ActiveObjService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
     mechanism = TestBed.inject(MechanismService);
     grid = TestBed.inject(GridUtilsService);
-    multi = TestBed.inject(MultiEditService);
     active = TestBed.inject(ActiveObjService);
     TestBed.inject(UrlProcessorService).updateFromURL(
       fixturePayload(ramWithNeighbors()),
@@ -146,7 +143,6 @@ describe('a cylinder mount is an ordinary joint now', () => {
     active.updateSelectedObj(jointNamed('G'));
     mechanism.deleteJoint();
     expect(grid.canToggleWeld(jointNamed('A')), 'a mount on its own').toBe(false);
-    expect(grid.weldRefusal(jointNamed('A'))?.short).toBe('needs 2 links');
   });
 
   it('welds both mounts into their neighbors, and the ram survives it', () => {

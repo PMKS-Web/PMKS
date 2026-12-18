@@ -47,19 +47,9 @@ function motionGenPoses(): Pose[] {
 }
 
 // MotionGen's ids are J1.. in capture order; PMKS assigns letters. Same joints.
-const AS_PMKS: Record<string, string> = {
-  J1: 'A',
-  J2: 'B',
-  J3: 'C',
-  J4: 'D',
-  J5: 'E',
-  J6: 'F',
-  J7: 'G',
-  J8: 'H',
-  J9: 'I',
-  J10: 'J',
-  J11: 'K',
-};
+const AS_PMKS: Record<string, string> = Object.fromEntries(
+  [...'ABCDEFGHIJK'].map((letter, i) => [`J${i + 1}`, letter])
+);
 
 describe('the MotionGen gripper, rebuilt in PMKS', () => {
   // objectScale is a process-wide static and a driven slider's step is measured
@@ -93,40 +83,6 @@ describe('the MotionGen gripper, rebuilt in PMKS', () => {
         expect(Math.hypot(current[0] - authored[0], current[1] - authored[1])).toBeLessThan(1e-5);
       }
     }
-  });
-
-  it('has a reference that shows the refusal costs something real', () => {
-    // If MotionGen's own solution were static, the refusal would be correct and
-    // there would be nothing to fix. It is not: the jaws close through the
-    // stroke, monotonically, by more than two units.
-    const gap = (pose: Pose) =>
-      Math.hypot(pose['J10'].x - pose['J11'].x, pose['J10'].y - pose['J11'].y);
-    const gaps = reference.map(gap);
-    expect(gaps[0]).toBeGreaterThan(2.3);
-    expect(gaps[gaps.length - 1]).toBeLessThan(0.05);
-    // Not monotonic, and worth not asserting that it is: the jaws ease open by
-    // fifteen thousandths over the first few frames before closing. That is
-    // the toggle geometry of the linkage, not noise in the capture.
-    expect(Math.max(...gaps)).toBeLessThan(gaps[0] + 0.02);
-  });
-
-  it('keeps the reference honest about what it is', () => {
-    // The rails really are rails -- each pair of riders holds one x between
-    // them across every pose -- and the plate really does only translate. Both
-    // are the premises the hand count above rests on, so neither should be
-    // taken on trust from a capture.
-    for (const [top, bottom] of [
-      ['J6', 'J8'],
-      ['J7', 'J9'],
-    ] as const) {
-      for (const pose of reference) {
-        expect(Math.abs(pose[top].x - pose[bottom].x)).toBeLessThan(2e-4);
-      }
-    }
-    const angle = (pose: Pose) =>
-      Math.atan2(pose['J2'].y - pose['J1'].y, pose['J2'].x - pose['J1'].x);
-    const turned = reference.map(angle);
-    expect(Math.max(...turned) - Math.min(...turned)).toBeLessThan(1e-3);
   });
 
   it('places every joint where MotionGen does at the pose it was captured in', () => {

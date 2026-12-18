@@ -2,15 +2,13 @@
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
 import { Joint } from '../../app/model/joint';
-import { rigidLinkResidual, slotResidual } from '../../app/model/mechanism/constraint-residuals';
+import { slotResidual } from '../../app/model/mechanism/constraint-residuals';
 import { KinematicsSolver } from '../../app/model/mechanism/kinematic-solver';
 import { buildMechanism } from '../../test-utils/verification/fixture';
 import {
-  COUPLER,
   CRANK,
   GROUND,
   RIDER_LEVER as LEVER,
-  ROCKER,
   slottedCouplerFixture,
 } from '../../test-utils/verification/slot-fixtures';
 
@@ -42,33 +40,6 @@ describe('four-bar with a slotted coupler (forward slot direction)', () => {
     expect(mechanism.joints.length).toBeGreaterThanOrEqual(360);
   });
 
-  it('keeps the rider on the coupler slot as the coupler moves', () => {
-    // The assertion the whole case is for. A slot line fixed at t = 0 satisfies
-    // this only at t = 0 and drifts from there.
-    const { mechanism } = buildMechanism(SLOTTED_COUPLER);
-
-    for (let t = 0; t < mechanism.joints.length; t++) {
-      const joints = mechanism.joints[t];
-      const b = at(joints, 'B');
-      const c = at(joints, 'C');
-      const f = at(joints, 'F');
-      expect(slotResidual(f.x, f.y, b.x, b.y, c.x, c.y), `t=${t}`).toBeCloseTo(0, 3);
-    }
-  });
-
-  it('holds the four-bar and the lever rigid throughout', () => {
-    const { mechanism } = buildMechanism(SLOTTED_COUPLER);
-
-    for (let t = 0; t < mechanism.joints.length; t++) {
-      const joints = mechanism.joints[t];
-      const [a, b, c, d, e, f] = ['A', 'B', 'C', 'D', 'E', 'F'].map((id) => at(joints, id));
-      expect(rigidLinkResidual(a.x, a.y, b.x, b.y, CRANK), `crank t=${t}`).toBeCloseTo(0, 3);
-      expect(rigidLinkResidual(b.x, b.y, c.x, c.y, COUPLER), `coupler t=${t}`).toBeCloseTo(0, 3);
-      expect(rigidLinkResidual(c.x, c.y, d.x, d.y, ROCKER), `rocker t=${t}`).toBeCloseTo(0, 3);
-      expect(rigidLinkResidual(e.x, e.y, f.x, f.y, LEVER), `lever t=${t}`).toBeCloseTo(0, 3);
-    }
-  });
-
   it('moves the coupler slot rather than leaving it where it started', () => {
     // Guards the assertions above against passing for the wrong reason: they
     // would all hold trivially if the coupler never moved.
@@ -90,6 +61,9 @@ describe('four-bar with a slotted coupler (forward slot direction)', () => {
     for (let t = 0; t < mechanism.joints.length; t++) {
       const joints = mechanism.joints[t];
       const [a, b, c, e, f] = ['A', 'B', 'C', 'E', 'F'].map((id) => at(joints, id));
+      // The rider on the coupler's slot as the coupler moves: a slot line fixed
+      // at t = 0 satisfies this only at t = 0 and drifts from there.
+      expect(slotResidual(f.x, f.y, b.x, b.y, c.x, c.y), `t=${t}`).toBeCloseTo(0, 3);
 
       // Independent of the solver: intersect the lever's circle with the line
       // through the two coupler pins and take the root nearest the answer.
@@ -258,10 +232,6 @@ describe('the forward case with its slot joints declared the other way round', (
     }
     return mechanism.joints[timestep];
   }
-
-  it('solves without throwing', () => {
-    expect(() => solveSwappedAt(90)).not.toThrow();
-  });
 
   it('keeps the rider on the slot from the other anchor too', () => {
     for (const timestep of [0, 40, 90, 140, 200, 260, 320]) {

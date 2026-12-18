@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { MechanismService } from '../../app/services/mechanism.service';
 import { UrlProcessorService } from '../../app/services/url-processor.service';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
+import { Joint } from '../../app/model/joint';
 
 /**
  * Cutting the step finer where the motion is fast.
@@ -100,11 +101,21 @@ describe('a cycle that passes through a toggle', () => {
   });
 
   it('leaves the original spacing inside the finer one', () => {
-    // Drop what was added and the uniform cycle is what remains -- which is
-    // what the export leans on to offer rows at an even spacing.
-    const kept = mechanism.addedSamples.filter((extra) => !extra).length;
-    expect(kept).toBeGreaterThan(0);
-    expect(kept + mechanism.addedSamples.filter(Boolean).length).toBe(mechanism.joints.length);
+    // Drop what was added and the uniform cycle is what remains -- a degree of
+    // crank apiece, which the export leans on to offer rows at an even spacing.
+    const kept = mechanism.joints.filter((_, index) => !mechanism.addedSamples[index]);
+    const crank = (frame: Joint[]) => {
+      const [o, a] = ['O', 'A'].map((id) => frame.find((joint) => joint.id === id)!);
+      return Math.atan2(a.y - o.y, a.x - o.x);
+    };
+    expect(kept.length).toBeGreaterThan(100);
+    kept.slice(1).forEach((frame, index) => {
+      const step = Math.abs(crank(frame) - crank(kept[index]));
+      expect(Math.min(step, 2 * Math.PI - step), `kept step ${index}`).toBeCloseTo(
+        Math.PI / 180,
+        6
+      );
+    });
   });
 });
 

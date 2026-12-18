@@ -42,18 +42,11 @@ const INVERTED_SLIDER_CRANK: MechanismFixture = {
 describe('mobility with slots', () => {
   it('counts a mechanism held only by its guides', () => {
     // Bodies: bar AB, two blocks, ground = 4. Lower pairs: two pins and two
-    // slides = 4. M = 3(4-1) - 2*4 = 1.
+    // slides = 4. M = 3(4-1) - 2*4 = 1. With no grounded pin anywhere, DOF
+    // used to come back NaN and the linkage never reached a solver at all.
     const { mechanism } = buildMechanism(ELLIPTICAL_TRAMMEL);
 
     expect(mechanism.dof).toBe(1);
-  });
-
-  it('does not report a guide-only mechanism as ungrounded', () => {
-    // The specific regression: with no grounded pin anywhere, DOF used to come
-    // back NaN and the linkage never reached a solver at all.
-    const { mechanism } = buildMechanism(ELLIPTICAL_TRAMMEL);
-
-    expect(Number.isNaN(mechanism.dof)).toBe(false);
   });
 
   it('counts an inverted slider-crank as one degree of freedom', () => {

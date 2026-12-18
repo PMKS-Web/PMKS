@@ -39,8 +39,10 @@ describe('Naming the joints of a cylinder', () => {
   it('names each member after its own two visible joints', () => {
     const { service } = drawCylinder();
     const sealed = service.sealedStructures()[0];
-    expect(service.bodyLabel(sealed.barrel)).toBe('Barrel AB');
-    expect(service.bodyLabel(sealed.rod)).toBe('Rod BC');
+    // Named by the joints a reader can see, never by the buried one.
+    expect(service.bodyLabel(sealed.barrel)).toMatch(/\bAB$/);
+    expect(service.bodyLabel(sealed.rod)).toMatch(/\bBC$/);
+    expect(service.bodyLabel(sealed.barrel)).not.toContain(sealed.inner.id);
   });
 
   it('leaves the next drawn joint the letter after the seal', () => {

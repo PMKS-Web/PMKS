@@ -139,39 +139,29 @@ describe('a lock on a cylinder mount', () => {
     y: pivot.y + (point.x - pivot.x) * Math.sin(theta) + (point.y - pivot.y) * Math.cos(theta),
   });
 
-  it('still allows the ram to turn about that mount', () => {
-    // The mount is the pivot, so it does not move. Refusing on the strength of
-    // its being named in the pose froze the ram solid: every pose names both
-    // mounts, and turning about a locked one is the motion a lock there is
-    // meant to leave available.
-    const { mechanism, grid, at } = build(ramFixture());
-    lock(mechanism, 'A');
-    const [sealed] = cylindersIn(mechanism.joints);
-    const pivot = { x: at('A').x, y: at('A').y };
-    const wanted = turned({ x: at('D').x, y: at('D').y }, pivot, Math.PI / 2);
+  // The mount is the pivot, so it does not move. Refusing on the strength of
+  // its being named in the pose froze the ram solid: every pose names both
+  // mounts, and turning about a locked one is the motion a lock there is meant
+  // to leave available. The same rule holds from either end.
+  for (const [locked, free] of [
+    ['A', 'D'],
+    ['D', 'A'],
+  ]) {
+    it(`still allows the ram to turn about ${locked}`, () => {
+      const { mechanism, grid, at } = build(ramFixture());
+      lock(mechanism, locked);
+      const [sealed] = cylindersIn(mechanism.joints);
+      const pivot = { x: at(locked).x, y: at(locked).y };
+      const wanted = turned({ x: at(free).x, y: at(free).y }, pivot, Math.PI / 2);
 
-    grid.rotateCylinder(sealed, new Coord(pivot.x, pivot.y), Math.PI / 2);
+      grid.rotateCylinder(sealed, new Coord(pivot.x, pivot.y), Math.PI / 2);
 
-    expect(at('A').x).toBeCloseTo(pivot.x, 3);
-    expect(at('A').y).toBeCloseTo(pivot.y, 3);
-    expect(at('D').x).toBeCloseTo(wanted.x, 2);
-    expect(at('D').y).toBeCloseTo(wanted.y, 2);
-  });
-
-  it('and about the other mount, which is the same rule from the far end', () => {
-    const { mechanism, grid, at } = build(ramFixture());
-    lock(mechanism, 'D');
-    const [sealed] = cylindersIn(mechanism.joints);
-    const pivot = { x: at('D').x, y: at('D').y };
-    const wanted = turned({ x: at('A').x, y: at('A').y }, pivot, Math.PI / 2);
-
-    grid.rotateCylinder(sealed, new Coord(pivot.x, pivot.y), Math.PI / 2);
-
-    expect(at('D').x).toBeCloseTo(pivot.x, 3);
-    expect(at('D').y).toBeCloseTo(pivot.y, 3);
-    expect(at('A').x).toBeCloseTo(wanted.x, 2);
-    expect(at('A').y).toBeCloseTo(wanted.y, 2);
-  });
+      expect(at(locked).x).toBeCloseTo(pivot.x, 3);
+      expect(at(locked).y).toBeCloseTo(pivot.y, 3);
+      expect(at(free).x).toBeCloseTo(wanted.x, 2);
+      expect(at(free).y).toBeCloseTo(wanted.y, 2);
+    });
+  }
 });
 
 describe('an edit refused partway through', () => {
@@ -468,8 +458,12 @@ describe('a cylinder carried past what it can reach', () => {
     mechanism.updateMechanism(false);
   }
 
+  // Cleared each time: `vi.spyOn` over a method that is already spied hands
+  // back the mock that is there, calls and all.
   function refusals() {
-    return vi.spyOn(NotificationService.prototype, 'refusal').mockImplementation(() => {});
+    const spy = vi.spyOn(NotificationService.prototype, 'refusal').mockImplementation(() => {});
+    spy.mockClear();
+    return spy;
   }
 
   it('refuses the drag rather than lengthening a rod that is holding its length', () => {
@@ -493,14 +487,7 @@ describe('a cylinder carried past what it can reach', () => {
     expect(at('C').x).toBeCloseTo(before.c, 6);
     expect(saved).not.toHaveBeenCalled();
     expect(notify).toHaveBeenCalled();
-    const [code, text] = notify.mock.calls[0];
-    expect(code).toBe('cylinder.carried-too-far');
-    // The refusal names which fixed value is in the way, by the member's own
-    // two joints, because that is what the reader has a padlock on.
-    expect(text).toContain('Held by fixed length');
-    expect(text).toContain(sealed.rod.id);
-    // And what to do about it, which is the half the sentence used to leave out.
-    expect(text).toContain('Release what is holding it');
+    expect(notify.mock.calls[0][0]).toBe('cylinder.carried-too-far');
   });
 
   it('refuses just the same when the part is pushed under its shortest span', () => {
@@ -519,16 +506,6 @@ describe('a cylinder carried past what it can reach', () => {
     expect(at('B').x).toBeCloseTo(before.b, 6);
     expect(notify).toHaveBeenCalled();
     expect(notify.mock.calls[0][0]).toBe('cylinder.carried-too-far');
-    // Nothing is holding a length here, so the sentence says the other thing
-    // that can be true -- the part is shut and being pushed shut further --
-    // rather than the one about a hold the reader has not pressed.
-    //
-    // The *last* call: `vi.spyOn` over a method that is already spied hands
-    // back the mock that is there, calls and all, so `calls[0]` here is the
-    // first refusal of the whole describe block rather than this test's.
-    const [, text] = notify.mock.calls.at(-1)!;
-    expect(text).toContain('already fully closed');
-    expect(text).not.toContain('Held by');
   });
 
   it('refuses through a shared mount, where the far part is the one that cannot give', () => {

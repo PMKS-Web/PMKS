@@ -2,12 +2,11 @@
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
 import { Joint, PrisJoint } from '../../app/model/joint';
-import { rigidLinkResidual, slotResidual } from '../../app/model/mechanism/constraint-residuals';
+import { slotResidual } from '../../app/model/mechanism/constraint-residuals';
 import { buildMechanism } from '../../test-utils/verification/fixture';
 import {
   CRANK,
   invertedSliderCrankFixture,
-  LEVER,
   OFFSET,
 } from '../../test-utils/verification/slot-fixtures';
 
@@ -27,65 +26,34 @@ function at(joints: Joint[], id: string): Joint {
 }
 
 describe('inverted slider-crank (inverse slot direction)', () => {
-  it('assembles and completes a full crank revolution', () => {
-    const { mechanism } = buildMechanism(INVERTED_SLIDER_CRANK);
+  const { mechanism } = buildMechanism(INVERTED_SLIDER_CRANK);
 
+  it('assembles and completes a full crank revolution', () => {
     expect(mechanism.dof).toBe(1);
     expect(mechanism.isMechanismValid()).toBe(true);
     expect(mechanism.joints.length).toBeGreaterThanOrEqual(360);
   });
 
-  it('keeps the block on the slot at every timestep', () => {
+  it('keeps the block on the slot at every timestep, sliding at the crank pin itself', () => {
     // The defining constraint of a slot, asserted directly rather than through
     // the formula that solves it.
-    const { mechanism } = buildMechanism(INVERTED_SLIDER_CRANK);
-
     for (let t = 0; t < mechanism.joints.length; t++) {
       const joints = mechanism.joints[t];
       // B is the joint that slides. It was the crank pin, with a prismatic twin
       // P beside it and a zero-length block joining them, and it kept the pin's
-      // letter when the three folded into one.
+      // letter when the three folded into one: one joint cannot drift from
+      // itself, so the mechanism holds no second prismatic joint anywhere.
       const block = at(joints, 'B');
       const c = at(joints, 'C');
       const d = at(joints, 'D');
       expect(slotResidual(block.x, block.y, c.x, c.y, d.x, d.y), `t=${t}`).toBeCloseTo(0, 3);
-    }
-  });
-
-  it('slides at the crank pin itself, with nothing beside it to drift', () => {
-    // Keeping the block on top of its pin used to be a constraint the solver
-    // had to meet at every timestep, and leaving it behind stretched a link
-    // that has no length to give. One joint cannot drift from itself, so what
-    // is worth stating is that it really is one: the crank pin is the slider,
-    // and the mechanism holds no second prismatic joint anywhere.
-    const { mechanism } = buildMechanism(INVERTED_SLIDER_CRANK);
-
-    for (let t = 0; t < mechanism.joints.length; t++) {
-      const sliders = mechanism.joints[t].filter((joint) => joint instanceof PrisJoint);
-      expect(
-        sliders.map((joint) => joint.id),
-        `t=${t}`
-      ).toEqual(['B']);
-    }
-  });
-
-  it('holds both link lengths rigid', () => {
-    const { mechanism } = buildMechanism(INVERTED_SLIDER_CRANK);
-
-    for (let t = 0; t < mechanism.joints.length; t++) {
-      const joints = mechanism.joints[t];
-      const a = at(joints, 'A');
-      const b = at(joints, 'B');
-      const c = at(joints, 'C');
-      const d = at(joints, 'D');
-      expect(rigidLinkResidual(a.x, a.y, b.x, b.y, CRANK), `crank t=${t}`).toBeCloseTo(0, 3);
-      expect(rigidLinkResidual(c.x, c.y, d.x, d.y, LEVER), `lever t=${t}`).toBeCloseTo(0, 3);
+      expect(joints.filter((joint) => joint instanceof PrisJoint).map((joint) => joint.id)).toEqual(
+        ['B']
+      );
     }
   });
 
   it('matches the closed form for slot travel and lever angle', () => {
-    const { mechanism } = buildMechanism(INVERTED_SLIDER_CRANK);
-
     for (let t = 0; t < mechanism.joints.length; t++) {
       const joints = mechanism.joints[t];
       const a = at(joints, 'A');

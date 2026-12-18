@@ -31,12 +31,12 @@ describe('resolving a slide assembly', () => {
   it('sees the Scotch yoke welded at C', () => {
     const built = buildMechanism(scotchYokeFixture());
 
-    const assembly = slideAssemblyAt(jointNamed(built, 'C'));
+    const slider = jointNamed(built, 'C');
+    const assembly = slideAssemblyAt(slider);
 
-    expect(assembly).toBeDefined();
-    // C, the joint that slides. It keeps the pin's letter, which is the letter
-    // the canvas always drew; the prismatic twin this used to name was F.
-    expect(assembly!.slider.id).toBe('C');
+    // Resolved from the sliding joint itself, which is the whole joint now and
+    // keeps the pin's letter; the prismatic twin this used to name was F.
+    expect(assembly!.slider).toBe(slider);
     expect(assembly!.grounded).toBe(true);
     expect(assembly!.riders.map((rider) => rider.id)).toEqual(['CD']);
     // The riders, and only them: the block was the other body this used to
@@ -95,19 +95,6 @@ describe('resolving a slide assembly', () => {
 
     slider.rotates = false;
     expect(slideAssemblyAt(slider)!.riders.map((one) => one.id)).toEqual(['ABC']);
-  });
-
-  it('resolves from the sliding joint, which is the only end there is', () => {
-    // The reverse of what this asked before. The weld used to belong to the
-    // coincident pin, so resolving from the slider would have reported the same
-    // assembly twice and double-counted it in the mobility merge; the slider is
-    // the whole joint now, and `rotates` on it is the record.
-    const built = buildMechanism(scotchYokeFixture());
-    const slider = built.joints.find((joint) => joint.id === 'C') as PrisJoint;
-
-    expect(slideAssemblyAt(slider)).toBeDefined();
-    expect(slideAssemblyAt(slider)!.slider).toBe(slider);
-    expect(slideAssemblies(built.joints).map((a) => a.slider.id)).toEqual(['C']);
   });
 
   it('declines a Slide with nothing riding the slot', () => {

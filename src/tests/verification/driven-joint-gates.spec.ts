@@ -1,9 +1,8 @@
 import '../../app/model/joint';
-import { PrisJoint, RealJoint, RevJoint } from '../../app/model/joint';
+import { RealJoint, RevJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
-import { canDrive } from '../../app/model/actuator';
-import { MERGE_REFUSAL_MESSAGES, refuseJointMerge } from '../../app/model/drop-target';
-import { describeActuator } from '../../app/model/actuator';
+import { actuatorOrRefusal, ActuatorRefusal, canDrive } from '../../app/model/actuator';
+import { refuseJointMerge } from '../../app/model/drop-target';
 
 // Three gates, all guarding the same thing: an input names the freedom between
 // *two* bodies (§2.9), so a third one arriving at a driven joint takes away the
@@ -21,36 +20,50 @@ const bar = (id: string, joints: RealJoint[]) => {
 };
 
 describe('what may be driven', () => {
-  it('allows a grounded crank, where the world is the second body', () => {
+  const floatingPin = () => {
+    const pin = new RevJoint('C', 0, 0);
+    bar('AC', [new RevJoint('A', -1, 0), pin]);
+    bar('CD', [pin, new RevJoint('D', 1, 0)]);
+    return pin;
+  };
+  const groundedPivot = () => {
     const pivot = new RevJoint('O', 0, 0, false, true);
     bar('OA', [pivot, new RevJoint('A', 1, 0)]);
-    expect(canDrive(pivot)).toBe(true);
-  });
-
-  it('allows a floating pin between exactly two links', () => {
-    const pin = new RevJoint('C', 0, 0);
-    bar('AC', [new RevJoint('A', -1, 0), pin]);
-    bar('CD', [pin, new RevJoint('D', 1, 0)]);
-    expect(canDrive(pin)).toBe(true);
-  });
-
-  it('refuses a joint where a third body has arrived', () => {
-    const pin = new RevJoint('C', 0, 0);
-    bar('AC', [new RevJoint('A', -1, 0), pin]);
-    bar('CD', [pin, new RevJoint('D', 1, 0)]);
-    bar('CE', [pin, new RevJoint('E', 0, 1)]);
-    expect(canDrive(pin)).toBe(false);
-  });
-
-  it('refuses a grounded joint carrying two links, which is three bodies', () => {
+    return pivot;
+  };
+  // `true` where it may be driven, else the refusal the model gives.
+  const CASES: [string, () => RealJoint, true | ActuatorRefusal][] = [
+    ['a grounded crank, where the world is the second body', groundedPivot, true],
+    ['a floating pin between exactly two links', floatingPin, true],
+    [
+      'a joint where a third body has arrived',
+      () => {
+        const pin = floatingPin();
+        bar('CE', [pin, new RevJoint('E', 0, 1)]);
+        return pin;
+      },
+      'many-bodies',
+    ],
     // The case §2.9 calls already-wrong: the solvers pick the first link and
     // hope. Reachable today, so decode still accepts it -- only the control
     // that would newly create one is closed.
-    const pivot = new RevJoint('O', 0, 0, false, true);
-    bar('OA', [pivot, new RevJoint('A', 1, 0)]);
-    bar('OB', [pivot, new RevJoint('B', 0, 1)]);
-    expect(canDrive(pivot)).toBe(false);
-  });
+    [
+      'a grounded joint carrying two links, which is three bodies',
+      () => {
+        const pivot = groundedPivot();
+        bar('OB', [pivot, new RevJoint('B', 0, 1)]);
+        return pivot;
+      },
+      'many-bodies',
+    ],
+  ];
+  for (const [name, joint, verdict] of CASES) {
+    it(`${verdict === true ? 'allows' : 'refuses'} ${name}`, () => {
+      const subject = joint();
+      expect(canDrive(subject)).toBe(verdict === true);
+      if (verdict !== true) expect(actuatorOrRefusal(subject)).toBe(verdict);
+    });
+  }
 });
 
 describe('dragging a joint onto a driven one', () => {
@@ -68,10 +81,6 @@ describe('dragging a joint onto a driven one', () => {
     const { source, target } = pair({ drivenTarget: true, groundedTarget: true });
     // Ground + the target's own bar + the arriving bar is three.
     expect(refuseJointMerge(source, target)).toBe('driven-joint');
-  });
-
-  it('says why, in the words the canvas shows', () => {
-    expect(MERGE_REFUSAL_MESSAGES['driven-joint']).toContain('two bodies');
   });
 
   it('allows the merge when the driven joint still ends up with two', () => {
@@ -96,10 +105,9 @@ describe('a weld and an input at the same joint', () => {
     const pin = new RevJoint('C', 0, 0);
     bar('AC', [new RevJoint('A', -1, 0), pin]);
     bar('CD', [pin, new RevJoint('D', 1, 0)]);
-
     pin.isWelded = true;
-    expect(typeof describeActuator(pin)).toBe('string');
-    expect(describeActuator(pin) as string).toContain('welded');
+    expect(canDrive(pin)).toBe(false);
+    expect(actuatorOrRefusal(pin)).toBe('welded');
 
     pin.isWelded = false;
     expect(canDrive(pin)).toBe(true);

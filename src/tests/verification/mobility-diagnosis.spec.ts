@@ -2,13 +2,16 @@
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
 import { diagnoseMobility, MobilityFix } from '../../app/model/mechanism/free-motion';
-import { describeActuatorRefusal } from '../../app/model/actuator';
+import { actuatorOrRefusal, describeActuatorRefusal } from '../../app/model/actuator';
 import { RealJoint } from '../../app/model/joint';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
 import { partitionMechanisms } from '../../app/model/mechanism/mechanism-partition';
 import { ReadinessHelpers, readinessOf } from '../../app/model/mechanism/readiness';
 import { buildMechanism, MechanismFixture } from '../../test-utils/verification/fixture';
 import { read } from '../../test-utils/verification/issue-text';
+import { actionOfFix } from '../../test-utils/verification/follow-advice';
+import { SetupIssue } from '../../app/model/mechanism/setup-issue';
+import { textOf } from '../../app/model/prose';
 import {
   boomWithDanglingLinkFixture,
   bracedFourBarFixture,
@@ -45,8 +48,10 @@ describe('which part is loose, and what would fix it', () => {
     const { partition, mechanism } = built(fixture);
     const readiness = readinessOf(partition, mechanism, helpers);
     expect(readiness.ready).toBe(false);
-    return read(readiness.checks[0]);
+    return readiness.checks[0];
   }
+
+  const actions = (issue: SetupIssue) => issue.fixes.map(actionOfFix);
 
   const describeFix = (fix: MobilityFix): string =>
     fix.kind === 'then'
@@ -63,9 +68,8 @@ describe('which part is loose, and what would fix it', () => {
       expect(diagnosis.fixes.map(describeFix)).toEqual(['ground D']);
 
       const check = checkFor(ungroundedPivotFourBarFixture());
-      expect(check.title).toBe('3 degrees of freedom, needs 1');
-      expect(check.summary).toBe('With the input held still, link BC and link CD can still move.');
-      expect(check.fixes).toEqual(['Ground joint D']);
+      expect(check.kind).toBe('wrong-freedom');
+      expect(actions(check)).toEqual([{ kind: 'ground', joint: 'D' }]);
     });
 
     it('offers no ground that does not work, and every way a hanging link goes', () => {
@@ -79,15 +83,13 @@ describe('which part is loose, and what would fix it', () => {
       expect(diagnosis.attachAt?.id).toBe('C');
 
       const check = checkFor(danglingLinkFixture());
-      expect(check.summary).toBe('With the input held still, link BC can still move.');
       // Each a link to its part, for the reader to choose.
-      expect(check.fixes).toEqual([
-        'Delete link BC',
-        'Set joint B to Welded',
-        'Attach Link at joint C, then ground its far end',
+      expect(actions(check)).toEqual([
+        { kind: 'delete-link', link: 'BC' },
+        { kind: 'weld', joint: 'B' },
+        { kind: 'attach', joint: 'C' },
       ]);
-      expect(check.parts).toEqual(['BC', 'BC', 'B', 'C']);
-      expect(check.fixes.join(' ')).not.toContain('Ground joint C');
+      expect(read(check).parts).toEqual(['BC', 'BC', 'B', 'C']);
     });
 
     it('holds a cylinder input along its own axis, and never names a joint the cylinder places', () => {
@@ -97,13 +99,15 @@ describe('which part is loose, and what would fix it', () => {
       expect(diagnosis.looseJoints.map((joint) => joint.id)).toEqual(['E']);
 
       const check = checkFor(boomWithDanglingLinkFixture());
-      expect(check.summary).toBe('With the input held still, link CE can still move.');
-      expect(check.fixes).toEqual([
-        'Delete link CE',
-        'Attach Link at joint E, then ground its far end',
+      expect(actions(check)).toEqual([
+        { kind: 'delete-link', link: 'CE' },
+        { kind: 'attach', joint: 'E' },
       ]);
       // N is the barrel's buried inner end and P the square the rod slides on.
-      expect([check.summary, ...check.fixes].join(' ')).not.toMatch(/\b[NP]\b/);
+      const { summary, fixes, parts } = read(check);
+      expect(parts).not.toContain('N');
+      expect(parts).not.toContain('P');
+      expect([summary, ...fixes].join(' ')).not.toMatch(/\b[NP]\b/);
     });
   });
 
@@ -121,9 +125,8 @@ describe('which part is loose, and what would fix it', () => {
       expect(diagnoseMobility(partition).fixes.map(describeFix)).toEqual(['delete-link BD']);
 
       const check = checkFor(bracedFourBarFixture());
-      expect(check.title).toBe("Over-constrained, can't move");
-      expect(check.summary).toBe('The count comes to 0 degrees of freedom, so nothing can move.');
-      expect(check.fixes).toEqual(['Delete link BD']);
+      expect(check.kind).toBe('over-constrained');
+      expect(actions(check)).toEqual([{ kind: 'delete-link', link: 'BD' }]);
     });
 
     it('finds the ground that is one too many, and does not take the coupler away', () => {
@@ -131,8 +134,8 @@ describe('which part is loose, and what would fix it', () => {
       // is not offered for that reason.
       const { partition } = built(overGroundedFourBarFixture());
       expect(diagnoseMobility(partition).fixes.map(describeFix)).toEqual(['unground C']);
-      expect(checkFor(overGroundedFourBarFixture()).fixes).toEqual([
-        'Turn off Grounded for joint C',
+      expect(actions(checkFor(overGroundedFourBarFixture()))).toEqual([
+        { kind: 'unground', joint: 'C' },
       ]);
     });
 
@@ -141,7 +144,9 @@ describe('which part is loose, and what would fix it', () => {
       // slider. That is taking the mechanism apart, and it is not offered.
       const { partition } = built(lockedSliderCrankFixture());
       expect(diagnoseMobility(partition).fixes.map(describeFix)).toEqual(['pin-in-slot C']);
-      expect(checkFor(lockedSliderCrankFixture()).fixes).toEqual(['Set joint C to Pin-in-slot']);
+      expect(actions(checkFor(lockedSliderCrankFixture()))).toEqual([
+        { kind: 'pin-in-slot', joint: 'C' },
+      ]);
     });
   });
 
@@ -166,16 +171,17 @@ describe('which part is loose, and what would fix it', () => {
         'degree',
         new Set(partition.ownJoints.map((joint) => joint.id))
       );
-      const checks = readinessOf(partition, mechanism, helpers).checks.map(read);
-      expect(checks.map((check) => check.title)).toEqual(["Input at joint A can't turn"]);
-      expect(checks[0].summary).toBe("Link AB is also grounded at joint B, so it can't move.");
-      expect(checks[0].fixes).toEqual(['Turn off Grounded for joint B']);
+      const checks = readinessOf(partition, mechanism, helpers).checks;
+      expect(checks.map((check) => check.kind)).toEqual(['input-cannot-turn']);
+      expect(read(checks[0]).parts).toEqual(expect.arrayContaining(['AB', 'B']));
+      expect(actions(checks[0])).toEqual([{ kind: 'unground', joint: 'B' }]);
     });
 
-    it('grays the input row with the same reason', () => {
+    it('grays the input row for the same reason', () => {
       const drawing = buildMechanism(inputOnTheFrameFixture());
       const a = drawing.joints.find((joint) => joint.id === 'A') as RealJoint;
-      expect(describeActuatorRefusal(a)?.short).toBe('link is grounded');
+      expect(actuatorOrRefusal(a)).toBe('frame');
+      expect(describeActuatorRefusal(a)).toBeDefined();
     });
   });
 
@@ -192,11 +198,8 @@ describe('which part is loose, and what would fix it', () => {
       expect(diagnosis.stuck?.fixes.map(describeFix)).toEqual(['delete-link CE']);
 
       const check = checkFor(stuckInputFixture());
-      expect(check.title).toBe("Input at joint A can't turn");
-      expect(check.summary).toBe('Link ACD, link CE and 2 more are locked in place by the ground.');
-      // The count reads one, and the explanation says whose that one is.
-      expect(check.explain).toContain('If the count still says 1');
-      expect(check.fixes).toEqual(['Delete link CE']);
+      expect(check.kind).toBe('input-cannot-move');
+      expect(actions(check)).toEqual([{ kind: 'delete-link', link: 'CE' }]);
     });
 
     it('does not call a rocker that is still for an instant stuck', () => {
@@ -212,6 +215,27 @@ describe('which part is loose, and what would fix it', () => {
       expect(diagnosis.inputStart).toBe('limit');
       expect(diagnosis.mover?.id).toBe('B');
     });
+  });
+
+  // A fix names the control it uses, in the Edit panel's and the menu's words.
+  it('words every fix as the control a reader presses', () => {
+    const cases: [MechanismFixture, string[]][] = [
+      [ungroundedPivotFourBarFixture(), ['Ground joint D']],
+      [
+        danglingLinkFixture(),
+        [
+          'Delete link BC',
+          'Set joint B to Welded',
+          'Attach Link at joint C, then ground its far end',
+        ],
+      ],
+      [overGroundedFourBarFixture(), ['Turn off Grounded for joint C']],
+      [lockedSliderCrankFixture(), ['Set joint C to Pin-in-slot']],
+      [stuckInputFixture(), ['Delete link CE']],
+    ];
+    for (const [fixture, words] of cases) {
+      expect(checkFor(fixture).fixes.map(textOf)).toEqual(words);
+    }
   });
 
   it('checks every fix it offers by counting the edited drawing', () => {

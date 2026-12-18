@@ -64,19 +64,6 @@ describe('dropping a joint onto a link', () => {
     expect(resolveSlotDropTarget(dragged, 5, 0, [own], 2)).toBeUndefined();
   });
 
-  it('ignores a drop past the end of a bar', () => {
-    // The segment, not the infinite line through the pair. A point out beyond B
-    // is not between A and B, and claiming that pair would cut a slot where the
-    // user is not pointing.
-    const a = joint('A', 0, 0);
-    const b = joint('B', 10, 0);
-    const carrier = link('AB', [a, b]);
-    const dragged = joint('P', 14, 0);
-
-    expect(resolveSlotDropTarget(dragged, 14, 0, [carrier], 2)).toBeUndefined();
-    expect(resolveSlotDropTarget(dragged, 9, 0, [carrier], 2)).toBeDefined();
-  });
-
   it('takes the nearer of two links under the cursor', () => {
     const a = joint('A', 0, 0);
     const b = joint('B', 10, 0);
@@ -91,23 +78,20 @@ describe('dropping a joint onto a link', () => {
     expect(found!.carrier.id).toBe('CD');
   });
 
-  it('offers nothing when two candidate joints sit on top of each other', () => {
-    // Coincident joints define no line, so they define no slot either --
-    // reachable by a Phase 1 snap that stops just short of merging.
-    const a = joint('A', 4, 4);
-    const b = joint('B', 4, 4);
-    const carrier = link('AB', [a, b]);
-    const dragged = joint('P', 4, 4);
-
-    expect(resolveSlotDropTarget(dragged, 4, 4, [carrier], 2)).toBeUndefined();
-  });
-
-  it('stays out of range until the cursor is actually over the bar', () => {
-    const a = joint('A', 0, 0);
-    const b = joint('B', 10, 0);
-    const carrier = link('AB', [a, b]);
-    const dragged = joint('P', 5, 5);
-
-    expect(resolveSlotDropTarget(dragged, 5, 5, [carrier], 2)).toBeUndefined();
-  });
+  // Each a drop that names no slot. Past the end of a bar: the segment, not
+  // the infinite line through the pair, or a slot is cut where the user is not
+  // pointing. Coincident joints define no line, so they define no slot either
+  // -- reachable by a snap that stops just short of merging. Each row is a
+  // bar from A to B, and where the drop lands.
+  const NO_SLOT: [string, number, number, number, number, number, number][] = [
+    ['past the end of a bar', 0, 0, 10, 0, 14, 0],
+    ['between two joints on top of each other', 4, 4, 4, 4, 4, 4],
+    ['until the cursor is actually over the bar', 0, 0, 10, 0, 5, 5],
+  ];
+  for (const [name, ax, ay, bx, by, x, y] of NO_SLOT) {
+    it(`offers nothing ${name}`, () => {
+      const carrier = link('AB', [joint('A', ax, ay), joint('B', bx, by)]);
+      expect(resolveSlotDropTarget(joint('P', x, y), x, y, [carrier], 2)).toBeUndefined();
+    });
+  }
 });

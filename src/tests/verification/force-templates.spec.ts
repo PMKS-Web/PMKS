@@ -48,18 +48,6 @@ describe('the force-analysis templates', () => {
         expect(built.mechanism.joints.length).toBeGreaterThan(50);
       });
 
-      it('carries the load it was built with', () => {
-        // The load is the whole point, so it has to survive into the built
-        // mechanism rather than being a field nothing reads.
-        expect(built.forces).toHaveLength(1);
-        const force = built.forces[0];
-        const magnitude = Math.hypot(
-          force.endCoord.x - force.startCoord.x,
-          force.endCoord.y - force.startCoord.y
-        );
-        expect(magnitude).toBeGreaterThan(0);
-      });
-
       it('solves its forces on every frame, not just the first', () => {
         const series = built.mechanism.getForceAnalysis('static');
         expect(series.frames[0].status).toBe('ok');

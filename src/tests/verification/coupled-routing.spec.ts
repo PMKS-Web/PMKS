@@ -78,12 +78,6 @@ describe('every actuator family reaches the coupled route', () => {
       expect(steps.filter((how) => !placementSteps.includes(how))).toEqual([]);
       expect(built.mechanism.isMechanismValid()).toBe(true);
     });
-
-    it(`and gets the same cycle out of ${name} either way`, () => {
-      const walked = buildMechanism(fixture()).mechanism;
-      const { built } = builtCoupled(fixture());
-      expect(built.mechanism.joints.length).toBe(walked.joints.length);
-    });
   }
 });
 

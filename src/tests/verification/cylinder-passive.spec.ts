@@ -2,7 +2,11 @@
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
 import { buildMechanismAtScale } from '../../test-utils/verification/fixture';
-import { followAdvice, readDrawing } from '../../test-utils/verification/follow-advice';
+import {
+  actionOfFix,
+  followAdvice,
+  readDrawing,
+} from '../../test-utils/verification/follow-advice';
 import { read } from '../../test-utils/verification/issue-text';
 import {
   cylinderCouplerFixture,
@@ -12,7 +16,6 @@ import {
   ramGroundedAtItsFreeEndFixture,
   ramWithAFreeEndFixture,
 } from '../../test-utils/verification/passive-cylinder-fixtures';
-import { cylinderBoomFixture } from '../../test-utils/verification/slot-fixtures';
 import { MODEL_SCALE } from '../../app/model/render-scale';
 import { MechanismFixture } from '../../test-utils/verification/fixture';
 
@@ -33,38 +36,21 @@ function built(fixture: MechanismFixture) {
   return buildMechanismAtScale(fixture, 1 * S);
 }
 
-/** The first blocker the drawer shows, as read. */
-function blockerOf(fixture: MechanismFixture) {
-  const [machine] = readDrawing(fixture).machines;
-  const blocker = machine.readiness.checks.find((check) => check.severity === 'blocker');
-  return { ready: machine.readiness.ready, checks: machine.readiness.checks, blocker };
-}
-
 describe('a cylinder nothing drives', () => {
-  it('adds a freedom to a four-bar whose coupler it is', () => {
-    const { mechanism } = built(cylinderCouplerFixture(S));
-    expect(mechanism.dof).toBe(2);
-    expect(mechanism.isMechanismValid()).toBe(false);
-  });
-
-  it('adds one each to a triangle of three', () => {
-    const { mechanism } = built(cylinderTriangleFixture(S));
-    expect(mechanism.dof).toBe(3);
-    expect(mechanism.isMechanismValid()).toBe(false);
-  });
-
-  it('adds one to a ram grounded at both ends of a four-bar', () => {
+  const REFUSED: [string, (scale?: number) => MechanismFixture, number][] = [
+    ['a four-bar whose coupler it is', cylinderCouplerFixture, 2],
+    ['a triangle of three, one each', cylinderTriangleFixture, 3],
     // Four moving bodies, five one-freedom joints: 3 * 4 - 2 * 5 = 2.
-    const { mechanism } = built(ramGroundedAtItsFreeEndFixture(S));
-    expect(mechanism.dof).toBe(2);
-    expect(mechanism.isMechanismValid()).toBe(false);
-  });
-
-  it('counts the one it leaves free beside one the machine moves', () => {
-    const { mechanism } = built(mixedCylinderFixture(S));
-    expect(mechanism.dof).toBe(2);
-    expect(mechanism.isMechanismValid()).toBe(false);
-  });
+    ['a ram grounded at both ends of a four-bar', ramGroundedAtItsFreeEndFixture, 2],
+    ['one left free beside one the machine moves', mixedCylinderFixture, 2],
+  ];
+  for (const [name, fixture, dof] of REFUSED) {
+    it(`adds its freedom to ${name}`, () => {
+      const { mechanism } = built(fixture(S));
+      expect(mechanism.dof).toBe(dof);
+      expect(mechanism.isMechanismValid()).toBe(false);
+    });
+  }
 
   it('still follows where the machine decides its length', () => {
     const { mechanism } = built(followerCylinderFixture(S));
@@ -77,36 +63,22 @@ describe('a cylinder nothing drives', () => {
     const spans = mechanism.joints.map((_, frame) => along(frame));
     expect(Math.max(...spans) - Math.min(...spans)).toBeGreaterThan(0.2 * S);
   });
-
-  it('leaves a driven cylinder running', () => {
-    expect(built(cylinderBoomFixture(S)).mechanism.isMechanismValid()).toBe(true);
-  });
 });
 
 describe('what the drawer says about it', () => {
-  it('names the cylinder, and says a cylinder nothing drives adds a freedom', () => {
-    const { blocker, checks } = blockerOf(cylinderCouplerFixture());
-    const said = read(blocker!);
-    expect(said.title).toBe('2 degrees of freedom, needs 1');
-    expect(said.summary).toBe('With the input held still, cylinder BC and link CD can still move.');
-    expect(said.explain).toBe(
-      'One input drives one motion. A cylinder that nothing drives can change length on its own, and that adds a degree of freedom.'
-    );
-    expect(said.fixes).toEqual([
-      'Set joint C to Welded',
-      'Ground joint C',
-      'Set joint B to Welded',
+  it('names the cylinder as the loose part, with fixes that hold it', () => {
+    const [machine] = readDrawing(cylinderCouplerFixture()).machines;
+    const blocker = machine.readiness.checks.find((check) => check.severity === 'blocker')!;
+    expect(blocker.kind).toBe('wrong-freedom');
+    // The cylinder (by its barrel) and the link it leaves loose.
+    expect(read(blocker).parts).toEqual(expect.arrayContaining(['BN', 'CD']));
+    expect(blocker.fixes.map(actionOfFix)).toEqual([
+      { kind: 'weld', joint: 'C' },
+      { kind: 'ground', joint: 'C' },
+      { kind: 'weld', joint: 'B' },
     ]);
     // Nothing is holding anything, so nothing says so.
-    expect(checks.some((check) => check.severity === 'note')).toBe(false);
-  });
-
-  it('lists the steps for a ram hanging by a free end, grounding it among them', () => {
-    const { blocker } = blockerOf(ramWithAFreeEndFixture());
-    const said = read(blocker!);
-    expect(said.title).toBe('4 degrees of freedom, needs 1');
-    expect(said.fixes).toContain('Ground joint F');
-    expect(said.explain).toContain('takes at least one away');
+    expect(machine.readiness.checks.some((check) => check.severity === 'note')).toBe(false);
   });
 
   it('runs once its advice has been followed', () => {
@@ -123,17 +95,21 @@ describe('what the drawer says about it', () => {
         broken: fixture,
         mistakes: [],
       });
-      const steps = walk.steps.map((step) => `${step.title} -> ${JSON.stringify(step.action)}`);
-      return `${walk.outcome}: ${steps.join(' / ')}`;
+      return { outcome: walk.outcome, actions: walk.steps.map((step) => step.action) };
     });
     expect(walks).toEqual([
-      'runs: 2 degrees of freedom, needs 1 -> {"kind":"weld","joint":"C"}',
+      { outcome: 'runs', actions: [{ kind: 'weld', joint: 'C' }] },
       // Two steps: grounding C leaves the ram's length and the arm free, and
       // grounding F then holds both.
-      'runs: 4 degrees of freedom, needs 1 -> {"kind":"ground","joint":"C"} / ' +
-        '3 degrees of freedom, needs 1 -> {"kind":"ground","joint":"F"}',
-      'runs: 2 degrees of freedom, needs 1 -> {"kind":"ground","joint":"C"}',
-      'runs: 2 degrees of freedom, needs 1 -> {"kind":"weld","joint":"H"}',
+      {
+        outcome: 'runs',
+        actions: [
+          { kind: 'ground', joint: 'C' },
+          { kind: 'ground', joint: 'F' },
+        ],
+      },
+      { outcome: 'runs', actions: [{ kind: 'ground', joint: 'C' }] },
+      { outcome: 'runs', actions: [{ kind: 'weld', joint: 'H' }] },
     ]);
   });
 });

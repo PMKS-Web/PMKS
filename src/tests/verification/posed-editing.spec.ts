@@ -1,6 +1,7 @@
 // joint.ts first: the model modules form an import cycle that only
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
+import { refuseMovingStart } from '../../app/model/start-move-refusal';
 import { RealJoint, RevJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
 import { Coord } from '../../app/model/coord';
@@ -509,10 +510,7 @@ describe('editing at a displaced pose', () => {
     displace(service);
     const was = startPoses(service);
 
-    expect(service.startMoveRefusal(0)).toEqual({
-      short: 'fixed angle AB',
-      long: 'Starting here would turn fixed angle AB. Turn off its Fixed Angle first.',
-    });
+    expect(service.startMoveRefusal(0)).toEqual(refuseMovingStart([links[0]], service.joints));
     expect(service.setCurrentPoseAsStart(joints[1])).toBe(false);
     expect(startPoses(service)).toBe(was);
   });
@@ -534,7 +532,7 @@ describe('editing at a displaced pose', () => {
     displace(service);
     const was = startPoses(service);
 
-    expect(service.startMoveRefusal(0)?.short).toBe('fixed angle TU');
+    expect(service.startMoveRefusal(0)).toEqual(refuseMovingStart([arm], service.joints));
     expect(service.setCurrentPoseAsStart(joints[1])).toBe(false);
     expect(startPoses(service)).toBe(was);
   });

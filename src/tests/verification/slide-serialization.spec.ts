@@ -1,7 +1,7 @@
 // joint.ts first: the model modules form an import cycle that only initializes
 // cleanly when entered here.
 import '../../app/model/joint';
-import { Checksum } from '../../app/services/transcoding/checksum';
+import { mechanismSection } from '../../test-utils/verification/mechanism-section';
 import { PrisJoint, RealJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
 import { slideAssemblyAt } from '../../app/model/slide-assembly';
@@ -28,15 +28,6 @@ import { teachingLabFourBarFixture } from '../../test-utils/verification/fixture
 // may turn against the slot -- so what these check is that each cell survives
 // the trip out to model objects and back, and that a rebuilt Slide is still one
 // after the reconcile pass has looked at it.
-
-/**
- * The joints, links, forces and selection — everything but the global-settings
- * prefix and the trailing checksum, which move for reasons unrelated to the
- * 2x2 (see template-url.spec.ts).
- */
-function mechanismSection(payload: string): string {
-  return new Checksum().strip(payload).split('.').slice(4).join('.');
-}
 
 /** A four-bar with one joint welded: the compound cell of the 2x2. */
 function compoundWeldFixture() {

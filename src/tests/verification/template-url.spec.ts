@@ -1,15 +1,14 @@
 // joint.ts first: the model modules form an import cycle that only
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
-import { Checksum } from '../../app/services/transcoding/checksum';
-import { PrisJoint, RealJoint } from '../../app/model/joint';
+import { mechanismSection } from '../../test-utils/verification/mechanism-section';
+import { PrisJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
 import {
   BUILT_IN_TEMPLATE_IDS,
   TEMPLATE_LINKAGES,
 } from '../../app/component/MODALS/templates/template-linkages';
 import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
-import { JOINT_TYPE, LINK_TYPE } from '../../app/services/transcoding/transcoder-data';
 import { buildMechanismFixture } from '../fixtures/mechanism-fixtures';
 import { TEMPLATE_BASELINES } from './template-baseline';
 import { MODEL_SCALE } from '../../app/model/render-scale';
@@ -23,18 +22,6 @@ function decode(payload: string): StringTranscoder {
   const transcoder = new StringTranscoder();
   transcoder.decodeURL(payload);
   return transcoder;
-}
-
-/**
- * The joints, links, forces and selection — everything but the global-settings
- * prefix and the trailing checksum.
- *
- * The prefix is excluded on purpose: all five templates predate GLOBAL_UNIT and
- * carry three enums, so re-encoding legitimately writes a fourth and shifts the
- * checksum with it. Nothing after that point is allowed to move.
- */
-function mechanismSection(payload: string): string {
-  return new Checksum().strip(payload).split('.').slice(4).join('.');
 }
 
 describe('built-in template URLs', () => {
@@ -72,21 +59,12 @@ describe('built-in template URLs', () => {
       });
 
       it('re-encodes its joints, links and forces byte-identically', () => {
-        // Stronger than the structural round trip below, which compares decoded
-        // data and so cannot see a record that gained or lost empty tokens.
-        // Every template URL is a string users have already shared.
+        // Byte-identical rather than structurally equal, so a record that gained
+        // or lost empty tokens shows. Every template URL is a string users have
+        // already shared.
         expect(mechanismSection(decode(TEMPLATE_LINKAGES[templateID]).encodeURL())).toBe(
           mechanismSection(TEMPLATE_LINKAGES[templateID])
         );
-      });
-
-      it('survives a decode/encode/decode round trip unchanged', () => {
-        const first = decode(TEMPLATE_LINKAGES[templateID]);
-        const second = decode(first.encodeURL());
-
-        expect(second.getJoints()).toEqual(first.getJoints());
-        expect(second.getLinks()).toEqual(first.getLinks());
-        expect(second.getForces()).toEqual(first.getForces());
       });
 
       it('solves to the pinned positions', () => {
@@ -129,41 +107,11 @@ describe('built-in template URLs', () => {
 // The slider-crank is the template that exercises the prismatic path, so its
 // structure gets asserted explicitly rather than only through the snapshot.
 describe('Slider_Crank prismatic structure', () => {
-  it('stores the slider as one grounded prismatic joint, with no block beside it', () => {
-    // The stored form. This payload used to spell the slider as three objects
-    // -- a pin, a coincident prismatic joint, and a zero-length block link
-    // joining them -- because that is what the writer emitted when it was
-    // typed in. The reader folds that spelling and the writer cannot produce
-    // it any more, so regenerating the payload rewrote it into the one joint
-    // (Stage 1 of `docs/joint-type-and-cylinder-plan.md`).
-    //
-    // That a URL in the *old* spelling still opens to the same drawing is
-    // proved in `services/transcoding/url-slider-fold.spec.ts`, which builds
-    // the trio and encodes it rather than pasting bytes that could drift from
-    // what the app used to write. This asserts the other half: that nothing
-    // here still emits the old spelling.
-    const transcoder = decode(TEMPLATE_LINKAGES['Slider_Crank']);
-    const jointC = transcoder.getJoints().find((joint) => joint.id === 'C')!;
-
-    expect(transcoder.getJoints().map((joint) => joint.id)).toEqual(['A', 'B', 'C']);
-    expect(jointC.type).toBe(JOINT_TYPE.PRISMATIC);
-    expect(jointC.isGrounded).toBe(true);
-
-    expect(transcoder.getLinks().map((link) => link.id)).toEqual(['AB', 'BC']);
-    expect(transcoder.getLinks().some((link) => link.type === LINK_TYPE.PISTON)).toBe(false);
-  });
-
   it('opens as that one joint, and the rod holds it at every timestep', () => {
-    // The test above is what the URL *says*; this is what opening it gives.
-    // The joint carries the pin's letter -- C, the one the canvas always drew
-    // and the one link BC is named after, since a slider's own letter is never
-    // shown.
-    //
-    // Keeping a pin and a prismatic joint coincident used to be a constraint
-    // the solver had to meet at every timestep, and this is where that was
-    // checked. There are no longer two of them to come apart, so what is
-    // checked instead is that the one joint is the one the rod is holding --
-    // at every timestep, not only the first.
+    // The pinned topology above is what the URL *says* (one grounded prismatic
+    // C, no block link); this is what opening it gives. A pin and a prismatic
+    // joint used to have to stay coincident; with one joint left, what can
+    // still go wrong is the rod holding some other copy of it.
     const { mechanism } = buildMechanismFixture(TEMPLATE_LINKAGES['Slider_Crank']);
 
     expect(mechanism.links[0].every((link) => link instanceof RealLink)).toBe(true);
@@ -188,10 +136,8 @@ describe('Slider_Crank prismatic structure', () => {
     // the circle-line intersection has to preserve. This is the assertion the
     // parametric-line rewrite must not move.
     const guideY = mechanism.joints[0].find((joint) => joint.id === 'C')!.y;
-    const prismatic = mechanism.joints[0].find(
-      (joint) => joint instanceof PrisJoint
-    ) as unknown as RealJoint;
-    expect((prismatic as unknown as PrisJoint).angle_rad).toBe(0);
+    const prismatic = mechanism.joints[0].find((joint) => joint instanceof PrisJoint)!;
+    expect((prismatic as PrisJoint).angle_rad).toBe(0);
 
     for (let timestep = 0; timestep < mechanism.joints.length; timestep++) {
       // Bit-exact equality held in the unscaled world; at model scale one

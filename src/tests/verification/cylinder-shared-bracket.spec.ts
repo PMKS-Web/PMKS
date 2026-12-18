@@ -9,6 +9,7 @@ import { NotificationService } from '../../app/services/notification.service';
 import { SaveHistoryService } from '../../app/services/save-history.service';
 import { cylindersIn, Cylinder } from '../../app/model/cylinder';
 import { RealLink } from '../../app/model/link';
+import { TWO_RAMS_ONE_BRACKET } from '../../test-utils/verification/maintainer-cylinder-payloads';
 
 /**
  * Two cylinders whose barrels are welded into one bracket.
@@ -30,11 +31,6 @@ import { RealLink } from '../../app/model/link';
  * The rule these hold the planner to: a body carried rigidly never writes a
  * joint that some cylinder places for itself.
  */
-
-// The drawing as the maintainer shared it. Rams T-V-U and T-Y-X, barrels TT1
-// and TT2, both leaves of the bracket TT1T2W together with the bar TW.
-const TWO_RAMS_ONE_BRACKET =
-  '2v.4A,Fe.5,0.1011.8T,T,Ec,18D,0.0T1,T1,hw,1I-,0.0U,U,1PA,1Zf,0.fV,V,UW,1E3,0,TT1T2W,T,T1.0W,W,3b,wE,0.0T2,T2,SK,wV,0.0X,X,az,nt,0.fY,Y,NE,-a,0,TT1T2W,T,T2..ARUV,UV,0,0,xr,1Os,26A69A,V,U,,.ARXY,XY,0,0,U5,uj,0d125a,Y,X,,.ARTT1T2W,TT1T2W,0,0,Jx,15O,26A69A,T,T1,W,T2,,TT1,TW,TT2.aRTT1,TT1,0,0,TG,1Dc,26A69A,T,T1,,.aRTW,TW,0,0,95,11D,c5cae9,T,W,,.aRTT2,TT2,0,0,LT,11M,0d125a,T,T2,,...N_9*2JUZvL';
 
 interface Harness {
   mechanism: MechanismService;
@@ -78,12 +74,16 @@ function ramWithInner(harness: Harness, inner: string): Cylinder {
   return harness.rams().find((one) => one.inner.id === inner)!;
 }
 
-/** Everything about the *other* ram and the bracket's third leaf that must hold. */
-function untouchedShape(harness: Harness) {
+/**
+ * Everything about the *other* ram -- the one whose barrel does not end at
+ * `inner` -- and the bracket's third leaf, all of which must hold.
+ */
+function untouchedShape(harness: Harness, inner: 'T1' | 'T2' = 'T1') {
+  const [barrelEnd, head, rodEnd] = inner === 'T1' ? ['T2', 'Y', 'X'] : ['T1', 'V', 'U'];
   return {
-    otherBarrel: harness.span('T', 'T2'),
-    otherRod: harness.span('Y', 'X'),
-    otherSpan: harness.span('T', 'X'),
+    otherBarrel: harness.span('T', barrelEnd),
+    otherRod: harness.span(head, rodEnd),
+    otherSpan: harness.span('T', rodEnd),
     thirdLeaf: harness.span('T', 'W'),
   };
 }
@@ -98,55 +98,35 @@ function expectUnchanged(
   expect(now.thirdLeaf).toBeCloseTo(was.thirdLeaf, 6);
 }
 
-describe('the drawing really is two rams sharing one welded bracket', () => {
-  it('has both barrels as leaves of one body, and one mount between them', () => {
-    const harness = build();
-    const rams = harness.rams();
-    expect(rams).toHaveLength(2);
-    const [first, second] = rams;
-    expect(first.mountA.id).toBe('T');
-    expect(second.mountA.id).toBe('T');
-    expect(first.barrelRoot.id).toBe('TT1T2W');
-    expect(second.barrelRoot.id).toBe('TT1T2W');
-    // Three leaves: the two barrels and the bar out to W.
-    const bracket = harness.mechanism.links.find((link) => link.id === 'TT1T2W') as RealLink;
-    expect(bracket.subset.map((leaf) => leaf.id).sort()).toEqual(['TT1', 'TT2', 'TW']);
-  });
-});
-
 describe('typing a new size at one of two rams in one bracket', () => {
-  it('gives the barrel the length that was typed', () => {
-    const harness = build();
-    const ram = ramWithInner(harness, 'T1');
-    const was = untouchedShape(harness);
-    const wanted = harness.span('T', 'T1') * 1.2;
+  // Either ram: the second's barrel is the bracket's other leaf.
+  for (const [inner, factor] of [
+    ['T1', 1.2],
+    ['T2', 0.8],
+  ] as const) {
+    it(`gives the barrel ending at ${inner} the length that was typed, and says nothing`, () => {
+      const harness = build();
+      // The premise, so this cannot go on asserting something about a drawing
+      // it no longer describes: both barrels leaves of one body with one mount
+      // between them, its third leaf the bar out to W.
+      expect(harness.rams().map((one) => [one.mountA.id, one.barrelRoot.id])).toEqual([
+        ['T', 'TT1T2W'],
+        ['T', 'TT1T2W'],
+      ]);
+      const bracket = harness.mechanism.links.find((link) => link.id === 'TT1T2W') as RealLink;
+      expect(bracket.subset.map((leaf) => leaf.id).sort()).toEqual(['TT1', 'TT2', 'TW']);
 
-    expect(harness.grid.setBarrelLength(ram, wanted)).toBe(true);
-    expect(harness.span('T', 'T1')).toBeCloseTo(wanted, 4);
-    expectUnchanged(was, untouchedShape(harness));
-  });
+      const ram = ramWithInner(harness, inner);
+      const was = untouchedShape(harness, inner);
+      const wanted = harness.span('T', inner) * factor;
 
-  it('and the same at the other one, whose barrel is the bracket s other leaf', () => {
-    const harness = build();
-    const ram = ramWithInner(harness, 'T2');
-    const was = {
-      otherBarrel: harness.span('T', 'T1'),
-      otherRod: harness.span('V', 'U'),
-      otherSpan: harness.span('T', 'U'),
-      thirdLeaf: harness.span('T', 'W'),
-    };
-    const wanted = harness.span('T', 'T2') * 0.8;
-
-    expect(harness.grid.setBarrelLength(ram, wanted)).toBe(true);
-    expect(harness.span('T', 'T2')).toBeCloseTo(wanted, 4);
-    const now = {
-      otherBarrel: harness.span('T', 'T1'),
-      otherRod: harness.span('V', 'U'),
-      otherSpan: harness.span('T', 'U'),
-      thirdLeaf: harness.span('T', 'W'),
-    };
-    expectUnchanged(was, now);
-  });
+      expect(harness.grid.setBarrelLength(ram, wanted)).toBe(true);
+      expect(harness.span('T', inner)).toBeCloseTo(wanted, 4);
+      expectUnchanged(was, untouchedShape(harness, inner));
+      // Nothing was refused.
+      expect(harness.notify.live.map((one) => one.text)).toEqual([]);
+    });
+  }
 
   it('gives the rod the length that was typed', () => {
     const harness = build();
@@ -208,15 +188,6 @@ describe('typing a new size at one of two rams in one bracket', () => {
     expect(harness.at('W').y).toBeCloseTo(bracketCorner.y, 6);
     expect(harness.span('T', 'T2')).toBeCloseTo(otherBarrel, 4);
     expect(harness.span('Y', 'X')).toBeCloseTo(otherRod, 4);
-  });
-
-  it('says nothing, because nothing was refused', () => {
-    const harness = build();
-    const ram = ramWithInner(harness, 'T1');
-
-    expect(harness.grid.setBarrelLength(ram, harness.span('T', 'T1') * 1.1)).toBe(true);
-
-    expect(harness.notify.live.map((one) => one.text)).toEqual([]);
   });
 
   it('is one undo entry, and undo puts the whole drawing back', () => {

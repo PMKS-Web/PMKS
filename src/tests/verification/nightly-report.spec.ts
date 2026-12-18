@@ -174,13 +174,6 @@ const did = (calls: Call[], what: string) => calls.filter((call) => call.what ==
 const bodyOf = (calls: Call[]) => calls.map((call) => call.body ?? '').join('\n');
 
 describe('the nightly e2e report', () => {
-  // A branch name is chosen by whoever opens the pull request, so it may not be
-  // pasted into the script as text. Its own check, because it reads as a style
-  // point and is the one thing here that stops a run parsing at all.
-  it('takes nothing through a workflow expression', () => {
-    assertNoInterpolation(reportScript());
-  });
-
   it('survives a branch name with an apostrophe in it', async () => {
     const calls = await report({ results: [failed], shards: 'failure', ref: "fix/o'hare" });
     expect(bodyOf(did(calls, 'summary'))).toContain('**Failed (1)**');

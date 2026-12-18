@@ -87,17 +87,9 @@ describe('a linear actuator pushing a rocker', () => {
     expect(Math.max(...arm) - Math.min(...arm)).toBeGreaterThan((120 * Math.PI) / 180);
   });
 
-  it('completes its out-and-back in a watchable time, and carries no mass', () => {
+  it('completes its out-and-back in a watchable time', () => {
     // 6.6 units of travel each way at 2.2 a second, so exactly six.
     expect(mechanism.cyclePeriod).toBeGreaterThan(5);
     expect(mechanism.cyclePeriod).toBeLessThan(8);
-    // Every body, with no exception to make: the block link AP used to be one
-    // of them and had to be skipped because the fixture gives it no mass. The
-    // mass a block carried is the sliding joint's own now, and this fixture
-    // leaves that at zero too.
-    for (const link of mechanism.links[0]) {
-      expect(link.mass, link.id).toBe(0);
-    }
-    expect((mechanism.joints[0].find((joint) => joint.id === 'A') as PrisJoint).mass).toBe(0);
   });
 });

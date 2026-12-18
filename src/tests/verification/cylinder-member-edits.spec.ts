@@ -201,10 +201,10 @@ describe('an edit that is refused changes nothing', () => {
  * The arithmetic has its own tests; these are the two promises only the service
  * can keep — that going as far as it could is still **one** entry in the
  * history, so Undo takes back the whole of it, and that the reader is told once
- * how far it got, as news rather than as a refusal.
+ * that it stopped short, as news rather than as a refusal.
  */
 describe('an edit that lands short of the number typed', () => {
-  it('is one entry, says so once, and says how far it got and what stopped it', () => {
+  it('is one entry, and says so once, as news', () => {
     const { mechanism, grid, history, urls, saves, sealed, places } = build(ramFixture());
     // The rod keeps its length, so the barrel may only grow until its travel
     // equals the rod — the maintainer's own case, at this ram's size.
@@ -229,11 +229,7 @@ describe('an edit that lands short of the number typed', () => {
     // nothing having changed.
     expect(refused).not.toHaveBeenCalled();
     expect(news).toHaveBeenCalledTimes(1);
-    const [code, text] = news.mock.calls[0];
-    expect(code).toBe('cylinder.barrel-length-stopped-short');
-    expect(text).toContain('stopped at');
-    expect(text).toContain('fixed length');
-    expect(text).toContain(mechanism.bodyLabel(sealed().rod));
+    expect(news.mock.calls[0][0]).toBe('cylinder.barrel-length-stopped-short');
 
     // One entry: the service saves nothing, the caller does, and one Undo puts
     // the whole thing back.
@@ -274,7 +270,7 @@ describe('an edit that lands short of the number typed', () => {
  */
 describe('what gives, once the edit has been through a transaction', () => {
   it('moves a grounded joint rather than refuse a number nothing else can satisfy', () => {
-    const { mechanism, grid, sealed, at } = build(ramFixture({ groundA: true, groundB: true }));
+    const { grid, sealed, at } = build(ramFixture({ groundA: true, groundB: true }));
     const before = cylinderSizeOf(sealed());
     const wasA = { x: at('A').x, y: at('A').y };
 

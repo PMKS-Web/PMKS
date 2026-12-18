@@ -10,6 +10,7 @@ import {
 import { MechanismService } from '../../app/services/mechanism.service';
 import { RealJoint } from '../../app/model/joint';
 import { SelectedTabService, TabID } from '../../app/selected-tab.service';
+import { buildMechanism } from '../../test-utils/verification/fixture';
 
 /**
  * Reversing a drive keeps the cycle exactly where it is and turns the machine
@@ -341,7 +342,17 @@ describe('Reversing a drive', () => {
   });
 
   it('declines when there is no solved cycle to turn round', () => {
-    const harness = createMechanismHarness();
-    expect(harness.service.mechanisms[0]?.withReversedDrive()).toBeUndefined();
+    // Driven, but grounded at one end only: two freedoms, so nothing is solved.
+    const { mechanism } = buildMechanism({
+      joints: [
+        { id: 'A', x: 0, y: 0, ground: true, input: true },
+        { id: 'B', x: 1, y: 0 },
+        { id: 'C', x: 2, y: 0 },
+      ],
+      links: [{ joints: 'AB' }, { joints: 'BC' }],
+      inputAngVel: 1,
+    });
+    expect(mechanism.isMechanismValid()).toBe(false);
+    expect(mechanism.withReversedDrive()).toBeUndefined();
   });
 });

@@ -34,7 +34,11 @@ import {
 // simultaneous constraint set; the Scotch yoke by the loop matrix. They seeded
 // the same zero for different reasons, so one fixture would not have caught it.
 
-/** Every timestep, in an array indexed the way the fixture's frames are. */
+/**
+ * Every timestep, in an array indexed the way the fixture's frames are. A rate
+ * the solver never wrote is recorded as NaN, so it fails every check below
+ * rather than reading as the plausible zero the initializer seeded.
+ */
 interface Trace {
   velocity: [number, number][];
   acceleration: [number, number][];
@@ -68,33 +72,10 @@ describe('a block on a grounded guide', () => {
   for (const { name, build, slider } of CASES) {
     const built = buildMechanism(build());
     const traces = traceJoints(built, [slider]);
-    const steps = built.mechanism.joints.length;
-
-    it(`is not held still by its own guide, in ${name}`, () => {
-      // The seed is the failure. Every sample has to carry a rate the solver
-      // worked out rather than the zero it started from, so a grounded slider
-      // the initializer never revisited shows up here as an absent entry --
-      // `traceJoints` records a missing joint as NaN precisely so that a rate
-      // nobody wrote reads as a failure rather than as a plausible number.
-      const rows = traces.get(slider)!;
-      for (let step = 0; step < steps; step++) {
-        for (const axis of [0, 1]) {
-          expect(
-            Number.isFinite(rows.velocity[step][axis]),
-            `${slider} v[${axis}] at step ${step}`
-          ).toBe(true);
-          expect(
-            Number.isFinite(rows.acceleration[step][axis]),
-            `${slider} a[${axis}] at step ${step}`
-          ).toBe(true);
-        }
-      }
-    });
 
     it(`has something to report in the first place, in ${name}`, () => {
       // Without this the file passes on a solver that answers zero everywhere,
-      // which is the defect itself: zero is what a grounded thing does, so it
-      // reads as an answer rather than as the absence of one.
+      // which is the defect itself.
       const rows = traces.get(slider)!;
       const largest = (samples: [number, number][]) =>
         Math.max(...samples.map(([x, y]) => Math.hypot(x, y)));

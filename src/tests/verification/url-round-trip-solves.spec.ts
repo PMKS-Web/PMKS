@@ -181,6 +181,14 @@ describe('a drawing that ran when it was saved runs when it is reopened', () => 
     const along = Math.hypot(b.x - a.x, b.y - a.y);
     const off = Math.abs((d.x - a.x) * (b.y - a.y) - (d.y - a.y) * (b.x - a.x)) / along;
     expect(off).toBeLessThan(1e-3);
+
+    // And an undo/redo replay of it is the fixed point: nothing drifts further.
+    const replayUrl = TestBed.inject(UrlGenerationService).generateUrlQuery();
+    const twice = readSolved(openFresh(replayUrl));
+    expect(twice.valid).toBe(true);
+    expect(twice.samples).toBe(solved.samples);
+    const drift = posesAgree(solved, twice);
+    expect(drift.worst, `joint ${drift.at} drifted`).toBeLessThan(URL_PRECISION);
   });
 
   const scenes: [string, Parameters<typeof slotScene>[0]][] = [
@@ -192,12 +200,15 @@ describe('a drawing that ran when it was saved runs when it is reopened', () => 
   ];
 
   scenes.forEach(([name, options]) => {
-    it(`${name} — survives the codec`, () => {
+    it(`${name} — survives the codec, and an undo/redo replay of it`, () => {
       const built = slotScene(options);
       const before = readSolved(built);
       expect(before.valid, `${name} has to run before it can be asked to run again`).toBe(true);
       expect(before.samples).toBeGreaterThan(10);
 
+      // What undo and redo actually do: hand the decoder a stored string and
+      // rebuild from it. A drawing that will not solve on that path has no
+      // cycle, no anchor and no ghost the moment anybody presses undo.
       const url = TestBed.inject(UrlGenerationService).generateUrlQuery();
       const after = readSolved(openFresh(url));
 
@@ -206,37 +217,16 @@ describe('a drawing that ran when it was saved runs when it is reopened', () => 
       expect(after.samples, `${name}: same cycle`).toBe(before.samples);
       const agree = posesAgree(before, after);
       expect(agree.worst, `${name}: joint ${agree.at} moved`).toBeLessThan(URL_PRECISION);
-    });
 
-    it(`${name} — survives an undo/redo replay`, () => {
-      const built = slotScene(options);
-      const before = readSolved(built);
-      // What undo and redo actually do: hand the decoder a stored string and
-      // rebuild from it. A drawing that will not solve on that path has no
-      // cycle, no anchor and no ghost the moment anybody presses undo.
-      const url = TestBed.inject(UrlGenerationService).generateUrlQuery();
-      const replayed = openFresh(url);
+      // The second replay is the fixed point: nothing drifts further.
       const second = TestBed.inject(UrlGenerationService).generateUrlQuery();
       const twice = readSolved(openFresh(second));
-
       expect(twice.valid, `${name}: still runs after two replays`).toBe(true);
       expect(twice.samples).toBe(before.samples);
-      // And the second replay is the fixed point: nothing drifts further.
-      const drift = posesAgree(readSolved(replayed), twice);
+      const drift = posesAgree(after, twice);
       expect(drift.worst, `${name}: joint ${drift.at} drifted on the second pass`).toBeLessThan(
         URL_PRECISION
       );
     });
-  });
-
-  it('the maintainer’s drawing survives an undo/redo replay too', () => {
-    const payload = fixturePayload(cylinderOnASlotFixture());
-    const once = readSolved(openFresh(payload));
-    const replayUrl = TestBed.inject(UrlGenerationService).generateUrlQuery();
-    const twice = readSolved(openFresh(replayUrl));
-    expect(twice.valid).toBe(true);
-    expect(twice.samples).toBe(once.samples);
-    const drift = posesAgree(once, twice);
-    expect(drift.worst, `joint ${drift.at} drifted`).toBeLessThan(URL_PRECISION);
   });
 });

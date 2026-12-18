@@ -5,7 +5,6 @@ import { PrisJoint } from '../../app/model/joint';
 import { Link, RealLink } from '../../app/model/link';
 import { MechanismService } from '../../app/services/mechanism.service';
 import { SettingsService } from '../../app/services/settings.service';
-import { ActiveObjService } from '../../app/services/active-obj.service';
 import { MechanismBuilder } from '../../app/services/transcoding/mechanism-builder';
 import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
 import { urlGeneratorFor } from '../../test-utils/url-encoding';

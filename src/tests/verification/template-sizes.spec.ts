@@ -51,7 +51,7 @@ describe('library templates drawn at real size', () => {
   for (const id of ids) {
     const { unit, factor } = LIBRARY_TEMPLATE_SIZES[id]!;
 
-    it(`${id} opens in its own unit, ${factor} times its fixture`, () => {
+    it(`${id} opens in its own unit, ${factor} times its fixture, and nothing else changes`, () => {
       const published = open(TEMPLATE_LINKAGES[id]);
       const fixture = atFixtureSize(id);
       expect(published.settings.lengthUnit.value).toBe(unit);
@@ -74,20 +74,11 @@ describe('library templates drawn at real size', () => {
       // Pins and bars are drawn in model units: grown with the drawing, the
       // template looks the same on its card as it did.
       expect(published.objectScale).toBeCloseTo(fixture.objectScale * factor, 1);
-    });
-
-    it(`${id} keeps its masses' numbers and its rpm`, () => {
-      const published = open(TEMPLATE_LINKAGES[id]);
-      const fixture = atFixtureSize(id);
+      // Size is all that changes: masses keep their numbers and the crank its rpm.
       const masses = (built: typeof published) =>
         built.service.links.map((link) => (link instanceof RealLink ? link.mass : 0));
       expect(masses(published)).toEqual(masses(fixture));
       expect(published.settings.inputSpeed.value).toBe(fixture.settings.inputSpeed.value);
     });
   }
-
-  it('leaves every other template at its fixture size', () => {
-    expect(ids).not.toContain('Four_Bar');
-    expect(ids).not.toContain('Toggle_Clamp');
-  });
 });

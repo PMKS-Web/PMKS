@@ -29,31 +29,15 @@ describe('a mechanism Gruebler counts as rigid', () => {
     expect(built.mechanism.isMechanismValid()).toBe(true);
   });
 
-  it('and turns as a parallelogram: every bar rigid, the coupler never turning', () => {
+  it('and turns as a parallelogram, the coupler never turning', () => {
     // The claim worth making is not that a cycle came back -- it is that the
-    // cycle is the motion a parallelogram has. Each bar keeps its length, and
-    // the coupler translates on a circle without rotating, which is what makes
-    // this linkage worth drawing in the first place.
+    // cycle is the motion a parallelogram has: the coupler translates on a
+    // circle without rotating, which is what makes this linkage worth drawing.
     const built = buildMechanism(redundantParallelCrankFixture());
     const frames = built.mechanism.joints;
     expect(frames.length).toBeGreaterThan(300);
 
     const at = (frame: (typeof frames)[number], id: string) => frame.find((one) => one.id === id)!;
-    const span = (id: string, other: string) =>
-      frames.map((frame) =>
-        Math.hypot(at(frame, id).x - at(frame, other).x, at(frame, id).y - at(frame, other).y)
-      );
-    for (const [from, to] of [
-      ['A', 'B'],
-      ['E', 'F'],
-      ['I', 'J'],
-      ['B', 'E'],
-      ['B', 'I'],
-    ]) {
-      const lengths = span(from, to);
-      expect(Math.max(...lengths) - Math.min(...lengths), `${from}${to}`).toBeLessThan(1e-3);
-    }
-
     // The coupler holds its heading the whole way round: that is what "the
     // third crank changes nothing" means, said as a measurement. The bound is
     // a twentieth of a degree -- the solver's own drift, and four orders below
@@ -113,11 +97,5 @@ describe('a mechanism Gruebler counts as rigid', () => {
     const welded = { ...teachingLabSliderCrankFixture(), welds: ['C'] };
 
     expect(buildMechanism(welded).mechanism.dof).toBe(0);
-  });
-
-  it('leaves an ordinary four-bar exactly where it found it', () => {
-    // Nothing above may reach a drawing the count already gets right: the
-    // geometry is asked only when the count says the linkage cannot move.
-    expect(buildMechanism(teachingLabFourBarFixture()).mechanism.dof).toBe(1);
   });
 });

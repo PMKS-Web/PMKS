@@ -148,19 +148,4 @@ describe('a walking-beam pumping unit, driven at the pitman pin', () => {
     expect(swept).toBeGreaterThan(140);
     expect(swept).toBeLessThan(180);
   });
-
-  it('keeps every member the length it was drawn', () => {
-    const { mechanism } = buildMechanism(pumpjackFixture());
-    const span = (frame: Joint[], a: string, b: string) => {
-      const at = (id: string) => frame.find((joint) => joint.id === id)!;
-      return Math.hypot(at(a).x - at(b).x, at(a).y - at(b).y);
-    };
-    for (const frame of mechanism.joints) {
-      expect(Math.abs(span(frame, 'A', 'M') - PUMPJACK.crank)).toBeLessThan(3e-4);
-      expect(Math.abs(span(frame, 'M', 'P') - PUMPJACK.pitman)).toBeLessThan(3e-4);
-      expect(Math.abs(span(frame, 'P', 'S') - PUMPJACK.tail)).toBeLessThan(3e-4);
-      expect(Math.abs(span(frame, 'S', 'H') - PUMPJACK.head)).toBeLessThan(3e-4);
-      expect(Math.abs(span(frame, 'H', 'R') - PUMPJACK.rod)).toBeLessThan(3e-4);
-    }
-  });
 });

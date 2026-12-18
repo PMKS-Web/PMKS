@@ -31,8 +31,10 @@ describe('an elliptical trammel', () => {
   const { mechanism } = buildMechanism(ellipticalTrammelFixture(true, S));
 
   it('solves, now that one of its slides is driven', () => {
+    expect(mechanism.isMechanismValid()).toBe(true);
     expect(mechanism.dof).toBe(1);
     expect(mechanism.joints.length).toBeGreaterThan(10);
+    expect(mechanism.joints[0].map((joint) => joint.id).sort()).toEqual(['A', 'B', 'T']);
   });
 
   it('keeps the two ends on a circle of the bar\u2019s own length', () => {
@@ -69,13 +71,6 @@ describe('an elliptical trammel', () => {
       // A rides the x axis, B the y axis, for the whole motion.
       expect(Math.abs(at('A').y / S)).toBeLessThan(1e-6);
       expect(Math.abs(at('B').x / S)).toBeLessThan(1e-6);
-    }
-  });
-
-  it('keeps the bar the length it was drawn', () => {
-    for (const frame of mechanism.joints) {
-      const at = (id: string): Joint => frame.find((joint) => joint.id === id)!;
-      expect(Math.hypot(at('A').x - at('B').x, at('A').y - at('B').y) / S).toBeCloseTo(L, 4);
     }
   });
 });

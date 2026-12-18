@@ -50,31 +50,8 @@ describe('the Peaucellier-Lipkin straight-line linkage', () => {
     expect(span(at(first, 'C'), at(first, 'P'))).toBeCloseTo(crank, 6);
     expect(span(at(first, 'O'), at(first, 'A'))).toBeCloseTo(long, 6);
     expect(span(at(first, 'O'), at(first, 'B'))).toBeCloseTo(long, 6);
-    for (const [a, b] of [
-      ['A', 'P'],
-      ['B', 'P'],
-      ['A', 'Q'],
-      ['B', 'Q'],
-    ]) {
+    for (const [a, b] of ['AP', 'BP', 'AQ', 'BQ']) {
       expect(span(at(first, a), at(first, b))).toBeCloseTo(side, 6);
-    }
-  });
-
-  it('keeps every bar the length it was drawn', () => {
-    const bars: [string, string][] = [
-      ['C', 'P'],
-      ['O', 'A'],
-      ['O', 'B'],
-      ['A', 'P'],
-      ['B', 'P'],
-      ['A', 'Q'],
-      ['B', 'Q'],
-    ];
-    for (const [a, b] of bars) {
-      const drawn = span(at(frames[0], a), at(frames[0], b));
-      for (const frame of frames) {
-        expect(Math.abs(span(at(frame, a), at(frame, b)) - drawn)).toBeLessThan(ROUNDING);
-      }
     }
   });
 
@@ -108,12 +85,5 @@ describe('the Peaucellier-Lipkin straight-line linkage', () => {
       .filter((joint) => joint instanceof RealJoint && joint.showCurve)
       .map((joint) => joint.id);
     expect(traced).toEqual(['Q']);
-  });
-
-  it('carries no mass, being a demonstration of shape', () => {
-    for (const link of built.links) {
-      expect(link.mass).toBe(0);
-      expect((link as { massMoI?: number }).massMoI).toBe(0);
-    }
   });
 });

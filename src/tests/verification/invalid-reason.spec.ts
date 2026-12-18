@@ -5,11 +5,12 @@ import { PrisJoint, RealJoint, RevJoint } from '../../app/model/joint';
 import { RealLink } from '../../app/model/link';
 import { MODEL_SCALE } from '../../app/model/render-scale';
 import { createMechanismHarness, MechanismHarness } from '../../test-utils/mechanism-harness';
+import { issueText } from '../../app/model/mechanism/setup-issue';
 
 // §6: "this linkage is not valid" is true of every failure and useful for none
-// of them. The one-line reason names the number, or the joint, or whatever it
-// actually is -- and it is the setup drawer's own first blocker, title and
-// summary, rather than a second set of sentences free to drift from the first.
+// of them. The one-line reason is the setup drawer's own first blocker, title
+// and summary, rather than a second set of sentences free to drift from the
+// first. What each blocker says is readiness-checks.spec.ts's business.
 
 const S = MODEL_SCALE;
 
@@ -36,68 +37,60 @@ function drawing(harness: MechanismHarness, joints: RealJoint[], bars: [number, 
   return harness.service;
 }
 
+const fourBar = (input: boolean) => [
+  pin('A', 0, 0, { ground: true, input }),
+  pin('B', 0, 1),
+  pin('C', 3, 2),
+  pin('D', 4, 0, { ground: true }),
+];
+const fourBars: [number, number][] = [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+];
+
+function slotless() {
+  const slider = new PrisJoint('C', 3 * S, 0);
+  slider.detach();
+  return slider;
+}
+
 describe('why a mechanism will not run', () => {
-  it('names the degrees of freedom when there are too many', () => {
-    const service = drawing(
-      createMechanismHarness(),
-      [pin('A', 0, 0, { ground: true, input: true }), pin('B', 1, 0), pin('C', 2, 0)],
-      [
-        [0, 1],
-        [1, 2],
-      ]
-    );
-    expect(service.invalidReason()).toBe(
-      '2 degrees of freedom, needs 1. With the input held still, link BC can still move.'
-    );
-  });
+  const cases: {
+    name: string;
+    kind: string;
+    joints: () => RealJoint[];
+    bars: [number, number][];
+  }[] = [
+    {
+      name: 'too many freedoms',
+      kind: 'wrong-freedom',
+      joints: () => [pin('A', 0, 0, { ground: true, input: true }), pin('B', 1, 0), pin('C', 2, 0)],
+      bars: fourBars.slice(0, 2),
+    },
+    { name: 'no input', kind: 'no-input', joints: () => fourBar(false), bars: fourBars },
+    {
+      name: 'a slider with nowhere to slide',
+      kind: 'slider-without-slot',
+      joints: () => [pin('A', 0, 0, { ground: true, input: true }), pin('B', 0, 1), slotless()],
+      bars: fourBars.slice(0, 2),
+    },
+  ];
 
-  it('says the input is missing', () => {
-    const service = drawing(
-      createMechanismHarness(),
-      [
-        pin('A', 0, 0, { ground: true }),
-        pin('B', 0, 1),
-        pin('C', 3, 2),
-        pin('D', 4, 0, { ground: true }),
-      ],
-      [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-      ]
-    );
-    expect(service.invalidReason()).toBe('No input is set. Nothing drives the motion yet.');
-  });
-
-  it('names the slider that has nowhere to slide', () => {
-    const slider = new PrisJoint('C', 3 * S, 0);
-    slider.detach();
-    const service = drawing(
-      createMechanismHarness(),
-      [pin('A', 0, 0, { ground: true, input: true }), pin('B', 0, 1), slider],
-      [
-        [0, 1],
-        [1, 2],
-      ]
-    );
-    expect(service.invalidReason()).toContain('Slider C has no slot.');
-  });
+  for (const { name, kind, joints, bars } of cases) {
+    it(`says the setup drawer's first blocker, for ${name}`, () => {
+      const service = drawing(createMechanismHarness(), joints(), bars);
+      const first = service
+        .readinessOfEachMechanism()
+        .flatMap((readiness) => readiness.checks)
+        .find((issue) => issue.severity === 'blocker')!;
+      expect(first.kind).toBe(kind);
+      expect(service.invalidReason()).toBe(issueText(first));
+    });
+  }
 
   it('says nothing at all when the mechanism is fine', () => {
-    const service = drawing(
-      createMechanismHarness(),
-      [
-        pin('A', 0, 0, { ground: true, input: true }),
-        pin('B', 0, 1),
-        pin('C', 3, 2),
-        pin('D', 4, 0, { ground: true }),
-      ],
-      [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-      ]
-    );
+    const service = drawing(createMechanismHarness(), fourBar(true), fourBars);
     expect(service.invalidReason()).toBeUndefined();
   });
 });

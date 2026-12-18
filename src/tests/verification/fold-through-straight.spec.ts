@@ -24,28 +24,11 @@ import {
  *   half a reader sees.
  *
  * What both assert is the same thing, and it is deliberately about the whole
- * cycle rather than about any one pose: every bar keeps its length from end to
- * end, and the drawing comes home. A branch flip shows up in both -- a bar
- * whose length jumps, or a cycle that ends somewhere the start was not.
+ * cycle rather than about any one pose: the drawing comes home. A branch flip
+ * shows up as a cycle that ends somewhere the start was not, or as a bar whose
+ * length jumps, which `gallery-rigidity.spec.ts` checks for both.
  */
 describe('a linkage that folds through a straight line', () => {
-  /** Every rigid pair in the drawing, and how much it varied across the cycle. */
-  function rigidity(built: ReturnType<typeof buildMechanism>) {
-    const frames = built.mechanism.joints;
-    const at = (frame: (typeof frames)[number], id: string) => frame.find((one) => one.id === id)!;
-    return (pairs: readonly (readonly [string, string])[]) =>
-      pairs.map(([from, to]) => {
-        const lengths = frames.map((frame) =>
-          Math.hypot(at(frame, to).x - at(frame, from).x, at(frame, to).y - at(frame, from).y)
-        );
-        return {
-          pair: `${from}${to}`,
-          at: Math.min(...lengths),
-          drift: Math.max(...lengths) - Math.min(...lengths),
-        };
-      });
-  }
-
   /** How far each joint ended from where it began. */
   function closes(built: ReturnType<typeof buildMechanism>): number {
     const frames = built.mechanism.joints;
@@ -56,22 +39,17 @@ describe('a linkage that folds through a straight line', () => {
     );
   }
 
-  it('turns a rhombus all the way round without changing a bar', () => {
-    const built = buildMechanism(equalSidedFourBarFixture());
-    expect(built.mechanism.dof).toBe(1);
-    expect(built.mechanism.isMechanismValid()).toBe(true);
-
-    // Four equal sides, and they stay equal. A crossover at either fold shows
-    // up here first: the coupler has to stretch to reach the other branch.
-    for (const bar of rigidity(built)([
-      ['A', 'B'],
-      ['B', 'G'],
-      ['G', 'H'],
-    ])) {
-      expect(bar.drift, `${bar.pair} at ${bar.at}`).toBeLessThan(1e-3);
-    }
-    expect(closes(built)).toBeLessThan(1e-3);
-  });
+  for (const [name, fixture] of [
+    ['a rhombus', equalSidedFourBarFixture],
+    ['the redundant-crank parallelogram', redundantParallelCrankFixture],
+  ] as const) {
+    it(`turns ${name} all the way round and comes home`, () => {
+      const built = buildMechanism(fixture());
+      expect(built.mechanism.dof).toBe(1);
+      expect(built.mechanism.isMechanismValid()).toBe(true);
+      expect(closes(built)).toBeLessThan(1e-3);
+    });
+  }
 
   it('and passes through the fold rather than stopping at it', () => {
     // The two flat poses are a quarter and three-quarters of the way round. A
@@ -91,23 +69,5 @@ describe('a linkage that folds through a straight line', () => {
     });
     expect(Math.min(...spread)).toBeLessThan(1e-3);
     expect(Math.max(...spread)).toBeGreaterThan(1);
-  });
-
-  it('turns the redundant-crank parallelogram without tearing it', () => {
-    const built = buildMechanism(redundantParallelCrankFixture());
-    expect(built.mechanism.dof).toBe(1);
-    expect(built.mechanism.isMechanismValid()).toBe(true);
-
-    for (const bar of rigidity(built)([
-      ['A', 'B'],
-      ['E', 'F'],
-      ['I', 'J'],
-      ['B', 'E'],
-      ['B', 'I'],
-      ['E', 'I'],
-    ])) {
-      expect(bar.drift, `${bar.pair} at ${bar.at}`).toBeLessThan(1e-3);
-    }
-    expect(closes(built)).toBeLessThan(1e-3);
   });
 });

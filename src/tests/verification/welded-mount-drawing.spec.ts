@@ -366,9 +366,6 @@ describe('where the skin paints a welded body', () => {
     harness.service.finishStructuralEdit(true);
     const loose = harness.service.sealedStructures()[0];
     expect(keysOf([loose])).toEqual([`cylinder:${loose.seal.id}`]);
-    // The silhouette exists either way -- it is what the skin draws from -- and
-    // nothing asks for it while the member is a body of its own.
-    expect(memberSilhouette(loose, 'barrel', 0.15 * SettingsService.objectScale)).toContain('M');
   });
 });
 

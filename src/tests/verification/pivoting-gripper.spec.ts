@@ -36,13 +36,9 @@ describe('a gripper with no redundant constraint', () => {
       for (const id of ['F', 'H']) {
         expect(Math.hypot(at(t, id).x - at(0, id).x, at(t, id).y - at(0, id).y)).toBeLessThan(3e-4);
       }
-      // Rods and jaws stay their own length.
-      for (const [a, b] of [
-        ['B', 'G'],
-        ['C', 'I'],
-        ['F', 'K'],
-        ['H', 'J'],
-      ] as const) {
+      // Rods and jaws stay their own length. Built at MODEL_SCALE rather than
+      // the gallery's scale 1, so the gallery's rigidity sweep does not cover it.
+      for (const [a, b] of ['BG', 'CI', 'FK', 'HJ']) {
         const now = Math.hypot(at(t, a).x - at(t, b).x, at(t, a).y - at(t, b).y);
         const was = Math.hypot(at(0, a).x - at(0, b).x, at(0, a).y - at(0, b).y);
         expect(Math.abs(now - was)).toBeLessThan(3e-3);

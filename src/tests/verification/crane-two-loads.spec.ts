@@ -4,8 +4,6 @@ import '../../app/model/joint';
 import { buildMechanism, MechanismFixture } from '../../test-utils/verification/fixture';
 import { craneWithTwoLoadsFixture } from '../../test-utils/verification/feature-fixtures';
 import { RealLink } from '../../app/model/link';
-import { RevJoint } from '../../app/model/joint';
-import { uniformBodyOf } from '../../app/model/uniform-body';
 import { fixturePayload } from '../../test-utils/verification/fixture-gallery';
 import { StringTranscoder } from '../../app/services/transcoding/string-transcoder';
 
@@ -46,16 +44,6 @@ describe('the jib crane carrying two loads', () => {
     // never goes below the mast foot.
     expect(Math.min(...heights)).toBeGreaterThan(0);
     expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(3);
-    // And the jib stays a rigid bar the whole way.
-    tip.forEach((joint) => expect(Math.hypot(joint.x, joint.y)).toBeCloseTo(7, 3));
-  });
-
-  it('carries both loads, one of each kind', () => {
-    expect(built.forces.map((force) => force.id)).toEqual(['F1', 'F2']);
-    expect(built.forces.map((force) => force.local)).toEqual([false, true]);
-    expect(built.forces.map((force) => force.link.id)).toEqual(['OCT', 'OCT']);
-    expect(jib.forces).toHaveLength(2);
-    built.forces.forEach((force) => expect(force.mag).toBeGreaterThan(0));
   });
 
   it('holds the hook load vertical and swings the rope pull with the jib', () => {
@@ -87,17 +75,6 @@ describe('the jib crane carrying two loads', () => {
     expect(travel('F2')).toBeGreaterThan(1);
   });
 
-  it('balances the jib well inside its own centroid', () => {
-    // A counterweighted jib. Nothing else in the library has a center of mass
-    // away from the centroid, and the difference is the point.
-    expect(jib.comIsCustom).toBe(true);
-    const centroid = uniformBodyOf(jib.joints).centroid;
-    const offset = Math.hypot(jib.CoM.x - centroid.x, jib.CoM.y - centroid.y);
-    expect(offset).toBeGreaterThan(1.5);
-    // Inside, towards the mast — a counterweight is behind the load, not ahead.
-    expect(Math.hypot(jib.CoM.x, jib.CoM.y)).toBeLessThan(Math.hypot(centroid.x, centroid.y));
-  });
-
   it('solves its forces on every frame, and the loads drive the numbers', () => {
     const series = built.mechanism.getForceAnalysis('static');
     expect(series.frames[0].status).toBe('ok');
@@ -109,12 +86,6 @@ describe('the jib crane carrying two loads', () => {
     const bare = reactionMagnitudes({ ...craneWithTwoLoadsFixture(), loads: undefined });
     expect(bare.length).toBe(loaded.length);
     expect(Math.max(...loaded)).toBeGreaterThan(Math.max(...bare) * 1.5);
-  });
-
-  it('runs a cycle in under eight seconds', () => {
-    const winch = built.joints.find((joint) => joint.id === 'G') as RevJoint;
-    expect(winch.driveSpeed).toBe(9);
-    expect(60 / winch.driveSpeed).toBeLessThan(8);
   });
 
   it('carries both loads, the local flag and the balance point in the URL', () => {

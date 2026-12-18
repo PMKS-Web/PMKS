@@ -44,18 +44,16 @@ const reactionsAt = (mechanism: Mechanism, series: ForceAnalysisSeries, t: numbe
   series.frames[t].jointReactions.get(joint) ?? [0, 0];
 
 describe('force analysis with a link pinned to ground at both ends', () => {
-  it('solves, where it used to refuse the drawing as over-supported', () => {
-    const { mechanism } = buildMechanism(fourBar(true));
-    everyFrameOk(mechanism.getForceAnalysis('static'));
-  });
-
-  it('answers exactly as the same four-bar with its ground link left implicit', () => {
+  it('solves, where it used to refuse, exactly as with its ground link left implicit', () => {
     const plain = buildMechanism(fourBar(false)).mechanism;
     const framed = buildMechanism(fourBar(true)).mechanism;
     const a = plain.getForceAnalysis('static');
     const b = framed.getForceAnalysis('static');
     everyFrameOk(a);
     everyFrameOk(b);
+    // A four-bar at a plain pose has a determinate solution and no shared
+    // support, so the evenest split is never taken there.
+    expect(a.sharedSupportFrames).toBe(0);
     expect(b.frames.length).toBe(a.frames.length);
     for (let t = 0; t < a.frames.length; t += 7) {
       expect(b.frames[t].inputEffort!.valueSI).toBeCloseTo(a.frames[t].inputEffort!.valueSI, 6);
@@ -178,13 +176,5 @@ describe('force analysis with supports that share a line', () => {
     const { mechanism } = buildMechanismFixture(WEIGHTED_GRIPPER);
     expect(mechanism.dof).toBeGreaterThan(1);
     expect(mechanism.isMechanismValid()).toBe(false);
-  });
-
-  it('still refuses a load nothing balances', () => {
-    // A four-bar at a plain pose has a determinate solution and no shared
-    // support, so the evenest split is never taken there.
-    const { mechanism } = buildMechanism(fourBar(false));
-    const series = mechanism.getForceAnalysis('static');
-    expect(series.sharedSupportFrames).toBe(0);
   });
 });

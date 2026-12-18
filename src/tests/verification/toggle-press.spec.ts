@@ -111,7 +111,6 @@ describe('a toggle press closed by a hydraulic ram', () => {
     const knees = samples.map((sample) => sample.knee);
     expect(Math.min(...knees)).toBeGreaterThan(200);
     expect(Math.max(...knees)).toBeLessThan(265);
-    expect(Math.max(...knees)).toBeLessThan(270);
     for (const sample of samples) {
       expect(sample.slider.y).toBeGreaterThan(DEAD_POINT_DEPTH);
     }

@@ -34,16 +34,13 @@ interface Sample {
   ram: { x: number; y: number };
   /** Crank pin to lever pivot: whether the block is still on the slot line. */
   offSlot: number;
-  crankLength: number;
-  leverLength: number;
-  connector: number;
 }
 
 function sampleMotion(): { samples: Sample[]; frames: number; dof: number } {
   const { mechanism } = buildMechanism(shaperQuickReturnFixture());
   const samples = mechanism.joints.map((frame) => {
     const at = (id: string): Joint => frame.find((joint) => joint.id === id)!;
-    const [a, b, c, d, r] = ['A', 'B', 'C', 'D', 'R'].map(at);
+    const [b, c, d, r] = ['B', 'C', 'D', 'R'].map(at);
     const lever = Math.hypot(d.x - c.x, d.y - c.y);
     return {
       // Measured from the ray C -> A, which is straight up.
@@ -52,9 +49,6 @@ function sampleMotion(): { samples: Sample[]; frames: number; dof: number } {
       // The block is on the slot when the pin, the pivot and the tip are
       // collinear: the cross product of the two rays, over the lever's length.
       offSlot: Math.abs((b.x - c.x) * (d.y - c.y) - (b.y - c.y) * (d.x - c.x)) / lever,
-      crankLength: Math.hypot(b.x - a.x, b.y - a.y),
-      leverLength: lever,
-      connector: Math.hypot(r.x - d.x, r.y - d.y),
     };
   });
   return {
@@ -70,14 +64,6 @@ describe("a shaper's quick-return drive", () => {
   it('is one degree of freedom and turns a full revolution', () => {
     expect(dof).toBe(1);
     expect(frames).toBeGreaterThan(300);
-  });
-
-  it('keeps the crank, the lever and the connector rigid', () => {
-    for (const sample of samples) {
-      expect(sample.crankLength).toBeCloseTo(SHAPER.crank, 3);
-      expect(sample.leverLength).toBeCloseTo(SHAPER.lever, 3);
-      expect(sample.connector).toBeCloseTo(SHAPER.connector, 3);
-    }
   });
 
   it('keeps the crank pin in the slot at every angle', () => {

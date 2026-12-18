@@ -9,7 +9,6 @@ import {
   RADIAL_CRANK,
   RADIAL_CYLINDERS,
   RADIAL_PISTON_IDS,
-  RADIAL_ROD,
 } from '../../test-utils/verification/slot-fixtures';
 
 // Five sliders on one crank. Nothing else in the suite has more than two, and
@@ -31,16 +30,6 @@ describe('a five-cylinder radial engine', () => {
   it('is one degree of freedom and turns a full revolution', () => {
     expect((mechanism as unknown as { dof: number }).dof).toBe(1);
     expect(frames).toBeGreaterThan(300);
-  });
-
-  it('keeps every rod rigid and the crank on its throw', () => {
-    for (let t = 0; t < frames; t++) {
-      expect(Math.abs(Math.hypot(at(t, 'A').x, at(t, 'A').y) - RADIAL_CRANK)).toBeLessThan(3e-4);
-      for (const piston of PISTONS) {
-        const rod = Math.hypot(at(t, 'A').x - at(t, piston).x, at(t, 'A').y - at(t, piston).y);
-        expect(Math.abs(rod - RADIAL_ROD)).toBeLessThan(3e-3);
-      }
-    }
   });
 
   it('keeps each piston on its own guide', () => {

@@ -24,8 +24,8 @@ import { ellipticalCrankFixture } from '../../test-utils/verification/slot-fixtu
 // something left to solve for.
 //
 // What the assertions below are really checking is that neither repair bought
-// the animation at the cost of the linkage: every bar has to still measure what
-// it measured, and E has to stay on the guide rather than near it.
+// the animation at the cost of the linkage: E has to stay on the guide rather
+// than near it. (Every bar keeping its length is gallery-rigidity.spec.ts.)
 
 /** Where the fixed guide runs, read back off the fixture's own definition. */
 const GUIDE_ANGLE = Math.atan2(0.050399 - 0.05919, 4.561923 - 1.432252);
@@ -35,44 +35,17 @@ describe('an ordinary six-bar with a grounded guide', () => {
   const { mechanism } = buildMechanism(ellipticalCrankFixture());
   const frames = mechanism.joints;
   const at = (step: number, id: string): Joint => frames[step].find((j) => j.id === id)!;
-  const length = (step: number, a: string, b: string) =>
-    Math.hypot(at(step, a).x - at(step, b).x, at(step, a).y - at(step, b).y);
   // Solved positions are kept to four decimals, so a distance between two of
   // them carries a few of those. Everything below is bounded by that rounding
   // rather than by a round number of decimal places.
   const ROUNDING = 5e-4;
 
-  it('counts as a one-degree-of-freedom mechanism', () => {
-    expect((mechanism as unknown as { dof: number }).dof).toBe(1);
-  });
-
-  it('precomputes a whole revolution rather than a single frame', () => {
+  it('is one degree of freedom, and precomputes a whole revolution rather than a single frame', () => {
+    expect(mechanism.dof).toBe(1);
     // A one-degree crank step closes its cycle in 360 samples; the count is the
     // shape of the failure this replaces, which stopped after one.
     expect(PositionSolver.unsolvableJoints).toEqual([]);
     expect(frames.length).toBeGreaterThan(300);
-  });
-
-  it('keeps every bar the length it was drawn', () => {
-    // The whole point of refusing to animate this before was that a solve which
-    // moves the joints without holding the links is a picture of a different
-    // mechanism. AB is the crank the walk places; the rest come out of the
-    // simultaneous solve, including both bars of the ternary CDE.
-    for (let step = 0; step < frames.length; step++) {
-      for (const [a, b] of [
-        ['A', 'B'],
-        ['B', 'C'],
-        ['C', 'D'],
-        ['C', 'E'],
-        ['D', 'E'],
-        ['D', 'F'],
-      ] as const) {
-        expect(
-          Math.abs(length(step, a, b) - length(0, a, b)),
-          `${a}${b} at step ${step}`
-        ).toBeLessThan(ROUNDING);
-      }
-    }
   });
 
   it('keeps the block a single point, which is now the joint itself', () => {

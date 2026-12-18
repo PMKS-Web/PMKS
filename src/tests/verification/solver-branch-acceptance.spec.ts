@@ -30,6 +30,22 @@ const solver = PositionSolver as unknown as {
   resetStaticVariables: () => void;
 };
 
+/** Held at `pose`, and refused at the accepted sample once `id` is moved to `flipped`. */
+function expectHeadingRefused(
+  system: SimultaneousSystem,
+  pose: Map<string, number[]>,
+  id: string,
+  flipped: number[]
+) {
+  solver.resetStaticVariables();
+  solver.simultaneousSystem = system;
+  solver.jointMapPositions = new Map(pose);
+  expect(solver.headingsHeld()).toBe(true);
+  solver.jointMapPositions.set(id, flipped);
+  expect(solver.headingsHeld()).toBe(false);
+  solver.resetStaticVariables();
+}
+
 describe('a welded heading that has turned end for end', () => {
   const dir: [number, number] = [1, 0];
   const system: SimultaneousSystem = {
@@ -54,18 +70,15 @@ describe('a welded heading that has turned end for end', () => {
   });
 
   it('is refused when the sample is accepted', () => {
-    solver.resetStaticVariables();
-    solver.simultaneousSystem = system;
-
-    solver.jointMapPositions = new Map([
-      ['A', [0, 0]],
-      ['B', [4, 0]],
-    ]);
-    expect(solver.headingsHeld()).toBe(true);
-
-    solver.jointMapPositions.set('B', [-4, 0]);
-    expect(solver.headingsHeld()).toBe(false);
-    solver.resetStaticVariables();
+    expectHeadingRefused(
+      system,
+      new Map([
+        ['A', [0, 0]],
+        ['B', [4, 0]],
+      ]),
+      'B',
+      [-4, 0]
+    );
   });
 });
 
@@ -97,32 +110,17 @@ describe('a rider sitting in its slot back to front', () => {
   });
 
   it('is refused when the sample is accepted', () => {
-    solver.resetStaticVariables();
-    solver.simultaneousSystem = system;
-
-    solver.jointMapPositions = new Map(square);
-    expect(solver.headingsHeld()).toBe(true);
-
-    solver.jointMapPositions.set('F', [0, -1]);
-    expect(solver.headingsHeld()).toBe(false);
-    solver.resetStaticVariables();
+    expectHeadingRefused(system, square, 'F', [0, -1]);
   });
 
   it('and refused whichever way the slot itself is drawn', () => {
     // The slot's own two joints can be listed either way round; the rider is
     // no more back to front for that, and no less.
-    solver.resetStaticVariables();
-    solver.simultaneousSystem = {
+    const reversed: SimultaneousSystem = {
       unknownIds: ['W', 'F'],
       constraints: [{ kind: 'fixedAngle', a1: 'W', a2: 'F', b1: 'Q', b2: 'P', sin: -1, cos: 0 }],
     };
-
-    solver.jointMapPositions = new Map(square);
-    expect(solver.headingsHeld()).toBe(true);
-
-    solver.jointMapPositions.set('F', [0, -1]);
-    expect(solver.headingsHeld()).toBe(false);
-    solver.resetStaticVariables();
+    expectHeadingRefused(reversed, square, 'F', [0, -1]);
   });
 });
 

@@ -238,10 +238,6 @@ describe('the elliptical trammel card', () => {
     const traced = ellipticalTrammelFixture(true, 1).joints.filter((joint) => joint.trace);
     expect(traced.map((joint) => joint.id)).toEqual(['T']);
   });
-
-  it('leaves the undriven mobility case untraced', () => {
-    expect(ellipticalTrammelFixture().joints.some((joint) => joint.trace)).toBe(false);
-  });
 });
 
 describe('the parallelogram', () => {

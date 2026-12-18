@@ -243,10 +243,6 @@ describe('either order of the two slot joints', () => {
     sliders: [{ at: 'B', on: { carrier: 'CD', a: 'D', b: 'C' } }],
   });
 
-  it('reaches the carrier from its free end without throwing', () => {
-    expect(() => sample(swapped())).not.toThrow();
-  });
-
   it('closes the loop the other way round', () => {
     const { mechanism } = buildMechanism(swapped());
 
@@ -263,14 +259,6 @@ describe('either order of the two slot joints', () => {
     forward.forEach((entry, index) => {
       expect(reversed[index].leverAngVel, `omega t=${index}`).toBeCloseTo(entry.leverAngVel, 6);
       expect(reversed[index].leverAngAcc, `alpha t=${index}`).toBeCloseTo(entry.leverAngAcc, 6);
-    });
-  });
-
-  it('still matches the closed form when anchored at the free end', () => {
-    sample(swapped()).forEach(({ theta, leverAngVel }, index) => {
-      const s = span(theta, OFFSET);
-      const expected = (INPUT_SPEED * CRANK * (CRANK - OFFSET * Math.cos(theta))) / (s * s);
-      expect(leverAngVel, `t=${index}`).toBeCloseTo(expected, 3);
     });
   });
 });

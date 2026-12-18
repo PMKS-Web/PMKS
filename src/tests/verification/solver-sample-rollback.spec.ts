@@ -105,20 +105,10 @@ describe('a sample the solver turns away', () => {
 
     // Not only the joint positions: the boundary the next sample would
     // interpolate from, and the spans this one had already recorded answers
-    // for, are part of the same undo.
+    // for, are part of the same undo. The boundary is the field the travel
+    // check reached past: `boundaryDriven` writes it before any validator has
+    // had a say.
     expect(snapshot(solver)).toBe(before);
-    solver.resetStaticVariables();
-  });
-
-  it('leaves the moving boundary where the last accepted sample put it', () => {
-    // Stated on its own, because this is the field the travel check reached
-    // past: `boundaryDriven` writes it before any validator has had a say.
-    const { solver, parts } = refusedByTravel();
-    const boundary = new Map(solver.boundaryPose);
-
-    solver.determinePositionAnalysis(parts.joints, parts.links, [], true);
-
-    expect(solver.boundaryPose).toEqual(boundary);
     expect(solver.boundaryPose?.get('D')).toEqual([10, 0]);
     solver.resetStaticVariables();
   });
