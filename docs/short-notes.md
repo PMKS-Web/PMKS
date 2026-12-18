@@ -1888,6 +1888,12 @@ service that resolves its dependencies on first *use* then reads a destroyed inj
 eagerly where the ring allows it, and hand the predicate back on destroy
 (`destroyRef.onDestroy`). `NewGridComponent`'s `whenArrowsNudge` is the example.
 
+### Escape closes an open drawer and keeps the selection
+
+To deselect a part while Export Data stays open, tap bare grid. `e2e/export-flow.mjs` finds a
+clear spot on `#backgroundAndGrid` with `elementFromPoint`. This leaves `selectedJoint` set
+and changes `objType` to `Grid`, so the list must check both before marking a row.
+
 ### A key pressed into an open menu is the menu's
 
 `KeyboardShortcutsService` listens on `window` and answered every keystroke that was not typed into
