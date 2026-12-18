@@ -1,7 +1,9 @@
 <div id="editWrapper">
   <div class="editBody" [class.frozen]="panelIsFrozen()">
     @if (this.activeSrv.objType == 'MultiSelection') {
-      <app-multi-edit-panel [tutorialGuide]="tutorial.editorGuide()" />
+      @defer (on immediate) {
+        <app-multi-edit-panel [tutorialGuide]="tutorial.editorGuide()" />
+      }
     }
 
     @if (

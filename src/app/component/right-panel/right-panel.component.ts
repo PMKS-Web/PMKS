@@ -7,7 +7,7 @@ import {
   DestroyRef,
   DoCheck,
   HostListener,
-  viewChild,
+  signal,
 } from '@angular/core';
 import { whenModeChanges } from '../../services/mode-change-hooks';
 import { animate, state, style, transition, trigger } from '@angular/animations';
@@ -114,7 +114,6 @@ export class RightPanelComponent implements DoCheck {
    */
   private tutorial = inject(TutorialService);
   protected readonly lessons = inject(TutorialLessonsService);
-  private readonly lessonPanel = viewChild(TutorialLessonsComponent);
 
   /**
    * Whether the tutorial's card is showing above whatever page is open.
@@ -134,7 +133,7 @@ export class RightPanelComponent implements DoCheck {
   }
 
   protected focusTutorialLesson(): void {
-    this.lessonPanel()?.focusHeading();
+    if (this.lessons.visible()) this.lessons.requestFocus();
   }
 
   constructor() {
@@ -167,6 +166,13 @@ export class RightPanelComponent implements DoCheck {
    * drawing it is a part of.
    */
   static readonly EXPORT_TAB = 7;
+  /** Bumped each time Export Data is asked for so an already-open drawer resets without eagerly importing ExportFlowService. */
+  static readonly exportReset = signal(0);
+
+  static openExport(): void {
+    this.exportReset.update((count) => count + 1);
+    this.insistOn(this.EXPORT_TAB);
+  }
   turnOnDebugger() {
     this.settingsService.isGridDebugOn = !this.settingsService.isGridDebugOn;
   }

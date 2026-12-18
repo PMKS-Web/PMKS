@@ -283,6 +283,10 @@ export const NOT_RUN = [
     why: 'Its baseline is per machine — `drag-perf-baseline.json` records what this hardware managed. A shared runner shares its cores with whoever else is on the box, so the number it produces means nothing against that file.',
   },
   {
+    name: 'load-performance',
+    why: 'Serves a production build (`dist/pmksweb`) with Brotli over HTTP/2 and times throttled mobile loads; the gate and nightly runners serve an unminified dev server.',
+  },
+  {
     name: 'reuse-parity',
     why: 'Needs a second dev server built from the branch’s base to compare against, and nine of its scenes declare an intended change, so it is green only against the base it was written for.',
   },

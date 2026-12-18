@@ -1,7 +1,5 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-// eslint-disable-next-line no-restricted-imports -- MatDialog.open needs the dialog's class
-import { WhatsNewComponent } from '../component/MODALS/whats-new/whats-new.component';
 import { local_storage_available } from '../model/utils';
 import { WHATS_NEW_VERSION } from '../model/whats-new';
 
@@ -96,7 +94,7 @@ export class WhatsNewService {
       return false;
     }
     if (quietly || !this.unread) return false;
-    this.show();
+    void this.show();
     return true;
   }
 
@@ -110,7 +108,8 @@ export class WhatsNewService {
    * a reader opening a link into a layout that has moved since July is the one
    * who most needs them.
    */
-  show(): void {
+  async show(): Promise<void> {
+    const { WhatsNewComponent } = await import('../component/MODALS/whats-new/whats-new.component');
     this.dialog
       .open(WhatsNewComponent, { autoFocus: false, maxWidth: '92vw', panelClass: 'whatsNewPanel' })
       .afterClosed()

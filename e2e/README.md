@@ -564,6 +564,10 @@ Not suites — import them from one.
 - `drag-profile.mjs` — where one scenario's drag time goes, from the DevTools profiler and tracer:
   `node e2e/drag-profile.mjs kin-3rows`, or no argument to list the ids. Stage counts need the dev
   server. Tips-and-tricks keeps the last full account under "Where a drag's time goes".
+- `load-performance.mjs` — production first-load check (`npm run build` first). Serves `dist/pmksweb`
+  over HTTP/2 + Brotli (or targets `PMKS_PROD_URL`), times Desktop, Slow 4G and 3G cold loads against
+  size and ready-time budgets, asserts no Google Fonts or pre-ready ApexCharts downloads, and exercises
+  the lazy-loaded panels and dialogs. Writes `artifacts/load-performance/report.json`.
 
 ### Asset generators (not checks; they rewrite tracked files)
 
