@@ -514,7 +514,7 @@ export class ForceSolver {
       return empty(
         'unsupported-topology',
         unknownCount > rowCount
-          ? `This mechanism is statically indeterminate—a redundant support, link, or weld leaves the load distribution ambiguous. Remove one ${counts}.`
+          ? `This mechanism is statically indeterminate: a redundant support, link, or weld leaves the load distribution ambiguous. Remove one ${counts}.`
           : `A body here has nothing to react against, so its equilibrium cannot be written. Check for a part carrying load with no support ${counts}.`
       );
     }

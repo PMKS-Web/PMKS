@@ -1,7 +1,7 @@
 import { Cylinder } from '../cylinder';
 import { Link } from '../link';
 import { capitalized, linkRef, listOf, prose } from '../prose';
-import { ForceAnalysisStatus, SECOND_ORDER_LOCK_MESSAGE } from './force-solver';
+import { ForceAnalysisStatus, ForceSolver, SECOND_ORDER_LOCK_MESSAGE } from './force-solver';
 import { SetupIssue } from './setup-issue';
 
 /**
@@ -118,15 +118,25 @@ function unloaded(): SetupIssue {
 /** The force solver could balance no pose, said by what kind of failure it was. */
 function unbalanced(status: ForceAnalysisStatus, message: string | undefined): SetupIssue {
   const base = { severity: 'blocker' as const, title: "Forces can't be balanced" };
+  // The solver's sentence names the part first and says how to fix it second.
+  // A status message is the generic sentence the solver falls back on, which
+  // names nothing and so adds nothing to the summary below.
+  const specific = message && message !== ForceSolver.statusMessage(status) ? message : undefined;
+  const [fact, remedy] = specific ? splitDiagnostic(specific) : [];
   if (status === 'invalid-properties') {
-    // The solver's own sentence names the part: keep its first sentence.
-    const fact = message?.split(/(?<=\.)\s/)[0];
     return {
       ...base,
       summary: prose`${fact ?? 'A mass, mass moment of inertia, or force value isn’t a valid number.'}`,
       explain:
         'Force analysis needs a real number for every mass, mass moment of inertia, and force before it can balance them.',
-      fixes: [prose`Re-enter the value in the Masses table`],
+      // The solver chose the control from the property it rejected: a mass in
+      // the Masses table, a force at the force itself, units in Settings.
+      fixes: remedy
+        ? [prose`${remedy}`]
+        : [
+            prose`Re-enter a mass in the Masses table`,
+            prose`Select a force and re-enter its values`,
+          ],
     };
   }
   if (message === SECOND_ORDER_LOCK_MESSAGE) {
@@ -151,10 +161,22 @@ function unbalanced(status: ForceAnalysisStatus, message: string | undefined): S
     ...base,
     summary:
       status === 'unsupported-topology'
-        ? prose`Force analysis can't model this kind of mechanism yet.`
+        ? // The solver names the cause -- a redundant support, a body with
+          // nothing to react against, a slot that holds a link rigidly.
+          prose`${fact ?? "Force analysis can't model this kind of mechanism yet."}`
         : prose`The force equations have no single answer at this pose.`,
     explain:
       'Force analysis writes a balance of forces and moments for each link. Some arrangements give equations with no single answer.',
     fixes: [],
   };
+}
+
+/**
+ * A solver diagnostic as its first sentence, the fact, and the rest, its
+ * remedy, without the closing period a fix does not carry.
+ */
+function splitDiagnostic(message: string): [string, string | undefined] {
+  const [fact, ...rest] = message.split(/(?<=\.)\s/);
+  const remedy = rest.join(' ').replace(/\.$/, '');
+  return [fact, remedy || undefined];
 }

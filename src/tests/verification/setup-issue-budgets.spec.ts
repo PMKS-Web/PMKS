@@ -120,6 +120,11 @@ describe('every setup message keeps to its budget', () => {
       { status: 'unsupported-topology' as const },
       { status: 'missing-kinematics' as const },
       {
+        status: 'unsupported-topology' as const,
+        message:
+          'This mechanism is statically indeterminate: a redundant support, link, or weld leaves the load distribution ambiguous. Remove one (6 equilibrium equations, 7 unknowns).',
+      },
+      {
         status: 'invalid-properties' as const,
         message: "Link BC has a mass that isn't a usable number. Type it in the Masses table.",
       },
