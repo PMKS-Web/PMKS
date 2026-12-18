@@ -3600,3 +3600,12 @@ with `markForCheck`. The invite also waits while a tutorial runs, which says whe
 similarity, so a long first link scales the rest of the build with it. `keepInView` fits the view
 to the drawing when a placed joint lands outside the clear canvas, rather than leave it under the
 card where it cannot be clicked.
+
+### `_fonts.scss` must load before `mytheme.scss`, not from `styles.scss`
+
+`angular.json` bundles `src/mytheme.scss` before `src/styles.scss`. `.material-icons` in
+`src/styles/_fonts.scss` sets `font-size: 24px`, matching Google Fonts' old stylesheet; when
+`_fonts.scss` was imported from `styles.scss`, that single-class rule landed after every component
+mixin in `mytheme.scss` and silently beat overrides like `.taskMark { font-size: 16px }` in
+`tutorial-panel.component.scss`. Keeping `@use 'src/styles/fonts'` at the top of `src/mytheme.scss`
+preserves the cascade position the `<link>` in `index.html` used to have.

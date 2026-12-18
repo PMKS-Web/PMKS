@@ -4,8 +4,6 @@
 // one place a hex color may be written; see the file for why.
 @use 'styles/tokens';
 
-// Roboto and the Material Icons subset, from the app's own files.
-@use 'styles/fonts';
 
 // A reader who has asked for reduced motion gets none, from every stylesheet at
 // once. Durations go to almost zero rather than to none so that a transition

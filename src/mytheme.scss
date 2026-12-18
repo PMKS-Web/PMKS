@@ -1,3 +1,6 @@
+// Fonts first so `.material-icons` has the same cascade position Google Fonts'
+// <link> in index.html had — before component styles that override `font-size`.
+@use 'src/styles/fonts';
 @use '@angular/material' as mat;
 @use 'src/app/component/top-bar/top-bar.component.scss' as top-bar;
 @use 'src/app/component/analysis-setup/analysis-setup.component.scss' as analysis-setup;
