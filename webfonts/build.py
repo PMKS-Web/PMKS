@@ -53,10 +53,19 @@ def write_lines(path: Path, lines: list[str]) -> None:
 
 def main() -> int:
     every = ligatures(TTFont(SOURCE))
-    write_lines(LIGATURES, sorted(every))
     if "--ligatures" in sys.argv[1:]:
+        # Keep previously known names while scanning source, so an icon removed
+        # from a replacement font is still picked up and rejected by the subset
+        # step below rather than silently dropped.
+        previous = (
+            {line.strip() for line in LIGATURES.read_text().splitlines() if line.strip()}
+            if LIGATURES.exists()
+            else set()
+        )
+        write_lines(LIGATURES, sorted(previous | set(every)))
         return 0
     if not USED.exists():
+        write_lines(LIGATURES, sorted(every))
         print(f"Wrote {LIGATURES.name}; run `npm run icon-font` to list the icons in use.")
         return 0
 
@@ -65,6 +74,7 @@ def main() -> int:
     if missing:
         print(f"Not icons in Material Icons: {', '.join(missing)}", file=sys.stderr)
         return 1
+    write_lines(LIGATURES, sorted(every))
 
     options = subset.Options()
     options.flavor = "woff2"
