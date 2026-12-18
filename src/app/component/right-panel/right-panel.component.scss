@@ -228,7 +228,8 @@
     }
   }
 
-  #rightPanel > .tutorialSlot > app-tutorial-panel {
+  #rightPanel > .tutorialSlot > app-tutorial-panel,
+  #rightPanel > .tutorialSlot > app-tutorial-lessons {
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -411,14 +412,17 @@
       }
     }
 
-    .closeDrawer {
-      top: 2px;
-      right: 6px;
-
+    .closeDrawer,
+    .lessonHead .closeCard {
       .closeButton {
         width: 44px;
         height: 44px;
       }
+    }
+
+    .closeDrawer {
+      top: 2px;
+      right: 6px;
     }
   }
 }

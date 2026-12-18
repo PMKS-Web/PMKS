@@ -97,8 +97,6 @@ export class TutorialPanelComponent implements DoCheck {
     return this.tabs.sheetHeight() !== 'small' && !this.setupOpen;
   }
 
-  protected readonly foldedRingCircumference = 2 * Math.PI * 8;
-
   protected toggleFold(): void {
     this.optionsOpen.set(false);
     this.details.set(false);

@@ -41,15 +41,41 @@ export class TutorialLessonsComponent {
     lessons: LESSONS.filter((lesson) => lesson.section === section.id),
   })).filter(({ lessons }) => lessons.length > 0);
 
-  // Return to the active lesson's topic. Otherwise lead with unfinished work.
-  protected openSection: LessonSection | undefined =
-    this.guided.canResume() && !this.guided.done
-      ? this.guided.lesson.section
-      : (
-          this.sections.find((section) =>
-            section.lessons.some((lesson) => !this.lessons.completed(lesson.id))
-          ) ?? this.sections[0]
-        ).id;
+  // When a tutorial is already in progress on the grid, keep the topic lists
+  // collapsed beneath the top resume card so "Continue" is the clear primary
+  // action and starting a different tutorial is an explicit choice.
+  protected openSection: LessonSection | undefined = this.guided.canResume()
+    ? undefined
+    : (
+        this.sections.find((section) =>
+          section.lessons.some((lesson) => !this.lessons.completed(lesson.id))
+        ) ?? this.sections[0]
+      ).id;
+
+  protected bodyScrolled = false;
+
+  protected get inProgress():
+    { lesson: Lesson; stepLabel: string; progress: number; review: boolean } | undefined {
+    if (!this.guided.canResume()) return undefined;
+    const total = this.guided.stepCount();
+    const liveStep = this.guided.step();
+    const review = this.guided.done && liveStep > total;
+    const step = Math.min(liveStep, total);
+    return {
+      lesson: this.guided.lesson,
+      stepLabel: review ? 'Summary' : `Step ${step} of ${total}`,
+      progress: review ? 1 : total ? Math.max(0, step - 1) / total : 0,
+      review,
+    };
+  }
+
+  protected isInProgress(lesson: Lesson): boolean {
+    return this.inProgress?.lesson.id === lesson.id;
+  }
+
+  protected onBodyScroll(event: Event): void {
+    this.bodyScrolled = (event.target as HTMLElement).scrollTop > 0;
+  }
 
   protected remaining(lessons: readonly Lesson[]): string {
     const left = lessons.filter((lesson) => !this.lessons.completed(lesson.id)).length;

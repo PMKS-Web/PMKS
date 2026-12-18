@@ -1972,6 +1972,65 @@ const screenOf = (id) =>
     'two taps draw a link with the tutorial open',
     (await sPage.locator('#joint_A').isVisible()) && (await sPage.locator('#joint_B').isVisible())
   );
+  record(
+    'mobile tutorial header has no top-left exit icon',
+    (await sPage.locator('app-tutorial-panel .phoneHead .backLink').count()) === 0
+  );
+
+  // Closing the tutorial leaves no resume bar in the bottom sheet; reopening
+  // Tutorials from the Project menu highlights the in-progress lesson and keeps
+  // the Tutorials header pinned while long sections scroll.
+  await sPage.locator('app-tutorial-panel .closeCard button').tap();
+  await sPage.waitForTimeout(350);
+  record(
+    'closing the tutorial leaves no resume bar in the bottom sheet',
+    (await sPage.locator('.resumeCard').count()) === 0
+  );
+  await sPage.locator('.iconButton').first().tap();
+  await sPage.waitForTimeout(250);
+  record(
+    'Project menu marks Tutorials as resumable after closing',
+    (await sPage.locator('#tutorialButton').innerText()).includes('Resume')
+  );
+  await sPage.locator('#tutorialButton').tap();
+  await sPage.waitForTimeout(450);
+  record(
+    'Tutorials menu leads with the in-progress Continue card',
+    (await sPage.locator('.resumeLessonCard').isVisible()) &&
+      (await sPage.locator('.resumeSection').innerText()).includes('Four-Bar')
+  );
+  // Expanding Slides and Slots and scrolling keeps the Tutorials title header visible.
+  await sPage
+    .locator('.lessonCard .panel-header__toggle')
+    .filter({ hasText: 'Slides and Slots' })
+    .tap();
+  await sPage.waitForTimeout(350);
+  const stickyHead = await sPage.evaluate(() => {
+    const body = document.querySelector('.lessonCard .lessonBody');
+    const head = document.querySelector('.lessonCard .lessonHead');
+    if (!body || !head) return null;
+    const before = Math.round(head.getBoundingClientRect().top);
+    body.scrollTop = 200;
+    const after = Math.round(head.getBoundingClientRect().top);
+    return { before, after, scrollTop: Math.round(body.scrollTop) };
+  });
+  record(
+    'Tutorials header stays pinned while scrolling Slides and Slots',
+    !!stickyHead && Math.abs(stickyHead.before - stickyHead.after) <= 1,
+    stickyHead
+  );
+  await sPage.evaluate(() => {
+    const body = document.querySelector('.lessonCard .lessonBody');
+    if (body) body.scrollTop = 0;
+  });
+  await sPage.waitForTimeout(150);
+  await sPage.locator('.resumeLessonCard').tap();
+  await sPage.waitForTimeout(400);
+  record(
+    'tapping Continue resumes the tutorial on the existing drawing',
+    (await sPage.locator('app-tutorial-panel .tutorialCard').isVisible()) &&
+      (await sPage.locator('#joint_A').isVisible())
+  );
 
   await sPage.close();
   await safariCtx.close();

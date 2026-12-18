@@ -451,6 +451,10 @@
       .tutorialCard:not(.doneCard) {
         max-height: none;
 
+        &.phoneFolded {
+          overflow: hidden;
+        }
+
         // Top-anchored tutorial opens its options popover downward over the canvas
         // aligned flush with the card's left edge and matching card chrome.
         .cardOptions {
@@ -490,7 +494,11 @@
             margin-left: 0;
             padding-inline: 12px;
             justify-content: flex-start;
-            border-radius: 0 0 var(--card-radius) var(--card-radius);
+            border-radius: 0;
+
+            &:last-child {
+              border-radius: 0 0 var(--card-radius) var(--card-radius);
+            }
           }
         }
       }
@@ -574,7 +582,7 @@
           align-items: center;
           height: 40px;
           margin: 0;
-          padding: 0 4px;
+          padding: 0 4px 0 12px;
           gap: 0;
           border: 0;
           border-radius: 6px;
@@ -593,49 +601,11 @@
             outline-offset: -2px;
           }
 
-          .foldedStatus {
-            flex: none;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 40px;
-            height: 40px;
-            margin-right: 4px;
-          }
-
           .foldedDone {
-            font-size: 20px;
+            flex: none;
+            font-size: 18px;
+            margin-right: 8px;
             color: var(--success-text);
-          }
-
-          .foldedRing {
-            display: block;
-            width: 20px;
-            height: 20px;
-          }
-
-          .foldedRingTrack {
-            fill: none;
-            stroke: var(--border-control);
-            stroke-width: 2;
-          }
-
-          // Nothing done yet: match the task list's own empty circle rather than a faint track.
-          .foldedRing:not(:has(.foldedRingFill)) .foldedRingTrack {
-            stroke: var(--text-tertiary);
-            stroke-width: 1.75;
-          }
-
-          .foldedRingFill {
-            fill: none;
-            stroke: var(--brand);
-            stroke-width: 2;
-            stroke-linecap: round;
-            transition: stroke-dashoffset 240ms cubic-bezier(0.2, 0, 0, 1);
-
-            @media (prefers-reduced-motion: reduce) {
-              transition: none;
-            }
           }
 
           .stepName {
@@ -696,7 +666,7 @@
         }
 
         .stepWhy {
-          margin: 0 0 0 48px;
+          margin: 0 0 0 16px;
         }
 
         .taskList {
@@ -752,7 +722,7 @@
         }
 
         .readingComparison {
-          margin: 10px 0 0 48px;
+          margin: 10px 0 0 16px;
           border-radius: 6px;
         }
 
@@ -806,12 +776,17 @@
         }
 
         &.phoneFolded {
-          .stepCount {
-            padding-left: 0;
+          overflow: hidden;
+
+          > :not(.phoneHead, .progressTrack) {
+            display: none;
           }
 
-          > :not(.phoneHead) {
-            display: none;
+          .progressTrack {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
           }
         }
 

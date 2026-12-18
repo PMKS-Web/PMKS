@@ -765,7 +765,7 @@ export class TutorialService {
     return !this.started && !this.seen;
   }
 
-  /** The one line the Edit panel keeps while the card is put away. */
+  /** Whether an exited tutorial can be resumed from the Tutorials menu. */
   resumeVisible(): boolean {
     return this.canResume() && !this.isRunning();
   }
@@ -773,12 +773,6 @@ export class TutorialService {
   /** Opening this lesson now carries on with its own drawing. */
   canResume(id: LessonId = this.lesson.id): boolean {
     return this.started && this.lesson.id === id && this.ownsDrawing();
-  }
-
-  resumeLabel(): string {
-    if (this.done && this.step() > this.stepCount()) return `Review ${this.lesson.title} Tutorial`;
-    const step = Math.min(this.step(), this.stepCount());
-    return `Resume ${this.lesson.title}, step ${step} of ${this.stepCount()}`;
   }
 
   /** Carry on with the lesson's own drawing, at the step the drawing is on. */

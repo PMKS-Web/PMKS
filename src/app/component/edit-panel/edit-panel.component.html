@@ -1048,12 +1048,5 @@
         }
       </panel-section>
     }
-
-    @if (tutorial.resumeVisible() && !tutorialLessons.visible()) {
-      <button class="resumeCard" (click)="startTutorial()">
-        <mat-icon>school</mat-icon>
-        <span>{{ tutorial.resumeLabel() }}</span>
-      </button>
-    }
   </div>
 </div>

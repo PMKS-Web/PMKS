@@ -9,23 +9,221 @@
 
 .lessonCard {
   @include card.frame;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.lessonHead {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 15px;
+  background: var(--card-surface);
+  border-bottom: 1px solid transparent;
+  box-shadow: var(--scroll-shadow-hidden);
+  transition:
+    box-shadow 0.15s ease-in-out,
+    border-color 0.15s ease-in-out;
+
+  .scrolled & {
+    border-bottom-color: var(--border-divider);
+    box-shadow: var(--scroll-shadow);
+  }
 }
 
 .closeCard {
-  @include card.close;
+  position: static;
+  flex: 0 0 auto;
 }
 
 h2 {
   @include card.title;
-  width: fit-content;
-  max-width: calc(100% - 34px);
-  margin-bottom: 8px;
+  margin: 0;
+  min-width: 0;
 }
 
 h2:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+
+.lessonBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 15px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-control-hover) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--border-control-hover);
+    border-radius: 3px;
+  }
+}
+
+.resumeSection {
+  padding: 6px 0 14px;
+}
+
+.resumeEyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+.resumeStep {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.resumeLessonCard {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 10px 13px;
+  border: 1px solid var(--brand-pale);
+  border-radius: 8px;
+  background: var(--brand-wash);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 120ms ease-in-out;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      box-shadow: var(--card-shadow);
+    }
+  }
+
+  &:active {
+    background: var(--brand-tint);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.resumePreview {
+  position: relative;
+  flex: 0 0 auto;
+  width: 64px;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: transparent;
+
+  > * {
+    position: absolute;
+    inset: 2px;
+  }
+}
+
+.resumeCopy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resumeTitle {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.resumeHint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.resumeAction {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: var(--brand);
+  color: var(--text-on-accent);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.resumeTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+}
+
+.resumeFill {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  border-radius: 0 1.5px 1.5px 0;
+}
+
+.otherTutorialsHead {
+  margin: 0 -15px;
+  padding: 10px 15px 6px;
+  border-top: 1px solid var(--border-divider);
+}
+
+.otherTutorialsTitle {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.otherTutorialsNote {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
 }
 
 collapsible-subsection {
@@ -38,9 +236,14 @@ collapsible-subsection {
   gap: 6px;
 }
 
-.badge {
+.badge,
+.inProgress {
   color: var(--brand);
   font-weight: 500;
+}
+
+.inProgress {
+  font-weight: 600;
 }
 
 .lessonDetails {
@@ -59,16 +262,25 @@ collapsible-subsection {
     max-height: 74dvh;
     border: 0;
     box-shadow: none;
-    padding-top: 0;
     border-radius: 0;
+  }
+
+  .lessonHead {
+    min-height: 48px;
+    padding: 2px 6px 2px 15px;
+    box-sizing: border-box;
   }
 
   h2 {
     line-height: 44px;
-    margin-bottom: 0;
   }
 
-  .closeCard {
-    top: 0;
+  .lessonBody {
+    padding: 0 15px 14px;
+  }
+
+  .resumeAction {
+    height: 36px;
+    padding: 0 14px;
   }
 }
