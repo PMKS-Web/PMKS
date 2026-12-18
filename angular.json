@@ -57,11 +57,16 @@
             "assets": [
               { "glob": "favicon.ico", "input": "src/assets/brand", "output": "/" },
               "src/assets",
+              {
+                "glob": "apexcharts.min.js",
+                "input": "node_modules/apexcharts/dist",
+                "output": "vendor"
+              },
               "src/manifest.webmanifest",
               "src/_headers"
             ],
             "styles": ["src/mytheme.scss", "src/styles.scss"],
-            "scripts": ["node_modules/apexcharts/dist/apexcharts.min.js"],
+            "scripts": [],
             "browser": "src/main.ts",
             "stylePreprocessorOptions": {
               "includePaths": ["."]
@@ -72,8 +77,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "3mb",
-                  "maximumError": "5mb"
+                  "maximumWarning": "2.9mb",
+                  "maximumError": "3.1mb"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -81,6 +86,7 @@
                   "maximumError": "10kb"
                 }
               ],
+              "sourceMap": { "scripts": true, "styles": false, "hidden": true },
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",

@@ -150,7 +150,13 @@ describe('AnalysisApexChartComponent', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fixture.componentRef.setInput('chart', { type: 'line' });
     fixture.detectChanges();
-    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The renderer is fetched on demand; jsdom fetches nothing, so fail the download.
+    const script = document.head.querySelector<HTMLScriptElement>(
+      'script[src$="apexcharts.min.js"]'
+    );
+    expect(script).not.toBeNull();
+    script!.dispatchEvent(new Event('error'));
     await new Promise((resolve) => setTimeout(resolve, 0));
     fixture.detectChanges();
 

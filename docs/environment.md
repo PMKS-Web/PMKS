@@ -406,6 +406,19 @@ the answer should be cannot be invalidated by a palette or a template.
   the team inside Netlify's free build minutes. The gallery's site, `pmksdocs`, builds only
   `staging`, for docs.pmksplus.com. The `pmksnew` and `pmks` sites were deleted on 2026-11-07, so
   `--pmksnew.netlify.app` links, in old PR comments included, are dead.
+- **The site's build command is just `npm run build`**, set in `pmksprod`'s own settings (read it
+  with `netlify api listSites --data '{"filter":"all"}'`, `build_settings.cmd`). Until December 2026
+  it also set `NG_BUILD_MANGLE=false NG_BUILD_MINIFY=false NG_BUILD_BEAUTIFY=true`, which made the
+  deployed `main.js` half again as large as a local build. Stack traces are read through the hidden
+  source maps the production build writes beside each script (`main-*.js.map`), not by shipping
+  unmangled code.
+- **What a first visit downloads is held down on purpose.** ApexCharts is fetched on demand when
+  the first graph draws (`apex-charts-loader.ts`), and also scheduled as an idle prefetch after the
+  first frame (or splash timeout) unless the browser asks to save data (`saveData`). Firebase loads
+  when the app is idle, and the fonts are the app's own (`webfonts/README.md`); `_headers` lets a
+  browser keep every fingerprinted file for a year. The `initial` budget in `angular.json` fails
+  the build a little above today's size, so a change that adds to the first load is noticed rather
+  than shipped.
 - **Never confirm a deploy by loading the page.** Ask for something only the new commit has:
 
   ```bash
