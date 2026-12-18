@@ -10,6 +10,7 @@ import {
   cylinderSpanRange,
   cylinderStroke,
   cylinderStrokeAlong,
+  cylinderBarrelFloor,
   layoutCylinder,
 } from './cylinder';
 import { CYLINDER } from './joint-marks';
@@ -116,6 +117,20 @@ describe('the stroke interval', () => {
   it('calls a barrel with less than the floor stroke unusable too', () => {
     expect(cylinderStrokeAlong(BORE + MIN_STROKE / 2, R).usable).toBe(false);
     expect(cylinderStrokeAlong(BORE + MIN_STROKE * 1.01, R).usable).toBe(true);
+  });
+
+  it('calls a barrel exactly at the floor usable at every scale, despite rounding (#333)', () => {
+    // At these scales the floor barrel measures a stroke one rounding step
+    // short of the floor stroke, which used to read as no travel at all.
+    for (let step = 1; step <= 400; step++) {
+      const r = step * 0.0075;
+      const floor = cylinderBarrelFloor(r);
+      const travel = cylinderStrokeAlong(floor, r);
+      expect(travel.usable, `r = ${r}`).toBe(true);
+      expect(travel.max - travel.min).toBeCloseTo(MIN_STROKE_R * r, 12);
+      // A barrel genuinely under the floor is still refused.
+      expect(cylinderStrokeAlong(floor * 0.999, r).usable, `r = ${r}`).toBe(false);
+    }
   });
 });
 

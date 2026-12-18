@@ -780,8 +780,8 @@ function startAtShare(
 function barrelForShare(frame: CylinderFrame, at: number, r: number): Landing | undefined {
   const wanted = frame.span - frame.lengths.rod;
   // The raw interval, not the guarded one: the search starts at the barrel
-  // floor, where the guard fires on a rounding error and hands back a
-  // collapsed point that would make the low end of the bracket meaningless.
+  // floor, and a collapsed point there would make the low end of the bracket
+  // meaningless, so it does not lean on the guard's rounding tolerance.
   const alongFor = (barrel: number) => {
     const travel = cylinderHeadTravel(barrel, r);
     return travel.min + at * (travel.max - travel.min);
@@ -841,7 +841,7 @@ function barrelAt(
 ): CylinderEdit {
   const { r } = context;
   const travel = cylinderStrokeAlong(barrelLength, r);
-  if (barrelLength < cylinderBarrelFloor(r) || !travel.usable) {
+  if (!travel.usable) {
     return refuse(
       BARREL,
       'no room to slide',
@@ -922,7 +922,7 @@ function rodAt(
       );
     }
     const shortened = rodLength + HEAD_CLEARANCE_R * r;
-    if (shortened < cylinderBarrelFloor(r) || !cylinderStrokeAlong(shortened, r).usable) {
+    if (!cylinderStrokeAlong(shortened, r).usable) {
       return refuse(
         ROD,
         'too short for any cylinder',

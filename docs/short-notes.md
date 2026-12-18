@@ -1981,8 +1981,8 @@ a rounding error has left a hair off it still reads as standing somewhere on it.
 
 `cylinderBarrelFloor(r)` is `(MIN_STROKE_R + HEAD_CLEARANCE_R) * r` -- a product of a sum -- and the
 stroke is `barrel - HEAD_CLEARANCE_R * r`, a difference. In floating point the second comes out
-just under `MIN_STROKE_R * r`, so `cylinderStrokeAlong` calls the barrel it was just handed
-*unusable* and collapses its travel to a single point. Anything that searches a barrel length
+just under `MIN_STROKE_R * r`, so `cylinderStrokeAlong` used to call the barrel it was just handed
+*unusable* and collapse its travel to a single point. Anything that searches a barrel length
 starting at the floor was therefore handed a meaningless lower bound: a `Starts at` on a doubly
 grounded cylinder accepted a barrel below the floor instead of refusing.
 
@@ -1990,6 +1990,9 @@ grounded cylinder accepted a barrel below the floor instead of refusing.
 reading built on it. A *layout* has already put the barrel above its floor and wants the
 arithmetic; a *reader* (the panel, the solver) wants the verdict. When they are both usable the two
 agree to the last bit.
+
+The guard now tolerates a billionth of R of rounding error (#333). Barrel and rod edits use the
+same verdict as the panel and the solver. The stroke formula is unchanged.
 
 ### The rod's path covers the cylinder's black square exactly, so the square takes no clicks
 

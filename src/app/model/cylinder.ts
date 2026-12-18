@@ -164,6 +164,10 @@ export function cylinderLock(stroke: number, r: number): number {
  */
 export const MIN_STROKE_R = 2 * CYLINDER.headAlongHalfMin - HEAD_CLEARANCE_R;
 
+// Subtraction and reading the barrel back from its joints can put an exact
+// minimum stroke just below the limit. Scale the tolerance with the cylinder.
+const FLOOR_TOLERANCE_R = 1e-9;
+
 /**
  * The two members' own lengths: |AN| and |SB| (decision S3).
  *
@@ -553,7 +557,7 @@ export function cylinderStrokeAlong(
   r: number = 0.15 * SettingsService.cylinderObjectScale
 ): { min: number; max: number; usable: boolean } {
   const { min, max } = cylinderHeadTravel(barrelLength, r);
-  if (!(max - min >= MIN_STROKE_R * r)) {
+  if (!(max - min >= (MIN_STROKE_R - FLOOR_TOLERANCE_R) * r)) {
     const collapsed = barrelLength / 2 + cylinderHeadHalf(barrelLength, r);
     return { min: collapsed, max: collapsed, usable: false };
   }
@@ -570,8 +574,9 @@ export function cylinderStrokeAlong(
  * make the answer turn on whether `Lb - c` lands a hair above or below the
  * floor it was just set to. It does land under it: `cylinderBarrelFloor` is a
  * product of a sum and the stroke is a difference, so the barrel at the floor
- * measures a stroke an ulp short of the floor stroke, the guard fires, and a
- * search that started there was handed a collapsed point for its lower bound.
+ * measures a stroke an ulp short of the floor stroke. The guard now tolerates
+ * that (`FLOOR_TOLERANCE_R`), but a search still has no business depending on
+ * which side of a tolerance its starting point lands.
  */
 export function cylinderHeadTravel(barrelLength: number, r: number): { min: number; max: number } {
   const head = cylinderHeadHalf(barrelLength, r);
