@@ -414,7 +414,7 @@ function inputOnFrameIssue(joint: RealJoint, partition: MechanismPartition): Set
         : prose`Every link on ${jointRef(joint)} is also grounded at ${listOf(pins)}.`,
     explain:
       "A link grounded at two joints is part of the frame. It can't move, so an input on it has nothing to turn.",
-    fixes: frameFreeings(joint).map((pins) => prose`Turn off Grounded for ${listOf(pins)}`),
+    fixes: frameFreeings(joint).map(releasePins),
   };
 }
 
@@ -440,6 +440,15 @@ function frameFreeings(joint: RealJoint): PartRef[][] {
     })
     .slice(0, MOST_FIXES)
     .map((pins) => pins.map(jointRef));
+}
+
+/** Name every pin. Long summary lists end in "and N more", which leaves a fix incomplete. */
+function releasePins(pins: PartRef[]): Prose {
+  let fix = prose`Turn off Grounded for ${listOf(pins.slice(0, 2))}`;
+  for (let i = 2; i < pins.length; i += 2) {
+    fix = prose`${fix}, then turn off Grounded for ${listOf(pins.slice(i, i + 2))}`;
+  }
+  return fix;
 }
 
 /**

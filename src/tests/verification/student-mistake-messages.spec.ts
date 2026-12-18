@@ -331,6 +331,17 @@ describe('what the drawer says about a mistake it has learned to name', () => {
     const [issue] = said(inputPlateGroundedThriceFixture()).issues;
     expect(issue.title).toBe("Input at joint A can't turn");
     expect(issue.fixes).toEqual(['Turn off Grounded for joint B and joint C']);
+
+    // The summary can shorten long lists. The fix has to name every pin.
+    const plate = inputPlateGroundedThriceFixture();
+    plate.joints.push(
+      { id: 'F', x: 0.1, y: 0.3, ground: true },
+      { id: 'G', x: 0.2, y: 0.4, ground: true }
+    );
+    plate.links[0].joints += 'FG';
+    expect(said(plate).issues[0].fixes).toEqual([
+      'Turn off Grounded for joint B and joint C, then turn off Grounded for joint F and joint G',
+    ]);
   });
 
   it('counts Pin-in-slot on the riders it splits, not the compound they were', () => {
