@@ -1,6 +1,12 @@
 import '../../app/model/joint';
-import { buildMechanism } from '../../test-utils/verification/fixture';
+import {
+  buildDrawing,
+  buildMechanism,
+  MechanismFixture,
+} from '../../test-utils/verification/fixture';
 import { KinematicsSolver } from '../../app/model/mechanism/kinematic-solver';
+import { assignBodies } from '../../app/model/mechanism/bodies';
+import { mobilityFromGeometry } from '../../app/model/mechanism/mobility';
 import {
   redundantParallelCrankFixture,
   teachingLabFourBarFixture,
@@ -113,6 +119,39 @@ describe('a mechanism Gruebler counts as rigid', () => {
     const welded = { ...teachingLabSliderCrankFixture(), welds: ['C'] };
 
     expect(buildMechanism(welded).mechanism.dof).toBe(0);
+  });
+
+  it('finds the turn of a bar pinned to ground at its exact middle (#332)', () => {
+    // The bar turns about its own pivot, so the turn moves the one point a
+    // constraint is written at by nothing; measured only there, the freedom
+    // looked like no motion at all and the bar counted as rigid.
+    const geometry = (fixture: MechanismFixture) => {
+      const { joints, links } = buildDrawing(fixture);
+      return mobilityFromGeometry(joints, links, assignBodies(joints, links));
+    };
+    // Pinned at B, with C either opposite A across the pin or farther out.
+    const bar = (c: number, [a, b, cId] = 'ABC', y = 0): MechanismFixture => ({
+      joints: [
+        { id: a, x: -1, y },
+        { id: b, x: 0, y, ground: true },
+        { id: cId, x: c, y },
+      ],
+      links: [{ joints: a + b + cId }],
+      inputAngVel: 1,
+    });
+    expect(geometry(bar(1))).toBe(1);
+    expect(geometry(bar(2))).toBe(1);
+
+    // Beside a four-bar, it is one freedom more, not one lost in the mix.
+    const fourBar = teachingLabFourBarFixture();
+    const rotor = bar(1, 'XYZ', -20);
+    expect(
+      geometry({
+        ...fourBar,
+        joints: [...fourBar.joints, ...rotor.joints],
+        links: [...fourBar.links, ...rotor.links],
+      })
+    ).toBe(2);
   });
 
   it('leaves an ordinary four-bar exactly where it found it', () => {

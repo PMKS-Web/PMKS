@@ -79,10 +79,11 @@ export function constraintSystemOf(
   // sitting far from the origin would otherwise have turn columns hundreds of
   // times the size of its translation columns and the rank test would be
   // reading rounding noise.
-  const pivot = pivotsOf(links, assignment);
+  const frame = framesOf(links, assignment);
   const bodyAt = (body: string): Body => ({
     at: column.get(body),
-    pivot: pivot.get(body) ?? { x: 0, y: 0 },
+    pivot: frame.get(body)?.pivot ?? { x: 0, y: 0 },
+    length: frame.get(body)?.length ?? 0,
   });
 
   const constraints = constraintsOf(joints, assignment, bodyAt, rotates);
@@ -337,28 +338,49 @@ function scaledStep(
   constraints: Constraint[],
   reach: number
 ): number[] | undefined {
-  let worst = 0;
+  const worst = largestMotion(direction, constraints);
+  if (worst === 0) return undefined;
+  const step = (reach * 1e-3) / worst;
+  return direction.map((value) => value * step);
+}
+
+/**
+ * How far a freedom moves any body, to first order: its slide plus its turn
+ * times a lever arm.
+ *
+ * The arm is the farthest point the constraints put on the body, because that
+ * is where a turn shows. A body whose every constrained point sits at its pivot
+ * has no such point -- a bar pinned to ground at its exact middle -- and there
+ * the turn is measured across the body's own length instead. Measured at the
+ * pin alone it moved nothing, and a bar that spins freely counted as rigid.
+ */
+function largestMotion(direction: number[], constraints: Constraint[]): number {
+  const arms = new Map<number, { body: Body; arm: number }>();
   for (const constraint of constraints) {
     // A held turn has no point of its own; its bodies' motion is measured at
     // the points the other constraints put them.
     if (constraint.kind === 'turn') continue;
     for (const body of bodiesOf(constraint)) {
       if (body.at === undefined) continue;
-      const armX = constraint.at.x - body.pivot.x;
-      const armY = constraint.at.y - body.pivot.y;
-      const spin = Math.abs(direction[body.at + 2]) * Math.hypot(armX, armY);
-      worst = Math.max(worst, Math.hypot(direction[body.at], direction[body.at + 1]) + spin);
+      const arm = Math.hypot(constraint.at.x - body.pivot.x, constraint.at.y - body.pivot.y);
+      arms.set(body.at, { body, arm: Math.max(arm, arms.get(body.at)?.arm ?? 0) });
     }
   }
-  if (worst === 0) return undefined;
-  const step = (reach * 1e-3) / worst;
-  return direction.map((value) => value * step);
+  let worst = 0;
+  for (const [at, { body, arm }] of arms) {
+    const lever = arm > body.length * 1e-9 ? arm : body.length;
+    const spin = Math.abs(direction[at + 2]) * lever;
+    worst = Math.max(worst, Math.hypot(direction[at], direction[at + 1]) + spin);
+  }
+  return worst;
 }
 
 /** A body's place in the coordinate vector; `at` undefined is the world, which is fixed. */
 export interface Body {
   at: number | undefined;
   pivot: { x: number; y: number };
+  /** The farthest of the body's joints from its pivot; zero for the world. */
+  length: number;
 }
 
 export type Constraint =
@@ -393,28 +415,32 @@ export type Constraint =
       rotates: boolean;
     };
 
-/** The point each body turns about: the average of the joints on it. */
-function pivotsOf(
+/**
+ * The point each body turns about -- the average of the joints on it -- and how
+ * far its joints reach from there.
+ */
+function framesOf(
   links: Link[],
   assignment: BodyAssignment
-): Map<string, { x: number; y: number }> {
-  const sums = new Map<string, { x: number; y: number; n: number }>();
+): Map<string, { pivot: { x: number; y: number }; length: number }> {
+  const points = new Map<string, { x: number; y: number }[]>();
   for (const link of links) {
     const body = assignment.bodyOf(link);
     if (body === WORLD) continue;
-    const at = sums.get(body) ?? { x: 0, y: 0, n: 0 };
-    for (const joint of link.joints) {
-      at.x += joint.x;
-      at.y += joint.y;
-      at.n += 1;
-    }
-    sums.set(body, at);
+    const on = points.get(body) ?? [];
+    for (const joint of link.joints) on.push({ x: joint.x, y: joint.y });
+    points.set(body, on);
   }
   return new Map(
-    [...sums].map(([body, at]) => [
-      body,
-      at.n > 0 ? { x: at.x / at.n, y: at.y / at.n } : { x: 0, y: 0 },
-    ])
+    [...points].map(([body, on]) => {
+      const n = Math.max(on.length, 1);
+      const pivot = {
+        x: on.reduce((total, at) => total + at.x, 0) / n,
+        y: on.reduce((total, at) => total + at.y, 0) / n,
+      };
+      const length = Math.max(0, ...on.map((at) => Math.hypot(at.x - pivot.x, at.y - pivot.y)));
+      return [body, { pivot, length }];
+    })
   );
 }
 
@@ -666,25 +692,9 @@ function survivesSecondOrder(
   reach: number,
   width: number
 ): boolean {
-  // Scaled so the step moves the drawing by a thousandth of its own size,
-  // whatever units it is drawn in and however the freedom mixes turning with
-  // sliding.
-  let worst = 0;
-  for (const constraint of constraints) {
-    // A held turn has no point of its own; its bodies' motion is measured at
-    // the points the other constraints put them.
-    if (constraint.kind === 'turn') continue;
-    for (const body of bodiesOf(constraint)) {
-      if (body.at === undefined) continue;
-      const armX = constraint.at.x - body.pivot.x;
-      const armY = constraint.at.y - body.pivot.y;
-      const spin = Math.abs(direction[body.at + 2]) * Math.hypot(armX, armY);
-      worst = Math.max(worst, Math.hypot(direction[body.at], direction[body.at + 1]) + spin);
-    }
-  }
-  if (worst === 0) return false;
-  const step = (reach * 1e-3) / worst;
-  const displaced = direction.map((value) => value * step);
+  // Scaled so the step moves the drawing by a thousandth of its own size.
+  const displaced = scaledStep(direction, constraints, reach);
+  if (!displaced) return false;
 
   const gap = constraints.flatMap((constraint) => residual(constraint, displaced, reach));
   const size = Math.hypot(...gap);
