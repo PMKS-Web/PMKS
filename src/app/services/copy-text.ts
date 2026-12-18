@@ -11,19 +11,16 @@
  * without it, and its own `false` counts as a refusal too.
  */
 export async function copyText(text: string): Promise<boolean> {
-  if (await viaClipboardApi(text)) return true;
-  return viaScratchField(text);
-}
-
-async function viaClipboardApi(text: string): Promise<boolean> {
-  const clipboard = globalThis.navigator?.clipboard;
-  if (typeof clipboard?.writeText !== 'function') return false;
   try {
-    await clipboard.writeText(text);
-    return true;
+    const clipboard = globalThis.navigator?.clipboard;
+    if (typeof clipboard?.writeText === 'function') {
+      await clipboard.writeText(text);
+      return true;
+    }
   } catch {
-    return false;
+    // Access to the clipboard itself may be blocked as well as the write.
   }
+  return viaScratchField(text);
 }
 
 function viaScratchField(text: string): boolean {
@@ -36,8 +33,8 @@ function viaScratchField(text: string): boolean {
   scratch.style.left = '-9999px';
   const before = document.activeElement as HTMLElement | null;
   document.body.appendChild(scratch);
-  scratch.select();
   try {
+    scratch.select();
     return document.execCommand('copy');
   } catch {
     return false;

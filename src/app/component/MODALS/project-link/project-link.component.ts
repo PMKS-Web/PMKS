@@ -14,6 +14,7 @@ import {
   MatDialogClose,
   MatDialogContent,
   MatDialogRef,
+  MatDialogState,
   MatDialogTitle,
 } from '@angular/material/dialog';
 import { DialogButtonComponent } from '../../BLOCKS/dialog-button/dialog-button.component';
@@ -77,7 +78,10 @@ export class ProjectLinkComponent implements AfterViewInit {
 
   /** Answers true through the dialog when the copy went through this time. */
   protected async copy(): Promise<void> {
-    if (await copyText(this.data.url)) {
+    const copied = await copyText(this.data.url);
+    // Done or Escape may have closed the dialog while permission was pending.
+    if (this.ref.getState() !== MatDialogState.OPEN) return;
+    if (copied) {
       this.ref.close(true);
       return;
     }

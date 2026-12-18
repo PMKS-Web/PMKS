@@ -1018,11 +1018,12 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   async copyURL(): Promise<void> {
     this.closeMenu();
     this.analytics.track('share', { method: 'copy_link', content_type: 'mechanism' });
+    this.notify.dismissId('share.copied');
     const { url, copied } = await this.urlGeneration.copyFullUrl();
-    if (
-      copied ||
-      (await firstValueFrom(ProjectLinkComponent.openIn(this.dialog, url).afterClosed()))
-    )
-      this.notify.success('share.copied', LINK_COPIED);
+    if (!copied) {
+      const dialog = ProjectLinkComponent.openIn(this.dialog, url);
+      if (!(await firstValueFrom(dialog.afterClosed()))) return;
+    }
+    this.notify.success('share.copied', LINK_COPIED);
   }
 }
