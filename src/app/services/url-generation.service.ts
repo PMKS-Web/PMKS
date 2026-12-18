@@ -30,6 +30,7 @@ import { fineScaleToken } from './transcoding/fine-scale';
 import { DEFAULT_FORCE_COLOR } from '../model/joint-colors';
 import { SynthesisBuilderService } from './synthesis/synthesis-builder.service';
 import { encodeSynthesisDesign } from './synthesis/synthesis-url';
+import { copyText } from './copy-text';
 
 /*
  * This service is responsible for generating the URL from the current mechanism.
@@ -390,20 +391,13 @@ export class UrlGenerationService {
   }
 
   /**
-   * Put the share link on the clipboard.
+   * Put the share link on the clipboard, and say whether it got there.
    *
-   * Through a scratch textarea and `execCommand` rather than the clipboard
-   * API, which needs a secure context and a permission the app has never asked
-   * for. Here rather than in a panel because two of them share it now.
+   * The link comes back either way, so a caller whose copy was refused can
+   * still hand it to the reader to copy by hand.
    */
-  copyFullUrl(): void {
+  async copyFullUrl(): Promise<{ url: string; copied: boolean }> {
     const url = this.generateFullUrl();
-    const scratch = document.createElement('textarea');
-    document.body.appendChild(scratch);
-    scratch.value = url;
-    scratch.textContent = url;
-    scratch.select();
-    document.execCommand('copy');
-    document.body.removeChild(scratch);
+    return { url, copied: await copyText(url) };
   }
 }
