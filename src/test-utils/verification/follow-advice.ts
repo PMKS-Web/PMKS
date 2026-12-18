@@ -373,8 +373,17 @@ export function applied(fixture: MechanismFixture, action: Action): MechanismFix
       if (joint) joint.ground = false;
       return next;
     case 'pin-in-slot':
+    case 'unweld': {
+      // The compound goes back to the members it was made of: a Prismatic
+      // joint's riders turn apart once it is a Pin-in-slot, as an unwelded
+      // pin's links do.
       next.welds = next.welds?.filter((id) => id !== action.joint);
+      const compound = next.links.find((link) => link.subset && link.joints.includes(action.joint));
+      if (compound) {
+        next.links = next.links.filter((link) => link !== compound).concat(compound.subset!);
+      }
       return next;
+    }
     case 'prismatic':
       // A slider's pin in the welds list is a Slide: Prismatic, in the choice.
       next.welds = [...(next.welds ?? []), action.joint];
@@ -396,15 +405,6 @@ export function applied(fixture: MechanismFixture, action: Action): MechanismFix
           : slider
       );
       next.welds = [...(next.welds ?? []), action.joint];
-      return next;
-    }
-    case 'unweld': {
-      // The compound goes back to the members it was made of.
-      next.welds = next.welds?.filter((id) => id !== action.joint);
-      const compound = next.links.find((link) => link.subset && link.joints.includes(action.joint));
-      if (compound) {
-        next.links = next.links.filter((link) => link !== compound).concat(compound.subset!);
-      }
       return next;
     }
     case 'move-input':

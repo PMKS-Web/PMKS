@@ -574,6 +574,31 @@ export function prismaticAt(assignment: BodyAssignment, joint: PrisJoint): Edit 
   };
 }
 
+/**
+ * The drawing with a Prismatic joint set to Pin-in-slot, as the change leaves
+ * it: the riders may turn against the slot, so the slot no longer holds them
+ * rigid with each other, and the compound the Prismatic weld built from two of
+ * them goes back to its members (`unweldTopology`). Counting the turn alone,
+ * on the bodies as drawn, counted riders that the change splits as one.
+ *
+ * `undefined` where the compound cannot be taken apart on paper -- one that is
+ * rigid with something else -- for the reason `unweldedAt` gives.
+ */
+export function pinInSlotAt(
+  joints: Joint[],
+  links: Link[],
+  joint: PrisJoint,
+  drivenAt?: Joint
+): Edit | undefined {
+  const rotates = (one: PrisJoint) => one === joint || one.rotates;
+  const groundedAt = (one: RealJoint) => one.ground;
+  const assignment = assignBodies(joints, links, groundedAt, rotates);
+  const fused = joint.links.some((link) => link instanceof RealLink && link.subset.length > 1);
+  if (!fused) return { groundedAt, assignment, rotates };
+  const split = unweldedAt(joints, links, assignment, joint, drivenAt);
+  return split && { ...split, rotates };
+}
+
 /** These moving bodies as one. */
 function fusing(assignment: BodyAssignment, fused: string[]): BodyAssignment {
   const into = fused.join('+');

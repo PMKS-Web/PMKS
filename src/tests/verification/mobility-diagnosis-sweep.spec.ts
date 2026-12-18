@@ -211,7 +211,12 @@ describe('readiness across every library drawing, broken one way at a time', () 
     const joint = byId(fix.joint.id);
     if (fix.kind === 'ground') joint.ground = true;
     if (fix.kind === 'unground') joint.ground = false;
-    if (fix.kind === 'pin-in-slot') (joint as PrisJoint).rotates = true;
+    // As the app makes it (`unweldTopology`): the compound a Prismatic weld
+    // built from its riders goes back to its members, then they may turn.
+    if (fix.kind === 'pin-in-slot') {
+      unweld(drawing, joint, byId);
+      (joint as PrisJoint).rotates = true;
+    }
     if (fix.kind === 'prismatic') (joint as PrisJoint).rotates = false;
     if (fix.kind === 'weld') weld(drawing, joint);
     if (fix.kind === 'unweld') unweld(drawing, joint, byId);
