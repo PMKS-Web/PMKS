@@ -58,7 +58,6 @@ import {
   CylinderPose,
   HEAD_CLEARANCE_R,
   cylinderBarrelFloor,
-  isBelowBarrelFloor,
   cylinderHeadTravel,
   cylinderLengthsOf,
   cylinderPoseAlong,
@@ -842,7 +841,7 @@ function barrelAt(
 ): CylinderEdit {
   const { r } = context;
   const travel = cylinderStrokeAlong(barrelLength, r);
-  if (isBelowBarrelFloor(barrelLength, r) || !travel.usable) {
+  if (!travel.usable) {
     return refuse(
       BARREL,
       'no room to slide',
@@ -923,7 +922,7 @@ function rodAt(
       );
     }
     const shortened = rodLength + HEAD_CLEARANCE_R * r;
-    if (isBelowBarrelFloor(shortened, r) || !cylinderStrokeAlong(shortened, r).usable) {
+    if (!cylinderStrokeAlong(shortened, r).usable) {
       return refuse(
         ROD,
         'too short for any cylinder',

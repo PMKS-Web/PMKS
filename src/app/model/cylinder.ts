@@ -164,17 +164,8 @@ export function cylinderLock(stroke: number, r: number): number {
  */
 export const MIN_STROKE_R = 2 * CYLINDER.headAlongHalfMin - HEAD_CLEARANCE_R;
 
-/**
- * How far under the floor a length may land and still count as on it, in R.
- *
- * `cylinderBarrelFloor` is a product of a sum and a stroke is a difference, so
- * a barrel set to exactly the floor measures a stroke a rounding step short of
- * `MIN_STROKE_R * r` at many scales (r = 0.0075, 0.015, 0.0225, ...), and a
- * barrel read back from its joints lands a few ulps either side of what was
- * written. Without this slack such a part reported no travel and refused a
- * drive. A billionth of R is far below anything a reader could draw, so a
- * barrel genuinely under the floor is still refused.
- */
+// Subtraction and reading the barrel back from its joints can put an exact
+// minimum stroke just below the limit. Scale the tolerance with the cylinder.
 const FLOOR_TOLERANCE_R = 1e-9;
 
 /**
@@ -609,14 +600,6 @@ export function cylinderStroke(
  */
 export function cylinderBarrelFloor(r: number): number {
   return (MIN_STROKE_R + HEAD_CLEARANCE_R) * r;
-}
-
-/**
- * Whether a barrel is genuinely shorter than the floor, rather than on it with
- * a rounding step to spare either way (`FLOOR_TOLERANCE_R`).
- */
-export function isBelowBarrelFloor(barrelLength: number, r: number): boolean {
-  return barrelLength < cylinderBarrelFloor(r) - FLOOR_TOLERANCE_R * r;
 }
 
 /**
