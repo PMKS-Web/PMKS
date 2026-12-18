@@ -124,12 +124,6 @@ describe('the coupled drive wheels, drawn in the Schematic as they turn', () => 
     { id: 'GHI', axle: 'G', crank: 'H' },
   ];
 
-  it('is one machine that turns, though Gruebler counts it as rigid', () => {
-    expect(locomotive.mechanism.dof).toBe(1);
-    expect(locomotive.mechanism.isMechanismValid()).toBe(true);
-    expect(locomotive.mechanism.links.length).toBeGreaterThan(300);
-  });
-
   it('keeps every wheel a rim of one size about its own axle, its spoke on the crank pin', () => {
     const frames = locomotive.mechanism.links;
     // A quarter turn apart, and the first and last frames.

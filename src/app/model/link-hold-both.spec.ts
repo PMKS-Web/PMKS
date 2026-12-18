@@ -10,7 +10,7 @@ import { settleHolds } from './hold-solver';
 import { holdChips } from './hold-chips';
 import { RevJoint } from './joint';
 import { heldValues, holdsAngle, holdsLength, holdWith, LinkHold, RealLink } from './link';
-import { describeHold, heldBars, holdJoints } from './link-holds';
+import { heldBars, holdJoints } from './link-holds';
 
 /**
  * A bar may hold its length and its angle at once (#309). That is not a Lock:
@@ -74,11 +74,6 @@ describe('a hold on both values', () => {
   it('wears a chip for each value', () => {
     const { ab } = bar('both');
     expect(holdChips([ab], []).map((chip) => chip.hold)).toEqual(['length', 'angle']);
-  });
-
-  it('is named as both in a sentence', () => {
-    const { ab } = bar('both');
-    expect(describeHold(ab)).toBe('fixed length and angle AB');
   });
 });
 

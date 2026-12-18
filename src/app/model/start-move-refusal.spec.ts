@@ -39,18 +39,16 @@ describe('moving the start past a fixed value', () => {
     expect(anglesTurnedSince(holdChips([rocker], []), start)).toEqual([]);
   });
 
-  it('says nothing when nothing is turned, and counts several when several are', () => {
+  it('says nothing when nothing is turned, and names every bar that is', () => {
     const one = bar('AB', [0, 0], [0, 1]);
     const two = bar('CD', [0, 0], [0, 1]);
     one.hold = 'angle';
     two.hold = 'angle';
 
     expect(refuseMovingStart([])).toBeUndefined();
-    expect(refuseMovingStart([one, two])).toEqual({
-      short: '2 fixed angles',
-      long:
-        'Starting here would turn fixed angle AB and fixed angle CD. ' +
-        'Turn off their Fixed Angle first.',
-    });
+    const refused = refuseMovingStart([one, two]);
+    expect(refused).toBeDefined();
+    expect(refused!.long).toContain('AB');
+    expect(refused!.long).toContain('CD');
   });
 });

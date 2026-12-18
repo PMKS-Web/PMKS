@@ -43,17 +43,12 @@ describe('Where a machine says its input is', () => {
     expect(profile.linear).toBe(false);
     // Zero is the pose the drawing was authored in, and it climbs from there.
     expect(profile.along[0]).toBeCloseTo(0, 6);
+    // A clockwise drive is a negative speed, and still runs the handle left to right.
+    expect(profile.along[1]).toBeGreaterThan(profile.along[0]);
     expect(profile.along[Math.floor(profile.along.length / 2)]).toBeCloseTo(0.5, 2);
     expect(profile.along.at(-1)!).toBeGreaterThan(0.99);
     // Never off the end: a turn is the whole track, not more than it.
     expect(profile.along.every((value) => value >= 0 && value <= 1)).toBe(true);
-  });
-
-  it('runs a clockwise crank left to right', () => {
-    // The app stores a clockwise drive as a negative speed, which is the
-    // opposite of the direction a reader expects the handle to travel.
-    const profile = profileOf('4-Bar');
-    expect(profile.along[1]).toBeGreaterThan(profile.along[0]);
   });
 
   it('spans a branch-swapping two-revolution cycle once, so a drag cannot flicker', () => {

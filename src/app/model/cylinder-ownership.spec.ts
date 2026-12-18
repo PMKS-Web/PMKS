@@ -39,11 +39,8 @@ import {
 
 describe('which body owns a cylinder’s bars', () => {
   it('reads a plain ram as its own root on both sides', () => {
-    const parts = ram();
-    const joints = parts.joints;
-    const [cylinder] = cylindersIn(joints);
+    const [cylinder] = cylindersIn(ram().joints);
 
-    expect(cylinder).toBeDefined();
     expect(cylinder.barrel.id).toBe('AB');
     expect(cylinder.rod.id).toBe('CD');
     // Nothing has swallowed either bar, so each is its own body.
@@ -51,38 +48,25 @@ describe('which body owns a cylinder’s bars', () => {
     expect(cylinder.rodRoot.id).toBe('CD');
   });
 
-  it('keeps the barrel bar as the skin while the compound becomes the body', () => {
-    const parts = ram();
-    const { compound } = weldBracketOnto(parts, parts.mountA, parts.barrel, 'AX', {
-      x: -3,
-      y: 4,
+  for (const side of ['barrel', 'rod'] as const) {
+    it(`keeps the ${side} bar as the skin while the compound becomes the body`, () => {
+      const parts = ram();
+      const { compound } =
+        side === 'barrel'
+          ? weldBracketOnto(parts, parts.mountA, parts.barrel, 'AX', { x: -3, y: 4 })
+          : weldBracketOnto(parts, parts.mountB, parts.rod, 'DY', { x: 13, y: 4 });
+      const [cylinder] = cylindersIn(parts.joints);
+
+      // The silhouette is still the bar between the two slot joints, and the
+      // thing a drag has to carry is the whole compound.
+      expect(cylinder.barrel.id).toBe('AB');
+      expect(cylinder.rod.id).toBe('CD');
+      expect(cylinder.barrelRoot.id).toBe(side === 'barrel' ? compound.id : 'AB');
+      expect(cylinder.rodRoot.id).toBe(side === 'rod' ? compound.id : 'CD');
+      expect(cylinder.mountA.id).toBe('A');
+      expect(cylinder.mountB.id).toBe('D');
     });
-    const joints = parts.joints;
-    const [cylinder] = cylindersIn(joints);
-
-    expect(cylinder).toBeDefined();
-    // The silhouette is still the bar between the two slot joints...
-    expect(cylinder.barrel.id).toBe('AB');
-    // ...and the thing a drag has to carry is the whole compound.
-    expect(cylinder.barrelRoot.id).toBe(compound.id);
-    expect(cylinder.rodRoot.id).toBe('CD');
-    expect(cylinder.mountA.id).toBe('A');
-    expect(cylinder.mountB.id).toBe('D');
-  });
-
-  it('does the same on the rod side', () => {
-    const parts = ram();
-    const { compound } = weldBracketOnto(parts, parts.mountB, parts.rod, 'DY', {
-      x: 13,
-      y: 4,
-    });
-    const joints = parts.joints;
-    const [cylinder] = cylindersIn(joints);
-
-    expect(cylinder.rod.id).toBe('CD');
-    expect(cylinder.rodRoot.id).toBe(compound.id);
-    expect(cylinder.barrelRoot.id).toBe('AB');
-  });
+  }
 
   it('finds a bar nested more than one subset deep', () => {
     // A bracket welded on, and then the whole thing welded into something

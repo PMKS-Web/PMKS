@@ -18,17 +18,19 @@ describe('cylinderGestureEnds', () => {
     });
   });
 
-  it('puts the base where the gesture ended when it started on a joint', () => {
-    const start = { at: new Coord(0, 0), joint: a };
-    const end = { at: new Coord(3, 5) };
-    expect(cylinderGestureEnds(start, end, 1)).toEqual({ base: end, rodEnd: start, rodHeld: true });
-  });
-
-  it('puts the base where the gesture ended when it started on a link', () => {
-    const start = { at: new Coord(1, 0), link: ab };
-    const end = { at: new Coord(3, 5) };
-    expect(cylinderGestureEnds(start, end, 1)).toEqual({ base: end, rodEnd: start, rodHeld: true });
-  });
+  for (const [on, start] of [
+    ['joint', { at: new Coord(0, 0), joint: a }],
+    ['link', { at: new Coord(1, 0), link: ab }],
+  ] as const) {
+    it(`puts the base where the gesture ended when it started on a ${on}`, () => {
+      const end = { at: new Coord(3, 5) };
+      expect(cylinderGestureEnds(start, end, 1)).toEqual({
+        base: end,
+        rodEnd: start,
+        rodHeld: true,
+      });
+    });
+  }
 
   it('drops an end on the joint the gesture started from', () => {
     const start = { at: new Coord(0, 0), joint: a };

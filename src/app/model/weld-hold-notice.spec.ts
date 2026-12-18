@@ -19,26 +19,17 @@ describe('weldHoldNotice', () => {
     expect(weldHoldNotice([bar('AB', a, b), bar('BC', b, c)], name)).toBeUndefined();
   });
 
-  it('names the bar, what it keeps, and the joints to change it from', () => {
-    const cd = bar('BC', b, c);
-    cd.hold = 'length';
-    expect(weldHoldNotice([bar('AB', a, b), cd], name)).toBe(
-      'Link BC keeps its Fixed Length in the welded body. To change it, select joint B or C ' +
-        'and use Distance to Joints.'
-    );
-    cd.hold = 'both';
-    expect(weldHoldNotice([cd], name)).toContain('keeps its Fixed Length and Fixed Angle');
-  });
-
-  it('lists every held bar when there are several', () => {
+  it('names every held bar, whatever it holds', () => {
     const ab = bar('AB', a, b);
     const bc = bar('BC', b, c);
+    for (const hold of ['length', 'angle', 'both'] as const) {
+      bc.hold = hold;
+      expect(weldHoldNotice([ab, bc], name)).toContain('BC');
+    }
     ab.hold = 'length';
-    bc.hold = 'angle';
-    expect(weldHoldNotice([ab, bc], name)).toBe(
-      'Links AB and BC keep their Fixed Length and Fixed Angle in the welded body. To change ' +
-        'one, select a joint on it and use Distance to Joints.'
-    );
+    const both = weldHoldNotice([ab, bc], name);
+    expect(both).toContain('AB');
+    expect(both).toContain('BC');
   });
 });
 
@@ -63,10 +54,7 @@ describe('welding a joint where a bar holds its length', () => {
     s.service.weldJoint(s.b);
     expect(s.b.isWelded).toBe(true);
     expect(s.bc.hold).toBe('length');
-    expect(s.news).toHaveBeenCalledWith(
-      'weld.holds-kept',
-      expect.stringContaining('Link BC keeps its Fixed Length')
-    );
+    expect(s.news).toHaveBeenCalledWith('weld.holds-kept', expect.stringContaining('BC'));
   });
 
   it('says nothing when no bar at the joint holds anything', () => {

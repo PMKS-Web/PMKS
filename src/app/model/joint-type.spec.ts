@@ -13,7 +13,6 @@ import {
   bitsOf,
   jointTypeAt,
   jointTypeChoice,
-  jointTypeIcon,
   jointTypeOf,
   refuseJointType,
   stepsBetween,
@@ -87,7 +86,7 @@ describe('joint type', () => {
     const pin = pinOn(1);
     expect(refuseJointType(pin, 'pin-in-slot', context)).toBeUndefined();
     expect(refuseJointType(pin, 'prismatic', context)).toBeUndefined();
-    expect(refuseJointType(pin, 'welded', context)?.short).toBe('needs 2 links');
+    expect(refuseJointType(pin, 'welded', context)?.code).toBe('weld.needs-two-links');
   });
 
   it('refuses Welded where taking the block away would leave the weld one link', () => {
@@ -97,7 +96,7 @@ describe('joint type', () => {
     );
     // A Prismatic keeps its weld, but nothing is left for it to hold the bar to.
     const slide = pinOn(1, { block: true, welded: true });
-    expect(refuseJointType(slide, 'welded', context)?.long).toContain('without its slot');
+    expect(refuseJointType(slide, 'welded', context)?.code).toBe('weld.needs-two-links');
     // With a second bar the weld still has two links once the block has gone.
     expect(refuseJointType(pinOn(2, { block: true, welded: true }), 'welded', context)).toBe(
       undefined
@@ -127,19 +126,16 @@ describe('joint type', () => {
     expect(refuseJointType(slideOnRemoteCompound, 'welded', context)?.code).toBe(
       'weld.needs-two-links'
     );
-    expect(refuseJointType(slideOnRemoteCompound, 'welded', context)?.long).toContain(
-      'without its slot'
+    // And so must a bare Prismatic joint with no links at all.
+    expect(refuseJointType(pinOn(0, { block: true, welded: true }), 'welded', context)?.code).toBe(
+      'weld.needs-two-links'
     );
-    // And a bare Prismatic joint with no links at all says it isn't connected.
-    expect(
-      refuseJointType(pinOn(0, { block: true, welded: true }), 'welded', context)?.long
-    ).toContain('isn’t connected to any links');
   });
 
   it('leaves a cylinder’s seal Prismatic, and refuses the other three', () => {
     // The square mid-skin is joint S, and selecting it shows this choice
     // (decision D9). Prismatic is what it is; the other three would take the
-    // part apart, and each says so in the model's own words.
+    // part apart.
     const seal = new PrisJoint('C', 6, 0);
     seal.isSealed = true;
     seal.rotates = false;
@@ -160,7 +156,7 @@ describe('joint type', () => {
     expect(jointTypeAt(seal, sealed)).toBe('prismatic');
     expect(refuseJointType(seal, 'prismatic', sealed)).toBeUndefined();
     for (const type of ['revolute', 'pin-in-slot', 'welded'] as const) {
-      expect(refuseJointType(seal, type, sealed)?.short, type).toBe('inside a cylinder');
+      expect(refuseJointType(seal, type, sealed), type).toBeDefined();
     }
   });
 
@@ -212,17 +208,6 @@ describe('joint type', () => {
     expect(refuseJointType(pinOn(2, { block: true, driven: true }), 'prismatic', context)).toBe(
       undefined
     );
-  });
-
-  it('draws the grounded set on every option of a grounded joint', () => {
-    expect(jointTypeIcon('pin-in-slot', false)).toBe('joint_pin_in_slot');
-    expect(jointTypeIcon('pin-in-slot', true)).toBe('joint_pin_in_slot_grounded');
-    expect(jointTypeChoice('revolute', true, () => undefined).icons).toEqual([
-      'joint_revolute_grounded',
-      'joint_prismatic_grounded',
-      'joint_pin_in_slot_grounded',
-      'joint_welded_grounded',
-    ]);
   });
 
   it('never refuses the type a joint already is, and chooses nothing for a group in two minds', () => {

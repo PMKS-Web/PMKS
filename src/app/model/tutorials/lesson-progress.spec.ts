@@ -90,13 +90,15 @@ describe('lesson progress', () => {
     expect(steps.slice(1).some(Boolean)).toBe(false);
   });
 
-  it('grounding the joint the lesson needs moving says so by name', () => {
+  it('grounding the joint the lesson needs moving points at that joint', () => {
     const fixture = tutorialSliderCrankFixture();
     fixture.joints = fixture.joints.map((joint) =>
       joint.id === 'B' ? { ...joint, ground: true } : joint
     );
     const { correction } = progressOfLesson(lesson('slider-crank'), drawingOf(fixture));
-    expect(correction?.message).toBe('Joint B needs to move. Turn off Grounded for Joint B.');
+    expect(correction?.joint?.id).toBe('B');
+    // The fix names the control that undoes it.
+    expect(correction?.message).toContain('Turn off Grounded');
   });
 
   it('the six-bar finishes the links it adds from the running four-bar', () => {

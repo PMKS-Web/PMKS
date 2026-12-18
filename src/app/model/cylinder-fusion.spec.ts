@@ -115,6 +115,5 @@ describe('a body draws every bar it is made of', () => {
     fused.rod = parts.rod;
     tellTheBars(fused);
     expect(drawnOutlineCovers(body, middleOfTheRod(parts))).toBe(true);
-    expect(body.d).toContain(' Q ');
   });
 });

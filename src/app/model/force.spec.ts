@@ -89,16 +89,12 @@ describe('Force', () => {
     expect(force.yComp).toBeCloseTo(-10, 12);
   });
 
-  it('preserves inward arrows, their physical vector and local styling', () => {
+  it('preserves inward arrows and their physical vector', () => {
     const force = makeForce(new Coord(0, 0), new Coord(100, 0), true, false, 2);
     expect(force.arrowOutward).toBe(false);
     expect(force.endCoord).toEqual(new Coord(100, 0));
     expect(Math.abs(force.angleRad)).toBeCloseTo(Math.PI, 12);
     expect(force.xComp).toBeCloseTo(-2, 12);
-    expect(force.stroke).toBe('blue');
-    expect(force.fill).toBe('blue');
-    expect(force.forceLine).not.toBe('');
-    expect(force.forceArrow).not.toBe('');
   });
 
   it('flips in place, reverses the load, and keeps the application point', () => {

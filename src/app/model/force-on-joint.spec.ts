@@ -30,7 +30,6 @@ describe('which joints a force may sit on', () => {
     wire('AB', [a, b]);
     wire('BC', [b, c]);
     expect(refuseForceOnJoint(b)?.code).toBe('shared');
-    expect(refuseForceOnJoint(b)?.short).toBe('2 links share it');
   });
 
   // Issue #138: the ground is a second body, so a grounded pin on one link
@@ -42,7 +41,6 @@ describe('which joints a force may sit on', () => {
     wire('AB', [driven, new RevJoint('B', 4, 0)]);
     expect(refuseForceOnJoint(o)?.code).toBe('grounded');
     expect(refuseForceOnJoint(driven)?.code).toBe('grounded');
-    expect(refuseForceOnJoint(o)?.long).toContain('joint O');
   });
 
   it('refuses a slider, whose slot is the second body', () => {

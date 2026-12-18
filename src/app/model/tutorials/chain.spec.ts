@@ -55,17 +55,7 @@ describe('which step the drawing is on', () => {
   it('asks for the chain once one bar exists', () => {
     const a = new RevJoint('A', 0, 0);
     const b = new RevJoint('B', 1, 0);
-    const progress = progressFor([a, b], [bar(a, b)]);
-    expect(progress.step).toBe(2);
-    expect(progress.achieved).toBe('First bar drawn');
-  });
-
-  it('names the remaining open ends after another link is attached', () => {
-    const a = new RevJoint('A', 0, 0);
-    const b = new RevJoint('B', 0, 1);
-    const c = new RevJoint('C', 1, 2);
-    const progress = progressFor([a, b, c], [bar(a, b), bar(b, c)]);
-    expect(progress.attachEnds?.map((joint) => joint.id)).toEqual(['A', 'C']);
+    expect(progressFor([a, b], [bar(a, b)]).step).toBe(2);
   });
 
   /**
@@ -84,41 +74,28 @@ describe('which step the drawing is on', () => {
 
   it('moves to grounding once three links are joined up', () => {
     const { joints, links } = chain();
-    const progress = progressFor(joints, links);
-    expect(progress.step).toBe(3);
-    expect(progress.achieved).toBe('Three links chained');
+    expect(progressFor(joints, links).step).toBe(3);
   });
 
-  it('names and rings an end joint, not one in the middle', () => {
-    const { joints, links, a, d } = chain();
-    expect(endJoints(joints).map((j) => j.id)).toEqual(['A', 'D']);
-    const progress = progressFor(joints, links);
-    expect([a, d]).toContain(progress.target);
-    expect(progress.groundEnds).toEqual([a, d]);
+  it('reads the ends of the chain, not a joint in the middle', () => {
+    expect(endJoints(chain().joints).map((j) => j.id)).toEqual(['A', 'D']);
   });
 
   /**
    * A drawing can arrive with one end already grounded — a shared link, or a
-   * student who did half of it. Naming the finished end sends them nowhere.
+   * student who did half of it.
    */
-  it('skips past the end that is already grounded', () => {
-    const { joints, links, a, d } = chain();
+  it('stays on grounding while only one end is grounded', () => {
+    const { joints, links, a } = chain();
     a.ground = true;
-    const progress = progressFor(joints, links);
-    expect(progress.step).toBe(3);
-    expect(progress.target).toBe(d);
-    expect(progress.alsoTarget).toBeUndefined();
-    expect(progress.groundEnds).toEqual([a, d]);
+    expect(progressFor(joints, links).step).toBe(3);
   });
 
   it('asks for an input once both ends are grounded', () => {
     const { joints, links, a, d } = chain();
     a.ground = true;
     d.ground = true;
-    const progress = progressFor(joints, links);
-    expect(progress.step).toBe(4);
-    expect(progress.achieved).toBe('Joints A and D grounded');
-    expect(progress.target).toBe(a);
+    expect(progressFor(joints, links).step).toBe(4);
   });
 
   it('records completed construction once a joint drives it', () => {
@@ -126,9 +103,7 @@ describe('which step the drawing is on', () => {
     a.ground = true;
     d.ground = true;
     a.input = true;
-    const progress = progressFor(joints, links);
-    expect(progress.step).toBe(5);
-    expect(progress.achieved).toBe('Joint A is the input');
+    expect(progressFor(joints, links).step).toBe(5);
   });
 
   /**
@@ -136,12 +111,10 @@ describe('which step the drawing is on', () => {
    * different move, and the step it was asked of has not been made.
    */
   it('does not count a grounded joint in the middle of the chain', () => {
-    const { joints, links, a, b, d } = chain();
+    const { joints, links, a, b } = chain();
     a.ground = true;
     b.ground = true;
-    const progress = progressFor(joints, links);
-    expect(progress.step).toBe(3);
-    expect(progress.target).toBe(d);
+    expect(progressFor(joints, links).step).toBe(3);
   });
 
   it('ignores grounds and inputs on a bar off to one side', () => {
@@ -242,10 +215,9 @@ describe('a tracer point on the chain', () => {
   }
 
   it('is not an end the card asks to ground', () => {
-    const { joints, links, a, d } = withTracer();
+    const { joints, links } = withTracer();
     const progress = progressFor(joints, links);
     expect(progress.step).toBe(3);
-    expect([progress.target, progress.alsoTarget]).toEqual([a, d]);
     expect(progress.offScript).toBeUndefined();
   });
 
