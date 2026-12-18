@@ -13,13 +13,6 @@ whose title covers it, and leave a heading here only if someone would still sear
 
 ---
 
-### `NotificationService` stays quiet while the same message is on screen
-
-`say` drops a message whose id is already live, and one said within its cooldown. An e2e suite
-that repeats one refusal case after another (`e2e/cylinder-end-on-joint.mjs` does, #369) reads the
-earlier case's snackbar, which can then time out before the later case is checked, and the later
-case looks silent. Call `notify.dismissAll()` between cases.
-
 ### `body` is `position: fixed`, because iOS Safari pans over overflow `clip` does not stop
 
 On a phone the whole interface could be dragged sideways with a finger (issue #298), though
@@ -447,6 +440,12 @@ every edit passes through, so that is where the rule holds however the joints go
 that arrives with a force off its link is put back on it at the first rebuild. The old
 `pointIsInsideLink` / `closestPointOnLink` pair in the canvas, and the hull-projection block in the
 delete path, are gone: they were three different answers to one question.
+
+### Clear repeated refusal messages between browser checks
+
+`NotificationService` skips messages whose id is already visible or in cooldown. In
+`e2e/cylinder-end-on-joint.mjs`, call `notify.dismissAll()` between cases so each check
+reads the refusal from its own click (#369).
 
 ### The second click of Add Cylinder lands on a joint
 
