@@ -48,6 +48,8 @@ export interface HoldBar {
   angle: number;
   /** The shortest directed span that still represents the existing angle. */
   minimumSpan?: number;
+  /** During a direct drag, this pin can follow sideways but does not give along the bar. */
+  spanAnchor?: string;
 }
 
 /** Where an edit asks a joint to be. */
@@ -261,15 +263,20 @@ function project(
   const ux = Math.cos(bar.angle);
   const uy = Math.sin(bar.angle);
   const along = (q.x - p.x) * ux + (q.y - p.y) * uy;
-  // Reflect a reversed pair as usual, leaving a minimum span where the
-  // projection would otherwise let an existing angle lose its direction.
-  const correction = Math.max(0, -2 * along, (bar.minimumSpan ?? 0) - along);
-  const tp = (-wp / total) * correction;
-  const tq = (-wq / total) * correction;
-  p.x += ux * tp;
-  p.y += uy * tp;
-  q.x -= ux * tq;
-  q.y -= uy * tq;
+  const axialP = bar.spanAnchor === bar.a ? 0 : wp;
+  const axialQ = bar.spanAnchor === bar.b ? 0 : wq;
+  const axialWeight = axialP + axialQ;
+  if (axialWeight === 0) return Math.abs(across);
+  // Reflect a reversed pair as usual. In a direct drag past its grounded
+  // partner, the grabbed pin stops at the minimum span instead.
+  const reversed = bar.spanAnchor === undefined ? -2 * along : 0;
+  const correction = Math.max(0, reversed, (bar.minimumSpan ?? 0) - along);
+  const tp = (axialP / axialWeight) * correction;
+  const tq = (axialQ / axialWeight) * correction;
+  p.x -= ux * tp;
+  p.y -= uy * tp;
+  q.x += ux * tq;
+  q.y += uy * tq;
   return Math.max(Math.abs(across), correction);
 }
 

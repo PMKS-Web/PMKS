@@ -6,7 +6,7 @@ import { Injectable, Injector, inject } from '@angular/core';
 import { DragStateService } from './drag-state.service';
 import { HoldBar, HoldGoal, HoldSolution, reachedByHolds, settleHolds } from '../model/hold-solver';
 import {
-  angleDragStops,
+  angleDragConstraints,
   heldBars,
   heldBarsReaching,
   heldBySentence,
@@ -422,16 +422,21 @@ export class GridUtilsService {
     // A grounded joint anchors the others, not itself: in Edit a ground pin
     // is dragged like any other, and the bar it is on follows.
     const moving = new Set(goals.map((goal) => goal.id));
-    const angleStops =
+    const angleDrag =
       this.dragState.joint === jointStates.dragging && goals.length === 1 && !body
-        ? angleDragStops(goals[0], held, this.mechanismSrv.joints)
-        : new Set<string>();
+        ? angleDragConstraints(goals[0], held, this.mechanismSrv.joints)
+        : undefined;
     const solveWith = (holdGrounds: boolean) =>
       settleHolds(
         holdJoints(this.mechanismSrv.joints, (joint) =>
-          this.holdAnchor(joint, frozen, moving, holdGrounds || angleStops.has(joint.id))
+          this.holdAnchor(
+            joint,
+            frozen,
+            moving,
+            holdGrounds || angleDrag?.stops.has(joint.id) === true
+          )
         ),
-        bars,
+        angleDrag?.bars ?? bars,
         goals
       );
     // Ground pins normally follow a drag when the holds need them to move.

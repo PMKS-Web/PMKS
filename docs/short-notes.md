@@ -3589,7 +3589,9 @@ card where it cannot be clicked.
 
 The hold flag stores no number. `heldBars` reads the direction from the endpoints on every move, so
 a projection that lets the pair coincide loses that direction on the following move. An angle-only
-bar stops short even when a drag asks for the other endpoint exactly. A direct drag lets its
-grounded partner follow as usual until the pointer would bring the pins together. Then the
-grounded pin stays still so the minimum span cannot push it away. `e2e/link-holds.mjs` checks both
-motions at the start and in a paused pose.
+bar stops short even when a drag asks for the other endpoint exactly. Testing only the disk
+around that endpoint missed overshoot: a fast drag skips the disk, and the old angle projection
+then reflected the two ends, pushing the grounded end along the bar. For a direct drag the
+minimum span now moves the grabbed end alone. The grounded end still follows a sideways drag
+away from the pin. `e2e/link-holds.mjs` crosses the same pin repeatedly at the start and in a
+paused pose.

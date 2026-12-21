@@ -747,11 +747,14 @@ for (const posed of [false, true]) {
   const pivotAtContact = await jointModel('A');
   aOn = await jointOnScreen('A');
   const samples = [];
-  for (const offset of [0, 0.05]) {
+  // Going through A in one move can skip the nearby snap target entirely.
+  // Keep the pointer down and go out and back more than once.
+  const offsets = [0, 0.65, -0.8, 0.65, -0.8, 0];
+  for (const offset of offsets) {
     await page.mouse.move(aOn.x + offset * (aOn.x - bOn.x), aOn.y + offset * (aOn.y - bOn.y));
     await page.waitForTimeout(120);
     samples.push({ a: await jointModel('A'), b: await jointModel('B') });
-    await burst.shot(offset === 0 ? 'over-pin' : 'past-pin');
+    await burst.shot(offset === 0 ? 'over-pin' : offset > 0 ? 'past-pin' : 'back-out');
   }
   await page.mouse.up();
   await page.waitForTimeout(350);
@@ -768,17 +771,23 @@ for (const posed of [false, true]) {
   await burst.shot('settled');
 
   record(
-    `B stays separate and preserves AB's angle when dragged over and past A (${dir})`,
-    samples.every(({ a: pivot, b: at }) => {
+    `Repeated passes over A keep it still and preserve AB's fixed angle (${dir})`,
+    samples.every(({ a: pivot, b: at }, index) => {
       const angle = Math.atan2(at.y - pivot.y, at.x - pivot.x);
+      const span = dist(pivot, at);
+      const atStop = offsets[index] >= 0;
+      const shortest = dist(samples[0].a, samples[0].b);
       return (
-        dist(pivot, pivotAtContact) < 1e-6 &&
-        dist(pivot, at) > 1 &&
-        Math.abs(angle - original) < 1e-5
+        dist(pivot, pivotAtContact) < 1 &&
+        span > 1 &&
+        Math.abs(angle - original) < 1e-5 &&
+        (atStop ? Math.abs(span - shortest) < 1 : span > shortest + 1)
       );
     }) &&
+      dist(aBeforeExtension, pivotAtContact) < 1 &&
       dist(aBeforeExtension, bShort) < dist(a, b) &&
-      angleAfterDrop === fixedLabel
+      angleAfterDrop === fixedLabel,
+    { pivotAtContact, samples }
   );
   record(
     `B can be grabbed again, and A still follows an off-axis drag (${dir})`,

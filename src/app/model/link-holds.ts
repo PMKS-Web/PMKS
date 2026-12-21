@@ -294,26 +294,33 @@ export function heldBars(links: readonly Link[], cylinders?: readonly Cylinder[]
   return bars;
 }
 
-/** Pins to keep stationary while a direct drag tries to bring a fixed angle's ends together. */
-export function angleDragStops(
+/** Keep the span correction on the grabbed end, including when it passes its grounded partner. */
+export function angleDragConstraints(
   goal: HoldGoal,
   bars: readonly HoldBar[],
   joints: readonly Joint[]
-): Set<string> {
+): { bars: HoldBar[]; stops: Set<string> } {
   const stops = new Set<string>();
-  for (const bar of bars) {
-    if (!bar.minimumSpan || (bar.a !== goal.id && bar.b !== goal.id)) continue;
+  const constrained = bars.map((bar) => {
+    if (!bar.minimumSpan || (bar.a !== goal.id && bar.b !== goal.id)) return bar;
     const partnerId = bar.a === goal.id ? bar.b : bar.a;
     const partner = joints.find((joint) => joint.id === partnerId);
-    if (
-      partner instanceof RealJoint &&
-      partner.ground &&
-      Math.hypot(goal.x - partner.x, goal.y - partner.y) <= bar.minimumSpan
-    ) {
+    if (!(partner instanceof RealJoint) || !partner.ground) return bar;
+
+    const dx = goal.x - partner.x;
+    const dy = goal.y - partner.y;
+    const ux = Math.cos(bar.angle);
+    const uy = Math.sin(bar.angle);
+    const along = (dx * ux + dy * uy) * (bar.a === goal.id ? -1 : 1);
+    const across = Math.abs(dy * ux - dx * uy);
+    // A fast drag can skip over the pin in one frame. Keep it still along
+    // the whole approach past the pin, until the hand moves sideways away.
+    if (along <= bar.minimumSpan && across <= bar.minimumSpan) {
       stops.add(partner.id);
     }
-  }
-  return stops;
+    return { ...bar, spanAnchor: partner.id };
+  });
+  return { bars: constrained, stops };
 }
 
 /** The drawing's joints as the solver sees them; `fixed` says which never move. */
