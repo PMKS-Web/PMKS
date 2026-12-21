@@ -69,7 +69,12 @@ export class TutorialLessonsComponent {
   }
 
   constructor() {
-    afterRenderEffect({ write: () => this.focusHeading() });
+    afterRenderEffect({
+      write: () => {
+        this.lessons.focusRequest();
+        this.focusHeading();
+      },
+    });
   }
 
   focusHeading(): void {

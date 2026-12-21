@@ -3609,3 +3609,13 @@ card where it cannot be clicked.
 mixin in `mytheme.scss` and silently beat overrides like `.taskMark { font-size: 16px }` in
 `tutorial-panel.component.scss`. Keeping `@use 'src/styles/fonts'` at the top of `src/mytheme.scss`
 preserves the cascade position the `<link>` in `index.html` used to have.
+
+### `provideAnimationsAsync()` breaks initial phone framing (`[data-canvas-inset]`)
+
+`LeftTabsComponent` and `RightPanelComponent` rely on their `[@openClose]` animation state styles on
+the very first render (`transform: translateX(...)` / `visibility: hidden`) before `SvgGridService`
+measures `[data-canvas-inset]` to frame the linkage. With `provideAnimationsAsync()`, the temporary
+noop renderer leaves those state styles unapplied during the first frame, shifting phone framing by
+45 px (`e2e/mobile.mjs`) — and because `[@openClose]` runs on startup anyway, the animations chunk
+still downloads before `app ready` on Slow 4G. Keep `provideAnimations()` unless `[@openClose]` is
+replaced with plain CSS transitions.
