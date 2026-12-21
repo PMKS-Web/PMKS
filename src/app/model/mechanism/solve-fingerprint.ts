@@ -1,5 +1,6 @@
 import { PrisJoint, RealJoint, RevJoint } from '../joint';
 import { RealLink } from '../link';
+import { selectableLinks } from '../selection';
 import type { MechanismPartition } from './mechanism-partition';
 
 /**
@@ -40,7 +41,13 @@ export function solveFingerprint(
     const body = link instanceof RealLink ? link : undefined;
     const pins = link.joints.map((joint) => joint.id).join('');
     const subset = body?.subset.map((part) => part.id).join('+') ?? '';
-    const shape = `${body?.isCircle ? 'o' : ''}d${varyingForceId ? '' : (body?.d.length ?? '')}`;
+    // Solved frames also carry the outline of each welded member. The length
+    // of the compound's path alone can't tell which member is drawn as a disc.
+    const discs = selectableLinks([link])
+      .filter((part) => part.isCircle)
+      .map((part) => part.id)
+      .join(',');
+    const shape = `o${discs}d${varyingForceId ? '' : (body?.d.length ?? '')}`;
     const center = `${body?.CoM.x ?? ''},${body?.CoM.y ?? ''}`;
     const inertia = `m${link.mass}I${body?.massMoI ?? ''}`;
     const kind = body ? 'L' : 'K';

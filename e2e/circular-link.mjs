@@ -1,5 +1,5 @@
 /**
- * Make Circular on a crank, driven through the app.
+ * Draw as a Disc on a driven crank, a pin-in-slot rider and a welded member.
  *
  * One of the two things brought over from PMKS-Refactor. The other was the
  * driver dyad, and the section that covered it used to live here: it set three
@@ -18,13 +18,15 @@ const { chromium } = await import(
 );
 import { waitForReady } from './app-ready.mjs';
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { filmstrip } from './filmstrip.mjs';
 
 const BASE = process.env.PMKS_BASE_URL ?? 'http://localhost:4200';
-const SHOTS = new URL('../artifacts/screenshots/', import.meta.url).pathname;
+const SHOTS = fileURLToPath(new URL('../artifacts/screenshots/', import.meta.url));
 mkdirSync(SHOTS, { recursive: true });
 
 import { TEMPLATE_LINKAGES as payloads } from './template-payloads.mjs';
-import { inAngular } from './in-angular.mjs';
+import { inAngular, onGrid } from './in-angular.mjs';
 
 const checks = [];
 const check = (name, pass, detail = '') => {
@@ -68,8 +70,7 @@ stage = 'template-loaded';
 const before = await linkState();
 check('a grounded crank is eligible for a disc', !!before.id, `link ${before.id}`);
 
-// What the right-click menu actually offers, which is the only way anyone
-// reaches this feature.
+// The right-click menu and the Edit panel both offer the same shape choice.
 const menuLabels = (linkId) =>
   page.evaluate((id) => {
     const grid = ng.getComponent(document.querySelector('app-new-grid'));
@@ -116,11 +117,11 @@ await inAngular(
   (id) => {
     const grid = ng.getComponent(document.querySelector('app-new-grid'));
     grid.activeObjService.updateSelectedObj(grid.mechanismSrv.links.find((l) => l.id === id));
-    grid.mechanismSrv.toggleLinkCircular();
   },
   before.id
 );
-await page.waitForTimeout(500);
+const discSwitch = page.getByRole('switch', { name: 'Draw as a Disc' });
+await discSwitch.click();
 
 stage = 'made-circular';
 const after = await linkState();
@@ -161,12 +162,11 @@ if (shared) {
 }
 
 // It has to survive being animated: every solved frame is a fresh copy.
-await inAngular(page, () => {
-  const bar = ng.getComponent(document.querySelector('app-playback-bar'));
-  bar.togglePlay ? bar.togglePlay() : bar.play?.();
-});
 stage = 'animating';
-await page.waitForTimeout(1200);
+const playback = filmstrip(page, `${SHOTS}/circular-link-playback`);
+await playback.during(180, 6, 'turning', () =>
+  page.getByRole('button', { name: 'Play', exact: true }).click()
+);
 const running = await page.evaluate(() => {
   const grid = ng.getComponent(document.querySelector('app-new-grid'));
   const crank = grid.mechanismSrv.links.find((l) => l.isCircle);
@@ -174,10 +174,116 @@ const running = await page.evaluate(() => {
     arcs: (crank?.d.match(/A /g) ?? []).length,
     sides: (crank?.d.match(/ L /g) ?? []).length,
     d: crank?.d.slice(0, 40),
+    step: grid.mechanismSrv.mechanismTimeStep,
   };
 });
-check('it is still a disc while running', running.arcs === 2 && running.sides === 0, running.d);
+check(
+  'it is still a disc while running',
+  running.step > 0 && running.arcs === 2 && running.sides === 0,
+  running.d
+);
 await shot('2-running');
+
+stage = 'pin-in-slot';
+await page.goto(`${BASE}/?${payloads['Scotch_Yoke']}`, { waitUntil: 'domcontentloaded' });
+await waitForReady(page);
+const riderId = await onGrid(page, (grid) => {
+  const rider = grid.mechanismSrv.links.find((link) => link.canBeCircular());
+  grid.activeObjService.updateSelectedObj(rider);
+  return rider.id;
+});
+const rider = page.locator(`path[id="${riderId}__rider"]`);
+if ((await discSwitch.getAttribute('aria-checked')) === 'false') await discSwitch.click();
+const discPath = await rider.getAttribute('d');
+await discSwitch.click();
+const barPath = await rider.getAttribute('d');
+check('the pin-in-slot rider redraws immediately as a bar', barPath !== discPath);
+await shot('3-slot-bar');
+await discSwitch.click();
+check(
+  'the pin-in-slot rider redraws immediately as a disc',
+  (await rider.getAttribute('d')) === discPath
+);
+await shot('4-slot-disc');
+const riderMenuPoint = await page.evaluate((id) => {
+  const grid = ng.getComponent(document.querySelector('app-new-grid'));
+  const { center, radius } = grid.mechanismSrv.links.find((link) => link.id === id).discShape();
+  const { x, y } = grid.svgGrid.modelToScreen({ x: center.x, y: center.y + 0.65 * radius });
+  return { x, y };
+}, riderId);
+await page.mouse.move(riderMenuPoint.x, riderMenuPoint.y);
+await page.mouse.click(riderMenuPoint.x, riderMenuPoint.y, { button: 'right' });
+const discRow = page.locator('.cm-row').filter({ hasText: 'Drawn as a Disc' });
+await discRow.click();
+check(
+  'a context-menu toggle updates both the rider and the open Edit switch',
+  (await discSwitch.getAttribute('aria-checked')) === 'false' &&
+    (await rider.getAttribute('d')) === barPath
+);
+
+stage = 'welded-drive';
+await page.goto(`${BASE}/?${payloads['4-Bar']}`, { waitUntil: 'domcontentloaded' });
+await waitForReady(page);
+const body = await onGrid(page, (grid) => {
+  const mechanism = grid.mechanismSrv;
+  const crank = mechanism.links.find((link) => link.joints.some((joint) => joint.input));
+  const pivot = crank.groundPivot();
+  const tip = crank.joints.find((joint) => joint !== pivot);
+  // Temporarily take the input off while adding a second body to its pivot.
+  pivot.input = false;
+  const arm = mechanism.addBarFrom(pivot, {
+    x: pivot.x - (tip.y - pivot.y),
+    y: pivot.y + (tip.x - pivot.x),
+  });
+  mechanism.weldJoint(pivot);
+  pivot.input = true;
+  mechanism.updateMechanism();
+  const root = mechanism.links.find((link) => link.subset.some((part) => part.id === crank.id));
+  if (!arm || !root) throw new Error('Could not build the welded crank');
+  return { id: root.id, crank: crank.id, pivot: pivot.id, tip: tip.id };
+});
+await waitForReady(page);
+const rootPath = page.locator(`#linkHolder path[id="${body.id}"]`);
+const beforeWelded = await rootPath.getAttribute('d');
+const point = await page.evaluate(({ pivot, tip }) => {
+  const grid = ng.getComponent(document.querySelector('app-new-grid'));
+  const [a, b] = [pivot, tip].map((id) =>
+    grid.mechanismSrv.joints.find((joint) => joint.id === id)
+  );
+  const { x, y } = grid.svgGrid.modelToScreen({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  return { x, y };
+}, body);
+await page.mouse.move(point.x, point.y);
+await page.mouse.click(point.x, point.y, { button: 'right' });
+const offered = await discRow.isVisible();
+const enabled =
+  offered && !(await discRow.evaluate((row) => row.classList.contains('cm-row--off')));
+check('the welded crank offers the disc choice for its own link', enabled);
+if (enabled) {
+  await discRow.click();
+  const shapes = await onGrid(
+    page,
+    (grid, body) => {
+      const mechanism = grid.mechanismSrv;
+      const root = mechanism.links.find((link) => link.id === body.id);
+      const frames = mechanism.mechanismContaining(root);
+      const solved = frames?.links[1]?.find((link) => link.id === body.id);
+      const disc = (link) => link?.subset.filter((part) => part.isCircle).map((part) => part.id);
+      return { drawn: disc(root), solved: disc(solved) };
+    },
+    body
+  );
+  check(
+    'only the chosen welded member becomes a disc, including in playback frames',
+    shapes.drawn?.join() === body.crank && shapes.solved?.join() === body.crank,
+    JSON.stringify(shapes)
+  );
+  check(
+    'the welded outline updates immediately',
+    (await rootPath.getAttribute('d')) !== beforeWelded
+  );
+  await shot('5-welded-disc');
+}
 
 // The one error that used to be allowed here belonged to the synthesis poses,
 // and went out with them, so nothing is excused any more.

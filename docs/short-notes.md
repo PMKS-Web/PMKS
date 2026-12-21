@@ -2822,6 +2822,10 @@ on; `drawnAsDisc` is only as fresh as the last rebuild of `d`. `discCenter()` is
 Standard's outline and `linkSkeletonPath` use, so the Schematic cannot draw as a bar what Standard
 draws as a disc. Anything else that has to know whether a link is shown as a disc should ask it too.
 
+A Pin-in-slot rider is painted by the slot stack. Its mark cache must consume the disc choices
+of the rider and any welded members, since toggling a disc leaves all the joint positions alone.
+Solved frames carry member outlines too, so the solve fingerprint includes their disc choices.
+
 ### Schematic riders are drawn by the slider layer, not the link layer
 
 `#linkHolder` is under every block, so a rider drawn there disappears under the block it is pinned

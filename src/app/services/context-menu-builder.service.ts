@@ -1192,16 +1192,22 @@ export class ContextMenuBuilderService {
   }
 
   private linkStateRows(link: RealLink): MenuRow[] {
+    const leaf = link.lastSelectedSublink;
+    const discLink =
+      leaf instanceof RealLink && leaf.canBeCircular() && !this.mechanism.cylinderOfBar(leaf)
+        ? leaf
+        : link;
     return [
       new MenuRow({
         label: 'Drawn as a Disc',
+        detail: discLink === link ? undefined : `Link ${this.mechanism.visibleBodyName(discLink)}`,
         posePolicy: 'safe',
         icon: 'make_circular',
         kind: 'toggle',
-        checked: link.isCircle,
-        action: () => this.mechanism.toggleLinkCircular(),
+        checked: !!discLink.discCenter(),
+        action: () => this.mechanism.toggleLinkCircular(discLink),
         // Only where there is a fixed pin to draw the disc about — a crank.
-        refusal: link.canBeCircular()
+        refusal: discLink.canBeCircular()
           ? undefined
           : {
               short: 'needs a fixed pin',

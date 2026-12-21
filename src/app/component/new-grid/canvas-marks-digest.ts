@@ -1,6 +1,7 @@
 import { Joint, RealJoint } from '../../model/joint';
 import { slotMarksKey } from './slot-marks-key';
 import { RealLink } from '../../model/link';
+import { selectableLinks } from '../../model/selection';
 import { MechanismService } from '../../services/mechanism.service';
 import type { Channel, SliderMark } from '../../services/slider-mark.service';
 
@@ -104,7 +105,13 @@ export class CanvasMarksDigest {
     const r = 0.15 * scale;
     const paint = this.linkPaint(mechanism);
     const forward = this.driveDirections(joints, drivenClockwise);
-    const marksKey = slotMarksKey(joints, r, paint, forward);
+    // The slot stack draws riders (including welded bodies) from their link
+    // outlines. A disc toggle changes those outlines without moving a joint.
+    const discs = selectableLinks(mechanism.getLinks())
+      .filter((link) => link.isCircle)
+      .map((link) => link.id)
+      .join(',');
+    const marksKey = `${slotMarksKey(joints, r, paint, forward)}|${discs}`;
     this.digestMemo = { pose, solve, cylinders, scale, painted, paint, forward, marksKey };
     return this.digestMemo;
   }

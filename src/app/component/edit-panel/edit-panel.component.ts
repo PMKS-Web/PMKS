@@ -2122,7 +2122,15 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
           return;
         }
         this.mechanismService.toggleLinkCircular();
-        this.linkForm.patchValue({ drawAsDisc: this.drawnAsDisc() }, { emitEvent: false });
+        this.refreshDerivedMassFields();
+      }),
+      this.mechanismService.onMechUpdateState.subscribe(() => {
+        // The context menu can change the shape while this link stays selected.
+        if (this.activeSrv.objType !== 'Link') return;
+        const disc = this.drawnAsDisc();
+        if (this.linkForm.controls.drawAsDisc.value === disc) return;
+        this.linkForm.patchValue({ drawAsDisc: disc }, { emitEvent: false });
+        this.refreshDerivedMassFields();
       })
     );
 
@@ -2466,10 +2474,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     );
     const held = link.isCircle ? 'Drawn as a bar: a' : 'A';
     if (link.subset.length > 0) {
-      return (
-        `${held} disc is centered on a fixed pin. This compound link is welded across multiple ` +
-        'links, so it can’t be drawn as a single disc.'
-      );
+      return 'Right-click a member with a single fixed pivot to draw that member as a disc.';
     }
     if (grounded.length === 0) {
       return (
