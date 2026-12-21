@@ -708,8 +708,8 @@ await contactSheet(
   4
 );
 
-// With only Fixed Angle, B can approach grounded A, stop short, and slide
-// back out along the same bearing. Exercise the start and a posed edit.
+// With only Fixed Angle, A still follows a drag where needed. B can also
+// approach A without collapsing AB. Exercise the start and a posed edit.
 for (const posed of [false, true]) {
   await page.goto(`${BASE}/?${FOUR_BAR}`);
   await waitForReady(page);
@@ -732,19 +732,26 @@ for (const posed of [false, true]) {
   const original = Math.atan2(b.y - a.y, b.x - a.x);
   const chip = page.locator('[data-hold-chip="AB"][data-hold-value="angle"]');
   const fixedLabel = posed ? null : await chip.textContent();
-  const aOn = await jointOnScreen('A');
+  let aOn = await jointOnScreen('A');
   const bOn = await jointOnScreen('B');
   const dir = `${OUT}/fixed-angle-${posed ? 'paused' : 'start'}`;
   const burst = filmstrip(page, dir);
   await burst.shot('before');
   await page.mouse.move(bOn.x, bOn.y);
   await page.mouse.down();
-  const samples = [];
-  for (const fraction of [0.2, 0.5, 0.8, 1, 1.25]) {
+  for (const fraction of [0.2, 0.5, 0.8]) {
     await page.mouse.move(bOn.x + fraction * (aOn.x - bOn.x), bOn.y + fraction * (aOn.y - bOn.y));
     await page.waitForTimeout(120);
+    await burst.shot('approach');
+  }
+  const pivotAtContact = await jointModel('A');
+  aOn = await jointOnScreen('A');
+  const samples = [];
+  for (const offset of [0, 0.05]) {
+    await page.mouse.move(aOn.x + offset * (aOn.x - bOn.x), aOn.y + offset * (aOn.y - bOn.y));
+    await page.waitForTimeout(120);
     samples.push({ a: await jointModel('A'), b: await jointModel('B') });
-    await burst.shot(fraction < 1 ? 'approach' : fraction === 1 ? 'over-pin' : 'past-pin');
+    await burst.shot(offset === 0 ? 'over-pin' : 'past-pin');
   }
   await page.mouse.up();
   await page.waitForTimeout(350);
@@ -752,7 +759,10 @@ for (const posed of [false, true]) {
   const bShort = await jointModel('B');
   const angleAfterDrop = posed ? null : await chip.textContent();
   const shortOn = await jointOnScreen('B');
-  await dragBy(shortOn, bOn.x - shortOn.x + 30, bOn.y - shortOn.y, () => burst.shot('extend'));
+  const aBeforeExtension = await jointModel('A');
+  await dragBy(shortOn, bOn.x - shortOn.x + 80, bOn.y - shortOn.y - 35, () =>
+    burst.shot('extend-off-axis')
+  );
   const bExtended = await jointModel('B');
   const aAfter = await jointModel('A');
   await burst.shot('settled');
@@ -761,16 +771,20 @@ for (const posed of [false, true]) {
     `B stays separate and preserves AB's angle when dragged over and past A (${dir})`,
     samples.every(({ a: pivot, b: at }) => {
       const angle = Math.atan2(at.y - pivot.y, at.x - pivot.x);
-      return dist(pivot, a) < 1e-6 && dist(pivot, at) > 1 && Math.abs(angle - original) < 1e-5;
+      return (
+        dist(pivot, pivotAtContact) < 1e-6 &&
+        dist(pivot, at) > 1 &&
+        Math.abs(angle - original) < 1e-5
+      );
     }) &&
-      dist(a, bShort) < dist(a, b) &&
+      dist(aBeforeExtension, bShort) < dist(a, b) &&
       angleAfterDrop === fixedLabel
   );
   record(
-    `B can be grabbed again and extended without moving A (${dir})`,
+    `B can be grabbed again, and A still follows an off-axis drag (${dir})`,
     (await holdOf('AB')) === 'angle' &&
-      dist(aAfter, a) < 1e-6 &&
-      dist(aAfter, bExtended) > dist(a, bShort) + 1 &&
+      dist(aAfter, aBeforeExtension) > 1 &&
+      dist(aAfter, bExtended) > dist(aBeforeExtension, bShort) + 1 &&
       (posed || (await chip.textContent()) === fixedLabel)
   );
   await contactSheet(`${dir}/*.png`, `${dir}/filmstrip.png`, 3, 0.4);

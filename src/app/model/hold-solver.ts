@@ -261,10 +261,9 @@ function project(
   const ux = Math.cos(bar.angle);
   const uy = Math.sin(bar.angle);
   const along = (q.x - p.x) * ux + (q.y - p.y) * uy;
-  // An existing angle-only bar stops short of its far pin. A new typed
-  // bearing can still reflect the pair to find a reversed assembly.
-  const correction =
-    bar.minimumSpan === undefined ? Math.max(0, -2 * along) : Math.max(0, bar.minimumSpan - along);
+  // Reflect a reversed pair as usual, leaving a minimum span where the
+  // projection would otherwise let an existing angle lose its direction.
+  const correction = Math.max(0, -2 * along, (bar.minimumSpan ?? 0) - along);
   const tp = (-wp / total) * correction;
   const tq = (-wq / total) * correction;
   p.x += ux * tp;

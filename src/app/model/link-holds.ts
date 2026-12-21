@@ -3,7 +3,7 @@ import { OBJECT_SCALE } from './object-scale';
 import { HeldValue, heldValues, holdsLength, Link, RealLink, LinkHold } from './link';
 import { Cylinder, cylindersIn } from './cylinder';
 import { visibleBodyName } from './body-label';
-import { HoldBar, HoldJoint, reachedByHolds } from './hold-solver';
+import { HoldBar, HoldGoal, HoldJoint, reachedByHolds } from './hold-solver';
 import { selectableLinks } from './selection';
 
 /**
@@ -294,15 +294,26 @@ export function heldBars(links: readonly Link[], cylinders?: readonly Cylinder[]
   return bars;
 }
 
-/** Grounded partners of these joints anchor a direct drag along a fixed angle. */
-export function angleDragPartners(id: string, bars: readonly HoldBar[]): Set<string> {
-  const partners = new Set<string>();
+/** Pins to keep stationary while a direct drag tries to bring a fixed angle's ends together. */
+export function angleDragStops(
+  goal: HoldGoal,
+  bars: readonly HoldBar[],
+  joints: readonly Joint[]
+): Set<string> {
+  const stops = new Set<string>();
   for (const bar of bars) {
-    if (bar.minimumSpan === undefined) continue;
-    if (bar.a === id) partners.add(bar.b);
-    if (bar.b === id) partners.add(bar.a);
+    if (!bar.minimumSpan || (bar.a !== goal.id && bar.b !== goal.id)) continue;
+    const partnerId = bar.a === goal.id ? bar.b : bar.a;
+    const partner = joints.find((joint) => joint.id === partnerId);
+    if (
+      partner instanceof RealJoint &&
+      partner.ground &&
+      Math.hypot(goal.x - partner.x, goal.y - partner.y) <= bar.minimumSpan
+    ) {
+      stops.add(partner.id);
+    }
   }
-  return partners;
+  return stops;
 }
 
 /** The drawing's joints as the solver sees them; `fixed` says which never move. */
