@@ -107,20 +107,14 @@ export class ExportPanelComponent implements OnInit, OnDestroy {
    * one row of it.
    */
   readonly help: Record<string, string> = {
-    decimals: 'Number of decimal places to include. Full exports raw solver precision.',
-    files:
-      'Per mechanism gives each mechanism one file on its own time column. Per object writes a separate file for each object.',
-    sheets:
-      'By analysis puts kinematics and forces on sheets of their own. By object gives every chosen joint and link a sheet.',
-    images:
-      'SVG scales cleanly and stays editable; PNG works in apps that don’t support vectors. Both include the PMKS watermark.',
-    name: 'Prefix for exported filenames. With several files, each adds a suffix saying what it holds.',
-    analysis:
-      'Static solves each position held still, as a hand calculation does. In-motion adds the inertia of the moving parts.',
-    components:
-      'X and Y are the components along the axes. Magnitude is √(X² + Y²) — the size of the vector, without its direction.',
-    timeSteps:
-      'This mechanism takes extra steps where its motion changes quickly. Evenly spaced leaves them out; Every position keeps them.',
+    decimals: 'Full keeps the solver’s raw precision.',
+    files: 'One file per mechanism, or one per object.',
+    sheets: 'One sheet per analysis, or one per object.',
+    images: 'SVG stays sharp and editable; PNG opens anywhere.',
+    name: 'Starts every exported file’s name.',
+    analysis: 'In-motion adds inertia; Static holds each pose still.',
+    components: 'Magnitude is √(X² + Y²), the size without direction.',
+    timeSteps: 'Every position keeps the extra steps taken where motion changes fast.',
   };
 
   /**

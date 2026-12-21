@@ -103,9 +103,8 @@ export function driverDyadFor(pivot: Coord, drivenPin: Coord[]): DriverDyadResul
   if (span >= WIDEST_SWING) {
     return {
       refusal:
-        `The input must swing ${Math.round((span * 180) / Math.PI)}° between these positions, ` +
-        'which exceeds what a single driver crank can deliver. Move the middle position closer ' +
-        'to the others, or drive from the other pin.',
+        `A ${Math.round((span * 180) / Math.PI)}° input swing is too wide for one driver crank; ` +
+        'move the middle position closer or use the other input joint.',
     };
   }
   const margin = Math.min((span * OVERTRAVEL) / 2, (WIDEST_SWING - span) / 2);

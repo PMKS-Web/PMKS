@@ -73,10 +73,7 @@
       <toggle-block
         [formGroup]="this.settingsForm"
         _formControl="gravity"
-        [tooltip]="
-          'Applies downward weight to every link with mass. Turn off to analyze forces without gravity.' +
-          lockedNote()
-        "
+        [tooltip]="'Applies downward weight to every link with mass.' + lockedNote()"
         [disabled]="!documentEditable()"
       >
         Gravity
@@ -109,11 +106,7 @@
       <toggle-block
         [formGroup]="this.settingsForm"
         _formControl="snapToGrid"
-        [tooltip]="
-          'Snaps dragged joints and links to the grid. Hold ' +
-          altKey +
-          ' while dragging to bypass snapping.'
-        "
+        [tooltip]="'Snaps dragged joints and links to the grid; hold ' + altKey + ' to bypass.'"
       >
         Snap to Grid
       </toggle-block>
@@ -121,9 +114,9 @@
         [formGroup]="this.settingsForm"
         _formControl="snapToAlignment"
         [tooltip]="
-          'Snaps a dragged joint into horizontal or vertical alignment with nearby joints. Hold ' +
+          'Aligns a dragged joint horizontally or vertically with nearby joints; hold ' +
           altKey +
-          ' while dragging to bypass.'
+          ' to bypass.'
         "
       >
         Snap to Alignment
@@ -134,7 +127,7 @@
         option3="Schematic"
         [formGroup]="settingsForm"
         _formControl="drawingStyle"
-        tooltip="Standard fills each body, Fine draws them slimmer, and Schematic draws outlines. Only the look changes, never the results."
+        tooltip="Changes only the look, never the results."
         >Drawing Style</radio-block
       >
     </collapsible-subsection>

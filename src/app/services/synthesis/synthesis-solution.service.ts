@@ -368,9 +368,7 @@ export class SynthesisSolutionService {
     // because the panel promises "one full turn".
     return this.driverTravel(cand, sized.dyad).full
       ? undefined
-      : 'A driver sized for these positions cannot complete a full revolution—the ' +
-          'four-bar jams partway through. Move a position, or drive from the ' +
-          'other pin.';
+      : 'A driver crank for these positions jams partway round; move a position or use the other input joint.';
   }
 
   /** The driver dyad for the current solution, if one is wanted and works. */
