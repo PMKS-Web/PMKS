@@ -1,4 +1,5 @@
 import { Joint, RealJoint } from './joint';
+import { OBJECT_SCALE } from './object-scale';
 import { HeldValue, heldValues, holdsLength, Link, RealLink, LinkHold } from './link';
 import { Cylinder, cylindersIn } from './cylinder';
 import { visibleBodyName } from './body-label';
@@ -274,18 +275,34 @@ export function heldBars(links: readonly Link[], cylinders?: readonly Cylinder[]
     seen.add(id);
     // One entry per value held: a bar keeping both its length and its angle
     // is two constraints to the solver, each true or false on its own (#309).
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
     for (const value of values) {
       bars.push({
         id,
         a: a.id,
         b: b.id,
         hold: value,
-        length: Math.hypot(b.x - a.x, b.y - a.y),
+        length,
         angle: Math.atan2(b.y - a.y, b.x - a.x),
+        // Leave room to grab either pin again. An already short bar can
+        // stay as drawn, and a cylinder has its own minimum span.
+        minimumSpan:
+          !sealed && hold === 'angle' ? Math.min(length, OBJECT_SCALE.value / 2) : undefined,
       });
     }
   }
   return bars;
+}
+
+/** Grounded partners of these joints anchor a direct drag along a fixed angle. */
+export function angleDragPartners(id: string, bars: readonly HoldBar[]): Set<string> {
+  const partners = new Set<string>();
+  for (const bar of bars) {
+    if (bar.minimumSpan === undefined) continue;
+    if (bar.a === id) partners.add(bar.b);
+    if (bar.b === id) partners.add(bar.a);
+  }
+  return partners;
 }
 
 /** The drawing's joints as the solver sees them; `fixed` says which never move. */

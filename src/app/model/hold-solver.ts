@@ -46,6 +46,8 @@ export interface HoldBar {
   length: number;
   /** The held direction from `a` to `b`, in radians, when `hold` is 'angle'. */
   angle: number;
+  /** The shortest directed span that still represents the existing angle. */
+  minimumSpan?: number;
 }
 
 /** Where an edit asks a joint to be. */
@@ -259,15 +261,17 @@ function project(
   const ux = Math.cos(bar.angle);
   const uy = Math.sin(bar.angle);
   const along = (q.x - p.x) * ux + (q.y - p.y) * uy;
-  if (along >= 0) return Math.abs(across);
-  // Reflect the pair through their weighted midpoint so q is ahead of p.
-  const tp = (wp / total) * 2 * along;
-  const tq = (wq / total) * 2 * along;
+  // An existing angle-only bar stops short of its far pin. A new typed
+  // bearing can still reflect the pair to find a reversed assembly.
+  const correction =
+    bar.minimumSpan === undefined ? Math.max(0, -2 * along) : Math.max(0, bar.minimumSpan - along);
+  const tp = (-wp / total) * correction;
+  const tq = (-wq / total) * correction;
   p.x += ux * tp;
   p.y += uy * tp;
   q.x -= ux * tq;
   q.y -= uy * tq;
-  return Math.max(Math.abs(across), Math.abs(2 * along));
+  return Math.max(Math.abs(across), correction);
 }
 
 /** How far a hold is from true, in model units. */
@@ -277,8 +281,7 @@ function residual(bar: HoldBar, pos: Map<string, { x: number; y: number }>): num
   if (bar.hold === 'length') return Math.abs(Math.hypot(q.x - p.x, q.y - p.y) - bar.length);
   const across = (q.x - p.x) * -Math.sin(bar.angle) + (q.y - p.y) * Math.cos(bar.angle);
   const along = (q.x - p.x) * Math.cos(bar.angle) + (q.y - p.y) * Math.sin(bar.angle);
-  // Pointing the wrong way along the line is as false as being off it.
-  return along < 0 ? Math.max(Math.abs(across), -along) : Math.abs(across);
+  return Math.max(Math.abs(across), (bar.minimumSpan ?? 0) - along);
 }
 
 /**

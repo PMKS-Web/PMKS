@@ -6,6 +6,7 @@ import { Injectable, Injector, inject } from '@angular/core';
 import { DragStateService } from './drag-state.service';
 import { HoldBar, HoldGoal, HoldSolution, reachedByHolds, settleHolds } from '../model/hold-solver';
 import {
+  angleDragPartners,
   heldBars,
   heldBarsReaching,
   heldBySentence,
@@ -421,18 +422,21 @@ export class GridUtilsService {
     // A grounded joint anchors the others, not itself: in Edit a ground pin
     // is dragged like any other, and the bar it is on follows.
     const moving = new Set(goals.map((goal) => goal.id));
+    const anglePartners =
+      this.dragState.joint === jointStates.dragging && goals.length === 1 && !body
+        ? angleDragPartners(goals[0].id, held)
+        : new Set<string>();
     const solveWith = (holdGrounds: boolean) =>
       settleHolds(
         holdJoints(this.mechanismSrv.joints, (joint) =>
-          this.holdAnchor(joint, frozen, moving, holdGrounds)
+          this.holdAnchor(joint, frozen, moving, holdGrounds || anglePartners.has(joint.id))
         ),
         bars,
         goals
       );
-    // Under the pointer a ground pin is an ordinary joint: only a Lock holds
-    // still, so dragging a coupler swings a held crank about its ground pin
-    // rather than stopping at it. A typed coordinate keeps its grounds where
-    // the number can be met that way, and moves them only when it cannot.
+    // A direct drag on an angle-only bar slides about its grounded partner.
+    // Other drags can move grounds. A typed coordinate tries with grounds
+    // fixed first, then lets them move if it can get closer to the request.
     const byHand = this.byHand;
     let solved = solveWith(!byHand);
     if (!byHand && !granted(solved) && this.groundsReached(reached, moving)) {
@@ -665,8 +669,7 @@ export class GridUtilsService {
    *
    * Asked at the grab, before anything moves: a joint the holds have fully
    * determined never enters the dragging state, the same way a locked one
-   * does not, so nothing downstream has to hold it still. A drag moves ground
-   * pins like any other joint, so only Locks and the holds count here.
+   * does not, so nothing downstream has to hold it still.
    */
   holdsImmobilizing(joint: RealJoint): RealLink[] {
     const links = this.mechanismSrv.links;
@@ -674,8 +677,10 @@ export class GridUtilsService {
     const bars = heldBars(links, cylinders);
     if (bars.length === 0 || heldBarsReaching(joint, links, cylinders).length === 0) return [];
     const frozen = this.frozenJointIds();
+    const moving = new Set([joint.id]);
+    const anglePartners = angleDragPartners(joint.id, bars);
     const joints = holdJoints(this.mechanismSrv.joints, (j) =>
-      this.holdAnchor(j, frozen, new Set([joint.id]), false)
+      this.holdAnchor(j, frozen, moving, anglePartners.has(j.id))
     );
     const solved = settleHolds(joints, bars, [{ id: joint.id, x: joint.x, y: joint.y }]);
     return solved.immovable.includes(joint.id) ? heldBarsReaching(joint, links, cylinders) : [];
