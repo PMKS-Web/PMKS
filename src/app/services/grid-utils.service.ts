@@ -6,6 +6,7 @@ import { Injectable, Injector, inject } from '@angular/core';
 import { DragStateService } from './drag-state.service';
 import { HoldBar, HoldGoal, HoldSolution, reachedByHolds, settleHolds } from '../model/hold-solver';
 import {
+  angleDragConstraints,
   heldBars,
   heldBarsReaching,
   heldBySentence,
@@ -421,18 +422,27 @@ export class GridUtilsService {
     // A grounded joint anchors the others, not itself: in Edit a ground pin
     // is dragged like any other, and the bar it is on follows.
     const moving = new Set(goals.map((goal) => goal.id));
+    const angleDrag =
+      this.dragState.joint === jointStates.dragging && goals.length === 1 && !body
+        ? angleDragConstraints(goals[0], held, this.mechanismSrv.joints)
+        : undefined;
     const solveWith = (holdGrounds: boolean) =>
       settleHolds(
         holdJoints(this.mechanismSrv.joints, (joint) =>
-          this.holdAnchor(joint, frozen, moving, holdGrounds)
+          this.holdAnchor(
+            joint,
+            frozen,
+            moving,
+            holdGrounds || angleDrag?.stops.has(joint.id) === true
+          )
         ),
-        bars,
+        angleDrag?.bars ?? bars,
         goals
       );
-    // Under the pointer a ground pin is an ordinary joint: only a Lock holds
-    // still, so dragging a coupler swings a held crank about its ground pin
-    // rather than stopping at it. A typed coordinate keeps its grounds where
-    // the number can be met that way, and moves them only when it cannot.
+    // Ground pins normally follow a drag when the holds need them to move.
+    // At an angle-only bar's minimum span, keep the pin under the pointer
+    // still so the safeguard does not push it away. A typed coordinate tries
+    // with grounds fixed first, then lets them move if it can get closer.
     const byHand = this.byHand;
     let solved = solveWith(!byHand);
     if (!byHand && !granted(solved) && this.groundsReached(reached, moving)) {

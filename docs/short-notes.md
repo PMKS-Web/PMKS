@@ -3587,3 +3587,14 @@ with `markForCheck`. The invite also waits while a tutorial runs, which says whe
 similarity, so a long first link scales the rest of the build with it. `keepInView` fits the view
 to the drawing when a placed joint lands outside the clear canvas, rather than leave it under the
 card where it cannot be clicked.
+
+### A fixed angle needs a nonzero span
+
+The hold flag stores no number. `heldBars` reads the direction from the endpoints on every move, so
+a projection that lets the pair coincide loses that direction on the following move. An angle-only
+bar stops short even when a drag asks for the other endpoint exactly. Testing only the disk
+around that endpoint missed overshoot: a fast drag skips the disk, and the old angle projection
+then reflected the two ends, pushing the grounded end along the bar. For a direct drag the
+minimum span now moves the grabbed end alone. The grounded end still follows a sideways drag
+away from the pin. `e2e/link-holds.mjs` crosses the same pin repeatedly at the start and in a
+paused pose.

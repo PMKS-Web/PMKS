@@ -1,8 +1,9 @@
 import { Joint, RealJoint } from './joint';
+import { OBJECT_SCALE } from './object-scale';
 import { HeldValue, heldValues, holdsLength, Link, RealLink, LinkHold } from './link';
 import { Cylinder, cylindersIn } from './cylinder';
 import { visibleBodyName } from './body-label';
-import { HoldBar, HoldJoint, reachedByHolds } from './hold-solver';
+import { HoldBar, HoldGoal, HoldJoint, reachedByHolds } from './hold-solver';
 import { selectableLinks } from './selection';
 
 /**
@@ -274,18 +275,52 @@ export function heldBars(links: readonly Link[], cylinders?: readonly Cylinder[]
     seen.add(id);
     // One entry per value held: a bar keeping both its length and its angle
     // is two constraints to the solver, each true or false on its own (#309).
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
     for (const value of values) {
       bars.push({
         id,
         a: a.id,
         b: b.id,
         hold: value,
-        length: Math.hypot(b.x - a.x, b.y - a.y),
+        length,
         angle: Math.atan2(b.y - a.y, b.x - a.x),
+        // Leave room to grab either pin again. An already short bar can
+        // stay as drawn, and a cylinder has its own minimum span.
+        minimumSpan:
+          !sealed && hold === 'angle' ? Math.min(length, OBJECT_SCALE.value / 2) : undefined,
       });
     }
   }
   return bars;
+}
+
+/** Keep the span correction on the grabbed end, including when it passes its grounded partner. */
+export function angleDragConstraints(
+  goal: HoldGoal,
+  bars: readonly HoldBar[],
+  joints: readonly Joint[]
+): { bars: HoldBar[]; stops: Set<string> } {
+  const stops = new Set<string>();
+  const constrained = bars.map((bar) => {
+    if (!bar.minimumSpan || (bar.a !== goal.id && bar.b !== goal.id)) return bar;
+    const partnerId = bar.a === goal.id ? bar.b : bar.a;
+    const partner = joints.find((joint) => joint.id === partnerId);
+    if (!(partner instanceof RealJoint) || !partner.ground) return bar;
+
+    const dx = goal.x - partner.x;
+    const dy = goal.y - partner.y;
+    const ux = Math.cos(bar.angle);
+    const uy = Math.sin(bar.angle);
+    const along = (dx * ux + dy * uy) * (bar.a === goal.id ? -1 : 1);
+    const across = Math.abs(dy * ux - dx * uy);
+    // A fast drag can skip over the pin in one frame. Keep it still along
+    // the whole approach past the pin, until the hand moves sideways away.
+    if (along <= bar.minimumSpan && across <= bar.minimumSpan) {
+      stops.add(partner.id);
+    }
+    return { ...bar, spanAnchor: partner.id };
+  });
+  return { bars: constrained, stops };
 }
 
 /** The drawing's joints as the solver sees them; `fixed` says which never move. */

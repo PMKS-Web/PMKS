@@ -46,6 +46,10 @@ export interface HoldBar {
   length: number;
   /** The held direction from `a` to `b`, in radians, when `hold` is 'angle'. */
   angle: number;
+  /** The shortest directed span that still represents the existing angle. */
+  minimumSpan?: number;
+  /** During a direct drag, this pin can follow sideways but does not give along the bar. */
+  spanAnchor?: string;
 }
 
 /** Where an edit asks a joint to be. */
@@ -259,15 +263,21 @@ function project(
   const ux = Math.cos(bar.angle);
   const uy = Math.sin(bar.angle);
   const along = (q.x - p.x) * ux + (q.y - p.y) * uy;
-  if (along >= 0) return Math.abs(across);
-  // Reflect the pair through their weighted midpoint so q is ahead of p.
-  const tp = (wp / total) * 2 * along;
-  const tq = (wq / total) * 2 * along;
-  p.x += ux * tp;
-  p.y += uy * tp;
-  q.x -= ux * tq;
-  q.y -= uy * tq;
-  return Math.max(Math.abs(across), Math.abs(2 * along));
+  const axialP = bar.spanAnchor === bar.a ? 0 : wp;
+  const axialQ = bar.spanAnchor === bar.b ? 0 : wq;
+  const axialWeight = axialP + axialQ;
+  if (axialWeight === 0) return Math.abs(across);
+  // Reflect a reversed pair as usual. In a direct drag past its grounded
+  // partner, the grabbed pin stops at the minimum span instead.
+  const reversed = bar.spanAnchor === undefined ? -2 * along : 0;
+  const correction = Math.max(0, reversed, (bar.minimumSpan ?? 0) - along);
+  const tp = (axialP / axialWeight) * correction;
+  const tq = (axialQ / axialWeight) * correction;
+  p.x -= ux * tp;
+  p.y -= uy * tp;
+  q.x += ux * tq;
+  q.y += uy * tq;
+  return Math.max(Math.abs(across), correction);
 }
 
 /** How far a hold is from true, in model units. */
@@ -277,8 +287,7 @@ function residual(bar: HoldBar, pos: Map<string, { x: number; y: number }>): num
   if (bar.hold === 'length') return Math.abs(Math.hypot(q.x - p.x, q.y - p.y) - bar.length);
   const across = (q.x - p.x) * -Math.sin(bar.angle) + (q.y - p.y) * Math.cos(bar.angle);
   const along = (q.x - p.x) * Math.cos(bar.angle) + (q.y - p.y) * Math.sin(bar.angle);
-  // Pointing the wrong way along the line is as false as being off it.
-  return along < 0 ? Math.max(Math.abs(across), -along) : Math.abs(across);
+  return Math.max(Math.abs(across), (bar.minimumSpan ?? 0) - along);
 }
 
 /**

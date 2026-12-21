@@ -527,8 +527,11 @@ number and free under the pointer** (#261): a typed coordinate, length or angle 
 pin still when the number can be met that way, and moves one only when it cannot, before refusing. A
 canvas drag treats a ground pin as an ordinary joint, so dragging a coupler next to a crank with a
 fixed length swings the crank about a moving A rather than stopping at it, and a crank holding both
-its length and its angle from a ground pin is dragged whole, ground pin and all; only a Lock holds
-still. A grounded slider is ground in this sense too, and carries its rail with it when it moves.
+its length and its angle from a ground pin is dragged whole, ground pin and all. If a direct drag
+brings the ends of an angle-only bar together, the bar keeps enough span to define its bearing.
+The grabbed end stops short when the pointer passes the grounded end. The span correction never
+pushes the grounded end along the bar, and pulling sideways away still moves it as usual.
+A grounded slider is ground in this sense too, and carries its rail with it when it moves.
 `GridUtilsService.byHand` reads `DragStateService` to tell the two apart, so no caller passes a
 flag. A joint the holds have fully
 determined -- between two held lengths from two locked points -- is refused at the grab, naming the
