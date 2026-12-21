@@ -12,6 +12,7 @@ import type { Lesson, LessonId, TaskControl, TaskSpec } from './lesson';
 const control = {
   link: { icon: 'new_link', label: 'Link' },
   ground: { icon: 'add_ground', label: 'Grounded' },
+  disc: { icon: 'make_circular', label: 'Draw as a Disc' },
   input: { icon: 'add_input', label: 'Driven Input' },
   pinInSlot: { icon: 'joint_pin_in_slot', label: 'Pin-in-slot' },
   prismatic: { icon: 'joint_prismatic', label: 'Prismatic' },
@@ -321,7 +322,8 @@ export const LESSONS: readonly Lesson[] = [
     title: 'Scotch Yoke',
     section: 'slides',
     blurb: 'A crank in a slotted yoke makes straight back-and-forth motion.',
-    minutes: 2,
+    minutes: 3,
+    animatedPreview: true,
     start: 'scotch-yoke',
     points: { A: [-2.4, 0], B: [-1.15, 0], C: [-1.15, -2.3], D: [-1.15, 2.3] },
     shape: [
@@ -344,13 +346,27 @@ export const LESSONS: readonly Lesson[] = [
           ground('C'),
         ],
       },
-      makeItRun(
-        'Follow B up and down inside the slot. Which way does the yoke move?',
-        ground('A'),
-        input('A')
-      ),
+      {
+        title: 'Draw the Crank as a Disc',
+        why: 'The disc is centered on the crank’s fixed pivot.',
+        tip: 'Draw as a Disc requires exactly one grounded revolute joint on the link.',
+        tasks: [
+          ground('A'),
+          {
+            kind: 'draw-disc',
+            on: ['A', 'B'],
+            say: 'Select Link {AB} and turn on Draw as a Disc under Appearance.',
+            control: control.disc,
+          },
+        ],
+      },
+      makeItRun('Follow B up and down inside the slot. Which way does the yoke move?', input('A')),
     ],
-    learned: ['Prismatic joints', 'Turning rotation into straight-line motion'],
+    learned: [
+      'Prismatic joints',
+      'Drawing a crank as a disc around its grounded pivot',
+      'Turning rotation into straight-line motion',
+    ],
   },
   {
     id: 'cylinder-link',

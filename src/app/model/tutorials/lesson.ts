@@ -53,6 +53,7 @@ export type DrawingTask =
   | { kind: 'add-link'; at: Role; to: Role }
   | { kind: 'attach-link'; at: Role; to: Role }
   | { kind: 'ground'; at: Role }
+  | { kind: 'draw-disc'; on: readonly [Role, Role] }
   | { kind: 'input'; at: Role }
   | { kind: 'trace-velocity'; at: Role }
   | { kind: 'joint-type'; at: Role; type: 'pin-in-slot' | 'prismatic' | 'welded' }
@@ -107,6 +108,8 @@ export interface Lesson {
   /** Badge on the catalog card. */
   badge?: string;
   minutes: number;
+  /** Whether the catalog has a motion preview as well as its still. */
+  animatedPreview?: boolean;
   /** A partly built drawing to begin from; a bare grid when absent. */
   start?: StartDrawingId;
   /**
@@ -132,13 +135,24 @@ export function isMomentTask(task: TaskSpec): task is MomentTask & TaskSpec {
   return MOMENT_KINDS.has(task.kind);
 }
 
+export const LESSON_STEP_LAYOUTS = {
+  fourBarStepLayout: 2,
+  forceStepLayout: 2,
+  scotchYokeStepLayout: 2,
+};
+
+export type SavedLessonLayouts = Partial<typeof LESSON_STEP_LAYOUTS>;
+
 /** Keep saved checkpoints aligned with the lesson and the history available after reload. */
 export function restoreLessonMoments(
   lesson: Lesson,
   moments: Set<string>,
-  layouts: { fourBarStepLayout?: number; forceStepLayout?: number }
+  layouts: SavedLessonLayouts
 ): void {
-  if (lesson.id === 'four-bar' && layouts.fourBarStepLayout !== 2) {
+  if (
+    lesson.id === 'four-bar' &&
+    layouts.fourBarStepLayout !== LESSON_STEP_LAYOUTS.fourBarStepLayout
+  ) {
     const played = moments.delete('3:2');
     const stopped = moments.delete('3:4');
     moments.delete('3:3');
@@ -146,13 +160,20 @@ export function restoreLessonMoments(
     if (played) moments.add('3:1');
     if (stopped) moments.add('3:2');
   }
-  if (lesson.id === 'force' && layouts.forceStepLayout !== 2) {
+  if (lesson.id === 'force' && layouts.forceStepLayout !== LESSON_STEP_LAYOUTS.forceStepLayout) {
     // Step 5 used to be a drag exercise. Move the saved torque comparison
     // from Step 6 into its place without carrying over the drag checkpoints.
     for (let task = 0; task < 4; task++) moments.delete(`4:${task}`);
     for (let task = 0; task < 2; task++) {
       if (moments.delete(`5:${task}`)) moments.add(`4:${task}`);
     }
+  }
+  if (
+    lesson.id === 'scotch-yoke' &&
+    layouts.scotchYokeStepLayout !== LESSON_STEP_LAYOUTS.scotchYokeStepLayout
+  ) {
+    // Play moved from the second step to the third when the disc step was added.
+    if (moments.delete('1:2')) moments.add('2:1');
   }
   // Undo history cannot survive a reload, so an unfinished exercise needs a fresh edit.
   lesson.steps.forEach((step, index) => {

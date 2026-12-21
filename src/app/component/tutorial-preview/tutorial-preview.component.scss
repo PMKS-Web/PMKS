@@ -13,6 +13,11 @@
   pointer-events: none;
 }
 
+.thumbnailFrame {
+  display: block;
+  height: 100%;
+}
+
 .picture > *,
 .thumbnail {
   grid-area: 1 / 1;

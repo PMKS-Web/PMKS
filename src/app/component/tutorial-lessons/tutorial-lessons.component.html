@@ -26,7 +26,11 @@
             [description]="lesson.blurb"
             (pressed)="openLesson(lesson)"
           >
-            <app-tutorial-preview actionPreview [lesson]="lesson" />
+            <app-tutorial-preview
+              actionPreview
+              [lesson]="lesson"
+              [animateThumbnail]="openSection === section.id"
+            />
             <span class="lessonDetails">
               {{ lesson.steps.length }} steps · About {{ lesson.minutes }} min
               @if (lessons.completed(lesson.id)) {

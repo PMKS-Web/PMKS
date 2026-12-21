@@ -596,6 +596,7 @@
           <div class="bandBody">
             <div
               class="shapeToggle"
+              [class.tutorial-next]="tutorialDiscActive()"
               [attr.tabindex]="!canDrawAsDisc() ? 0 : null"
               [matTooltip]="whyNotCircular()"
               [matTooltipDisabled]="canDrawAsDisc()"
