@@ -23,6 +23,7 @@ export interface TutorialEditorGuide {
     | 'bar'
     | 'attach'
     | 'ground'
+    | 'draw-disc'
     | 'input'
     | 'trace-velocity'
     | 'joint-type'

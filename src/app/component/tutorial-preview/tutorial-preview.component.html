@@ -1,5 +1,14 @@
 @if (step() === undefined) {
-  <img class="thumbnail" [src]="thumbnail()" alt="" draggable="false" />
+  <picture class="thumbnailFrame">
+    @if (animateThumbnail() && lesson().animatedPreview) {
+      <source
+        media="(prefers-reduced-motion: no-preference)"
+        [srcset]="'assets/tutorials/' + lesson().id + '.webp'"
+        type="image/webp"
+      />
+    }
+    <img class="thumbnail" [src]="thumbnail()" alt="" draggable="false" />
+  </picture>
 } @else if (picture(); as shown) {
   <div
     class="picture"

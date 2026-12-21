@@ -25,6 +25,8 @@ import {
   type TaskSpec,
   type TutorialEvent,
   type TutorialReading,
+  type SavedLessonLayouts,
+  LESSON_STEP_LAYOUTS,
   restoreLessonMoments,
 } from '../model/tutorials/lesson';
 import { lessonById } from '../model/tutorials/lessons';
@@ -625,10 +627,10 @@ export class TutorialService {
         };
       case 'attach-cylinder':
         return { action: 'cylinder', joints: jointsOf('attach-cylinder') };
+      case 'draw-disc':
       case 'tracer':
-        return { action: 'tracer', link: linkOf(first.on) };
       case 'force':
-        return { action: 'force', link: linkOf(first.on) };
+        return { action: first.kind, link: linkOf(first.on) };
       default:
         return { action: 'observe' };
     }
@@ -942,18 +944,16 @@ export class TutorialService {
 
   private pickUpAfterReload(): void {
     let kept:
-      | {
+      | (SavedLessonLayouts & {
           lesson?: LessonId;
           exited?: boolean;
           moments?: string[];
-          fourBarStepLayout?: number;
-          forceStepLayout?: number;
           firstPeak?: number;
           firstPeakKey?: string;
           secondPeak?: number;
           card?: number;
           furthest?: number;
-        }
+        })
       | undefined;
     try {
       const raw = sessionStorage.getItem(IN_PROGRESS_KEY);
@@ -990,8 +990,7 @@ export class TutorialService {
             lesson: this.lesson.id,
             exited: this.exited,
             moments: [...this.moments],
-            fourBarStepLayout: 2,
-            forceStepLayout: 2,
+            ...LESSON_STEP_LAYOUTS,
             firstPeak: this.firstPeak,
             firstPeakKey: this.firstPeakKey,
             secondPeak: this.secondPeak,

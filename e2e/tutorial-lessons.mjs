@@ -16,12 +16,15 @@ const { chromium } = await import(
   (process.env.PMKS_PLAYWRIGHT_DIR ?? '/tmp/pmks-playwright') + '/node_modules/playwright/index.mjs'
 );
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { chooseLesson } from './tutorial-catalog.mjs';
 import { waitForReady } from './app-ready.mjs';
+import { filmstrip } from './filmstrip.mjs';
 
 const BASE = process.env.PMKS_BASE_URL ?? 'http://localhost:4200';
 const OUT = 'artifacts/tutorial-lessons';
 const THUMBNAILS = 'src/assets/tutorials';
+const SCOTCH_YOKE_FRAMES = `${OUT}/scotch-yoke-frames`;
 const writeThumbnails = process.env.PMKS_WRITE_TUTORIAL_THUMBNAILS === '1';
 mkdirSync(OUT, { recursive: true });
 
@@ -56,6 +59,7 @@ const completed = new Set();
 if (thumbnailPage) {
   // A newly added lesson's thumbnail does not exist until this run writes it.
   await page.route('**/assets/tutorials/*.png', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/assets/tutorials/*.webp', (route) => route.fulfill({ status: 204 }));
   await thumbnailPage.setViewportSize({ width: 304, height: 228 });
   await thumbnailPage.setContent(`
     <style>
@@ -111,6 +115,40 @@ async function openFromCatalog(id) {
       'the catalog marks the unfinished Four-Bar as Start Here',
       await page.locator('action-card[data-lesson="four-bar"] .badge').isVisible()
     );
+  }
+  if (id === 'scotch-yoke' && !writeThumbnails) {
+    const lesson = page.locator('action-card[data-lesson="scotch-yoke"]');
+    const topic = page.locator('.lessonCard collapsible-subsection').filter({ has: lesson });
+    const heading = topic.locator('.panel-header__toggle');
+    const preview = filmstrip(page, OUT + '/scotch-yoke-catalog');
+    await preview.during(280, 9, 'preview-playing', async () => {
+      if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
+    });
+    check(
+      'the Scotch Yoke card shows three steps and three minutes',
+      /3 steps · About 3 min/.test(await lesson.innerText())
+    );
+    const image = lesson.locator('img.thumbnail');
+    check(
+      'the Scotch Yoke card loads its animated WebP',
+      await image.evaluate(async (img) => {
+        await img.decode();
+        return img.currentSrc.endsWith('/scotch-yoke.webp');
+      })
+    );
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => {
+      const still = document.querySelector('action-card[data-lesson="scotch-yoke"] img.thumbnail');
+      return still?.currentSrc.endsWith('/scotch-yoke.png') && still.complete;
+    });
+    check(
+      'the Scotch Yoke card shows a still with reduced motion',
+      await image.evaluate(async (img) => {
+        await img.decode();
+        return img.naturalWidth > 0;
+      })
+    );
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
   }
   await chooseLesson(page, id);
   const start = page.getByRole('button', { name: /^(Clear|Replace) and Start$/ });
@@ -185,12 +223,71 @@ async function captureThumbnail(id) {
     ng.applyChanges(grid);
   });
   await card.getByRole('button', { name: 'Back', exact: true }).click();
+  if (id === 'scotch-yoke') {
+    await captureScotchYokeFrames();
+    return;
+  }
   const still = await card.locator('.stepPreview img').getAttribute('src');
+  thumbnails.set(id, await rasterizeThumbnail(still));
+}
+
+async function rasterizeThumbnail(still) {
   await thumbnailPage.locator('img').evaluate(async (image, src) => {
     image.src = src;
     await image.decode();
   }, still);
-  thumbnails.set(id, await thumbnailPage.screenshot({ omitBackground: true }));
+  return thumbnailPage.screenshot({ omitBackground: true });
+}
+
+/** Render one solved cycle in a fixed frame, using the lesson's finished drawing. */
+async function captureScotchYokeFrames() {
+  const count = 36;
+  mkdirSync(SCOTCH_YOKE_FRAMES, { recursive: true });
+  const frames = [];
+  for (let frame = 0; frame < count; frame++) {
+    frames.push(
+      await page.evaluate((fraction) => {
+        const grid = ng.getComponent(document.querySelector('app-new-grid'));
+        const mechanism = grid.mechanismSrv;
+        const preview = ng.getComponent(document.querySelector('app-tutorial-preview.stepPreview'));
+        mechanism.seekMechanism(0, mechanism.mechanisms[0].cyclePeriod * fraction);
+        ng.applyChanges(grid);
+        const { still, viewBox } = preview.stepPicture(preview.lesson(), preview.step());
+        return { still, bounds: viewBox.split(' ').map(Number) };
+      }, frame / count)
+    );
+  }
+  const left = Math.min(...frames.map(({ bounds }) => bounds[0]));
+  const top = Math.min(...frames.map(({ bounds }) => bounds[1]));
+  const right = Math.max(...frames.map(({ bounds }) => bounds[0] + bounds[2]));
+  const bottom = Math.max(...frames.map(({ bounds }) => bounds[1] + bounds[3]));
+  const viewBox = `${left} ${top} ${right - left} ${bottom - top}`;
+  for (const [index, { still }] of frames.entries()) {
+    const data = decodeURIComponent(still.slice(still.indexOf(',') + 1));
+    const framed = data.replace(/viewBox="[^"]+"/, `viewBox="${viewBox}"`);
+    const png = await rasterizeThumbnail(
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(framed)}`
+    );
+    writeFileSync(`${SCOTCH_YOKE_FRAMES}/${String(index).padStart(2, '0')}.png`, png);
+    if (index === 0) thumbnails.set('scotch-yoke', png);
+  }
+}
+
+function encodeScotchYoke() {
+  const script = `
+from pathlib import Path
+from PIL import Image
+import sys
+directory = Path(sys.argv[1])
+frames = [Image.open(directory / f'{i:02}.png').convert('RGBA') for i in range(36)]
+frames[0].save(sys.argv[2], save_all=True, append_images=frames[1:],
+               duration=100, loop=1, lossless=True)
+`;
+  execFileSync(
+    process.platform === 'win32' ? 'python' : 'python3',
+    ['-c', script, SCOTCH_YOKE_FRAMES, `${THUMBNAILS}/scotch-yoke.webp`],
+    { stdio: 'inherit' }
+  );
 }
 
 for (const id of LESSONS) {
@@ -200,6 +297,13 @@ for (const id of LESSONS) {
     check(
       'Scotch yoke runs with four visible joints',
       finished && (await page.locator('#jointHolder [id^="joint_"]').count()) === 4
+    );
+    check(
+      'Scotch Yoke assistance draws AB as a disc about A',
+      await page.evaluate(() => {
+        const grid = ng.getComponent(document.querySelector('app-new-grid'));
+        return grid.mechanismSrv.links.find((link) => link.id === 'AB')?.discCenter()?.id === 'A';
+      })
     );
   }
   check(`${id}: Do this step for me and Next reach the summary`, finished, await stepLabel());
@@ -270,6 +374,7 @@ await browser.close();
 // The dev server watches assets. Write only after the walkthrough has finished.
 if (thumbnailPage && !failed.length) {
   mkdirSync(THUMBNAILS, { recursive: true });
+  if (thumbnails.has('scotch-yoke')) encodeScotchYoke();
   for (const [id, png] of thumbnails) writeFileSync(`${THUMBNAILS}/${id}.png`, png);
   console.log(`Wrote ${thumbnails.size} tutorial thumbnails`);
 }

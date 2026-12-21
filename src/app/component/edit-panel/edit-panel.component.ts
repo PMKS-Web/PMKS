@@ -2460,6 +2460,11 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     return !this.selectedCylinder && this.activeSrv.selectedLink?.canBeCircular() === true;
   }
 
+  protected tutorialDiscActive(): boolean {
+    const guide = this.tutorial.editorGuide();
+    return guide?.action === 'draw-disc' && guide.link === this.activeSrv.selectedLink;
+  }
+
   /** Why Draw as a Disc is unavailable, in terms of this particular body. */
   whyNotCircular(): string {
     if (this.selectedCylinder) {

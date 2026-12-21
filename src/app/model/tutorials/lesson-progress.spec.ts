@@ -1,14 +1,15 @@
 // joint.ts first: the model modules form an import cycle that only resolves from this end.
 import '../joint';
-import { RealJoint } from '../joint';
+import { PrisJoint, RealJoint } from '../joint';
 import { RealLink, type Link } from '../link';
 import { buildDrawing, type MechanismFixture } from '../../../test-utils/verification/fixture';
 import {
   tutorialFourBarFixture,
+  tutorialScotchYokeStartFixture,
   tutorialSixBarFixture,
   tutorialSliderCrankFixture,
 } from '../../../test-utils/verification/tutorial-fixtures';
-import { isMomentTask, type Lesson } from './lesson';
+import { isMomentTask, restoreLessonMoments, type Lesson } from './lesson';
 import { lessonById, LESSONS } from './lessons';
 import { fillNames, progressOfLesson, type LessonDrawing } from './lesson-progress';
 
@@ -146,6 +147,34 @@ describe('lesson progress', () => {
       expect(tasks.map((task) => task.kind)).toEqual(['joint-type', 'ground']);
       expect(tasks[1]).toMatchObject({ at: 'C' });
     }
+  });
+
+  it('requires the Scotch Yoke crank to be drawn as a disc around grounded A', () => {
+    const fixture = tutorialScotchYokeStartFixture();
+    const c = fixture.joints.find((joint) => joint.id === 'C')!;
+    c.ground = true;
+    fixture.sliders!.push({ at: 'C', angleRad: 0 });
+    const drawing = drawingOf(fixture);
+    const guide = drawing.joints.find((joint) => joint.id === 'C') as PrisJoint;
+    guide.rotates = false;
+    const pivot = drawing.joints.find((joint) => joint.id === 'A') as RealJoint;
+    const crank = drawing.links.find((link) => link.id === 'AB')!;
+    const progress = () => progressOfLesson(lesson('scotch-yoke'), drawing).done[1];
+
+    expect(progress()).toEqual([false, false]);
+    crank.isCircle = true;
+    expect(progress()).toEqual([false, false]);
+    crank.isCircle = false;
+    pivot.ground = true;
+    expect(progress()).toEqual([true, false]);
+    crank.isCircle = true;
+    expect(progress()).toEqual([true, true]);
+  });
+
+  it('moves a saved Scotch Yoke Play checkpoint to the final step', () => {
+    const moments = new Set(['1:2']);
+    restoreLessonMoments(lesson('scotch-yoke'), moments, {});
+    expect([...moments]).toEqual(['2:1']);
   });
 
   it('asks for a flipped load and follows the direction through magnitude changes', () => {
