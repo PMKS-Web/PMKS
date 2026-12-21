@@ -1,0 +1,9 @@
+<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+  <!-- A dimension line: two extension ticks and the double arrow between
+       them, the mark a drawing puts beside a distance. One filled path, for
+       the same reason as lock.svg: the icon theme floods every path. -->
+  <path
+    fill="currentColor"
+    d="M2.5 6h1.7v12H2.5zM19.8 6h1.7v12h-1.7zM5 12l4.2-3.7v2.85h5.6V8.3L19 12l-4.2 3.7v-2.85H9.2v2.85z"
+  />
+</svg>

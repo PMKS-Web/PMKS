@@ -13,18 +13,45 @@
 
   .dual-button {
     .buttonDisabled {
+      color: var(--text-disabled) !important;
+      // The tooltip lives on `.button-seat`: a disabled native button emits
+      // no pointer events, so let the wrapper receive the hover.
+      pointer-events: none;
+
       path {
-        fill: #969696 !important;
+        fill: var(--text-disabled) !important;
       }
 
-      border-color: #bbbbbb !important;
+      border-color: var(--border-divider) !important;
     }
 
-    display: grid;
-    //Equal width columns 10px apart
-    grid-template-columns: repeat(2, 1fr);
+    .buttonActive {
+      background: var(--brand-tint) !important;
+      border-color: var(--brand) !important;
+    }
+
+    // Each button is as wide as its own words, and the two share what is
+    // left in proportion. Two equal columns gave "Add tracer point" the same
+    // room as "Add force", so the long label sat hard against its edges while
+    // the short one floated in space -- the padding read as uneven because it
+    // was. Growing from the label's own width evens it out without measuring.
+    display: flex;
+    gap: 10px;
+
+    .button-seat {
+      display: grid;
+      flex: 1 1 auto;
+      min-width: 0;
+      border-radius: 4px;
+
+      &:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+    }
 
     button {
+      grid-area: 1 / 1;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -33,7 +60,8 @@
       padding: 0 10px;
       margin: 0;
       height: 50px !important;
-      flex-grow: 1;
+      flex: 1 1 100%;
+      min-width: 0;
       overflow: hidden;
 
       .mat-mdc-button-touch-target {
@@ -48,6 +76,19 @@
         gap: 2px;
         line-height: 16px;
         white-space: nowrap;
+      }
+
+      .button-copy {
+        display: grid;
+
+        > span {
+          grid-area: 1 / 1;
+          white-space: nowrap;
+        }
+
+        .button-copy-sizer {
+          visibility: hidden;
+        }
       }
 
       .mat-icon {
@@ -67,10 +108,20 @@
         height: 24px;
       }
 
-      border-color: mat.m2-get-color-from-palette($primary-palette, 500) !important;
+      border-radius: var(--border-radius);
+      border-color: var(--brand-pale) !important;
+      background: var(--surface);
+      transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+
+      &:hover:not(:disabled) {
+        background: var(--brand-wash);
+        border-color: var(--brand) !important;
+      }
 
       path {
-        fill: mat.m2-get-color-from-palette($primary-palette, 500) !important;
+        fill: var(--brand) !important;
       }
     }
   }

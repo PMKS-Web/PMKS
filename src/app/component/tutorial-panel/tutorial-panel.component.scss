@@ -1,0 +1,430 @@
+@use '@angular/material' as mat;
+@use 'tutorial-card' as card;
+@use 'src/app/component/left-tabs/left-tabs.vars' as nav;
+
+@mixin css($theme) {
+  // One card, like every other drawer page, shrinking to its content. The step
+  // body scrolls and the header and actions stay put when the drawer is short.
+  .tutorialCard {
+    @include card.frame;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+
+    > * {
+      flex-shrink: 0;
+    }
+
+    .stepBody,
+    .summaryBody {
+      flex: 1 1 auto;
+      min-height: 0;
+      margin-inline: -15px;
+      padding-inline: 15px;
+      overflow-y: auto;
+    }
+
+    // Leave the grid visible below the full-width card on a phone.
+    @media (max-width: nav.$phone-max-width) {
+      max-height: 54dvh;
+    }
+
+    @media (max-height: 650px), (max-width: nav.$phone-max-width) {
+      padding-block: 7px 8px;
+
+      .stepPreview {
+        height: 64px;
+      }
+    }
+  }
+
+  // Material boxes every icon at 24px from a runtime stylesheet a bare class
+  // cannot outrank; naming the element takes the box back, sized by font-size.
+  .tutorialCard mat-icon {
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+    overflow: visible;
+  }
+
+  .closeCard {
+    @include card.close;
+  }
+
+  .cardHead {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding-right: 34px;
+  }
+
+  .cardTitle {
+    @include card.title;
+  }
+
+  .stepCount {
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+  }
+
+  // Plain: how far, not a row of controls.
+  .progressTrack {
+    height: 4px;
+    margin: 6px 0 12px;
+    border-radius: 2px;
+    background: var(--border-rule);
+    overflow: hidden;
+  }
+
+  .progressFill {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--brand);
+    transition: width 240ms cubic-bezier(0.2, 0, 0, 1);
+
+    .doneCard & {
+      background: var(--success-text);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .stepPreview.contextOnly {
+    display: none;
+  }
+  .stepPreview {
+    height: clamp(72px, calc(100dvh - 640px), 128px);
+    margin-bottom: 10px;
+    padding: 6px;
+    border: 1px solid var(--border-rule);
+    border-radius: 4px;
+    background: var(--card-surface);
+  }
+
+  .stepTitle {
+    margin: 0;
+    @include mat.m2-typography-level(mat.m2-get-typography-config($theme), 'subtitle-2');
+    color: var(--text-strong);
+  }
+
+  .stepWhy {
+    margin: 2px 0 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-secondary);
+    text-wrap: pretty;
+  }
+
+  .taskList {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+
+    > li {
+      display: grid;
+      grid-template-columns: 16px minmax(0, 1fr);
+      gap: 8px;
+      align-items: start;
+    }
+
+    > li + li {
+      margin-top: 8px;
+    }
+  }
+
+  .taskMark {
+    font-size: 16px;
+    margin-top: 2px;
+    color: var(--text-tertiary);
+
+    .done & {
+      color: var(--success-text);
+    }
+  }
+
+  .taskText {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--text-strong);
+    text-wrap: pretty;
+
+    .done & {
+      color: var(--text-secondary);
+    }
+  }
+
+  // Neutral labels let the control references read as part of the instructions.
+  .control {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 18px;
+    padding: 0 6px 0 4px;
+    border-radius: 4px;
+    background: var(--surface-field);
+    color: var(--text-primary);
+    font-weight: 500;
+    white-space: nowrap;
+    vertical-align: middle;
+    line-height: 1;
+
+    mat-icon {
+      display: flex;
+      flex: none;
+      font-size: 14px;
+    }
+
+    svg {
+      display: block;
+    }
+  }
+
+  .control.iconOnly {
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 3px;
+    background: var(--brand-mid);
+    color: var(--text-on-accent);
+
+    mat-icon {
+      font-size: 13px;
+    }
+  }
+
+  .readingComparison {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-rule);
+    background: var(--brand-wash);
+
+    h4 {
+      margin: 0 0 8px;
+      color: var(--text-strong);
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+    }
+
+    dl {
+      margin: 0;
+    }
+
+    .readings {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      text-align: center;
+    }
+
+    dt,
+    dd span {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    dd {
+      margin: 2px 0 0;
+      font-size: 18px;
+      line-height: 22px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-strong);
+    }
+
+    mat-icon {
+      font-size: 18px;
+      color: var(--text-tertiary);
+    }
+  }
+
+  .tipLine {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 8px;
+    margin: 12px 0 0;
+    font-size: 12px;
+    line-height: 17px;
+    color: var(--text-secondary);
+    text-wrap: pretty;
+
+    > mat-icon {
+      font-size: 16px;
+      margin-top: 1px;
+      color: var(--text-tertiary);
+    }
+  }
+
+  .tipLead {
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  .cardNotice {
+    display: block;
+    margin-top: 12px;
+
+    .restartButton {
+      align-self: flex-start;
+      // Align the action's icon and label with the warning above it.
+      margin-block: -4px;
+      margin-inline-start: -8px;
+
+      mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+      }
+    }
+  }
+
+  .cardActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-rule);
+  }
+
+  .actionsEnd {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .restartButton.mat-mdc-button,
+  .stepAssist.mat-mdc-button {
+    height: 34px;
+    padding-inline: 8px;
+    font-size: 13px;
+    letter-spacing: 0.01em;
+  }
+
+  .optionsAnchor {
+    position: relative;
+  }
+
+  .actionDivider {
+    height: 18px;
+    border-left: 1px solid var(--border-divider);
+  }
+
+  .optionsButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: var(--text-tertiary);
+    cursor: pointer;
+
+    mat-icon {
+      font-size: 18px;
+    }
+
+    &:hover,
+    &.open {
+      background: var(--brand-wash);
+      color: var(--brand);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 1px;
+    }
+  }
+
+  .cardOptions {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: -6px;
+    z-index: 1;
+    width: max-content;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 8px 12px 4px;
+    background: var(--card-surface);
+    border: 1px solid var(--border-divider);
+    border-radius: var(--border-radius);
+    box-shadow: var(--menu-shadow);
+
+    .restartButton {
+      margin-left: -8px;
+    }
+
+    toggle-block:has(+ .restartButton) {
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-rule);
+    }
+  }
+
+  // ---------- the summary ----------
+
+  .doneCard {
+    border-top-color: var(--success-text);
+  }
+
+  .doneLine {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-strong);
+
+    mat-icon {
+      font-size: 20px;
+      color: var(--success-text);
+    }
+  }
+
+  .sectionHeading {
+    margin: 14px 0 6px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+  }
+
+  .learned {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--text-strong);
+  }
+
+  .doors {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .doorDetails {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+}

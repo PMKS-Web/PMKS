@@ -1,0 +1,73 @@
+/* Plain global rules, like the rest of the BLOCKS styling (these components
+   build without view encapsulation). The field itself inherits everything
+   from the #input-block styles it shares with input-block. */
+.state-input-host .customInputForm .mat-mdc-text-field-wrapper {
+  width: 100%;
+  padding: 0 6px 0 8px;
+}
+
+.state-suffix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 3px;
+}
+
+.state-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--brand-light);
+  background: transparent;
+}
+
+.state-dot.filled {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+/* The suffix is centered on the field itself, not on a line of text. The app
+   squeezes MDC's 56px flex row into a 30px wrapper, and every offset tuned to
+   that (6px down, an 18px band) landed a pixel or more low somewhere -- more
+   in fonts whose metrics differ. Out of the flow and on the field's middle,
+   it is centered whatever the font; the input keeps the room it took. */
+.state-input-host .mdc-text-field {
+  position: relative;
+}
+
+.state-input-host .mdc-text-field:has(.state-dot) .customInput {
+  padding-right: 14px;
+}
+
+.state-input-host .mdc-text-field:has(.state-clear) .customInput {
+  padding-right: 30px;
+}
+
+.state-input-host .mat-mdc-form-field-text-suffix {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+}
+
+.state-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-subtle);
+  padding: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.state-clear:hover {
+  background: var(--hover-wash);
+  color: var(--text-strong);
+}

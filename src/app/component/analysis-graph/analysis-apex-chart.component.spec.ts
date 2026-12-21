@@ -4,8 +4,20 @@ import { AnalysisApexChartComponent } from './analysis-apex-chart.component';
 
 class FakeApexCharts {
   static instances: FakeApexCharts[] = [];
+  /** When set, the first drawing waits for it, as a slow real one would. */
+  static drawing: Promise<void> | undefined;
 
-  render = vi.fn().mockResolvedValue(this);
+  // Draws the groups Apex adds annotations into, as the real one does: the
+  // wrapper adds an annotation only where its group is on the page.
+  render = vi.fn(async () => {
+    await FakeApexCharts.drawing;
+    for (const kind of ['xaxis', 'yaxis', 'point']) {
+      const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      group.classList.add(`apexcharts-${kind}-annotations`);
+      this.host.appendChild(group);
+    }
+    return this;
+  });
   updateOptions = vi.fn().mockResolvedValue(this);
   destroy = vi.fn();
   clearAnnotations = vi.fn();
@@ -30,7 +42,7 @@ describe('AnalysisApexChartComponent', () => {
     FakeApexCharts.instances = [];
     chartWindow.ApexCharts = FakeApexCharts as unknown as typeof ApexCharts;
     await TestBed.configureTestingModule({
-      declarations: [AnalysisApexChartComponent],
+      imports: [AnalysisApexChartComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(AnalysisApexChartComponent);
   });
@@ -51,9 +63,7 @@ describe('AnalysisApexChartComponent', () => {
     expect(FakeApexCharts.instances[0].host).toBe(
       fixture.nativeElement.querySelector('div:not(.chart-render-error)')
     );
-    expect(FakeApexCharts.instances[0].options.series).toEqual([
-      { name: 'X', data: [1, 2] },
-    ]);
+    expect(FakeApexCharts.instances[0].options.series).toEqual([{ name: 'X', data: [1, 2] }]);
     expect(FakeApexCharts.instances[0].options).not.toHaveProperty('markers');
     expect(FakeApexCharts.instances[0].render).toHaveBeenCalledOnce();
   });
@@ -81,6 +91,58 @@ describe('AnalysisApexChartComponent', () => {
     expect(chart.addXaxisAnnotation).toHaveBeenCalledWith({ x: 1 }, false);
     expect(chart.addPointAnnotation).toHaveBeenCalledWith({ x: 1, y: 2 }, false);
     expect(chart.clearAnnotations).toHaveBeenCalledOnce();
+  });
+
+  // The instance exists from its construction; the groups an annotation goes
+  // into only once the first drawing resolves. One asked for in between waits.
+  it('holds an annotation asked for during the first drawing until it is drawn', async () => {
+    let finish!: () => void;
+    FakeApexCharts.drawing = new Promise<void>((resolve) => (finish = resolve));
+    fixture.componentRef.setInput('chart', { type: 'line' });
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    const chart = FakeApexCharts.instances[0];
+    expect(chart.render).toHaveBeenCalledOnce();
+
+    fixture.componentInstance.addXaxisAnnotation({ x: 1 }, false);
+    expect(chart.addXaxisAnnotation).not.toHaveBeenCalled();
+    finish();
+    FakeApexCharts.drawing = undefined;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(chart.addXaxisAnnotation).toHaveBeenCalledWith({ x: 1 }, false);
+  });
+
+  it('leaves an annotation to the options when its group is not on the page', async () => {
+    fixture.componentRef.setInput('chart', { type: 'line' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const chart = FakeApexCharts.instances[0];
+    chart.host.querySelector('.apexcharts-xaxis-annotations')!.remove();
+
+    expect(() => fixture.componentInstance.addXaxisAnnotation({ x: 1 }, false)).not.toThrow();
+    expect(chart.addXaxisAnnotation).not.toHaveBeenCalled();
+  });
+
+  it('hands a new grid padding to the layout Apex actually reads', async () => {
+    fixture.componentRef.setInput('chart', { type: 'line' });
+    fixture.componentRef.setInput('grid', { padding: { left: 0, right: 6 } });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // Apex 5.15 keeps the padding object it was built with, and any room it
+    // once added for a wide end label, across every later update.
+    const held = { left: 0, right: 6 };
+    const chart = FakeApexCharts.instances[0] as unknown as {
+      dimensions: { gridPad: typeof held; xPadRight: number; xPadLeft: number };
+    };
+    chart.dimensions = { gridPad: held, xPadRight: 12, xPadLeft: 0 };
+
+    fixture.componentRef.setInput('grid', { padding: { left: 0, right: 12 } });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(chart.dimensions.gridPad).toBe(held);
+    expect(held.right).toBe(12);
+    expect(chart.dimensions.xPadRight).toBe(0);
   });
 
   it('shows a diagnostic instead of leaving a blank chart when the renderer is unavailable', async () => {

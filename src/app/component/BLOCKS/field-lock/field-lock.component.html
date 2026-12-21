@@ -1,0 +1,13 @@
+<button
+  type="button"
+  class="fieldLock"
+  [class.fieldLock--elsewhere]="heldBy()"
+  [attr.aria-label]="label()"
+  [matTooltip]="label()"
+  matTooltipShowDelay="300"
+  (click)="press($event)"
+>
+  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" fill-rule="evenodd" [attr.d]="lockPath"></path>
+  </svg>
+</button>
