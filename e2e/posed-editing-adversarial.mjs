@@ -23,6 +23,18 @@ const { chromium, devices } = await import(playwright + '/node_modules/playwrigh
 import { openMechanism } from './app-ready.mjs';
 import { startQuiet } from './quiet-start.mjs';
 import { TEMPLATE_LINKAGES } from './template-payloads.mjs';
+
+/**
+ * Snapping off for a drag that must track the cursor exactly. Option used to
+ * be that switch, but on a joint of a two-joint bar it now steps the bar's
+ * bearing in 15 degrees (#410), which is a snap of its own.
+ */
+const setSnapping = (page, on) =>
+  page.evaluate((on) => {
+    const settings = ng.getComponent(document.querySelector('app-new-grid')).settings;
+    settings.isSnapToGrid.next(on);
+    settings.isSnapToAlignment.next(on);
+  }, on);
 const BASE = process.env.PMKS_BASE_URL ?? process.env.PMKS_URL ?? 'http://localhost:4200';
 const out = [];
 const record = (name, ok, detail) => {
@@ -164,9 +176,7 @@ const jointAt = (p, id) =>
   // Past the drag threshold's tenth of a second, so the first step moves it.
   await p.waitForTimeout(150);
   const offs = [];
-  // Alt stays down through each reading: letting go of it re-lands the joint
-  // as a move without it would, on the grid (#307).
-  await p.keyboard.down('Alt');
+  await setSnapping(p, false);
   for (let i = 1; i <= 8; i++) {
     const at = { x: g.x, y: g.y + i * 8 };
     await p.mouse.move(at.x, at.y, { steps: 1 });
@@ -175,7 +185,7 @@ const jointAt = (p, id) =>
     offs.push(on.y - at.y);
   }
   await p.mouse.up();
-  await p.keyboard.up('Alt');
+  await setSnapping(p, true);
   await p.waitForTimeout(600);
   const spread = Math.max(...offs) - Math.min(...offs);
   record('a joint of the non-master machine tracks the cursor when synced', spread < 2, {

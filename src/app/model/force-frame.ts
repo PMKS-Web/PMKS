@@ -23,15 +23,17 @@ export function forceAngleGuide(force: Force, scale: number) {
     x: at.x + radius * Math.cos(bearing),
     y: at.y + radius * Math.sin(bearing),
   });
-  const radius = 1.15 * scale;
+  // Match the link angle hover dimension (`svgAngleOverlay*`): 1.8× arc with a
+  // 2× reference ray and pill radius so force and link readouts read as one.
+  const radius = 1.8 * scale;
   const start = point(base, radius);
   const end = point(base + angle, radius);
   return {
     at,
-    axis: point(base, 1.8 * scale),
-    along: point(base + angle, 1.8 * scale),
+    axis: point(base, 2 * scale),
+    along: point(base + angle, 2 * scale),
     arc: `M ${start.x} ${start.y} A ${radius} ${radius} 0 0 ${angle >= 0 ? 1 : 0} ${end.x} ${end.y}`,
-    labelAt: point(base + angle / 2, radius + 0.25 * scale),
+    labelAt: point(base + angle / 2, 2 * scale),
     angle,
   };
 }

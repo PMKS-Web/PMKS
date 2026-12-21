@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { Force } from '../../model/force';
 import { forceAngleGuide, forceFrameAngle } from '../../model/force-frame';
 import { UprightDirective } from '../../model-frame.directive';
+import { CanvasPillComponent } from '../new-grid/canvas-pill/canvas-pill.component';
 import { SettingsService } from '../../services/settings.service';
 import { SvgGridService } from '../../services/svg-grid.service';
 import { ForceGuideService } from '../../services/force-guide.service';
@@ -12,7 +13,7 @@ import { AngleUnit } from '../../model/utils';
   selector: '[appForceMark]',
   templateUrl: './force-mark.component.html',
   styleUrls: ['./force-mark.component.scss'],
-  imports: [UprightDirective],
+  imports: [UprightDirective, CanvasPillComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class ForceMarkComponent {

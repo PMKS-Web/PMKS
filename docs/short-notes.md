@@ -3254,7 +3254,10 @@ snap band, so snapping every value change held the handle in the seat against th
 ### Option turns snapping off for a drag and on for a placement
 
 Held during a drag, Option suspends every snap: the grid, the alignment guides, a merge on drop,
-the 15-degree steps of a group's or a background image's rotation. Held while placing a new link,
+the 15-degree steps of a group's or a background image's rotation. The one step it adds is a
+joint of a plain two-joint bar, whose bearing from the bar's other end goes to 15 degrees
+(`jointBearingSnap`), the same as placing that bar; a force's free handle steps the same way
+around its application point (`resolveForceHead`). Held while placing a new link,
 cylinder or force, it does the opposite for the direction, which steps in 15 degrees only while it
 is down (`placementBearing`). Both are listed under Modifier Keys in Help, from
 `KeyboardShortcutsService.modifiers` (#316). Nothing dispatches those rows. The canvas reads

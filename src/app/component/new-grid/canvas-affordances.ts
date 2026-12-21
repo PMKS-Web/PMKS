@@ -267,6 +267,7 @@ export interface ArmedCanvasClickHost {
   slotDropRadius: () => number;
   isCylinderMemberLink: (link: RealLink) => boolean;
   snapToGrid: (pos: Coord, bypass: boolean) => Coord;
+  snapStartPoint?: (pos: Coord, bypass: boolean) => Coord;
   attachRefusal: (joint: RealJoint) => { code: string; long: string } | undefined;
   refuse: (code: string, message: string) => void;
   selectObj: (obj: RealJoint | RealLink) => void;
@@ -310,7 +311,7 @@ export function handleArmedCanvasClick(
       host.selectObj(host.lastLeftClick);
       host.startLinkFromLink(host.lastLeftClick, new Coord(mousePosInSvg.x, mousePosInSvg.y));
     } else {
-      const onGrid = host.snapToGrid(mousePosInSvg, altKey);
+      const onGrid = (host.snapStartPoint ?? host.snapToGrid)(mousePosInSvg, altKey);
       host.startLinkFromGrid(new Coord(onGrid.x, onGrid.y));
     }
     host.keepCreatingThroughRelease();
@@ -337,7 +338,11 @@ export function handleArmedCanvasClick(
     ) {
       host.startCylinderAt(host.snapToGrid(mousePosInSvg, altKey), undefined, host.lastLeftClick);
     } else {
-      host.startCylinderAt(host.snapToGrid(mousePosInSvg, altKey), undefined, undefined);
+      host.startCylinderAt(
+        (host.snapStartPoint ?? host.snapToGrid)(mousePosInSvg, altKey),
+        undefined,
+        undefined
+      );
     }
     host.keepCreatingThroughRelease();
     return true;
