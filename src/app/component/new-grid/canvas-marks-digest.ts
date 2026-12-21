@@ -1,6 +1,7 @@
 import { Joint, RealJoint } from '../../model/joint';
 import { slotMarksKey } from './slot-marks-key';
-import { RealLink } from '../../model/link';
+import { Link, RealLink } from '../../model/link';
+import { selectableLinks } from '../../model/selection';
 import { MechanismService } from '../../services/mechanism.service';
 import type { Channel, SliderMark } from '../../services/slider-mark.service';
 
@@ -41,11 +42,8 @@ export class CanvasMarksDigest {
    * changing that, so it has to be in the key or the panel shows the new color
    * beside a canvas still wearing the old one.
    */
-  private linkPaint(mechanism: MechanismService): string {
-    return mechanism
-      .getLinks()
-      .map((link) => `${link.id}:${(link as RealLink).fill}`)
-      .join(',');
+  private linkPaint(links: Link[]): string {
+    return links.map((link) => `${link.id}:${(link as RealLink).fill}`).join(',');
   }
 
   /**
@@ -101,10 +99,17 @@ export class CanvasMarksDigest {
       return memo;
     }
     const joints = mechanism.getJoints();
+    const links = mechanism.getLinks();
     const r = 0.15 * scale;
-    const paint = this.linkPaint(mechanism);
+    const paint = this.linkPaint(links);
     const forward = this.driveDirections(joints, drivenClockwise);
-    const marksKey = slotMarksKey(joints, r, paint, forward);
+    // The slot stack draws riders (including welded bodies) from their link
+    // outlines. A disc toggle changes those outlines without moving a joint.
+    const discs = selectableLinks(links)
+      .filter((link) => link.isCircle)
+      .map((link) => link.id)
+      .join(',');
+    const marksKey = `${slotMarksKey(joints, r, paint, forward)}|${discs}`;
     this.digestMemo = { pose, solve, cylinders, scale, painted, paint, forward, marksKey };
     return this.digestMemo;
   }
