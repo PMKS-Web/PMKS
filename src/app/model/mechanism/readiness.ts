@@ -1,4 +1,5 @@
 import { Joint, PrisJoint, RealJoint } from '../joint';
+import { Link } from '../link';
 import { Cylinder, cylindersIn } from '../cylinder';
 import { frozenCylinderAtSeal, isFrozenCylinder } from '../cylinder-frozen';
 import {
@@ -23,7 +24,7 @@ import {
 } from '../prose';
 import { Mechanism, MechanismFailure } from './mechanism';
 import { MechanismPartition, MOST_MACHINES } from './mechanism-partition';
-import { assignBodies } from './bodies';
+import { assignBodies, WORLD } from './bodies';
 import { diagnoseMobility, Drawing } from './free-motion';
 import { inputOnTheFrame } from './readiness-situations';
 import { joinAcross } from './join-machines';
@@ -405,6 +406,11 @@ function inputOnFrameIssue(joint: RealJoint, partition: MechanismPartition): Set
     jointRef
   );
   const links = joint.links.map((link) => linkRef(link, cylinders));
+  const freeings = frameFreeings(joint, partition).map(releasePins);
+  const moveInput = partition.joints
+    .filter((candidate) => candidate.id !== joint.id && canDrive(candidate))
+    .slice(0, 1)
+    .map((candidate) => prose`Add Input to ${jointRef(candidate)}`);
   return {
     severity: 'blocker',
     title: `Input at joint ${nameOf(joint)} can't turn`,
@@ -414,32 +420,51 @@ function inputOnFrameIssue(joint: RealJoint, partition: MechanismPartition): Set
         : prose`Every link on ${jointRef(joint)} is also grounded at ${listOf(pins)}.`,
     explain:
       "A link grounded at two joints is part of the frame. It can't move, so an input on it has nothing to turn.",
-    fixes: frameFreeings(joint).map(releasePins),
+    fixes: freeings.length
+      ? freeings
+      : moveInput.length
+        ? moveInput
+        : [prose`Delete one of the links on ${jointRef(joint)}`],
   };
 }
 
 /**
  * One fix for each link on the input: every other pin that grounds it, let go
- * together. A plate grounded at the input and at two more joints is still
- * frame with only one of them ungrounded, so naming them one at a time offered
- * fixes that fix nothing. The input's own ground stays: it is what the input
- * turns against.
+ * together — provided releasing those pins leaves exactly one non-frame link on
+ * the input and actually frees its rigid body from the world. A plate grounded
+ * at the input and at two more joints is still frame with only one of them
+ * ungrounded, and overlapping grounded plates sharing a released pin leave two
+ * moving links on the input (still refused).
  */
-function frameFreeings(joint: RealJoint): PartRef[][] {
+function frameFreeings(joint: RealJoint, partition: MechanismPartition): PartRef[][] {
   const seen = new Set<string>();
+  const freesInput = (link: Link, pins: RealJoint[]): boolean => {
+    const released = new Set(pins.map((pin) => pin.id));
+    const groundedAt = (one: RealJoint) => one.ground && !released.has(one.id);
+    const isFrameAfter = (candidate: Link) =>
+      candidate.joints.length > 0 &&
+      candidate.joints.every(
+        (other) => other instanceof RealJoint && groundedAt(other) && !(other instanceof PrisJoint)
+      );
+    const nonFrameHere = joint.links.filter((candidate) => !isFrameAfter(candidate));
+    if (nonFrameHere.length !== 1 || nonFrameHere[0] !== link) return false;
+    const { bodyOf } = assignBodies(partition.joints, partition.links, groundedAt);
+    return bodyOf(link) !== WORLD;
+  };
   return joint.links
-    .map((link) => groundPinsElsewhere(link, joint))
-    .filter((pins) => {
+    .map((link) => ({ link, pins: groundPinsElsewhere(link, joint) }))
+    .filter(({ link, pins }) => {
+      if (pins.length === 0) return false;
       const key = pins
         .map((pin) => pin.id)
         .sort()
         .join();
-      if (pins.length === 0 || seen.has(key)) return false;
+      if (seen.has(key) || !freesInput(link, pins)) return false;
       seen.add(key);
       return true;
     })
     .slice(0, MOST_FIXES)
-    .map((pins) => pins.map(jointRef));
+    .map(({ pins }) => pins.map(jointRef));
 }
 
 /** Name every pin. Long summary lists end in "and N more", which leaves a fix incomplete. */

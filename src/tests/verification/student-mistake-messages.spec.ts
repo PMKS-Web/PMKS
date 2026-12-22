@@ -356,6 +356,35 @@ describe('what the drawer says about a mistake it has learned to name', () => {
     expect(issue.fixes).toEqual(['Set joint C to Pin-in-slot']);
   });
 
+  it('still offers Pin-in-slot when a slider carries a compound welded at a different joint', () => {
+    // Crank AB + bent connecting rod (BK and CK welded at K) + Prismatic slider C.
+    const bentRod = {
+      joints: [
+        { id: 'A', x: 0, y: 0, ground: true, input: true },
+        { id: 'B', x: 0, y: 1 },
+        { id: 'K', x: 1.5, y: 1.5 },
+        { id: 'C', x: 3, y: 0 },
+      ],
+      links: [{ joints: 'AB' }, { joints: 'BCK', subset: [{ joints: 'BK' }, { joints: 'CK' }] }],
+      sliders: [{ at: 'C', angleRad: 0 }],
+      welds: ['K', 'C'],
+      inputAngVel: 1,
+    };
+    const [issue] = said(bentRod).issues;
+    expect(issue.fixes).toContain('Set joint C to Pin-in-slot');
+  });
+
+  it('does not offer a pin-release fix that leaves overlapping grounded plates stuck at the input', () => {
+    const overlapping = inputPlateGroundedThriceFixture();
+    overlapping.joints.push({ id: 'F', x: 0.5, y: -1, ground: true });
+    overlapping.links.push({ joints: 'ABF' });
+    const [issue] = said(overlapping).issues;
+    expect(issue.title).toBe("Input at joint A can't turn");
+    expect(issue.fixes).not.toContain('Turn off Grounded for joint B and joint C');
+    expect(issue.fixes).not.toContain('Turn off Grounded for joint B and joint F');
+    expect(issue.fixes.length).toBeGreaterThan(0);
+  });
+
   it('runs once the drawer is done with it, every one', () => {
     for (const entry of STUDENT_MISTAKE_GALLERY) {
       const walk = followAdvice({

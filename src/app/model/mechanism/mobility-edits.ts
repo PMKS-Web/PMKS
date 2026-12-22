@@ -593,8 +593,16 @@ export function pinInSlotAt(
   const rotates = (one: PrisJoint) => one === joint || one.rotates;
   const groundedAt = (one: RealJoint) => one.ground;
   const assignment = assignBodies(joints, links, groundedAt, rotates);
-  const fused = joint.links.some((link) => link instanceof RealLink && link.subset.length > 1);
-  if (!fused) return { groundedAt, assignment, rotates };
+  // Only split a compound when two or more of its members actually meet at
+  // this slider; a compound welded at a different joint stays whole and simply
+  // gains rotation at the slot.
+  const fusedHere = joint.links.some(
+    (link) =>
+      link instanceof RealLink &&
+      link.subset.length > 1 &&
+      leavesOf(link).filter((leaf) => leaf.joints.some((one) => one.id === joint.id)).length >= 2
+  );
+  if (!fusedHere) return { groundedAt, assignment, rotates };
   const split = unweldedAt(joints, links, assignment, joint, drivenAt);
   return split && { ...split, rotates };
 }

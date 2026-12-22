@@ -374,13 +374,47 @@ export function applied(fixture: MechanismFixture, action: Action): MechanismFix
       return next;
     case 'pin-in-slot':
     case 'unweld': {
-      // The compound goes back to the members it was made of: a Prismatic
-      // joint's riders turn apart once it is a Pin-in-slot, as an unwelded
-      // pin's links do.
+      // Split only when two or more members of a compound actually meet at this
+      // joint, and preserve any remaining welds at other joints (matching
+      // `splitCompoundAtRemainingWelds`).
       next.welds = next.welds?.filter((id) => id !== action.joint);
       const compound = next.links.find((link) => link.subset && link.joints.includes(action.joint));
       if (compound) {
-        next.links = next.links.filter((link) => link !== compound).concat(compound.subset!);
+        const leaves = compound.subset!;
+        const atJoint = leaves.filter((leaf) => leaf.joints.includes(action.joint));
+        if (atJoint.length >= 2) {
+          const remainingWelds = new Set(next.welds ?? []);
+          const parent = new Map<number, number>(leaves.map((_, i) => [i, i]));
+          const find = (i: number): number => {
+            const p = parent.get(i)!;
+            if (p === i) return i;
+            const root = find(p);
+            parent.set(i, root);
+            return root;
+          };
+          for (let i = 0; i < leaves.length; i++) {
+            for (let j = i + 1; j < leaves.length; j++) {
+              const sharedWeld = [...leaves[i].joints].some(
+                (id) => remainingWelds.has(id) && leaves[j].joints.includes(id)
+              );
+              if (sharedWeld) parent.set(find(i), find(j));
+            }
+          }
+          const groups = new Map<number, typeof leaves>();
+          leaves.forEach((leaf, i) => {
+            const root = find(i);
+            groups.set(root, [...(groups.get(root) ?? []), leaf]);
+          });
+          const rebuilt = [...groups.values()].map((members) =>
+            members.length === 1
+              ? members[0]
+              : {
+                  joints: [...new Set(members.flatMap((m) => [...m.joints]))].sort().join(''),
+                  subset: members,
+                }
+          );
+          next.links = next.links.filter((link) => link !== compound).concat(rebuilt);
+        }
       }
       return next;
     }
