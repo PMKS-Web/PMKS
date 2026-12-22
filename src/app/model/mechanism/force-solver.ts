@@ -28,7 +28,7 @@ export interface ForceAnalysisEffort {
 /** The setup drawer shows the reason and the action separately. */
 export interface ForceDiagnostic {
   summary: Prose;
-  fix?: string;
+  fix?: string | readonly string[];
 }
 
 export interface ForceAnalysisFrame {
@@ -412,7 +412,8 @@ export class ForceSolver {
       counts = ''
     ): ForceAnalysisFrame => {
       const { summary, fix } = diagnostic;
-      const message = textOf(summary) + (fix ? ` ${fix}${counts}.` : '');
+      const fixList = Array.isArray(fix) ? fix : fix ? [fix] : [];
+      const message = textOf(summary) + (fixList.length ? ` ${fixList.join('. ')}${counts}.` : '');
       return { ...empty(status, message), diagnostic };
     };
 
@@ -534,10 +535,10 @@ export class ForceSolver {
         unknownCount > rowCount
           ? {
               summary: prose`A redundant support, link, or weld makes the load distribution statically indeterminate.`,
-              fix: 'Remove the redundant support, link, or weld',
+              fix: ['Turn off Grounded for an extra support', 'Delete a redundant link'],
             }
           : {
-              summary: prose`A body here has nothing to react against, so its equilibrium cannot be written.`,
+              summary: prose`A link here has nothing to react against, so its equilibrium can't be written.`,
               fix: 'Check for a loaded part with no support',
             },
         ` (${rowCount} equilibrium equations, ${unknownCount} unknowns)`
@@ -1059,15 +1060,16 @@ export class ForceSolver {
           };
         }
         for (const force of body.forces) {
-          if (
-            !Number.isFinite(force.mag) ||
-            !Number.isFinite(force.angleRad) ||
-            !Number.isFinite(force.startCoord.x) ||
-            !Number.isFinite(force.startCoord.y)
-          ) {
+          if (!Number.isFinite(force.mag) || !Number.isFinite(force.angleRad)) {
             return {
-              summary: prose`The force on ${linkRef(body, cylinders)} has an invalid magnitude or position.`,
+              summary: prose`The force on ${linkRef(body, cylinders)} has an invalid magnitude or angle.`,
               fix: 'Select the force and re-enter its values',
+            };
+          }
+          if (!Number.isFinite(force.startCoord.x) || !Number.isFinite(force.startCoord.y)) {
+            return {
+              summary: prose`The force on ${linkRef(body, cylinders)} has an invalid position.`,
+              fix: 'Delete the force and attach it again',
             };
           }
         }

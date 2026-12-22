@@ -1,7 +1,7 @@
 // joint.ts first: the model modules form an import cycle that only
 // initializes cleanly when entered here (see test-utils/verification/fixture.ts).
 import '../../app/model/joint';
-import { RealJoint, RevJoint } from '../../app/model/joint';
+import { PrisJoint, RealJoint, RevJoint } from '../../app/model/joint';
 import { Force } from '../../app/model/force';
 import { Coord } from '../../app/model/coord';
 import { RealLink } from '../../app/model/link';
@@ -116,16 +116,53 @@ describe('every setup message keeps to its budget', () => {
   );
   // Use solver refusals so a change to the actual wording is checked here.
   const bar = links[0];
-  const solve = () => ForceSolver.analyzeFrame(bar.joints, [bar], 'static', false, 'm');
+  const solve = (unit = 'm') => ForceSolver.analyzeFrame(bar.joints, [bar], 'static', false, unit);
   const unsupported = solve();
   const force = new Force('F1', bar, new Coord(0, 0), new Coord(1, 0));
   force.startCoord.x = Infinity;
   bar.forces = [force];
-  const invalidForce = solve();
+  const invalidForcePos = solve();
+  force.startCoord.x = 0;
+  Object.defineProperty(force, 'mag', { value: NaN, configurable: true });
+  const invalidForceMag = solve();
   bar.forces = [];
   bar.mass = -1;
   const invalidMass = solve();
+  bar.mass = 1;
+  bar.massMoI = -1;
+  const invalidInertia = solve();
+  bar.massMoI = 1;
+  const invalidUnits = solve('invalid-unit');
   bar.mass = 0;
+
+  // Redundant support (a driven crank pinned to a second grounded link).
+  const ra = new RevJoint('A', 0, 0, true, true);
+  const rb = new RevJoint('B', S, 0);
+  const rc = new RevJoint('C', 2 * S, 0, false, true);
+  const rab = new RealLink('AB', [ra, rb], 1, 1, new Coord(S / 2, 0));
+  const rbc = new RealLink('BC', [rb, rc], 1, 1, new Coord(1.5 * S, 0));
+  ra.links = [rab];
+  rb.links = [rab, rbc];
+  rc.links = [rbc];
+  ra.connectedJoints = [rb];
+  rb.connectedJoints = [ra, rc];
+  rc.connectedJoints = [rb];
+  const redundantSupport = ForceSolver.analyzeFrame([ra, rb, rc], [rab, rbc], 'static', false, 'm');
+
+  // Rigid slide holding two unmerged riders.
+  const sa = new PrisJoint('A', 0, 0, false, true);
+  sa.rotates = false;
+  const sb = new RevJoint('B', S, 0);
+  const sc = new RevJoint('C', 0, S);
+  const sab = new RealLink('AB', [sa, sb], 1, 1, new Coord(S / 2, 0));
+  const sac = new RealLink('AC', [sa, sc], 1, 1, new Coord(0, S / 2));
+  sa.links = [sab, sac];
+  sb.links = [sab];
+  sc.links = [sac];
+  sa.connectedJoints = [sb, sc];
+  sb.connectedJoints = [sa];
+  sc.connectedJoints = [sa];
+  const rigidSlide = ForceSolver.analyzeFrame([sa, sb, sc], [sab, sac], 'static', false, 'm');
 
   for (const runs of [true, false]) {
     for (const refused of [
@@ -135,8 +172,13 @@ describe('every setup message keeps to its budget', () => {
       { status: 'unsupported-topology' as const },
       { status: 'missing-kinematics' as const },
       unsupported,
-      invalidForce,
+      invalidForcePos,
+      invalidForceMag,
       invalidMass,
+      invalidInertia,
+      invalidUnits,
+      redundantSupport,
+      rigidSlide,
       { status: 'invalid-properties' as const },
     ]) {
       for (const [forces, gravityOn, weighted] of [

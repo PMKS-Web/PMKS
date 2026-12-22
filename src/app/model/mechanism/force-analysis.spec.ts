@@ -283,15 +283,21 @@ describe('ForceSolver physical model', () => {
       };
     };
 
-    // An anchor that overflowed on import is fixed at the force, not in the
-    // Masses table, which has no force to edit.
-    const badForce = singleBody('m');
-    badForce.force.startCoord.x = Number.POSITIVE_INFINITY;
+    // An anchor that overflowed on import cannot be edited in the Force panel
+    // (which only edits magnitude and angle), so its fix is to delete and
+    // re-attach it. Renaming the editable link updates the displayed label.
+    const badPos = singleBody('m');
+    badPos.force.startCoord.x = Number.POSITIVE_INFINITY;
     const editable = singleBody('m');
-    const force = refusal(badForce, editable);
-    expect(force.part).toBe(editable.links[0]);
-    expect(force.summary).toContain('The force on link AB');
-    expect(force.fixes).toEqual(['Select the force and re-enter its values']);
+    editable.links[0].name = 'Crank';
+    const pos = refusal(badPos, editable);
+    expect(pos.part).toBe(editable.links[0]);
+    expect(pos.summary).toContain('The force on link Crank');
+    expect(pos.fixes).toEqual(['Delete the force and attach it again']);
+
+    const badMag = singleBody('m');
+    Object.defineProperty(badMag.force, 'mag', { value: Number.NaN, configurable: true });
+    expect(refusal(badMag).fixes).toEqual(['Select the force and re-enter its values']);
 
     const badMass = singleBody('m');
     badMass.links[0].mass = -1;
@@ -309,7 +315,10 @@ describe('ForceSolver physical model', () => {
     c.connectedJoints = [b];
     const truss = refusal({ ...redundant, joints: [a, b, c], links: [...redundant.links, bc] });
     expect(truss.summary).toContain('A redundant support, link, or weld');
-    expect(truss.fixes).toEqual(['Remove the redundant support, link, or weld']);
+    expect(truss.fixes).toEqual([
+      'Turn off Grounded for an extra support',
+      'Delete a redundant link',
+    ]);
   });
 
   it('keeps slider-crank production frames finite with gravity', () => {

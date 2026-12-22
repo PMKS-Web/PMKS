@@ -1,7 +1,7 @@
-import { Cylinder } from '../cylinder';
+import { Cylinder, cylindersIn } from '../cylinder';
 import { Joint } from '../joint';
 import { Link } from '../link';
-import { capitalized, isPart, linkRef, listOf, prose } from '../prose';
+import { capitalized, isPart, jointRef, linkRef, listOf, prose, sliderRef } from '../prose';
 import {
   ForceAnalysisFrame,
   ForceAnalysisSeries,
@@ -44,11 +44,20 @@ export function forceRefusal(
   const diagnostic = frame?.diagnostic;
   const status = frame?.status ?? 'unsupported-topology';
   if (!diagnostic) return { status, message: series.diagnostic };
+  const cylinders = cylindersIn(joints);
   const summary = diagnostic.summary.map((piece) => {
     if (!isPart(piece)) return piece;
     const parts = piece.part instanceof Link ? links : joints;
     const part = parts.find((candidate) => candidate.id === piece.part.id);
-    return part ? { ...piece, part } : piece.label;
+    if (!part) return piece.label;
+    const fresh =
+      part instanceof Link
+        ? linkRef(part, cylinders).label
+        : piece.label.toLowerCase().startsWith('slider ')
+          ? sliderRef(part).label
+          : jointRef(part).label;
+    const label = /^[A-Z]/.test(piece.label) ? capitalized(fresh) : fresh;
+    return { part, label };
   });
   return { status, diagnostic: { ...diagnostic, summary } };
 }
@@ -148,7 +157,8 @@ function unbalanced({
 }: NonNullable<ForceFacts['refused']>): SetupIssue {
   const base = { severity: 'blocker' as const, title: "Forces can't be balanced" };
   const summary = diagnostic?.summary ?? prose`${message ?? ForceSolver.statusMessage(status)}`;
-  const fix = diagnostic?.fix;
+  const rawFix = diagnostic?.fix;
+  const fixList = Array.isArray(rawFix) ? rawFix : rawFix ? [rawFix] : [];
   if (status === 'invalid-properties') {
     return {
       ...base,
@@ -157,8 +167,8 @@ function unbalanced({
         'Force analysis needs a real number for every mass, mass moment of inertia, and force before it can balance them.',
       // The solver chose the control from the property it rejected: a mass in
       // the Masses table, a force at the force itself, units in Settings.
-      fixes: fix
-        ? [prose`${fix}`]
+      fixes: fixList.length
+        ? fixList.map((one) => prose`${one}`)
         : [
             prose`Re-enter a mass in the Masses table`,
             prose`Select a force and re-enter its values`,
@@ -191,6 +201,6 @@ function unbalanced({
         : prose`The force equations have no single answer at this pose.`,
     explain:
       'Force analysis writes a balance of forces and moments for each link. Some arrangements give equations with no single answer.',
-    fixes: fix ? [prose`${fix}`] : [],
+    fixes: fixList.map((one) => prose`${one}`),
   };
 }
