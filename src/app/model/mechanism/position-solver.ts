@@ -1770,7 +1770,7 @@ export class PositionSolver {
       return undefined;
     }
     const anchor = mounts.find((mount) => mount.id !== joint.id)!;
-    if (!known.includes(anchor.id)) {
+    if (!this.isPlaced(anchor, known)) {
       return undefined;
     }
     // The second circle has to come from the driven mount's *own* body. A
@@ -1778,7 +1778,7 @@ export class PositionSolver {
     // very length being commanded, and the two circles would be the same one.
     const members = new Set(cylinderJoints(cylinder).map((member) => member.id));
     const reference = joint.connectedJoints.find(
-      (candidate) => known.includes(candidate.id) && !members.has(candidate.id)
+      (candidate) => this.isPlaced(candidate, known) && !members.has(candidate.id)
     );
     if (!reference) {
       return undefined;
@@ -3075,7 +3075,7 @@ export class PositionSolver {
         const reference = link.joints.find(
           (one) =>
             one.id !== member.id &&
-            known.includes(one.id) &&
+            this.isPlaced(one, known) &&
             !movable.some((other) => other.id === one.id)
         );
         if (!reference) continue;
@@ -3272,7 +3272,7 @@ export class PositionSolver {
     const slider = joint;
     const slotA = slider.slotJointA;
     const slotB = slider.slotJointB;
-    if (!slotA || !slotB || !known.includes(slotA.id) || !known.includes(slotB.id)) {
+    if (!slotA || !slotB || !this.isPlaced(slotA, known) || !this.isPlaced(slotB, known)) {
       return undefined;
     }
     // The rider still needs one placed neighbor to fix its distance along the
@@ -3353,12 +3353,16 @@ export class PositionSolver {
         // would run it before the carrier has been placed, and it would read
         // the carrier's position from the previous timestep — wrong, and
         // wrong in a way that still produces a picture. Defer to the retry
-        // sweep, which emits it once the carrier is actually known.
+        // sweep, which emits it once the carrier is actually known. Placed,
+        // not merely known: a slot running out to a grounded slider is last
+        // sample's line until that slider's own step has run.
         if (
           sliderJoint.isFloating &&
           !(
-            knownJointArray.includes(sliderJoint.slotJointA?.id ?? '') &&
-            knownJointArray.includes(sliderJoint.slotJointB?.id ?? '')
+            sliderJoint.slotJointA &&
+            sliderJoint.slotJointB &&
+            this.isPlaced(sliderJoint.slotJointA, knownJointArray) &&
+            this.isPlaced(sliderJoint.slotJointB, knownJointArray)
           )
         ) {
           return;

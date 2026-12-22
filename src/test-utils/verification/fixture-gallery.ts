@@ -1,6 +1,7 @@
 import { auditGalleryRows } from './audit-gallery';
 import { MechanismFixture } from './fixture';
 import { PASSIVE_CYLINDER_GALLERY } from './passive-cylinder-fixtures';
+import { PLACEMENT_ORDER_GALLERY } from './placement-order-fixtures';
 import {
   fourBarDrivenAtFixture,
   sliderCrankTracerFixture,
@@ -821,6 +822,7 @@ export const FIXTURE_GALLERY: GalleryEntry[] = [
     fixture: frozenCylinderCouplerFixture(),
   },
   ...PASSIVE_CYLINDER_GALLERY,
+  ...PLACEMENT_ORDER_GALLERY,
   {
     name: 'Cylinder riding a slot',
     purpose:
