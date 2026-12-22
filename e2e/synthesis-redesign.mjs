@@ -19,6 +19,7 @@ const { chromium } = await import(
   (process.env.PMKS_PLAYWRIGHT_DIR ?? '/tmp/pmks-playwright') + '/node_modules/playwright/index.mjs'
 );
 import { waitForReady } from './app-ready.mjs';
+import { inAngular } from './in-angular.mjs';
 
 const BASE = process.env.PMKS_BASE_URL ?? 'http://localhost:4200';
 
@@ -47,6 +48,24 @@ const grid = (fn) =>
   page.evaluate(
     (body) => new Function('grid', body)(ng.getComponent(document.querySelector('app-new-grid'))),
     `return (${fn})(grid);`
+  );
+
+/**
+ * A setup write, made inside Angular's zone the way a click would make it, so
+ * the panel is redrawn when it returns (see `in-angular.mjs`). Made through
+ * plain `page.evaluate`, Generate stayed drawn disabled over a design that had
+ * just been given its three positions, and the click on it timed out. Reads
+ * stay on `panel` and `ask`, outside the zone, so a missed repaint still shows.
+ */
+const poke = (p, fn) =>
+  inAngular(
+    p,
+    (body) =>
+      new Function('panel', 'grid', body)(
+        ng.getComponent(document.querySelector('app-synthesis-panel')),
+        ng.getComponent(document.querySelector('app-new-grid'))
+      ),
+    `return (${fn})(panel, grid);`
   );
 
 await page.goto(BASE, { waitUntil: 'domcontentloaded' });
@@ -167,10 +186,7 @@ check(
 check(
   'an empty position row arms placing, and fits the scale as the button does',
   await (async () => {
-    await page.evaluate(() => {
-      const grid = ng.getComponent(document.querySelector('app-new-grid'));
-      grid.settings.objectScale = 140;
-    });
+    await poke(page, '(panel, grid) => { grid.settings.objectScale = 140; }');
     await page.waitForTimeout(200);
     await page.locator('#synthesisPanel .poseRow__n').first().click();
     await page.waitForTimeout(300);
@@ -348,7 +364,9 @@ check(
 );
 
 // --- a design that actually has solutions -------------------------------
-await panel(`(p) => {
+await poke(
+  page,
+  `(p) => {
   p.design.applyDecoded({
     length: 1000, reference: 'CENTER', endsOnly: true, allowDefect: false,
     constrain: false, stage: 'working',
@@ -358,7 +376,8 @@ await panel(`(p) => {
       { at: { x: 1400, y: 1400 }, thetaDegrees: 50 },
     ],
   });
-}`);
+}`
+);
 await page.waitForTimeout(400);
 
 check(
@@ -457,11 +476,14 @@ check(
 );
 
 // --- a nudge is a different answer, not a different question -------------
-await panel(`(p) => {
+await poke(
+  page,
+  `(p) => {
   const pose = p.design.getPose(2);
   pose.position = { x: pose.position.x + 40, y: pose.position.y + 40, applyMatrix() {} };
   p.design.valueChanges.next(true);
-}`);
+}`
+);
 await page.waitForTimeout(500);
 check(
   'nudging a position does not send the reader back to Generate',
@@ -676,15 +698,19 @@ check(
     await page.waitForTimeout(400);
     const ended =
       began && (await grid('(g) => !g.synthCanvas.dragging && !g.synthSolution.interactive'));
-    await page.evaluate((was) => {
-      const design = ng.getComponent(document.querySelector('app-synthesis-panel')).design;
-      JSON.parse(was).forEach(([x, y, theta], index) => {
-        const pose = design.getPose(index + 1);
-        pose.position = { x, y, applyMatrix() {} };
-        pose.thetaDegrees = theta;
-      });
-      design.valueChanges.next(true);
-    }, before);
+    await inAngular(
+      page,
+      (was) => {
+        const design = ng.getComponent(document.querySelector('app-synthesis-panel')).design;
+        JSON.parse(was).forEach(([x, y, theta], index) => {
+          const pose = design.getPose(index + 1);
+          pose.position = { x, y, applyMatrix() {} };
+          pose.thetaDegrees = theta;
+        });
+        design.valueChanges.next(true);
+      },
+      before
+    );
     await page.waitForTimeout(400);
     return ended;
   })()
@@ -1255,7 +1281,7 @@ const ask = (p, fn) =>
   await p.waitForTimeout(700);
   await p.locator('#synthesisPanel .kindCard--on').click();
   await p.waitForTimeout(200);
-  const before = await ask(
+  const before = await poke(
     p,
     `(panel, grid) => {
       grid.mechanismSrv.mergeToJoints([grid.mechanismSrv.createRevJoint('0', '0')]);
@@ -1488,7 +1514,7 @@ const ask = (p, fn) =>
   await p.waitForTimeout(600);
   await p.locator('#synthesisPanel .kindCard--on').click();
   await p.waitForTimeout(400);
-  await ask(
+  await poke(
     p,
     `(panel) => {
       const S = 200;
@@ -1510,7 +1536,7 @@ const ask = (p, fn) =>
     null,
     { timeout: 20000 }
   );
-  const present = await ask(
+  const present = await poke(
     p,
     `(panel) => {
       const wanted = panel.solution.candidates().find((c) => c.key === '0:1:-1');
@@ -1533,10 +1559,10 @@ const ask = (p, fn) =>
         return { refused: !!panel.driverRefusal, disabled: !!(button && button.disabled) };
       }`
     );
-  await ask(p, '(panel) => panel.solution.setDriveOnFarPin(true)');
+  await poke(p, '(panel) => panel.solution.setDriveOnFarPin(true)');
   await p.waitForTimeout(400);
   const far = await read();
-  await ask(p, '(panel) => panel.solution.setDriveOnFarPin(false)');
+  await poke(p, '(panel) => panel.solution.setDriveOnFarPin(false)');
   await p.waitForTimeout(400);
   const near = await read();
   const outcome = { ...present, far, near };
@@ -1708,7 +1734,7 @@ const ask = (p, fn) =>
     way.
   */
   const p = await solvedPage();
-  const picked = await ask(
+  const picked = await poke(
     p,
     `(panel) => {
       // No setting to arrange any more: allAssemblies lists both closures of
