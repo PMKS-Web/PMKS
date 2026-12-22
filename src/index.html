@@ -178,7 +178,11 @@
         align-items: center;
         justify-content: center;
         gap: 18px;
-        background: #fff;
+        /* Just under full opacity (254/255) so Chromium's compositor does not
+           mark the large SVG canvas behind it 100% occluded and deadlock when
+           the splash lifts on dense mechanisms (Dev_Object_Gallery,
+           Steam_Locomotive). Visually indistinguishable from #fff. */
+        background: rgba(255, 255, 255, 0.996);
         font-family: Roboto, 'Helvetica Neue', Arial, sans-serif;
       }
       #bootSplash .bootMark {

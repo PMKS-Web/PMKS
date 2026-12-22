@@ -3780,3 +3780,15 @@ the playback bar out of both or it can intercept the next lesson. During a step,
 the tutorial band in the drawing bounds for assisted placement. The expanded Step
 details are temporary and must not shrink the editor below them. Run
 `PMKS_TUTORIAL_PHONE=1 node e2e/tutorial-lessons.mjs` to exercise all nine lessons.
+
+### `#bootSplash` uses `rgba(255, 255, 255, 0.996)` so Chromium does not deadlock on dense SVGs
+
+With an opaque `background: #fff` covering `inset: 0`, Chromium 151's compositor marks
+the large SVG canvas underneath (`Dev_Object_Gallery`, `Steam_Locomotive`) 100% occluded
+while the drawing builds and reframes, then spins the compositor thread at 100% CPU when
+the splash lifts — hanging `requestAnimationFrame`, clicks, screenshots, and
+`browser.close()` in CI (`drawing-styles`, `template-backdrops`). Keeping `#bootSplash`
+at `254/255` alpha (`0.996`) is visually identical to white while keeping the canvas out
+of Chromium's full-occlusion culling path. Also avoid firing a premature `frameDrawing`
+while `settle.pending` is active or emitting `CHROME_MOVED` on `RightPanelComponent`'s
+initial `void => closed` mount.

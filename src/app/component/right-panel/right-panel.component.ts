@@ -361,10 +361,11 @@ export class RightPanelComponent implements DoCheck, AfterViewInit {
     }
   }
 
-  onDrawerDone(toState: string): void {
+  onDrawerDone(toState: string, fromState?: string): void {
     this.parked = toState === 'phoneClosed';
     const frame = this.host.nativeElement.querySelector<HTMLElement>('#rightPanel');
     if (frame) this.publishTopTutorial(frame);
+    if (fromState === 'void') return;
     if (this.viewport.isPhone()) {
       const sole = this.isPhoneSoleTutorial();
       if (sole === this.lastPhoneSoleTutorial) return;

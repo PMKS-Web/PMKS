@@ -127,7 +127,6 @@ export class SvgGridService {
    */
   readonly firstFramed = new Promise<void>((resolve) => (this.resolveFirstFramed = resolve));
   private resolveFirstFramed!: () => void;
-  private firstFramedDone = false;
 
   /**
    * Settles once the next fit has landed and been drawn: what the loading
@@ -146,7 +145,6 @@ export class SvgGridService {
    * on the canvas and the frame about to paint is the framed one.
    */
   private framed(): void {
-    this.firstFramedDone = true;
     const waiting = this.awaitingFrame.splice(0);
     requestAnimationFrame(() => {
       this.resolveFirstFramed();
@@ -810,8 +808,9 @@ export class SvgGridService {
     }
     this.settingsService.tempGridDisable = false;
     if (this.settle.pending) {
+      // Wait for chrome settle to finish before framing so the first fit lands
+      // once and does not collide with the boot splash fade on large drawings.
       this.queuedFit = { animate, target };
-      if (target === 'drawing' && !this.firstFramedDone && !animate) this.frameDrawing(false);
       return;
     }
     canvas.afterGlide(() =>
