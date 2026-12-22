@@ -51,6 +51,8 @@ export interface ForceAnalysisRow {
 }
 
 import { EditPermissionService } from '../../services/edit-permission.service';
+import { TutorialService } from '../../services/tutorial.service';
+import { guidedCreation, tutorialRefusal } from '../../model/tutorial-editor-guide';
 import { ButtonComponent } from '../BLOCKS/button/button.component';
 @Component({
   selector: 'app-analysis-panel',
@@ -82,6 +84,7 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
   private tabs = inject(SelectedTabService);
   private comparison = inject(AnalysisCompareService);
   private readonly panelState = inject(AnalysisPanelStateService);
+  private readonly tutorial = inject(TutorialService);
   readonly kinematicsTab = this.panelState.linkKinematicsTab;
   readonly analysisWide = this.panelState.widePanel;
 
@@ -358,20 +361,38 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
 
   /**
    * Why a force or tracer point cannot be attached to the shown link now, or
-   * undefined when it can: at the start pose, on a link that takes them.
+   * undefined when it can: at the start pose, on a link that takes them, and
+   * permitted by any active tutorial step.
    */
-  attachRefusal(): string | undefined | null {
+  attachRefusal(kind?: 'force' | 'tracer'): string | undefined | null {
     const link = this.shownLink;
     if (!link) return null;
-    return this.permission.linkAttachmentRefusal(link)?.long;
+    const refused = this.permission.linkAttachmentRefusal(link)?.long;
+    if (refused) return refused;
+    const guide = this.tutorial.editorGuide();
+    if (guide && kind && !guidedCreation(guide, kind, link)) {
+      return tutorialRefusal(guide).long;
+    }
+    return undefined;
+  }
+
+  tutorialAttachActive(kind: 'force' | 'tracer'): boolean {
+    const guide = this.tutorial.editorGuide();
+    const link = this.shownLink;
+    return (
+      !!guide &&
+      !!link &&
+      !this.permission.linkAttachmentRefusal(link) &&
+      guidedCreation(guide, kind, link)
+    );
   }
 
   addForceAtCOM(): void {
-    if (this.attachRefusal() === undefined) this.mechanismService.createForceAtCOM();
+    if (this.attachRefusal('force') === undefined) this.mechanismService.createForceAtCOM();
   }
 
   addTracerAtCOM(): void {
-    if (this.attachRefusal() === undefined) this.mechanismService.addJointAtCOM();
+    if (this.attachRefusal('tracer') === undefined) this.mechanismService.addJointAtCOM();
   }
 
   /** The selected joint or link, when the selection is one of those. */

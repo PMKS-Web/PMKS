@@ -336,17 +336,6 @@
       // top strip's cards have when it floats. Clipped at a seam (below), so
       // one part of the sheet never shades another.
       box-shadow: var(--sheet-shadow), var(--card-shadow);
-
-      // With the tutorial's band standing on it, band and card are one sheet:
-      // the band casts the shadow, holds the grabber and wears the top
-      // corners, and the card keeps only a little air under the hairline
-      // between them.
-      &.banded {
-        padding-top: 8px;
-        clip-path: inset(0 -24px -24px -24px);
-        border-top-left-radius: 0;
-        border-top-right-radius: 0;
-      }
       overflow: hidden;
       z-index: var(--layer-sheet);
 
@@ -355,27 +344,6 @@
         clip-path: inset(-24px -24px 0 -24px);
         border-bottom-left-radius: 0;
         border-bottom-right-radius: 0;
-      }
-
-      &.banded.onTransport {
-        clip-path: inset(0 -24px 0 -24px);
-      }
-
-      // A folded lesson takes one more row above the graph. Keep the last
-      // reading clear of the playback divider even on a 640px-tall phone.
-      &.banded.analysis[data-sheet-height='full'] #analysisWrapper {
-        .panelHead:not(.tabbedHead) {
-          padding-block: 0;
-        }
-
-        .phoneGraphTabs {
-          margin-top: 0;
-        }
-
-        .scrollFadeBottom {
-          height: 8px;
-          margin-top: -8px;
-        }
       }
 
       // Down to the home indicator where nothing stands under the card, less
@@ -612,11 +580,10 @@
     left: 50%;
     width: 160px;
     margin-left: -80px;
-    // On the top edge of the sheet: the card's, or the tutorial band's when
-    // it stands on the card, so the sheet has one grabber, at its top.
+    // On the top edge of the sheet.
     bottom: calc(
-      var(--sheet-height, 0px) + var(--sheet-band, 0px) + #{nav.$sheet-foot} -
-        #{nav.$sheet-handle-height} + #{nav.$sheet-handle-overhang}
+      var(--sheet-height, 0px) + #{nav.$sheet-foot} - #{nav.$sheet-handle-height} +
+        #{nav.$sheet-handle-overhang}
     );
     height: nav.$sheet-handle-height;
     display: flex;
@@ -740,7 +707,7 @@
       min-height: 49px;
     }
 
-    &:not(.banded):has(.compactHead) + .sheetHandle {
+    &:has(.compactHead) + .sheetHandle {
       transform: translateY(-20px);
       padding-top: calc(#{nav.$sheet-handle-overhang} + 26px);
     }
@@ -749,11 +716,6 @@
   .panel.sheet .sheetPlay.tutorial-next {
     outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
-  }
-
-  .panel.sheet.banded + .sheetHandle {
-    transform: translateY(-16px);
-    padding-top: calc(#{nav.$sheet-handle-overhang} + 22px);
   }
 
   .panel.sheet.edit {

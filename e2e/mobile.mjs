@@ -709,6 +709,116 @@ record(
   { atB, armedAtB, atC, tip }
 );
 
+// --- touch drag-to-create end-to-end (#396 core flow) -----------------------
+// Arm Link, drag finger from start to end to place a bar, chain a second bar
+// with Attach Link + drag, verify Undo removes it cleanly, and confirm
+// canceling an armed tool leaves no stray link.
+await open();
+await waitForReady(page).catch(() => undefined);
+await page.waitForTimeout(600);
+await page.locator('app-left-tabs .panel').getByRole('button', { name: 'Add Link' }).first().tap();
+await page.waitForTimeout(250);
+const dragStart = { x: 110, y: 220 };
+const dragEnd = { x: 250, y: 270 };
+const dragCdp = await context.newCDPSession(page);
+await dragCdp.send('Input.dispatchTouchEvent', {
+  type: 'touchStart',
+  touchPoints: [{ x: dragStart.x, y: dragStart.y, id: 11 }],
+});
+for (let step = 1; step <= 6; step++) {
+  await dragCdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      {
+        x: Math.round(dragStart.x + ((dragEnd.x - dragStart.x) * step) / 6),
+        y: Math.round(dragStart.y + ((dragEnd.y - dragStart.y) * step) / 6),
+        id: 11,
+      },
+    ],
+  });
+  await page.waitForTimeout(25);
+}
+await dragCdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await page.waitForTimeout(500);
+const afterDragLink = await page.evaluate(() => {
+  const srv = window.ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+  return { joints: srv.joints.length, links: srv.links.length };
+});
+record(
+  'touch drag-to-create draws a link in one stroke and leaves B selected',
+  afterDragLink.joints === 2 &&
+    afterDragLink.links === 1 &&
+    /Joint B/.test(await tipPanel.innerText()) &&
+    (await gestureIdle()),
+  afterDragLink
+);
+// Chain a second link from Joint B by dragging Attach Link.
+await tipPanel.getByRole('button', { name: 'Attach Link', exact: true }).tap();
+await page.waitForTimeout(250);
+const attachEnd = { x: 310, y: 190 };
+await dragCdp.send('Input.dispatchTouchEvent', {
+  type: 'touchStart',
+  touchPoints: [{ x: dragEnd.x, y: dragEnd.y, id: 12 }],
+});
+for (let step = 1; step <= 5; step++) {
+  await dragCdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      {
+        x: Math.round(dragEnd.x + ((attachEnd.x - dragEnd.x) * step) / 5),
+        y: Math.round(dragEnd.y + ((attachEnd.y - dragEnd.y) * step) / 5),
+        id: 12,
+      },
+    ],
+  });
+  await page.waitForTimeout(25);
+}
+await dragCdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await dragCdp.detach();
+await page.waitForTimeout(500);
+const afterDragChain = await page.evaluate(() => {
+  const srv = window.ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+  return { joints: srv.joints.length, links: srv.links.length };
+});
+record(
+  'touch drag-to-attach chains a second link from the selected joint',
+  afterDragChain.joints === 3 && afterDragChain.links === 2 && (await gestureIdle()),
+  afterDragChain
+);
+// Cancel an armed tool without committing anything, then Undo removes the chained link.
+await tipPanel.getByRole('button', { name: 'Attach Link', exact: true }).tap();
+await page.waitForTimeout(200);
+await page.getByRole('button', { name: 'Cancel' }).tap();
+await page.waitForTimeout(250);
+await page.locator('button[aria-label="Undo"]').tap();
+await page.waitForTimeout(400);
+const afterUndoDrag = await page.evaluate(() => {
+  const srv = window.ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+  return { joints: srv.joints.length, links: srv.links.length };
+});
+record(
+  'canceling an armed drag tool leaves no part, and Undo removes the dragged link',
+  afterUndoDrag.joints === 2 && afterUndoDrag.links === 1 && (await gestureIdle()),
+  afterUndoDrag
+);
+// Expanding the Edit sheet exposes the touch panel routes (Background Image, Lock All / Unlock All).
+await tap(60, 120);
+await page.waitForTimeout(300);
+await page.locator('.sheetHandle').click();
+await page.waitForTimeout(450);
+const touchRoutes = await tipPanel.evaluate((panel) => ({
+  bg: !!panel.querySelector('button[aria-label="Background Image"]'),
+  lockAll: !!panel.querySelector('button[aria-label="Lock All"]'),
+  unlockAll: !!panel.querySelector('button[aria-label="Unlock All"]'),
+}));
+record(
+  'expanded Edit sheet exposes Background Image and Lock/Unlock All on touch',
+  touchRoutes.bg && touchRoutes.lockAll && touchRoutes.unlockAll,
+  touchRoutes
+);
+await page.locator('.sheetHandle').click();
+await page.waitForTimeout(450);
+
 // --- the gestures the press has to share the canvas with --------------------
 await open(payloads['4-Bar']);
 await waitForReady(page).catch(() => undefined);

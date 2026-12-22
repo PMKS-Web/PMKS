@@ -937,7 +937,7 @@ export class NewGridComponent implements OnDestroy {
    * The one menu item, doing whichever half applies: pick a file if there is no
    * picture yet, otherwise just open the panel on the one there is.
    */
-  private openBackgroundImage(): void {
+  openBackgroundImage(): void {
     this.tabService.setTab(TabID.EDIT);
     if (this.bgImage.image()) {
       this.activeObjService.selectBackgroundImage();

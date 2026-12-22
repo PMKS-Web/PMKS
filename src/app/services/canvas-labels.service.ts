@@ -377,8 +377,9 @@ export class CanvasLabelsService {
     marks: SliderMark[],
     cylinders: CylinderMark[]
   ): void {
+    const compact = this.viewport.isPhone() || this.viewport.isTouch();
     const names = links.map((one) => this.mechanism.visibleBodyName(one));
-    const drawing = `${this.settings.drawingStyle.value}/${this.settings.drawingScale}/${this.settings.isShowCOM.value}/${this.settings.isShowID.value}/${links.map((one, i) => names[i] + this.mechanism.isPartInert(one)).join('|')}`;
+    const drawing = `${this.settings.drawingStyle.value}/${this.settings.drawingScale}/${this.settings.isShowCOM.value}/${this.settings.isShowID.value}/${compact}/${links.map((one, i) => names[i] + this.mechanism.isPartInert(one)).join('|')}`;
     const quick = `${this.mechanism.drawingRevision}/${drawing}/${this.screenUnits(MIN_LABEL_PX)}`;
     if (quick === this.quickKey) return;
     // A drag re-solves at every pointer move, and laying every name out again
@@ -431,7 +432,7 @@ export class CanvasLabelsService {
       ...offset(origin, point.x, point.y),
       angle: uprightAngle(angle),
       ink: 'black',
-      opacity: held.suppressed ? 0 : tag.opacity,
+      opacity: held.suppressed && !link.showHighlight ? 0 : tag.opacity,
       outside: held.outside,
       fontSize: held.font,
       width: held.width,
@@ -601,8 +602,11 @@ export class CanvasLabelsService {
       const bestCollides =
         pins.count(best.x, half, (pin) => hits(bestBox, pin)) > 0 ||
         taken.count(best.x, half, (other) => overlaps(bestBox, other)) > 0;
+      const compact = this.viewport.isPhone() || this.viewport.isTouch();
       const suppressed =
-        bestCollides && (order.length >= 10 || room === undefined || width > room * 0.85);
+        compact &&
+        bestCollides &&
+        (order.length >= 10 || room === undefined || width > room * 0.85);
       if (!suppressed) taken.add(bestBox);
       this.placements.set(link, {
         ...rotate({ x: best.x - bodyOrigin(link).x, y: best.y - bodyOrigin(link).y }, -frame(link)),
@@ -819,17 +823,21 @@ export class CanvasLabelsService {
   /**
    * Suppress colliding non-priority joint letters on dense mechanisms (>= 8
    * joints) so multi-bar linkages like Running Horse remain readable when zoomed
-   * out on phone and tablet viewports.
+   * out on phone and tablet viewports. Desktop keeps every joint name, and a
+   * hovered or selected joint is never hidden.
    */
   isJointLabelClear(joint: Joint, selectedId = ''): boolean {
-    if (this.viewport.isPhone() && this.tabs.sheetHeight() === 'full') {
-      return joint.id === selectedId || joint.showHighlight;
+    if (joint.showHighlight || joint.id === selectedId) return true;
+    const phone = this.viewport.isPhone();
+    const compact = phone || this.viewport.isTouch();
+    if (!compact) return true;
+    if (phone && this.tabs.sheetHeight() === 'full') {
+      return false;
     }
     const joints = this.mechanism.visibleJoints();
     if (joints.length < 8) return true;
     const font = this.fontSize();
     const scale = this.settings.drawingScale;
-    const phone = this.viewport.isPhone();
     const key = `${this.mechanism.drawingRevision}|${this.mechanism.mechanismTimeStep}|${font.toFixed(3)}|${selectedId}|${phone}`;
     if (key !== this.jointCullKey) {
       this.jointCullKey = key;

@@ -107,7 +107,8 @@ non-geometric actions (adding tracer points or forces, dragging force anchors, t
 traces) remain available.
 
 On mobile screens, the mode panel collapses into a bottom sheet, the canvas supports standard pan
-and pinch-zoom gestures, and a long press opens the context menu.
+and pinch-zoom gestures, and creation and part actions live directly in the Edit and Analysis
+panels.
 
 ---
 

@@ -13,6 +13,22 @@ whose title covers it, and leave a heading here only if someone would still sear
 
 ---
 
+### `ViewportService.isTouch` checks `(pointer: coarse)`, not `any-pointer` or `maxTouchPoints`
+
+Windows and ChromeOS touchscreen laptops report `(any-pointer: coarse)` and `maxTouchPoints > 0`
+even while their primary input is a mouse or trackpad (`(pointer: fine)`). Checking `any-pointer`
+or `maxTouchPoints` turned desktop laptops into touch devices and hid the bottom status strip,
+keyboard shortcuts, hover tooltips, and synthesis ghost bar. Primary `(pointer: coarse)` matches
+phones, tablets, and 2-in-1s in tablet mode without misclassifying mouse-first laptops.
+
+### Disabled `mat-slide-toggle` needs `pointer-events: none` on `.mdc-switch__handle` too
+
+Angular Material sets `pointer-events: auto` on `.mdc-switch__handle` inside
+`.mdc-switch__handle-track`, which overrides `pointer-events: none` on the host
+`mat-slide-toggle`. Any wrapper that suppresses pointer events on a disabled slide toggle must
+target `.mdc-switch__handle` as well, and form-control disabling must not be undone by a delayed
+selection-sync pass (`EditPanelComponent.syncTutorialGroundLock`).
+
 ### `body` is `position: fixed`, because iOS Safari pans over overflow `clip` does not stop
 
 On a phone the whole interface could be dragged sideways with a finger (issue #298), though

@@ -27,8 +27,9 @@ A click selects (`ActiveObjService`). What the reader can then do with the selec
 two places, and nowhere else:
 
 - **The Edit panel** shows the selection's properties as fields and switches.
-- **The context menu** (right-click, or a long press on touch through `LongPressDirective`) offers
-  the actions. It is built for whatever was right-clicked, in the current mode, by
+- **The context menu** (right-click on desktop; on touch devices, those actions live directly in
+  the Edit and Analysis panels rather than behind a long-press menu) offers the actions. It is
+  built for whatever was right-clicked, in the current mode, by
   [`context-menu-builder.service.ts`](../src/app/services/context-menu-builder.service.ts).
   A new action is a row in the builder. The canvas only supplies the gesture handlers.
 

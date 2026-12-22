@@ -78,6 +78,9 @@ export function payloadOfAddress(href: string): string | null {
 /** What a new tab's fragment says before the template's name. */
 const BACKDROP_QUERY = 'backdrop=';
 
+/** Query flag that enables the internal Debug item in the Project menu during dev mode. */
+const DEBUG_QUERY = 'debug';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -103,6 +106,8 @@ export class UrlProcessorService {
    * case for a collision is the failure that already exists.
    */
   readonly wantsLibrary: boolean;
+  /** Whether the address carried `?debug` before query stripping. */
+  readonly wantsDebug: boolean;
 
   /**
    * The template whose picture the address asked for, by name.
@@ -139,6 +144,9 @@ export class UrlProcessorService {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
     this.wantsLibrary = fromAddress !== null && fromAddress.trim().toLowerCase() === LIBRARY_QUERY;
+    this.wantsDebug =
+      typeof window !== 'undefined' && new URLSearchParams(window.location.search).has(DEBUG_QUERY);
+    const isDebugOnly = fromAddress !== null && fromAddress.trim().toLowerCase() === DEBUG_QUERY;
     // Nothing in the address, and the reader did not mean to arrive: they
     // refreshed, or pressed Back. A refresh used to take everything -- the
     // document lives in memory, the address bar is stripped once a shared link
@@ -163,13 +171,14 @@ export class UrlProcessorService {
     // Nothing to decode when the address is asking for a screen, and handing
     // the word to the decoder would raise "that shared link could not be
     // opened" over the library the reader just asked for.
-    this.updateFromURL(this.wantsLibrary ? null : url, true, true, true);
+    const skipDecode = this.wantsLibrary || isDebugOnly;
+    this.updateFromURL(skipDecode ? null : url, true, true, true);
     // After the decode, not before: a payload whose checksum fails is only
     // found out by decoding it, and reported before that it counted as a link
     // that worked.
     const badLink = invalidAddress || (fromAddress !== null && this.decoded === 'refused');
     // A query that was never a mechanism brought none: that visit is a blank grid.
-    const ignored = this.decoded === 'not-a-mechanism';
+    const ignored = this.decoded === 'not-a-mechanism' || isDebugOnly;
     this.analytics.track('app_start', {
       entry: arrivedBy(
         badLink,
@@ -181,7 +190,7 @@ export class UrlProcessorService {
     // The strip that a decode does in its `finally`, for the branch that skips
     // it: a reload should not be a second trip through the front door, and the
     // address bar should say what is on screen.
-    if (this.wantsLibrary) {
+    if (skipDecode) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }

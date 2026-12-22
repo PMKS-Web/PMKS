@@ -63,9 +63,6 @@ const SLIDE_MAX_MS = 360;
  */
 const SLIDE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-/** The tutorial's band folded to its step row, before it has been measured so. */
-const BAND_FOLDED_PX = 60;
-
 /** Keep Small detents crisp at the primary row boundary without slicing the next heading. */
 const PEEK_PX = 0;
 
@@ -326,7 +323,6 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     this.followTool();
     this.followTutorial();
     if (this.drawerOpen) {
-      this.publishBand(panel, 0);
       return;
     }
     if (this.drag?.dragging) return;
@@ -417,10 +413,6 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     const small = Math.ceil(
       end + (primary && !noPeek ? PEEK_PX : 0) + (scroller === panel ? 0 : pinned)
     );
-    // The active phone tutorial now floats below the top nav strip, so nothing
-    // stands on top of the bottom card and the bottom sheet keeps its normal
-    // unbanded size and grabber.
-    this.publishBand(panel, 0);
     const analysisGraphs =
       this.tabs.isAnalysisMode() &&
       (this.active.graphType === 'Joint' || this.active.graphType === 'Link');
@@ -462,8 +454,6 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     return {
       viewport: window.innerHeight,
       stripBottom: this.typing ? Math.max(STRIP_BOTTOM_PX, topTutorialBottom()) : STRIP_BOTTOM_PX,
-      band: 0,
-      bandFolded: 0,
       transport,
       // The empty Edit panel removes its hints while a tool is active.
       // Its old height would briefly reopen the sheet over the canvas.
@@ -647,13 +637,25 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     // app's sheet does; a tap on them is untouched, because a tap never
     // travels past the slop.
     const ownsItsDrag =
-      '[role="slider"], input[type="range"], [numberDrag], canvas, app-analysis-graph, textarea:focus, input:focus';
+      '[role="slider"], input[type="range"], .number-drag-label, canvas, app-analysis-graph, textarea:focus, input:focus';
     let candidate = false;
     let decided = false;
     let startX = 0;
     let startY = 0;
+    let lastY = 0;
     let scroller: HTMLElement = panel;
     const start = (event: TouchEvent): void => {
+      // A second finger landing mid-drag must settle or abandon the active
+      // drag first; dropping `candidate` alone left `SheetDrag.dragging`
+      // stuck true and froze layout measurements.
+      if (candidate && event.touches.length !== 1) {
+        candidate = false;
+        decided = false;
+        this.scrollHandoff = undefined;
+        if (this.drag?.dragging) this.drag.end(lastY, event.timeStamp);
+        else this.drag?.abandon();
+        return;
+      }
       const el = event.target as Element | null;
       candidate =
         this.viewport.isPhone() &&
@@ -669,12 +671,14 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
       const touch = event.touches[0];
       startX = touch.clientX;
       startY = touch.clientY;
+      lastY = touch.clientY;
       scroller = this.scrollerIn(panel);
       this.drag?.start(touch.clientY, event.timeStamp);
     };
     const move = (event: TouchEvent): void => {
       if (!candidate || !this.drag) return;
       const touch = event.touches[0];
+      lastY = touch.clientY;
       if (!decided) {
         const dy = touch.clientY - startY;
         const across = Math.abs(touch.clientX - startX);
@@ -778,19 +782,17 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     this.publishHeight(panel);
     this.heightWatch = new ResizeObserver(() => this.publishHeight(panel));
     this.heightWatch.observe(panel);
-    // The drag moves the whole sheet, band and card together, so its top stays
-    // under the finger. When the band folds past Small the card grows by what
-    // the band gave up: the band collapses and the content slides up (#396).
     this.drag = new SheetDrag({
-      current: () => Math.round(panel.getBoundingClientRect().height) + this.bandNow(),
-      bounds: () => this.sheetBounds(),
+      current: () => Math.round(panel.getBoundingClientRect().height),
+      bounds: () => ({ min: this.px.small, max: this.px.full }),
       follow: (total) => {
         panel.getAnimations().forEach((a) => a.cancel());
         this.host.nativeElement.classList.add('sheetDragging');
-        const { min, max } = this.sheetBounds();
+        const min = this.px.small;
+        const max = this.px.full;
         const openAt = Math.min(SheetDrag.SLOP_PX, Math.max(1, (max - min) / 2));
         this.markOpen(max > min && total > min + openAt);
-        panel.style.height = `${Math.max(0, total - this.bandNow())}px`;
+        panel.style.height = `${Math.max(0, total)}px`;
       },
       overflow: (excess) => {
         const handoff = this.scrollHandoff;
@@ -798,9 +800,8 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
         handoff.scroller.scrollTop = handoff.from + excess;
         return true;
       },
-      release: (total, speed) => {
+      release: (px, speed) => {
         this.host.nativeElement.classList.remove('sheetDragging');
-        const px = total - this.bandNow();
         // Upward on screen is a negative speed.
         const climb = -speed;
         const handoff = this.scrollHandoff;
@@ -907,7 +908,6 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     this.heightWatch?.disconnect();
     this.domWatch?.disconnect();
     document.documentElement.style.removeProperty('--sheet-height');
-    document.documentElement.style.removeProperty('--sheet-band');
     document.documentElement.style.removeProperty('--sheet-float');
     document.documentElement.style.removeProperty('--left-panel-width');
     document.documentElement.removeAttribute('data-sheet-open');
@@ -962,27 +962,7 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     };
   }
 
-  /** The band standing on the card now, in px; 0 without a tutorial. */
-  private bandNow(): number {
-    return Math.max(0, this.lastBand);
-  }
-
-  /**
-   * The whole sheet's lowest and highest, band included: whole at Small,
-   * folded at Full. Without a tutorial both are the card's own stops.
-   */
-  private sheetBounds(): { min: number; max: number } {
-    const banded = this.lastBand > 0;
-    const whole = banded ? (this.bandWhole ?? this.lastBand) : 0;
-    const folded = banded ? (this.bandFolded ?? BAND_FOLDED_PX) : 0;
-    const min = this.px.small + whole;
-    return { min, max: Math.max(min, this.px.full + folded) };
-  }
-
-  private lastBand = -1;
-  private bandWhole?: number;
-  private bandFolded?: number;
-  /** Whether the card is open past Small, which folds the tutorial's band. */
+  /** Whether the card is open past Small. */
   private sheetOpen = false;
 
   /** Say on the page whether the card is open past Small. */
@@ -992,20 +972,6 @@ export class LeftTabsComponent implements AfterViewInit, OnDestroy {
     const root = document.documentElement;
     if (open) root.setAttribute('data-sheet-open', '');
     else root.removeAttribute('data-sheet-open');
-  }
-
-  /**
-   * The band's height, for the grabber that sits on top of it, and a class
-   * that makes band and card one sheet.
-   */
-  private publishBand(panel: HTMLElement, band: number): void {
-    if (band === this.lastBand) return;
-    this.lastBand = band;
-    this.panelState.tutorialBand.set(band > 0);
-    panel.classList.toggle('banded', band > 0);
-    const root = document.documentElement.style;
-    if (band > 0) root.setProperty('--sheet-band', `${band}px`);
-    else root.removeProperty('--sheet-band');
   }
 
   /** Publish the card's height, left-panel width, and float fraction if changed. */

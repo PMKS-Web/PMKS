@@ -1334,7 +1334,6 @@ export class SvgGridService {
     });
   }
 
-
   /** Set the legacy geometry scale once, before the first part is created. */
   updateObjectScale(): void {
     const mechanism = this.injector.get(MechanismService);

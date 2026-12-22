@@ -11,8 +11,6 @@ export class AnalysisPanelStateService {
   readonly linkKinematicsTab = signal<'rot' | 'com'>('rot');
   /** Wider analysis card on desktop and landscape tablet for multi-curve inspection. */
   readonly widePanel = signal(false);
-  /** The folded lesson header takes the room normally used by a taller Full plot. */
-  readonly tutorialBand = signal(false);
   hoveredCoMLinkId: string | null = null;
   private readonly injector = inject(Injector);
 

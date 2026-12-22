@@ -18,6 +18,9 @@ import {
 } from '../../../tests/fixtures/mechanism-fixtures';
 import { TEMPLATE_LINKAGES } from '../MODALS/templates/template-linkages';
 import { AnalysisPanelStateService } from '../../services/analysis-panel-state.service';
+import { ViewportService } from '../../services/viewport.service';
+import { TutorialService } from '../../services/tutorial.service';
+import { EditPermissionService } from '../../services/edit-permission.service';
 import { AnalysisPanelComponent } from './analysis-panel.component';
 
 async function createPanel(payload: string, selectedId: string, mode: TabID = TabID.ANALYZE) {
@@ -52,6 +55,10 @@ async function createPanel(payload: string, selectedId: string, mode: TabID = Ta
       { provide: MechanismService, useValue: fixtureData.service },
       { provide: SettingsService, useValue: fixtureData.settings },
       { provide: SelectedTabService, useValue: tabs },
+      {
+        provide: TutorialService,
+        useValue: { editorGuide: () => undefined },
+      },
     ],
     schemas: [NO_ERRORS_SCHEMA],
   })
@@ -659,6 +666,36 @@ describe('AnalysisPanelComponent drawing switches', () => {
     ).click();
     fixture.detectChanges();
     expect(fixtureData.service.isVectorTraceOn(joint, 'velocity')).toBe(false);
+    fixture.destroy();
+  });
+
+  it('enforces tutorial guidedCreation on touch Force and Tracer buttons', async () => {
+    const { fixture, fixtureData } = await createPanel(
+      TEMPLATE_LINKAGES['4-Bar'],
+      'AB',
+      TabID.FORCE
+    );
+    TestBed.inject(ViewportService).isTouch.set(true);
+    vi.spyOn(TestBed.inject(EditPermissionService), 'linkAttachmentRefusal').mockReturnValue(
+      undefined
+    );
+    const tutorial = TestBed.inject(TutorialService);
+    vi.spyOn(tutorial, 'editorGuide').mockReturnValue({ action: 'observe' });
+    const createForce = vi.fn();
+    const addTracer = vi.fn();
+    Object.assign(fixtureData.service, {
+      createForceAtCOM: createForce,
+      addJointAtCOM: addTracer,
+    });
+    fixture.detectChanges();
+
+    const panel = fixture.componentInstance;
+    expect(panel.attachRefusal('force')).toContain('Not part of this tutorial step');
+    expect(panel.attachRefusal('tracer')).toContain('Not part of this tutorial step');
+    panel.addForceAtCOM();
+    panel.addTracerAtCOM();
+    expect(createForce).not.toHaveBeenCalled();
+    expect(addTracer).not.toHaveBeenCalled();
     fixture.destroy();
   });
 });

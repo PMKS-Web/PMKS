@@ -460,6 +460,68 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     else canvasHandle()?.beginAddCylinder();
   };
 
+  openBackgroundImage = (): void => {
+    if (this.tutorial.editorGuide()) return;
+    canvasHandle()?.openBackgroundImage();
+  };
+
+  lockAll = (): void => {
+    this.mechanismService.setAllLocks(true);
+  };
+
+  unlockAll = (): void => {
+    this.mechanismService.setAllLocks(false);
+  };
+
+  duplicateLinkDisabled(): boolean {
+    const link = this.activeSrv.selectedLink;
+    return (
+      !link ||
+      this.structureRefused() ||
+      !!this.tutorial.editorGuide() ||
+      !this.mechanismService.canDuplicate(link)
+    );
+  }
+
+  duplicateLinkTooltip(): string {
+    const why = this.structureReason() ?? this.tutorialReason();
+    if (why) return why;
+    const link = this.activeSrv.selectedLink;
+    if (link && !this.mechanismService.canDuplicate(link)) {
+      return 'This is several links welded together. Copy one of the links it is made of instead.';
+    }
+    return 'Place a standalone copy of this link beside it.';
+  }
+
+  duplicateSelectedLink = (): void => {
+    if (this.duplicateLinkDisabled()) return;
+    this.mechanismService.duplicateLink(this.activeSrv.selectedLink);
+  };
+
+  /**
+   * The single member of a welded compound link that can be deleted on its own,
+   * matching `ContextMenuBuilderService.deleteMemberRow`.
+   */
+  get deletableMember(): RealLink | undefined {
+    const body = this.activeSrv.selectedLink;
+    const leaf = body?.lastSelectedSublink;
+    if (!body?.isCompound || !(leaf instanceof RealLink) || leaf.isCompound) return undefined;
+    if (this.mechanismService.cylinderOfBar(leaf)) return undefined;
+    return leaf;
+  }
+
+  get deletableMemberName(): string {
+    const leaf = this.deletableMember;
+    return leaf ? this.mechanismService.visibleBodyName(leaf) : '';
+  }
+
+  deleteSelectedMember = (): void => {
+    const leaf = this.deletableMember;
+    if (!leaf || this.structureRefused()) return;
+    this.activeSrv.updateSelectedObj(leaf);
+    this.mechanismService.deleteLink();
+  };
+
   toggleAttachLink = (): void => {
     const joint = this.activeSrv.selectedJoint;
     if (!joint) return;
@@ -1728,12 +1790,19 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
           const unit = this.settingsService.lengthUnit.getValue();
           const [valid, value] = this.nup.parseModelLengthString(val ?? '', unit);
           if (valid) {
+            const beforeX = joint.x;
+            const beforeY = joint.y;
             // heldBars measures its constraints from the current endpoints.
             // Pass the goal separately so the old length and angle survive.
             const goal = axis === 'xPos' ? new Coord(value, joint.y) : new Coord(joint.x, value);
             this.gridUtils.dragJoint(joint, goal);
-            this.mechanismService.onMechUpdateState.next(2);
-            this.mechanismService.save();
+            if (this.gridUtils.lastHoldRefusal) {
+              this.refuseTypedValue('position');
+            }
+            if (Math.hypot(joint.x - beforeX, joint.y - beforeY) > 1e-9) {
+              this.mechanismService.onMechUpdateState.next(2);
+              this.mechanismService.save();
+            }
           } else {
             this.notify.refusal('value.length', NOT_A.length);
           }
@@ -2740,7 +2809,7 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
    * that happens to be grounded took the branch that moves the *other* one.
    */
   /** No configuration of the locked bars makes the typed number true. */
-  private refuseTypedValue(which: 'length' | 'angle'): void {
+  private refuseTypedValue(which: 'length' | 'angle' | 'position'): void {
     const holds = this.gridUtils.lastHoldRefusal?.bars ?? [];
     // Each bar by the name the canvas tags it with. The bar's own name is its
     // id, and a body welded to a barrel mount carries the buried inner end in
@@ -2748,21 +2817,20 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
     const named = holds
       .map((bar) => `fixed ${holdWords(bar.hold)} ${this.mechanismService.visibleBodyName(bar)}`)
       .join(', ');
-    this.notify.refusal(
-      'hold.typed',
-      `No mechanism position satisfies this ${which} while ${named} is fixed. Release a constraint, or enter a reachable value.`,
-      {
-        actions:
-          holds.length > 0
-            ? [
-                {
-                  label: releaseLabel(holds),
-                  run: () => this.mechanismService.releaseHolds(holds),
-                },
-              ]
-            : [],
-      }
-    );
+    const message = named
+      ? `No mechanism position satisfies this ${which} while ${named} is fixed. Release a constraint, or enter a reachable value.`
+      : `No mechanism position satisfies this ${which} with the current constraints. Release a constraint, or enter a reachable value.`;
+    this.notify.refusal('hold.typed', message, {
+      actions:
+        holds.length > 0
+          ? [
+              {
+                label: releaseLabel(holds),
+                run: () => this.mechanismService.releaseHolds(holds),
+              },
+            ]
+          : [],
+    });
   }
 
   /**

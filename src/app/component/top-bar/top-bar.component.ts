@@ -202,11 +202,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
 
   /** Gate internal Debug menu behind an explicit ?debug query flag so review/dev menus stay clean. */
   showDebugMenu(): boolean {
-    return (
-      isDevMode() &&
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).has('debug')
-    );
+    return isDevMode() && this.urlProcessor.wantsDebug;
   }
 
   isActive(tab: TabID): boolean {

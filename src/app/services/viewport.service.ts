@@ -58,10 +58,12 @@ export class ViewportService {
     short.addEventListener('change', (event) => this.isShort.set(event.matches));
 
     const coarse = window.matchMedia('(pointer: coarse)');
-    const anyCoarse = window.matchMedia('(any-pointer: coarse)');
     const syncTouch = () => {
-      const hasTouchPoints = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-      const touch = coarse.matches || anyCoarse.matches || hasTouchPoints;
+      // Key off the primary pointer rather than `any-pointer: coarse` or
+      // `maxTouchPoints`: a touchscreen laptop has a fine mouse/trackpad as
+      // its primary pointer and must keep desktop chrome (status strip,
+      // keyboard shortcuts, hover tips, synthesis ghost).
+      const touch = coarse.matches;
       this.isTouch.set(touch);
       if (typeof document !== 'undefined') {
         document.documentElement.classList.toggle('touch-device', touch);
@@ -69,6 +71,5 @@ export class ViewportService {
     };
     syncTouch();
     coarse.addEventListener('change', syncTouch);
-    anyCoarse.addEventListener('change', syncTouch);
   }
 }

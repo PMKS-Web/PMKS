@@ -64,6 +64,44 @@
           </button-block>
         </div>
       </div>
+      @if (viewport.isTouch() && !tutorial.isRunning()) {
+        <div class="touchGridActions">
+          <button-block
+            customIcon="background_image"
+            ariaLabel="Background Image"
+            [disabled]="!!tutorial.editorGuide()"
+            [tooltip]="tutorialReason() ?? 'Place or edit a background image on the grid.'"
+            [click]="openBackgroundImage"
+          >
+            Background Image
+          </button-block>
+          @if (!gridIsEmpty()) {
+            @let locks = mechanismService.lockCounts();
+            <div class="compactAttachStrip">
+              <button-block
+                customIcon="lock"
+                ariaLabel="Lock All"
+                [disabled]="locks.open === 0"
+                [tooltip]="
+                  locks.open === 0 ? 'Every part is already locked.' : 'Lock all open parts.'
+                "
+                [click]="lockAll"
+              >
+                Lock All
+              </button-block>
+              <button-block
+                customIcon="unlock"
+                ariaLabel="Unlock All"
+                [disabled]="locks.locked === 0"
+                [tooltip]="locks.locked === 0 ? 'No part is locked.' : 'Unlock all locked parts.'"
+                [click]="unlockAll"
+              >
+                Unlock All
+              </button-block>
+            </div>
+          }
+        </div>
+      }
       @if (showBuildHints) {
         <div class="helpRule"></div>
         <div class="helpHints">
@@ -928,6 +966,36 @@
             }
           </div>
         </collapsible-subsection>
+        @if (viewport.isTouch() && (!selectedCylinder || deletableMember)) {
+          <div class="panelBand">
+            <div class="bandOverline">Actions</div>
+            <div class="bandBody compactActionStack">
+              @if (!selectedCylinder) {
+                <button-block
+                  icon="content_copy"
+                  ariaLabel="Duplicate Link"
+                  [disabled]="duplicateLinkDisabled()"
+                  [tooltip]="duplicateLinkTooltip()"
+                  [click]="duplicateSelectedLink"
+                >
+                  Duplicate Link
+                </button-block>
+              }
+              @if (deletableMember) {
+                <button-block
+                  warn
+                  customIcon="remove"
+                  [ariaLabel]="'Delete Link ' + deletableMemberName"
+                  [disabled]="structureRefused()"
+                  [tooltip]="structureReason() ?? 'Delete only this link of the welded body.'"
+                  [click]="deleteSelectedMember"
+                >
+                  Delete Link {{ deletableMemberName }}
+                </button-block>
+              }
+            </div>
+          </div>
+        }
         @if (viewport.isTouch() && !viewport.isPhone()) {
           <div class="panelBand phoneDeleteBand" panelFooter>
             <div class="bandBody">

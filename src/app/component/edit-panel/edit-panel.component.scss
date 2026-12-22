@@ -780,6 +780,13 @@
   gap: 8px;
 }
 
+.touchGridActions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .massNoticeWrap {
   margin-top: 8px;
 }
