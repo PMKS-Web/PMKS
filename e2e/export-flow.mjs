@@ -441,10 +441,15 @@ const bare = await page.evaluate(() => {
 });
 if (bare) await page.mouse.click(bare.x, bare.y);
 await page.waitForTimeout(500);
+const drawerStillOpen = await drawer().isVisible();
+const rowCountAfterClear = await drawer().locator('.pickRow').count();
 record(
   'and letting go of it clears the mark',
-  bare !== null && (await drawer().locator('.pickRow.onGrid').count()) === 0,
-  { bare }
+  bare !== null &&
+    drawerStillOpen &&
+    rowCountAfterClear > 0 &&
+    (await drawer().locator('.pickRow.onGrid').count()) === 0,
+  { bare, drawerStillOpen, rowCountAfterClear }
 );
 
 // --- every joint the canvas draws is a part, and the one it hides is not ----
