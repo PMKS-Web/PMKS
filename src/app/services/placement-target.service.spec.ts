@@ -33,6 +33,10 @@ describe('PlacementTargetService under Option', () => {
           useValue: {
             getLinks: () => links,
             getJoints: () => joints,
+            visibleJoints: () => joints,
+            isPartInert: () => false,
+            attachRefusal: () => undefined,
+            rootLinkOwning: (link: RealLink) => link,
             cylinderAt: (link: RealLink) => (cylinderBars.has(link) ? {} : undefined),
           },
         },
@@ -86,5 +90,33 @@ describe('PlacementTargetService under Option', () => {
       snapSuspended: false,
     });
     expect(picked.guides).toEqual([]);
+  });
+
+  it('snaps a cylinder end preview onto another pin of the same bar when within reach', () => {
+    joints = [new RevJoint('A', 0, 0), new RevJoint('B', 200, 0)];
+    const bar = new RealLink('AB', [a(), b()]);
+    a().links = [bar];
+    b().links = [bar];
+    links = [bar];
+    const nearA = new Coord(10, 10);
+    const cylinderEnd = targets.resolveCreation({
+      cursor: nearA,
+      start: new Coord(b().x, b().y),
+      source: b(),
+      placingEnd: true,
+      snapSuspended: false,
+      cylinder: true,
+    });
+    expect(cylinderEnd.point).toEqual(new Coord(a().x, a().y));
+
+    const linkEnd = targets.resolveCreation({
+      cursor: nearA,
+      start: new Coord(b().x, b().y),
+      source: b(),
+      placingEnd: true,
+      snapSuspended: false,
+      cylinder: false,
+    });
+    expect(linkEnd.point).toEqual(nearA);
   });
 });

@@ -20,7 +20,7 @@ export class PlacementTargetService {
   private readonly settings = inject(SettingsService);
   private readonly svgGrid = inject(SvgGridService);
 
-  target(point: Coord, source?: Joint | Link): RealJoint | undefined {
+  target(point: Coord, source?: Joint | Link, cylinder = false): RealJoint | undefined {
     const reach = 0.3 * SettingsService.objectScale;
     return this.mechanism
       .visibleJoints()
@@ -30,7 +30,11 @@ export class PlacementTargetService {
           !this.mechanism.isPartInert(joint) &&
           !this.mechanism.attachRefusal(joint) &&
           !(
-            source instanceof RealJoint && joint.links.some((link) => source.links.includes(link))
+            // A cylinder can land on a pin of the same bar. Its preview must
+            // see that pin too, including when it is too close to use (#369).
+            !cylinder &&
+            source instanceof RealJoint &&
+            joint.links.some((link) => source.links.includes(link))
           ) &&
           // A link drawn from a link cannot end on that link's own joints.
           !(
@@ -53,13 +57,16 @@ export class PlacementTargetService {
     source?: Joint | Link;
     placingEnd: boolean;
     snapSuspended: boolean;
+    cylinder?: boolean;
   }): CreationPlacement {
     // Picking a start on a joint or a link starts from that part, not from the
     // grid, so guides there would promise a landing the click never makes.
     if (!opts.placingEnd && this.hoveringAPart()) {
       return { point: this.svgGrid.snapToGrid(opts.cursor, opts.snapSuspended), guides: [] };
     }
-    const mergeTarget = opts.placingEnd ? this.target(opts.cursor, opts.source) : undefined;
+    const mergeTarget = opts.placingEnd
+      ? this.target(opts.cursor, opts.source, opts.cylinder)
+      : undefined;
     const references = this.mechanism
       .visibleJoints()
       .filter((other) => !(other instanceof PrisJoint));

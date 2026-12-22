@@ -162,6 +162,11 @@ import { mergedChannels, transformRigidPath } from '../../model/compound-link-pa
 import { GhostBody } from '../../model/mechanism/anchor';
 import { ghostInkOf } from '../../model/ghost-paint';
 import { ghostArtwork } from '../../model/ghost-artwork';
+import { CylinderGestureEnd } from '../../model/cylinder-gesture-ends';
+import {
+  CylinderGestureRefusal,
+  cylinderGestureRefusal,
+} from '../../model/cylinder-gesture-refusal';
 import { CylinderPreview, cylinderPreviewOf } from '../../model/cylinder-preview';
 import { Cylinder } from '../../model/cylinder';
 import { accentOutlineClass, CylinderRole, hiddenByCylinder } from '../../model/cylinder-skin';
@@ -1024,11 +1029,12 @@ export class NewGridComponent implements OnDestroy {
    * previewed is exactly what the left-click will create.
    */
   get cylinderPreview(): CylinderPreview | undefined {
-    if (this.dragState.grid !== gridStates.createCylinder || !this.cylinderCreateStart) {
-      return undefined;
-    }
+    const start = this.cylinderGestureStart();
+    // Nothing is drawn where nothing will be built: the refused ring and the
+    // pill say why instead (#369).
+    if (!start || this.cylinderCreationRefusal) return undefined;
     return cylinderPreviewOf(
-      { at: this.cylinderCreateStart, joint: this.cylinderCreateAt, link: this.cylinderCreateOn },
+      start,
       // Where the click will put it, not where the pointer is: the far end is
       // a joint, and it lands on the grid like every other.
       { at: this.creationLanding(), joint: this.creationMergeTarget },
@@ -1038,6 +1044,27 @@ export class NewGridComponent implements OnDestroy {
       // the rod then wears too.
       this.nextLinkColor
     );
+  }
+
+  /** Where the cylinder gesture under way started, and the part it started on. */
+  private cylinderGestureStart(): CylinderGestureEnd | undefined {
+    const at = this.cylinderCreateStart;
+    if (this.dragState.grid !== gridStates.createCylinder || !at) return undefined;
+    return { at, joint: this.cylinderCreateAt, link: this.cylinderCreateOn };
+  }
+
+  /** Why a click here would build no cylinder, asked of the model the click asks (#369). */
+  get cylinderCreationRefusal(): CylinderGestureRefusal | undefined {
+    const start = this.cylinderGestureStart();
+    const joint = start && this.creationMergeTarget;
+    if (!start || !joint) return undefined;
+    return cylinderGestureRefusal(start, { at: new Coord(joint.x, joint.y), joint });
+  }
+
+  /** The joint the creation gesture would capture, ringed in yellow unless it refuses. */
+  get captureRingTarget(): Joint | undefined {
+    if (this.snapTargetJoint) return this.snapTargetJoint;
+    return this.cylinderCreationRefusal ? undefined : this.creationMergeTarget;
   }
 
   /** The left-click that ends the gesture: build the part, one undo entry. */
@@ -1849,7 +1876,8 @@ export class NewGridComponent implements OnDestroy {
     if (!this.dragState.isCreatingPart) return undefined;
     return this.placementTargets.target(
       this.mouseLocation,
-      this.cylinderCreateAt ?? this.linkCreateFrom
+      this.cylinderCreateAt ?? this.linkCreateFrom,
+      this.dragState.grid === gridStates.createCylinder
     );
   }
 
@@ -1860,6 +1888,7 @@ export class NewGridComponent implements OnDestroy {
       source: this.cylinderCreateAt ?? this.linkCreateFrom,
       placingEnd: this.dragState.isCreatingPart,
       snapSuspended: suspended,
+      cylinder: this.dragState.grid === gridStates.createCylinder,
     });
   }
 
@@ -4037,13 +4066,16 @@ export class NewGridComponent implements OnDestroy {
       : this.dragState.grid === gridStates.createCylinder
         ? this.cylinderCreateStart
         : undefined;
-    return computeCreationDimensionPill(from, this.creationLanding(), {
+    const refusal = this.cylinderCreationRefusal;
+    const pill = computeCreationDimensionPill(from, this.creationLanding(), {
       angleUnit: this.settings.angleUnit.getValue(),
       lengthUnit: this.settings.lengthUnit.getValue(),
       drawingScale: this.settings.drawingScale,
       zoomOffset: this.svgGrid.scaleWithZoom(18),
       nup: this.nup,
+      refusal,
     });
+    return pill && refusal ? this.objectDisplay.pillRoom().clamp(pill) : pill;
   }
 
   get slotDropPill(): CanvasPill | undefined {
@@ -4395,10 +4427,17 @@ export class NewGridComponent implements OnDestroy {
             this.lastLeftClickType === 'Joint' && this.lastLeftClick instanceof RealJoint
               ? this.lastLeftClick
               : undefined;
-          this.commitCylinderCreation(
-            onto ? new Coord(onto.x, onto.y) : this.creationLanding(),
-            onto
-          );
+          const end = onto ? new Coord(onto.x, onto.y) : this.creationLanding();
+          // Too close to build (#369): said, and the gesture stays open so the
+          // next click can end it farther away. Nothing is built or saved.
+          const start = this.cylinderGestureStart();
+          const tooClose = start && cylinderGestureRefusal(start, { at: end, joint: onto });
+          if (tooClose) {
+            this.notify.refusal(tooClose.code, tooClose.long);
+            this.dragState.keepCreatingThroughRelease();
+            break;
+          }
+          this.commitCylinderCreation(end, onto);
           break;
         }
         // A force's arrow tip can land on another part as well as empty grid.
