@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { buildMechanismAtScale } from '../../test-utils/verification/fixture';
 import { fixturePayload } from '../../test-utils/verification/fixture-payload';
 import {
+  bracedCylinderFixture,
   drivenFrozenCylinderBodyFixture,
   frozenCylinderCouplerFixture,
   weldedBarsOracleFixture,
@@ -18,7 +19,11 @@ import { KinematicsSolver } from '../../app/model/mechanism/kinematic-solver';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
 import { Joint, RealJoint } from '../../app/model/joint';
 import { read } from '../../test-utils/verification/issue-text';
-import { describeActuator, describeActuatorRefusal } from '../../app/model/actuator';
+import {
+  describeActuator,
+  describeActuatorRefusal,
+  resolveActuator,
+} from '../../app/model/actuator';
 import { isFrozenCylinder } from '../../app/model/cylinder-frozen';
 import { cylindersIn } from '../../app/model/cylinder';
 import { assignBodies } from '../../app/model/mechanism/bodies';
@@ -467,5 +472,56 @@ describe('the frozen body in the app', () => {
     const seal = service.sealedStructures()[0].seal;
     TestBed.inject(ActiveObjService).updateSelectedObj(seal);
     expect(describeActuatorRefusal(seal)?.long).toContain("so it can't extend");
+  });
+
+  it('agrees with readiness when a third plate holds the barrel and rod together (#340)', () => {
+    const service = openInApp(fixturePayload(bracedCylinderFixture()));
+    const [cylinder] = service.sealedStructures();
+    expect(isFrozenCylinder(cylinder), 'the two roots alone are not one body').toBe(false);
+    expect(said(service).map((check) => check.title)).toContain("Cylinder AC can't extend");
+
+    expect(resolveActuator(cylinder.seal)).toBeUndefined();
+    expect(describeActuator(cylinder.seal)).toBe(
+      "Both end joints of this cylinder are on one rigid body, so it can't extend. " +
+        'Free joint A or joint C, or Add Input to another joint.'
+    );
+    expect(describeActuatorRefusal(cylinder.seal)?.short).toBe("can't extend");
+
+    // If the braced seal is already set as input (e.g. from a shared URL), the
+    // refusal describes a rigid piece rather than one link, and offers a fix.
+    const drivenSeal = bracedCylinderFixture();
+    const sealDrivenService = openInApp(
+      fixturePayload({
+        ...drivenSeal,
+        joints: drivenSeal.joints
+          .filter((j) => j.id !== 'O')
+          .map((j) => (j.id === 'P' ? { ...j, ground: true } : j)),
+        links: drivenSeal.links.filter((l) => l.joints !== 'OQ'),
+        sliders: drivenSeal.sliders!.map((s) => ({ ...s, input: true })),
+      })
+    );
+    const sealBlockers = said(sealDrivenService)
+      .filter((check) => check.severity === 'blocker')
+      .map(read);
+    const frozenBlocker = sealBlockers.find((check) => check.summary.includes('cylinder AC'));
+    expect(frozenBlocker?.summary).toContain('on one rigid piece');
+    expect(frozenBlocker?.fixes.length).toBeGreaterThan(0);
+
+    // Driving the braced assembly as a valid 1-DOF crank runs cleanly without a
+    // false 0% stroke warning from strokeWarningFor.
+    const base = bracedCylinderFixture();
+    const runningBraced = openInApp(
+      fixturePayload({
+        ...base,
+        joints: base.joints.map((j) => (j.id === 'O' ? { ...j, input: true } : j)),
+        welds: [...base.welds!, 'Q'],
+      })
+    );
+    expect(runningBraced.readinessOfEachMechanism()[0].ready).toBe(true);
+    const warnings = said(runningBraced)
+      .filter((check) => check.severity === 'warning')
+      .map(read);
+    expect(warnings.map((check) => check.title)).toEqual(["Cylinder AC can't extend"]);
+    expect(warnings[0].summary).not.toContain('stroke');
   });
 });
