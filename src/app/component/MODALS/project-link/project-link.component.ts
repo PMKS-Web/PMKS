@@ -78,7 +78,9 @@ export class ProjectLinkComponent implements AfterViewInit {
 
   /** Answers true through the dialog when the copy went through this time. */
   protected async copy(): Promise<void> {
-    const copied = await copyText(this.data.url);
+    const copied = await copyText(this.data.url, {
+      shouldFallback: () => this.ref.getState() === MatDialogState.OPEN,
+    });
     // Done or Escape may have closed the dialog while permission was pending.
     if (this.ref.getState() !== MatDialogState.OPEN) return;
     if (copied) {

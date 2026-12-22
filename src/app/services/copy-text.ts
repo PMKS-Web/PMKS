@@ -10,7 +10,10 @@
  * document without focus). `execCommand('copy')` is the fallback for browsers
  * without it, and its own `false` counts as a refusal too.
  */
-export async function copyText(text: string): Promise<boolean> {
+export async function copyText(
+  text: string,
+  options?: { shouldFallback?: () => boolean }
+): Promise<boolean> {
   try {
     const clipboard = globalThis.navigator?.clipboard;
     if (typeof clipboard?.writeText === 'function') {
@@ -20,6 +23,7 @@ export async function copyText(text: string): Promise<boolean> {
   } catch {
     // Access to the clipboard itself may be blocked as well as the write.
   }
+  if (options?.shouldFallback && !options.shouldFallback()) return false;
   return viaScratchField(text);
 }
 

@@ -30,4 +30,24 @@ describe('copyText', () => {
     expect(await copyText('https://example.test/?a')).toBe(true);
     expect(document.querySelector('textarea')).toBeNull();
   });
+
+  it('skips the legacy fallback when the caller is no longer active after a delayed rejection', async () => {
+    let rejectWrite!: (reason?: unknown) => void;
+    useClipboard({
+      writeText: () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectWrite = reject;
+        }),
+    });
+    const exec = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: exec });
+
+    let stillOpen = true;
+    const pending = copyText('https://example.test/?a', { shouldFallback: () => stillOpen });
+    stillOpen = false;
+    rejectWrite(new Error('NotAllowedError'));
+
+    expect(await pending).toBe(false);
+    expect(exec).not.toHaveBeenCalled();
+  });
 });

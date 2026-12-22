@@ -1024,6 +1024,6 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
       const dialog = ProjectLinkComponent.openIn(this.dialog, url);
       if (!(await firstValueFrom(dialog.afterClosed()))) return;
     }
-    this.notify.success('share.copied', LINK_COPIED);
+    this.notify.success('share.copied', LINK_COPIED, { cooldownMs: 0 });
   }
 }

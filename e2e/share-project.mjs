@@ -125,6 +125,11 @@ const isLink = (text) =>
   check('allowed: the clipboard holds a project link', isLink(copied), copied.slice(0, 80));
   const reopened = await opensTheDrawing(context, copied, expected);
   check('allowed: the copied link opens the same drawing', reopened.same, reopened.seen);
+
+  // Sharing twice within the notification cooldown still confirms the copy.
+  await shareProject(page);
+  await page.locator('.notification', { hasText: 'Link copied' }).waitFor();
+  check('allowed: sharing twice quickly still shows "Link copied"', (await linkCopied(page)) === 1);
   await page.screenshot({ path: `${OUT}/1-copied.png` });
   await context.close();
 }
