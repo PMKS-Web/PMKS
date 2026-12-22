@@ -195,7 +195,7 @@ try {
   await matrix.close();
   // Keep a real pointer gesture as well as the controlled color matrix.
   await capture('#00695C', false, false, false);
-  await grid((g) => g.svgGrid.fitToLinkage(false));
+  await grid((g) => g.svgGrid.scaleToFitLinkage(false));
   // The fit is deferred until any settle or glide in progress has finished, so
   // wait for the view to hold still before aiming the pointer at the force.
   await page.waitForFunction(
