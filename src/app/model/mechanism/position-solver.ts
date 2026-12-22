@@ -1770,7 +1770,7 @@ export class PositionSolver {
       return undefined;
     }
     const anchor = mounts.find((mount) => mount.id !== joint.id)!;
-    if (!known.includes(anchor.id)) {
+    if (!this.isPlaced(anchor, known)) {
       return undefined;
     }
     // The second circle has to come from the driven mount's *own* body. A
@@ -1778,7 +1778,7 @@ export class PositionSolver {
     // very length being commanded, and the two circles would be the same one.
     const members = new Set(cylinderJoints(cylinder).map((member) => member.id));
     const reference = joint.connectedJoints.find(
-      (candidate) => known.includes(candidate.id) && !members.has(candidate.id)
+      (candidate) => this.isPlaced(candidate, known) && !members.has(candidate.id)
     );
     if (!reference) {
       return undefined;
