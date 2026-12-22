@@ -3587,3 +3587,11 @@ with `markForCheck`. The invite also waits while a tutorial runs, which says whe
 similarity, so a long first link scales the rest of the build with it. `keepInView` fits the view
 to the drawing when a placed joint lands outside the clear canvas, rather than leave it under the
 card where it cannot be clicked.
+
+### A decorated link is one bare piece among `key=value` pairs
+
+`payloadOfAddress` is the one parser for the address bar and a pasted link. The codec never writes
+`=` or `&`, so the mechanism (or `library`) is the one `&`-piece without an `=`, before or after the
+tracking, and only that piece is percent-decoded: decoding the whole address let a malformed escape
+in a `utm_content` value spoil a good mechanism. Two bare pieces throw rather than guess, and the
+piece is not trimmed, so the checksum still sees every character.

@@ -23,6 +23,7 @@ import { scaleFromTokens } from '../../../../services/transcoding/fine-scale';
 import { MODEL_SCALE } from '../../../../model/render-scale';
 import {
   looksLikeQueryParameters,
+  namesTheLibrary,
   payloadOfAddress,
 } from '../../../../services/url-processor.service';
 import { mechanismSvg } from '../../../../services/export/mechanism-svg';
@@ -163,13 +164,16 @@ export function readPastedLink(text: string, here: string): PastedLink {
 
   let payload: string | null;
   try {
+    if (url.hash) decodeURI(url.hash);
     payload = payloadOfAddress(address);
   } catch {
     return { kind: 'broken' };
   }
-  // A PMKS address with nothing after it, or only somebody's tracking, is the
-  // app's front door rather than a mechanism.
-  if (payload === null || looksLikeQueryParameters(payload)) return { kind: 'foreign' };
+  // A PMKS address with nothing after it, only somebody's tracking, or the
+  // library's deep link, is the app's front door rather than a mechanism.
+  if (payload === null || looksLikeQueryParameters(payload) || namesTheLibrary(payload)) {
+    return { kind: 'foreign' };
+  }
 
   let transcoder: StringTranscoder;
   try {
