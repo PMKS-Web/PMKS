@@ -132,6 +132,26 @@ describe('the stroke interval', () => {
       expect(cylinderStrokeAlong(floor * 0.999, r).usable, `r = ${r}`).toBe(false);
     }
   });
+
+  it('keeps a minimum-length barrel usable after creation and edit rounding at every angle (#333)', () => {
+    const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits;
+    for (const objectScale of [50, 100, 200]) {
+      const r = 0.15 * objectScale;
+      const floor = cylinderBarrelFloor(r);
+      for (let deg = 0; deg < 360; deg += 5) {
+        const rad = (deg * Math.PI) / 180;
+        const ax = round(12.345, 3);
+        const ay = round(-6.789, 3);
+        const nx = round(ax + floor * Math.cos(rad), 6);
+        const ny = round(ay + floor * Math.sin(rad), 6);
+        const measured = Math.hypot(nx - ax, ny - ay);
+        expect(
+          cylinderStrokeAlong(measured, r).usable,
+          `scale=${objectScale} deg=${deg} measured=${measured} floor=${floor}`
+        ).toBe(true);
+      }
+    }
+  });
 });
 
 describe('dragging a mount: pose first, then size', () => {

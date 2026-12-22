@@ -1991,8 +1991,10 @@ reading built on it. A *layout* has already put the barrel above its floor and w
 arithmetic; a *reader* (the panel, the solver) wants the verdict. When they are both usable the two
 agree to the last bit.
 
-The guard now tolerates a billionth of R of rounding error (#333). Barrel and rod edits use the
-same verdict as the panel and the solver. The stroke formula is unchanged.
+The guard now tolerates `1e-5 * R` of rounding error (#333), covering floating-point subtraction
+and 6-decimal joint rounding, and cylinder creation places interior joints to six decimals like
+edits do. Barrel and rod edits use the same verdict as the panel and the solver. The stroke formula
+is unchanged.
 
 ### The rod's path covers the cylinder's black square exactly, so the square takes no clicks
 

@@ -164,9 +164,11 @@ export function cylinderLock(stroke: number, r: number): number {
  */
 export const MIN_STROKE_R = 2 * CYLINDER.headAlongHalfMin - HEAD_CLEARANCE_R;
 
-// Subtraction and reading the barrel back from its joints can put an exact
-// minimum stroke just below the limit. Scale the tolerance with the cylinder.
-const FLOOR_TOLERANCE_R = 1e-9;
+// Subtraction and reading the barrel back from 6-decimal rounded joint
+// coordinates (creation and edits) can put an exact minimum stroke just below
+// the limit. Scale the tolerance with the cylinder while staying tight enough
+// that typed-floor clamps still land on the floor.
+const FLOOR_TOLERANCE_R = 1e-5;
 
 /**
  * The two members' own lengths: |AN| and |SB| (decision S3).
@@ -600,6 +602,28 @@ export function cylinderStroke(
  */
 export function cylinderBarrelFloor(r: number): number {
   return (MIN_STROKE_R + HEAD_CLEARANCE_R) * r;
+}
+
+/**
+ * Places a cylinder's interior joints (`inner` and `seal`) to 6 decimals after
+ * carrying any rounding shift applied to `mountA`, keeping the barrel at its
+ * designed length even right on the floor (#333).
+ */
+export function roundedCylinderInteriors(
+  creation: {
+    mountA: { x: number; y: number };
+    inner: { x: number; y: number };
+    seal: { x: number; y: number };
+  },
+  placedMountA: { x: number; y: number }
+): { inner: [number, number]; seal: [number, number] } {
+  const dx = placedMountA.x - creation.mountA.x;
+  const dy = placedMountA.y - creation.mountA.y;
+  const r6 = (value: number) => Math.round(value * 1e6) / 1e6;
+  return {
+    inner: [r6(creation.inner.x + dx), r6(creation.inner.y + dy)],
+    seal: [r6(creation.seal.x + dx), r6(creation.seal.y + dy)],
+  };
 }
 
 /**

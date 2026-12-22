@@ -34,6 +34,7 @@ import { isSlideCandidate, slideAssemblyAt } from '../model/slide-assembly';
 import {
   Cylinder,
   cylinderCreationLayout,
+  roundedCylinderInteriors,
   cylinderJoints,
   cylinderStrokeAlong,
   cylinderOfJointIn,
@@ -4569,13 +4570,14 @@ export class MechanismService {
       roundNumber(at.y, 3),
     ];
     const barrelFar = mountAt ?? new RevJoint(aId, ...place(creation.mountA));
-    const barrelNear = new RevJoint(bId, ...place(creation.inner));
+    const interior = roundedCylinderInteriors(creation, barrelFar);
+    const barrelNear = new RevJoint(bId, ...interior.inner);
     const rodFar = rodAt ?? new RevJoint(dId, ...place(creation.mountB));
     // The seal and the pin the rod hangs on are one joint. They were a
     // prismatic joint, a coincident `RevJoint` and a zero-length block joining
     // the two until Stage 1 of `docs/joint-type-and-cylinder-plan.md`; the rod
     // is pinned straight to the slider now.
-    const slider = new PrisJoint(cId, ...place(creation.seal));
+    const slider = new PrisJoint(cId, ...interior.seal);
     slider.isSealed = true;
     // What the weld on that coincident pin said: the rod cannot turn against
     // the barrel's slot, which is what makes the ram one rigid part.
