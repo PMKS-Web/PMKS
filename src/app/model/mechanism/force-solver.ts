@@ -300,11 +300,21 @@ export class ForceSolver {
     }
     // Missing motion data or invalid loads say nothing about support rank.
     const singular = frames.filter((frame) => frame.status === 'singular').length;
-    if (frameCount > 0 && singular * 2 > frameCount) {
-      frames.length = 0;
+    const firstOk = frames.filter((frame) => frame.status === 'ok').length;
+    if (singular > firstOk) {
+      const evenFrames: ForceAnalysisFrame[] = [];
       for (let index = 0; index < frameCount; index++) {
-        frames.push(this.frameAt(mechanism, mode, fallback, index, true));
+        evenFrames.push(this.frameAt(mechanism, mode, fallback, index, true));
         yield;
+      }
+      const evenOk = evenFrames.filter((frame) => frame.status === 'ok').length;
+      // Only adopt the regularized pass if it actually solves more frames than
+      // the exact solve (or the exact solve solved nothing, so the second pass
+      // can report SECOND_ORDER_LOCK_MESSAGE). A near-tangent linkage under a
+      // transverse load can fail the regularized residual even where the exact
+      // pass found finite reactions.
+      if (evenOk > firstOk || firstOk === 0) {
+        frames.splice(0, frames.length, ...evenFrames);
       }
     }
 

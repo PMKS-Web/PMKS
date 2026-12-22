@@ -238,6 +238,42 @@ describe('force analysis with supports that share a line', () => {
     expect(invalid.frames[0].jointReactions.get('A')![0]).toBeCloseTo(-10);
   });
 
+  it('preserves first-pass exact frames when the regularized pass cannot balance a transverse load', () => {
+    // Same near-square pin + slot geometry, but every frame carries a
+    // transverse load that the regularized pass cannot balance across the
+    // near-singular frames while the exact pass still solves the tilted ends.
+    if (!ColorService.instance) new ColorService();
+    new SettingsService();
+    const tilts = Array.from({ length: 21 }, (_, index) => (index - 10) * 1.6e-5);
+    const frames = tilts.map((tilt) => {
+      const a = new RevJoint('A', 0, 0, false, true);
+      const b = new PrisJoint('B', 2, 0, false, true);
+      b.angle_rad = Math.PI / 2 + tilt;
+      const bar = new RealLink('AB', [a, b], 1, 1, new Coord(1, 0));
+      a.links = [bar];
+      b.links = [bar];
+      a.connectedJoints = [b];
+      b.connectedJoints = [a];
+      bar.forces = [new Force('F1', bar, new Coord(1, 0), new Coord(1, 1), false, true, 10)];
+      return { joints: [a, b], links: [bar] };
+    });
+    const cycle = {
+      joints: frames.map((frame) => frame.joints),
+      links: frames.map((frame) => frame.links),
+      timeNum: tilts.map((_, index) => index),
+      inputAngularVelocities: [],
+      requiredLoops: [],
+      gravity: false,
+      unit: 'm',
+    };
+    const series = ForceSolver.analyzeMechanism(cycle, 'static');
+
+    expect(series.successfulFrames).toBeGreaterThan(0);
+    expect(series.sharedSupportFrames).toBe(0);
+    expect(series.frames[0].status).toBe('ok');
+    expect(series.frames[10].status).toBe('singular');
+  });
+
   it('refuses the old weighted gripper before any force is asked of it', () => {
     // The gripper as it was drawn before: its cylinder hangs on one ground
     // pin, so the whole assembly can swing about that pin while the carriage
