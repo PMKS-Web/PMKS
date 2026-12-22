@@ -45,7 +45,7 @@ import {
   cylinderAtSeal,
   memberInertiaIsDerived,
 } from '../model/cylinder';
-import { isFrozenCylinder } from '../model/cylinder-frozen';
+import { frozenCylinderAtSeal } from '../model/cylinder-frozen';
 import { memberSilhouette } from '../model/cylinder-fusion';
 import { planDerivedInteriors } from '../model/cylinder-interiors';
 import { Force } from '../model/force';
@@ -4315,7 +4315,7 @@ export class MechanismService {
       // A cylinder frozen inside one body uses none of its travel because it
       // cannot, which is not the linkage binding on it (decision S25).
       // `readinessOf` says what is actually true of one instead.
-      if (isFrozenCylinder(cylinder)) continue;
+      if (frozenCylinderAtSeal(cylinder.seal)) continue;
       // Each ram is measured against the frames of its own machine. Read from
       // another mechanism's cycle -- a different length, a different motion --
       // the travel below is a measurement of the wrong thing entirely.

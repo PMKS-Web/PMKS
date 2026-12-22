@@ -486,5 +486,42 @@ describe('the frozen body in the app', () => {
         'Free joint A or joint C, or Add Input to another joint.'
     );
     expect(describeActuatorRefusal(cylinder.seal)?.short).toBe("can't extend");
+
+    // If the braced seal is already set as input (e.g. from a shared URL), the
+    // refusal describes a rigid piece rather than one link, and offers a fix.
+    const drivenSeal = bracedCylinderFixture();
+    const sealDrivenService = openInApp(
+      fixturePayload({
+        ...drivenSeal,
+        joints: drivenSeal.joints
+          .filter((j) => j.id !== 'O')
+          .map((j) => (j.id === 'P' ? { ...j, ground: true } : j)),
+        links: drivenSeal.links.filter((l) => l.joints !== 'OQ'),
+        sliders: drivenSeal.sliders!.map((s) => ({ ...s, input: true })),
+      })
+    );
+    const sealBlockers = said(sealDrivenService)
+      .filter((check) => check.severity === 'blocker')
+      .map(read);
+    const frozenBlocker = sealBlockers.find((check) => check.summary.includes('cylinder AC'));
+    expect(frozenBlocker?.summary).toContain('on one rigid piece');
+    expect(frozenBlocker?.fixes.length).toBeGreaterThan(0);
+
+    // Driving the braced assembly as a valid 1-DOF crank runs cleanly without a
+    // false 0% stroke warning from strokeWarningFor.
+    const base = bracedCylinderFixture();
+    const runningBraced = openInApp(
+      fixturePayload({
+        ...base,
+        joints: base.joints.map((j) => (j.id === 'O' ? { ...j, input: true } : j)),
+        welds: [...base.welds!, 'Q'],
+      })
+    );
+    expect(runningBraced.readinessOfEachMechanism()[0].ready).toBe(true);
+    const warnings = said(runningBraced)
+      .filter((check) => check.severity === 'warning')
+      .map(read);
+    expect(warnings.map((check) => check.title)).toEqual(["Cylinder AC can't extend"]);
+    expect(warnings[0].summary).not.toContain('stroke');
   });
 });

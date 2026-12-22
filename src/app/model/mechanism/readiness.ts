@@ -458,13 +458,15 @@ function refusedInputIssue(
       const ends = [jointRef(cylinder.mountA), jointRef(cylinder.mountB)];
       return {
         ...base,
-        summary: prose`Both end joints of ${cylinderRef(cylinder)} are on one link, so it can't extend.`,
+        summary: prose`Both end joints of ${cylinderRef(cylinder)} are on one ${welded ? 'link' : 'rigid piece'}, so it can't extend.`,
         explain:
-          "A cylinder drives by changing the distance between its two end joints. With both on one link, that distance can't change.",
-        fixes: [
-          ...(welded ? ends.map((end) => prose`Set ${end} to Revolute`) : []),
-          ...moveInput,
-        ].slice(0, 3),
+          "A cylinder drives by changing the distance between its two end joints. With both held rigidly together, that distance can't change.",
+        fixes: (welded
+          ? [...ends.map((end) => prose`Set ${end} to Revolute`), ...moveInput]
+          : moveInput.length
+            ? moveInput
+            : [prose`Free ${ends[0]} or ${ends[1]}`]
+        ).slice(0, 3),
       };
     }
     case 'frame':
