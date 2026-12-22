@@ -152,6 +152,25 @@ describe('a mechanism Gruebler counts as rigid', () => {
         links: [...fourBar.links, ...rotor.links],
       })
     ).toBe(2);
+
+    // Two center-pinned bars sharing the grounded pivot of a tangent welded
+    // slider-crank form one mechanism with 2 true freedoms (not 3): linear
+    // combinations of the two surviving rotations must not count as a third.
+    const welded = { ...teachingLabSliderCrankFixture(), welds: ['C'] };
+    const pivot = welded.joints.find((j) => j.id === 'A')!;
+    expect(
+      geometry({
+        ...welded,
+        joints: [
+          ...welded.joints,
+          { id: 'X', x: pivot.x - 1, y: pivot.y },
+          { id: 'Y', x: pivot.x + 1, y: pivot.y },
+          { id: 'U', x: pivot.x, y: pivot.y - 1 },
+          { id: 'V', x: pivot.x, y: pivot.y + 1 },
+        ],
+        links: [...welded.links, { joints: 'XAY' }, { joints: 'UAV' }],
+      })
+    ).toBe(2);
   });
 
   it('leaves an ordinary four-bar exactly where it found it', () => {

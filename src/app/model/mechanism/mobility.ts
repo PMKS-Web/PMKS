@@ -244,13 +244,28 @@ function survivingSubspace(
 
   // Directions q vanishes on: basis vectors on their own, and roots in each
   // pair's plane, found by scanning the half-turn and refining the best.
+  // Keep only linearly independent directions: when two surviving freedoms
+  // commute, their plane vanishes everywhere and a root in it is a linear
+  // combination of those two, which would inflate the radical's nullity.
   const found: number[][] = [];
+  const ortho: number[][] = [];
+  const addDirection = (c: number[]): void => {
+    const residualVec = [...c];
+    for (const u of ortho) {
+      const dot = residualVec.reduce((total, value, idx) => total + value * u[idx], 0);
+      for (let idx = 0; idx < residualVec.length; idx++) residualVec[idx] -= dot * u[idx];
+    }
+    const len = norm(residualVec);
+    if (len <= 1e-9) return;
+    ortho.push(residualVec.map((value) => value / len));
+    found.push(c);
+  };
   const unit = (i: number): number[] => {
     const c = new Array<number>(count).fill(0);
     c[i] = 1;
     return c;
   };
-  for (let i = 0; i < count; i++) if (goes(unit(i))) found.push(unit(i));
+  for (let i = 0; i < count; i++) if (goes(unit(i))) addDirection(unit(i));
   for (let i = 0; i < count; i++) {
     for (let j = i + 1; j < count; j++) {
       const at = (theta: number): number[] => {
@@ -293,7 +308,7 @@ function survivingSubspace(
       // displacement in its own right as well.
       const vanishesOnCircle = size(root) <= Math.max(scale, worstSize * 1e-3);
       if (vanishesOnCircle && Math.abs(c[i]) > 1e-9 && Math.abs(c[j]) > 1e-9 && goes(c)) {
-        found.push(c);
+        addDirection(c);
       }
     }
   }
