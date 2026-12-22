@@ -46,7 +46,7 @@ const cleanNames = async () =>
 
 try {
   await openMechanism(page, `${BASE}/?${payloads['4-Bar']}`);
-  await page.locator('#linkHolder path').nth(1).click({ force: true });
+  await page.locator('#linkHolder path:not([data-com-mark] *)').nth(1).click({ force: true });
   await page.getByRole('button', { name: /Kinematic Analysis/ }).click();
   await page.locator('.apexcharts-canvas').waitFor();
   check(

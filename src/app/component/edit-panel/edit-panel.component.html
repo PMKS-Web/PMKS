@@ -684,20 +684,24 @@
           >
             <div class="bandOverline">Attach</div>
             <div class="bandBody">
-              <div class="compactAttachStrip compactAttachStrip--three">
-                <!-- A new link starting on this bar: the menu's row, in the
-                     panel, so a touch reader has it without a held finger
-                     (#396). The press on the bar is where the new joint goes. -->
+              <div class="compactAttachStrip">
                 <button-block
                   customIcon="new_link"
                   ariaLabel="Attach Link"
-                  [filled]="isArmedTool('addLink')"
-                  [disabled]="!permission.may('create') || !!tutorial.editorGuide()"
-                  [tooltip]="
-                    createRefusal() ?? 'Drag from a point on this link to where the new link ends.'
-                  "
-                  [click]="toggleAddLink"
+                  [filled]="isArmedTool('attachLink')"
+                  [disabled]="linkAttachDisabled('link')"
+                  [tooltip]="linkAttachTooltip('link')"
+                  (pressed)="toggleAttachFromLink('link')"
                   >Link</button-block
+                >
+                <button-block
+                  customIcon="add_cylinder"
+                  ariaLabel="Attach Cylinder"
+                  [filled]="isArmedTool('attachCylinder')"
+                  [disabled]="linkAttachDisabled('cylinder')"
+                  [tooltip]="linkAttachTooltip('cylinder')"
+                  (pressed)="toggleAttachFromLink('cylinder')"
+                  >Cylinder</button-block
                 >
                 <button-block
                   customIcon="add_tracer"

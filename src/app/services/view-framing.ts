@@ -285,9 +285,11 @@ export function hideSceneryWhileMeasuring(doc: Document = document): () => void 
   const layers = SCENERY_LAYERS.map((id) => doc.getElementById(id)).filter(
     (node): node is HTMLElement => node !== null
   );
-  const was = layers.map((node) => node.style.display);
-  layers.forEach((node) => (node.style.display = 'none'));
-  return () => layers.forEach((node, index) => (node.style.display = was[index]));
+  // A plain bar's mark is painted with its body, outside #comTagHolder (#403).
+  const hidden = [...layers, ...doc.querySelectorAll<SVGElement>('[data-com-mark]')];
+  const was = hidden.map((node) => node.style.display);
+  hidden.forEach((node) => (node.style.display = 'none'));
+  return () => hidden.forEach((node, index) => (node.style.display = was[index]));
 }
 
 /**

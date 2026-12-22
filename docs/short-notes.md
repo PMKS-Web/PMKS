@@ -3254,7 +3254,10 @@ snap band, so snapping every value change held the handle in the seat against th
 ### Option turns snapping off for a drag and on for a placement
 
 Held during a drag, Option suspends every snap: the grid, the alignment guides, a merge on drop,
-the 15-degree steps of a group's or a background image's rotation. Held while placing a new link,
+the 15-degree steps of a group's or a background image's rotation. The one step it adds is a
+joint of a plain two-joint bar, whose bearing from the bar's other end goes to 15 degrees
+(`jointBearingSnap`), the same as placing that bar; a force's free handle steps the same way
+around its application point (`resolveForceHead`). Held while placing a new link,
 cylinder or force, it does the opposite for the direction, which steps in 15 degrees only while it
 is down (`placementBearing`). Both are listed under Modifier Keys in Help, from
 `KeyboardShortcutsService.modifiers` (#316). Nothing dispatches those rows. The canvas reads
@@ -3538,6 +3541,15 @@ Record<string, unknown>, { ... })` left the spec project's type check running fo
 minutes with no output. The same stubs assigned one property at a time check in seconds. If
 `ng test` sits at "Building..." for minutes, run `npx tsc -p tsconfig.spec.json --noEmit` and look
 for a large object literal being inferred against a cast service.
+
+### A slider's rider is painted twice, and the second copy covers the links layer
+
+A link pinned to a slider block is drawn in `#linkHolder` and again as `<id>__rider` in
+`#sliderHolder`, above the block, so anything painted inside the links layer right after that link
+(its CoM mark, since #403) ends up under its own body. `drawnBySlotStack` says which links that
+is; `LinkTraceService.paintsMarkWithBody` sends their marks back up to `#comTagHolder`. Tests find
+a CoM mark by `[data-com-mark]`, not under `#comTagHolder`, because plain bars no longer put theirs
+there.
 
 ### Tutorial review keeps the live drawing
 

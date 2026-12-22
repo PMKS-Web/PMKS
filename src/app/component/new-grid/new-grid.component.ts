@@ -10,11 +10,12 @@ import {
   placeBarLabel,
 } from '../../model/label-placement';
 import { PlacementTargetService } from '../../services/placement-target.service';
-import { placementBearing } from '../../model/placement-snap';
+import { ForceAimService } from '../../services/force-aim.service';
 import { LinkTraceService } from '../../services/link-trace.service';
 import { VectorTraceService } from '../../services/vector-trace.service';
 import { SvgGridService } from '../../services/svg-grid.service';
 import { heldBySentence, holdList, releaseLabel } from '../../model/link-holds';
+import { linkAttachStartPoint } from '../../model/link-attachment';
 import {
   ArmedCanvasTool,
   buildHeldChips,
@@ -163,10 +164,10 @@ import { GhostBody } from '../../model/mechanism/anchor';
 import { ghostInkOf } from '../../model/ghost-paint';
 import { ghostArtwork } from '../../model/ghost-artwork';
 import { CylinderPreview, cylinderPreviewOf } from '../../model/cylinder-preview';
-import { Cylinder, cylinderJoints } from '../../model/cylinder';
+import { Cylinder } from '../../model/cylinder';
 import { accentOutlineClass, CylinderRole, hiddenByCylinder } from '../../model/cylinder-skin';
 import { memberIsFused, PaintStep } from '../../model/cylinder-paint-order';
-import { SnapGuide, SnapPoint, snapToAxes } from '../../model/axis-snap';
+import { SnapGuide, SnapPoint } from '../../model/axis-snap';
 import { SnapLine, snapToLines } from '../../model/line-snap';
 import { placementLines, tracerSnapTargets } from '../../model/tracer-lines';
 import { labelGapRegion, labelGapTransform, GapRegion } from './label-gap';
@@ -282,6 +283,7 @@ export class NewGridComponent implements OnDestroy {
   saveHistoryService = inject(SaveHistoryService);
   private colorService = inject(ColorService);
   nup = inject(NumberUnitParserService);
+  protected readonly forceAim = inject(ForceAimService);
   dragState = inject(DragStateService);
   viewport = inject(ViewportService);
   sliderMarks = inject(SliderMarkService);
@@ -1013,6 +1015,7 @@ export class NewGridComponent implements OnDestroy {
           this.svgGrid.screenToModel(this.lastRightClickCoord),
           this.snapSuspendedAtRightClick
         );
+    this.axisSnapGuides = [];
     this.dragState.beginCreatingCylinder();
   }
 
@@ -1055,6 +1058,7 @@ export class NewGridComponent implements OnDestroy {
     this.cylinderCreateOn = undefined;
     this.cylinderCreateAt = undefined;
     this.panelArmedTool = undefined;
+    this.axisSnapGuides = [];
     this.dragState.finishCreating();
     if (!start) return;
     const count = this.mechanismSrv.links.length;
@@ -1848,8 +1852,7 @@ export class NewGridComponent implements OnDestroy {
    * Option bypasses the grid and requests a fifteen-degree bearing instead.
    */
   get creationMergeTarget(): RealJoint | undefined {
-    if (!this.dragState.isCreatingLink && this.dragState.grid !== gridStates.createCylinder)
-      return undefined;
+    if (!this.dragState.isCreatingPart) return undefined;
     return this.placementTargets.target(
       this.mouseLocation,
       this.cylinderCreateAt ?? this.linkCreateFrom
@@ -1860,14 +1863,22 @@ export class NewGridComponent implements OnDestroy {
     return this.mechanismSrv.createRevJoint(String(at.x), String(at.y), previous);
   }
 
+  private creationPlacement(cursor = this.mouseLocation, suspended = this.snapSuspended) {
+    return this.placementTargets.resolveCreation({
+      cursor,
+      start: this.linkCreateStart ?? this.cylinderCreateStart,
+      source: this.cylinderCreateAt ?? this.linkCreateFrom,
+      placingEnd: this.dragState.isCreatingPart,
+      snapSuspended: suspended,
+    });
+  }
+
   private creationLanding(): Coord {
-    const target = this.creationMergeTarget;
-    if (target) return new Coord(target.x, target.y);
-    return placementBearing(
-      this.linkCreateStart ?? this.cylinderCreateStart,
-      this.svgGrid.snapToGrid(this.mouseLocation, this.snapSuspended),
-      this.snapSuspended
-    );
+    return this.creationPlacement().point;
+  }
+
+  private syncCreationGuides(): void {
+    this.axisSnapGuides = this.dragState.isAligningCreation ? this.creationPlacement().guides : [];
   }
 
   /**
@@ -1995,27 +2006,9 @@ export class NewGridComponent implements OnDestroy {
     else this.dragState.noteMechanismModified();
   }
 
-  /**
-   * The joint a force's anchor is sitting on, if it is sitting on one.
-   *
-   * Derived rather than stored, so a force that arrived in a URL already on a
-   * tracer point reads the same as one just dragged there.
-   */
-  forceSnappedJoint(force: Force): RealJoint | undefined {
-    for (const joint of force.link.joints) {
-      if (!(joint instanceof RealJoint) || refuseForceOnJoint(joint)) continue;
-      if (Math.hypot(joint.x - force.startCoord.x, joint.y - force.startCoord.y) < 1e-6) {
-        return joint;
-      }
-    }
-    return undefined;
-  }
-
   creatingForce($event: MouseEvent) {
-    const mousePos = this.svgGrid.screenToModelFromXY($event.clientX, $event.clientY);
-    const ghost = this.forceGhost;
-    if (ghost)
-      ghost.moveDirectionHandle(placementBearing(ghost.startCoord, mousePos, $event.altKey));
+    const at = this.svgGrid.screenToModelFromXY($event.clientX, $event.clientY);
+    this.axisSnapGuides = this.forceAim.aimHeld(this.forceGhost, at, $event.altKey) ?? [];
   }
 
   startCreatingLink() {
@@ -2065,6 +2058,7 @@ export class NewGridComponent implements OnDestroy {
       this.lastRightClick instanceof Joint || this.lastRightClick instanceof Link
         ? this.lastRightClick
         : undefined;
+    this.axisSnapGuides = [];
   }
 
   /** The part the current Attach Link gesture started from, if it started on one. */
@@ -2074,6 +2068,7 @@ export class NewGridComponent implements OnDestroy {
   private endLinkCreation(tip?: RevJoint): void {
     this.dragState.finishCreating();
     this.linkCreateStart = this.linkCreateFrom = this.panelArmedTool = undefined;
+    this.axisSnapGuides = [];
     this.svgGrid.disengageFit?.();
     // Keep the new end ready for Attach, Ground or a drag. A blank tap
     // still deselects. Never arm another stroke without a deliberate press.
@@ -2115,6 +2110,7 @@ export class NewGridComponent implements OnDestroy {
     this.svgGrid.cursorAt = mousePosInSvg;
 
     this.dragState.notePointerMoved();
+    if (this.dragState.isAligningCreation) this.syncCreationGuides();
 
     if (this.dragState.grid === gridStates.placeInSlot && this.placeInSlotSource) {
       this.slotCandidate = resolveSlotDropTarget(
@@ -2348,28 +2344,21 @@ export class NewGridComponent implements OnDestroy {
         this.creatingForce($event);
         break;
       case forceStates.draggingEnd:
-        if (!this.canEditNow()) {
-          return;
-        }
-        //The 3rd params could be this.selectedFroceEndPoint == 'startPoint'
-        this.gridUtils.dragForce(this.activeObjService.selectedForce, mousePosInSvg, 'direction');
+        if (!this.canEditNow()) return;
+        this.axisSnapGuides = this.forceAim.aimSelected(mousePosInSvg, this.snapSuspended);
         //So that the panel values update continously
         this.activeObjService.fakeUpdateSelectedObj();
         this.dragState.noteMechanismModified();
         break;
       case forceStates.draggingStart:
-        if (!this.canEditNow()) {
-          return;
-        }
+        if (!this.canEditNow()) return;
         this.moveForceAnchor(mousePosInSvg, 'anchor');
         break;
       // Grabbing the arrow itself carries the whole force. `moveAnchor` already
       // translates both ends, so this is the same move as dragging the start —
       // less the jump, because where inside the arrow it was picked up is kept.
       case forceStates.draggingBody:
-        if (!this.canEditNow()) {
-          return;
-        }
+        if (!this.canEditNow()) return;
         this.moveForceAnchor(
           new Coord(
             mousePosInSvg.x - this.forceGrabOffset.x,
@@ -3161,16 +3150,9 @@ export class NewGridComponent implements OnDestroy {
    * where the joint goes.
    */
   private withAxisSnap(joint: Joint, wanted: Coord): Coord {
-    if (!this.alignmentAllowed()) {
-      this.axisSnapGuides = [];
-      return wanted;
-    }
-    const others = this.mechanismSrv
-      .getJoints()
-      .filter((other) => other.id !== joint.id && !(other instanceof PrisJoint));
-    const snapped = snapToAxes(wanted, others, this.svgGrid.scaleWithZoom(8));
+    const snapped = this.placementTargets.snapJoint(joint, wanted, this.snapSuspended);
     this.axisSnapGuides = snapped.guides;
-    return new Coord(snapped.point.x, snapped.point.y);
+    return snapped.point;
   }
 
   /**
@@ -3179,25 +3161,9 @@ export class NewGridComponent implements OnDestroy {
    * drag chasing its own tail. Every other joint's H/V guides still work.
    */
   private mountAxisSnap(sealed: Cylinder, dragged: Joint | undefined, wanted: Coord): Coord {
-    if (!this.alignmentAllowed()) {
-      this.axisSnapGuides = [];
-      return wanted;
-    }
-    const memberIds = new Set(cylinderJoints(sealed).map((joint) => joint.id));
-    // All but the mount at the other end. That one does not move when this one
-    // is dragged, so it is exactly the thing to square up against -- and
-    // squaring a ram against its own far mount is what stands it at 0, 90 or
-    // 180, which is what a bar has always been able to do against its own far
-    // joint. The rest of the assembly travels with the drag, and squaring
-    // against those is the drag chasing its own tail.
-    const opposite = dragged?.id === sealed.mountA.id ? sealed.mountB : sealed.mountA;
-    memberIds.delete(opposite.id);
-    const others = this.mechanismSrv
-      .getJoints()
-      .filter((other) => !memberIds.has(other.id) && !(other instanceof PrisJoint));
-    const snapped = snapToAxes(wanted, others, this.svgGrid.scaleWithZoom(8));
+    const snapped = this.placementTargets.snapMount(sealed, dragged, wanted, this.snapSuspended);
     this.axisSnapGuides = snapped.guides;
-    return new Coord(snapped.point.x, snapped.point.y);
+    return snapped.point;
   }
 
   /**
@@ -3414,7 +3380,6 @@ export class NewGridComponent implements OnDestroy {
     this.forceCreateOn = undefined;
     this.restoreSelectionAfterDrag(this.dragState.travelled);
     this.beforeDrag = undefined;
-    this.linkCreateFrom = undefined;
     // Which clears it: every way out of the gesture runs through its `up`.
     this.endComDrag?.(revert);
     this.dragState.cancel();
@@ -3434,6 +3399,7 @@ export class NewGridComponent implements OnDestroy {
     this.placeInSlotSource = undefined;
     this.panelArmedTool = undefined;
     this.slotCandidate = undefined;
+    this.axisSnapGuides = [];
     if (this.showSynthesis()) this.synthCanvas.release(revert);
   }
 
@@ -3700,9 +3666,7 @@ export class NewGridComponent implements OnDestroy {
     const slot = this.slotCandidate;
     this.setDropCandidate(undefined);
     this.slotCandidate = undefined;
-    if (this.dragState.joint !== jointStates.dragging) {
-      return false;
-    }
+    if (this.dragState.joint !== jointStates.dragging) return false;
 
     const source = this.activeObjService.selectedJoint;
     if (refused?.refusal) {
@@ -3911,32 +3875,84 @@ export class NewGridComponent implements OnDestroy {
     this.dragState.beginPickingCylinderStart();
   }
 
-  beginAttachLink(joint: RealJoint): void {
-    if (
-      !guidedCreation(this.tutorial.editorGuide(), 'bar', joint) ||
-      !this.permission.may('create')
-    )
+  /**
+   * Commit a link drawn from a link: from a new joint grafted onto that link,
+   * to a new joint at the landing or to the joint `onto` that was clicked. A
+   * joint of the link's own body is refused, since two links between two
+   * points of one rigid body move nothing and over-constrain it.
+   */
+  private commitLinkFromLink(onto?: RealJoint): void {
+    const from =
+      this.linkCreateFrom instanceof RealLink
+        ? this.linkCreateFrom
+        : this.activeObjService.selectedLink;
+    if (onto && (this.mechanismSrv.rootLinkOwning(from) ?? from).joints.includes(onto)) {
+      this.endLinkCreation();
+      return this.notify.refusal('link.already-joined', `${onto.id} is already on this link.`);
+    }
+    const [start, end] = [this.linkGestureStart(), this.creationLanding()];
+    const joint1 = this.newEndpoint(start);
+    const createdTip = onto ? undefined : this.newEndpoint(end, joint1.id);
+    const joint2 = onto ?? createdTip!;
+    joint1.connectedJoints.push(joint2);
+    joint2.connectedJoints.push(joint1);
+    const link = this.gridUtils.createRealLink(joint1.id + joint2.id, [joint1, joint2]);
+    joint1.links.push(link);
+    joint2.links.push(link);
+    this.mechanismSrv.graftJointOnto(joint1, from);
+    this.mechanismSrv.mergeToJoints(onto ? [joint1] : [joint1, joint2]);
+    this.mechanismSrv.mergeToLinks([link]);
+    this.mechanismSrv.finishStructuralEdit(true);
+    if (onto) this.popJoint(onto.id);
+    this.endLinkCreation(createdTip);
+  }
+
+  /** Ready a panel attach gesture on a link, or say why it is refused. */
+  private armOnLink(target: RealLink): boolean {
+    const refused = this.permission.linkAttachmentRefusal(target, 'create');
+    if (refused) this.notify.refusal('link.attach', refused.long);
+    if (refused || this.isCylinderMemberLink(target)) return false;
+    this.letGoOfEverything(true);
+    this.fitObjectScaleToFirstPart();
+    this.activeObjService.updateSelectedObj(target);
+    return true;
+  }
+
+  beginAttachLink(target: RealJoint | RealLink): void {
+    if (!guidedCreation(this.tutorial.editorGuide(), 'bar', target)) return;
+    if (target instanceof RealLink) {
+      if (!this.armOnLink(target)) return;
+      this.linkCreateStart = linkAttachStartPoint(target);
+      this.linkCreateFrom = target;
+      this.panelArmedTool = 'attachLink';
+      this.dragState.beginCreatingLinkFromLink();
       return;
-    const closed = this.mechanismSrv.attachRefusal(joint);
+    }
+    if (!this.permission.may('create')) return;
+    const closed = this.mechanismSrv.attachRefusal(target);
     if (closed) {
       this.notify.refusal(closed.code, closed.long);
       return;
     }
     this.letGoOfEverything(true);
     this.fitObjectScaleToFirstPart();
-    this.activeObjService.updateSelectedObj(joint);
-    this.linkCreateStart = new Coord(joint.x, joint.y);
-    this.linkCreateFrom = joint;
+    this.activeObjService.updateSelectedObj(target);
+    this.linkCreateStart = new Coord(target.x, target.y);
+    this.linkCreateFrom = target;
     this.panelArmedTool = 'attachLink';
     this.dragState.beginCreatingLinkFromJoint();
   }
 
-  beginAttachCylinder(joint: RealJoint): void {
-    if (
-      !guidedCreation(this.tutorial.editorGuide(), 'cylinder', joint) ||
-      !this.permission.may('create')
-    )
-      return;
+  beginAttachCylinder(joint: RealJoint | RealLink): void {
+    if (!guidedCreation(this.tutorial.editorGuide(), 'cylinder', joint)) return;
+    if (joint instanceof RealLink) {
+      if (!this.armOnLink(joint)) return;
+      [this.cylinderCreateOn, this.cylinderCreateAt] = [joint, undefined];
+      this.cylinderCreateStart = linkAttachStartPoint(joint);
+      this.panelArmedTool = 'attachCylinder';
+      return this.dragState.beginCreatingCylinder();
+    }
+    if (!this.permission.may('create')) return;
     const closed = this.mechanismSrv.attachRefusal(joint);
     if (closed) {
       this.notify.refusal(closed.code, closed.long);
@@ -4133,10 +4149,7 @@ export class NewGridComponent implements OnDestroy {
     // Wrapped here rather than at each of the six commits inside, because they
     // are branches of one gesture and it is the gesture that captures a pose.
     // Force attachments map directly back through the existing body's transform.
-    if (
-      (this.dragState.isCreatingLink || this.dragState.grid === gridStates.createCylinder) &&
-      !this.mechanismSrv.isAtStartPose()
-    ) {
+    if (this.dragState.isCreatingPart && !this.mechanismSrv.isAtStartPose()) {
       // A link drawn between two machines fuses them, and mid-cycle the two
       // halves are at different places in their own cycles -- so the body it
       // makes is half one and half the other, exactly what the merge and
@@ -4148,6 +4161,7 @@ export class NewGridComponent implements OnDestroy {
         this.linkCreateStart = undefined;
         this.linkCreateFrom = undefined;
         this.panelArmedTool = undefined;
+        this.axisSnapGuides = [];
         return;
       }
       this.mechanismSrv.capturingPose(this.creationAnchorPart(), () => this.mouseDownNow($event));
@@ -4290,6 +4304,7 @@ export class NewGridComponent implements OnDestroy {
               slotDropRadius: () => this.slotDropRadius(),
               isCylinderMemberLink: (link) => this.isCylinderMemberLink(link),
               snapToGrid: (pos, bypass) => this.svgGrid.snapToGrid(pos, bypass),
+              snapStartPoint: (pos, bypass) => this.creationPlacement(pos, bypass).point,
               attachRefusal: (joint) => this.mechanismSrv.attachRefusal(joint),
               refuse: (code, msg) => this.notify.refusal(code, msg),
               selectObj: (obj) => this.activeObjService.updateSelectedObj(obj),
@@ -4337,6 +4352,7 @@ export class NewGridComponent implements OnDestroy {
             $event.altKey
           )
         ) {
+          this.axisSnapGuides = [];
           break;
         }
         // The second click of the two-point cylinder gesture commits wherever
@@ -4367,8 +4383,9 @@ export class NewGridComponent implements OnDestroy {
         if (this.dragState.grid === gridStates.createForce) {
           const start = this.svgGrid.screenToModel(this.lastRightClickCoord);
           // The arrow lands where the preview has been pointing: at the
-          // cursor's bearing, or a fifteen-degree step while Option is held.
-          const end = placementBearing(start, mousePosInSvg, $event.altKey);
+          // cursor's bearing, squared when nearly level or plumb, or a
+          // fifteen-degree step while Option is held.
+          const end = this.forceAim.landing(start, mousePosInSvg, $event.altKey);
           this.mechanismSrv.createForce(start, end, this.forceCreateOn);
           this.dragState.finishCreating();
           this.forceGhost = undefined;
@@ -4414,57 +4431,13 @@ export class NewGridComponent implements OnDestroy {
                 this.endLinkCreation(joint2);
                 break;
               }
-              case gridStates.createJointFromLink:
+              case gridStates.createJointFromLink: {
                 //This is werid bug, ensures that when you use a context menu it always counts as a real click instead of a mis-drag
                 this.startY = 9999999;
                 this.startX = 9999999;
-                // TODO: set context Link as a part of joint 1 or joint 2
-                joint1 = this.newEndpoint(this.linkGestureStart());
-                joint2 = this.newEndpoint(this.creationLanding(), joint1.id);
-                // Have within constructor other joints so when you add joint, that joint's connected joints also attach
-                joint1.connectedJoints.push(joint2);
-                joint2.connectedJoints.push(joint1);
-                // Through the same door every other creation gesture uses: this is
-                // where a link is given its color, and the two branches that built
-                // one directly skipped it. The link came out in RealLink's own
-                // stand-in gray -- and the ghost the gesture had just drawn was in
-                // the palette color it was promised, so the bar changed color at
-                // the moment of the click.
-                link = this.gridUtils.createRealLink(joint1.id + joint2.id, [joint1, joint2]);
-                joint1.links.push(link);
-                joint2.links.push(link);
-                // TODO: Be sure that I think joint1 also changes the link to add the desired joint to it's connected Joints and to its connected Links
-                this.activeObjService.selectedLink.joints.forEach((j) => {
-                  if (!(j instanceof RealJoint)) {
-                    return;
-                  }
-                  j.connectedJoints.push(joint1);
-                  joint1.connectedJoints.push(j);
-                });
-                if (
-                  this.activeObjService.selectedLink.isWelded &&
-                  this.activeObjService.selectedLink.lastSelectedSublink
-                ) {
-                  this.activeObjService.selectedLink.lastSelectedSublink.id =
-                    this.activeObjService.selectedLink.lastSelectedSublink?.id.concat(joint1.id);
-                  this.activeObjService.selectedLink.lastSelectedSublink.fixedLocations.push({
-                    id: joint1.id,
-                    label: joint1.id,
-                  });
-                  this.activeObjService.selectedLink.lastSelectedSublink.joints.push(joint1);
-                }
-                joint1.links.push(this.activeObjService.selectedLink);
-                this.activeObjService.selectedLink.joints.push(joint1);
-                // TODO: Probably attach method within link so that when you add joint, it also changes the name of the link
-                this.activeObjService.selectedLink.id =
-                  this.activeObjService.selectedLink.id.concat(joint1.id);
-                this.mechanismSrv.mergeToJoints([joint1, joint2]);
-                this.mechanismSrv.mergeToLinks([link]);
-                this.activeObjService.selectedLink.d =
-                  this.activeObjService.selectedLink.getPathString();
-                this.mechanismSrv.finishStructuralEdit(true);
-                this.endLinkCreation(joint2);
+                this.commitLinkFromLink();
                 break;
+              }
             }
             break;
           case 'Joint':
@@ -4534,44 +4507,7 @@ export class NewGridComponent implements OnDestroy {
                 break;
               }
               case gridStates.createJointFromLink:
-                // TODO: set context Link as a part of joint 1 or joint 2
-                joint1 = this.newEndpoint(this.linkGestureStart());
-                // joint2 = this.createRevJoint(
-                //   this.jointTempHolderSVG.children[0].getAttribute('x2')!,
-                //   this.jointTempHolderSVG.children[0].getAttribute('y2')!,
-                //   joint1.id
-                // );
-                joint2 = this.activeObjService.selectedJoint;
-                // Have within constructor other joints so when you add joint, that joint's connected joints also attach
-                joint1.connectedJoints.push(joint2);
-                joint2.connectedJoints.push(joint1);
-                // Through the same door every other creation gesture uses: this is
-                // where a link is given its color, and the two branches that built
-                // one directly skipped it. The link came out in RealLink's own
-                // stand-in gray -- and the ghost the gesture had just drawn was in
-                // the palette color it was promised, so the bar changed color at
-                // the moment of the click.
-                link = this.gridUtils.createRealLink(joint1.id + joint2.id, [joint1, joint2]);
-                joint1.links.push(link);
-                joint2.links.push(link);
-                // TODO: Be sure that I think joint1 also changes the link to add the desired joint to it's connected Joints and to its connected Links
-                this.activeObjService.selectedLink.joints.forEach((j) => {
-                  if (!(j instanceof RealJoint)) {
-                    return;
-                  }
-                  j.connectedJoints.push(joint1);
-                  joint1.connectedJoints.push(j);
-                });
-                joint1.links.push(this.activeObjService.selectedLink);
-                this.activeObjService.selectedLink.joints.push(joint1);
-                // TODO: Probably attach method within link so that when you add joint, it also changes the name of the link
-                this.activeObjService.selectedLink.id =
-                  this.activeObjService.selectedLink.id.concat(joint1.id);
-                this.mechanismSrv.mergeToJoints([joint1]);
-                this.mechanismSrv.mergeToLinks([link]);
-                this.mechanismSrv.finishStructuralEdit(true);
-                this.popJoint(joint2.id);
-                this.endLinkCreation();
+                this.commitLinkFromLink(this.activeObjService.selectedJoint);
                 break;
             }
             switch (this.dragState.joint) {
@@ -4608,6 +4544,8 @@ export class NewGridComponent implements OnDestroy {
               this.dragState.cancel();
               this.linkCreateStart = undefined;
               this.linkCreateFrom = undefined;
+              this.axisSnapGuides = [];
+              this.panelArmedTool = undefined;
               break;
             }
             if (this.dragState.link === linkStates.waiting) {
@@ -5225,6 +5163,15 @@ export class NewGridComponent implements OnDestroy {
    */
   bodyDrawnByACylinder(link: Link): boolean {
     return this.cylinderPaint.some((step) => step.fused?.body.id === link.id);
+  }
+
+  /** A body painted over the links layer, so its CoM mark must float above it (#403). */
+  bodyPaintedElsewhere(link: Link): boolean {
+    return (
+      this.isCylinderMemberLink(link) ||
+      this.bodyDrawnByACylinder(link) ||
+      this.drawnBySlotStack(link)
+    );
   }
 
   /** Everything in the slider layer, deepest first (`slotStackOf`). */
@@ -6000,7 +5947,20 @@ export class NewGridComponent implements OnDestroy {
   }
 
   private reconsiderDrop($event: KeyboardEvent, held: boolean) {
-    if ($event.key !== 'Alt' || this.dragState.joint !== jointStates.dragging) return;
+    if ($event.key !== 'Alt') return;
+    if (this.dragState.isAligningCreation) {
+      this.snapSuspended = held;
+      this.syncCreationGuides();
+      return;
+    }
+    if (this.forceAim.aiming) {
+      this.applyPendingDragMove();
+      this.snapSuspended = held;
+      this.axisSnapGuides = this.forceAim.aimHeld(this.forceGhost, this.mouseLocation, held) ?? [];
+      this.activeObjService.fakeUpdateSelectedObj();
+      return;
+    }
+    if (this.dragState.joint !== jointStates.dragging) return;
 
     // A move still waiting for its frame carries the old Alt, and would put
     // it back when it landed: let it land first, then apply the key.

@@ -16,6 +16,18 @@ import { inAngular } from './in-angular.mjs';
 import { startQuiet } from './quiet-start.mjs';
 import { TEMPLATE_LINKAGES } from './template-payloads.mjs';
 
+/**
+ * Snapping off for a drag that must track the cursor exactly. Option used to
+ * be that switch, but on a joint of a two-joint bar it now steps the bar's
+ * bearing in 15 degrees (#410), which is a snap of its own.
+ */
+const setSnapping = (page, on) =>
+  page.evaluate((on) => {
+    const settings = ng.getComponent(document.querySelector('app-new-grid')).settings;
+    settings.isSnapToGrid.next(on);
+    settings.isSnapToAlignment.next(on);
+  }, on);
+
 const BASE = process.env.PMKS_BASE_URL ?? process.env.PMKS_URL ?? 'http://localhost:4200';
 const SHOTS = 'artifacts/posed-editing';
 mkdirSync(SHOTS, { recursive: true });
@@ -548,9 +560,7 @@ await fresh();
     const offsets = [];
     let last = start;
     let reversals = 0;
-    // Alt stays down through each reading: letting go of it re-lands the
-    // joint as a move without it would, on the grid (#307).
-    if (!snap) await page.keyboard.down('Alt');
+    if (!snap) await setSnapping(page, false);
     for (let i = 1; i <= 10; i++) {
       const at = { x: start.x, y: start.y + (dy * i) / 10 };
       await page.mouse.move(at.x, at.y, { steps: 1 });
@@ -563,7 +573,7 @@ await fresh();
       last = on;
     }
     await page.mouse.up();
-    if (!snap) await page.keyboard.up('Alt');
+    if (!snap) await setSnapping(page, true);
     await page.waitForTimeout(400);
     return {
       spread: Math.max(...offsets) - Math.min(...offsets),

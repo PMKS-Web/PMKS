@@ -144,7 +144,7 @@ const setOption = async (control, on) => {
 // --- a bar dragged by its body ----------------------------------------------
 await load(payloads['4-Bar']);
 record('the settings panel offers it', await setOption('snapToAlignment', true));
-const bar = await dragBodyToward('#linkHolder path', 'A', 'D', 'y');
+const bar = await dragBodyToward('#linkHolder path:not([data-com-mark] *)', 'A', 'D', 'y');
 record('dragging a bar by its body draws no guide', bar.guides === 0, bar);
 record('and leaves it where the cursor let go, not level with a neighbor', bar.off > 1e-6, bar);
 // The drag is aimed three units short of level, so a body that has not been
@@ -224,11 +224,321 @@ record(
 const ramLoose = await squareTheRam({ holdOption: true });
 record('unless Option is held', ramLoose.guides === 0 && ramLoose.outOfLevel > 1e-4, ramLoose);
 
+// --- creating a link off a joint squares up with neighbors (#404) -----------
+const attachLevelFrom = async (jointId, { holdOption, alreadyLoaded } = {}) => {
+  if (!alreadyLoaded) await load(payloads['4-Bar']);
+  const before = await joints();
+  const box = await page.locator(`#joint_${jointId}`).boundingBox();
+  const startX = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.click(startX, startY, { button: 'right' });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const item = [...document.querySelectorAll('#contextMenu .cm-row')].find(
+      (node) => node.querySelector('.cm-row__label')?.textContent?.trim() === 'Link'
+    );
+    item?.click();
+  });
+  await page.waitForTimeout(300);
+
+  if (holdOption) await page.keyboard.down('Alt');
+  // 160 px right of the joint and 3 px off level — inside the 8 px axis snap.
+  const aimX = startX + 160;
+  const aimY = startY + 3;
+  await page.mouse.move(aimX, aimY, { steps: 10 });
+  await page.waitForTimeout(200);
+  const during = await page.evaluate(() => {
+    const grid = ng.getComponent(document.querySelector('app-new-grid'));
+    return {
+      guides: grid.axisSnapGuides.length,
+      domGuides: document.querySelectorAll('.axisSnapGuide').length,
+      previewY: grid.linkPreview?.to.y,
+    };
+  });
+  await page.mouse.click(aimX, aimY);
+  if (holdOption) await page.keyboard.up('Alt');
+  await page.waitForTimeout(400);
+  const after = await page.evaluate(() => {
+    const grid = ng.getComponent(document.querySelector('app-new-grid'));
+    return {
+      guidesAfter: grid.axisSnapGuides.length,
+      joints: Object.fromEntries(
+        grid.mechanismSrv.joints.map((joint) => [joint.id, { x: joint.x, y: joint.y }])
+      ),
+    };
+  });
+  const addedId = Object.keys(after.joints).find((id) => !(id in before));
+  const added = addedId ? after.joints[addedId] : undefined;
+  return {
+    ...during,
+    guidesAfter: after.guidesAfter,
+    outOfLevel: added ? Math.abs(added.y - before[jointId].y) : Infinity,
+    previewOutOfLevel:
+      during.previewY !== undefined ? Math.abs(during.previewY - before[jointId].y) : Infinity,
+  };
+};
+
+const created = await attachLevelFrom('B');
+record(
+  'creating a link off a joint draws alignment guides and snaps level',
+  created.guides > 0 &&
+    created.domGuides > 0 &&
+    created.previewOutOfLevel < 1e-4 &&
+    created.outOfLevel < 1e-4 &&
+    created.guidesAfter === 0,
+  created
+);
+
+const createdLoose = await attachLevelFrom('B', { holdOption: true });
+record(
+  'Option suspends creation alignment guides',
+  createdLoose.guides === 0 && createdLoose.domGuides === 0 && createdLoose.guidesAfter === 0,
+  createdLoose
+);
+
+// --- Option steps a bar end in 15 degrees (#410 review) ----------------------
+/**
+ * Drag joint B of the four-bar to an arbitrary spot with Option held. B sits on
+ * two plain bars, AB and BC, and lands on whichever one's fifteen-degree line
+ * was nearer; without Option it lands on neither.
+ */
+const dragBarEnd = async ({ holdOption }) => {
+  await load(payloads['4-Bar']);
+  const box = await page.locator('#joint_B').boundingBox();
+  const startX = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+  if (holdOption) await page.keyboard.down('Alt');
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + 37, startY - 23, { steps: 12 });
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  if (holdOption) await page.keyboard.up('Alt');
+  await page.waitForTimeout(400);
+  const after = await joints();
+  const bearing = (from) =>
+    (Math.atan2(after.B.y - after[from].y, after.B.x - after[from].x) * 180) / Math.PI;
+  const offStep = (degrees) => Math.abs(degrees / 15 - Math.round(degrees / 15)) * 15;
+  return {
+    fromA: bearing('A'),
+    fromC: bearing('C'),
+    off: Math.min(offStep(bearing('A')), offStep(bearing('C'))),
+  };
+};
+
+const stepped = await dragBarEnd({ holdOption: true });
+record(
+  'Option-dragging a bar end lands it on a 15° bearing from its other end',
+  stepped.off < 1e-3,
+  stepped
+);
+const unstepped = await dragBarEnd({ holdOption: false });
+record('and without Option it lands where it was let go', unstepped.off > 1e-3, unstepped);
+
+// --- forces square up and step in 15 degrees (#410 review) -----------------
+const forceState = () =>
+  page.evaluate(() => {
+    const grid = ng.getComponent(document.querySelector('app-new-grid'));
+    const ghost = grid.forceGhost;
+    const held = ghost ?? grid.mechanismSrv.forces.at(-1);
+    const pillRect = document.querySelector('.creationPill')?.getBoundingClientRect();
+    const labelRect = document
+      .querySelector('#forceTagHolder .forceLabel')
+      ?.getBoundingClientRect();
+    const pillClearsName =
+      !pillRect ||
+      !labelRect ||
+      pillRect.right <= labelRect.left ||
+      pillRect.left >= labelRect.right ||
+      pillRect.bottom <= labelRect.top ||
+      pillRect.top >= labelRect.bottom;
+    return {
+      count: grid.mechanismSrv.forces.length,
+      degrees: held ? (held.angleRad * 180) / Math.PI : undefined,
+      guides: grid.axisSnapGuides.length,
+      domGuides: document.querySelectorAll('.axisSnapGuide').length,
+      pill: document.querySelector('.creationPill')?.textContent?.trim() ?? null,
+      pillClearsName,
+    };
+  });
+const offStep = (degrees, step) => {
+  const turns = degrees / step;
+  return Math.abs(turns - Math.round(turns)) * step;
+};
+
+/** Right-click the middle of four-bar link BC, choose Force, and aim it nearly level. */
+const aimNewForce = async ({ holdOption }) => {
+  await load(payloads['4-Bar']);
+  const b = await page.locator('#joint_B').boundingBox();
+  const c = await page.locator('#joint_C').boundingBox();
+  const x = (b.x + b.width / 2 + c.x + c.width / 2) / 2;
+  const y = (b.y + b.height / 2 + c.y + c.height / 2) / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.click(x, y, { button: 'right' });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    const item = [...document.querySelectorAll('#contextMenu .cm-row')].find(
+      (node) => node.querySelector('.cm-row__label')?.textContent?.trim() === 'Force'
+    );
+    item?.click();
+  });
+  await page.waitForTimeout(300);
+  if (holdOption) await page.keyboard.down('Alt');
+  // 150 px right and 4 px off level: inside the axis tolerance, 1.5 degrees off.
+  await page.mouse.move(x + 150, y - 4, { steps: 10 });
+  await page.waitForTimeout(200);
+  const during = await forceState();
+  await page.screenshot({
+    path: `artifacts/snap-alignment-force-new${holdOption ? '-option' : ''}.png`,
+  });
+  await page.mouse.click(x + 150, y - 4);
+  if (holdOption) await page.keyboard.up('Alt');
+  await page.waitForTimeout(400);
+  return { during, after: await forceState() };
+};
+
+const newForce = await aimNewForce({ holdOption: false });
+record(
+  'a new force aimed nearly level squares to 0°, with a guide and its angle in a pill',
+  newForce.during.guides === 1 &&
+    newForce.during.domGuides === 1 &&
+    Math.abs(newForce.during.degrees) < 1e-6 &&
+    /^0(\.0+)? ?(°|deg)$/.test(newForce.during.pill ?? '') &&
+    newForce.after.count === 1 &&
+    Math.abs(newForce.after.degrees) < 1e-6 &&
+    newForce.after.guides === 0 &&
+    newForce.after.pill === null,
+  newForce
+);
+
+/** Option on the same aim, 25 degrees up: the arrow steps to 30 rather than squaring. */
+const aimNewForceAt = async (degrees, { holdOption }) => {
+  await load(payloads['4-Bar']);
+  const b = await page.locator('#joint_B').boundingBox();
+  const c = await page.locator('#joint_C').boundingBox();
+  const x = (b.x + b.width / 2 + c.x + c.width / 2) / 2;
+  const y = (b.y + b.height / 2 + c.y + c.height / 2) / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.click(x, y, { button: 'right' });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    [...document.querySelectorAll('#contextMenu .cm-row')]
+      .find((node) => node.querySelector('.cm-row__label')?.textContent?.trim() === 'Force')
+      ?.click();
+  });
+  await page.waitForTimeout(300);
+  if (holdOption) await page.keyboard.down('Alt');
+  const r = 150;
+  const to = [
+    x + r * Math.cos((degrees * Math.PI) / 180),
+    y - r * Math.sin((degrees * Math.PI) / 180),
+  ];
+  await page.mouse.move(to[0], to[1], { steps: 10 });
+  await page.waitForTimeout(200);
+  const during = await forceState();
+  await page.mouse.click(to[0], to[1]);
+  if (holdOption) await page.keyboard.up('Alt');
+  await page.waitForTimeout(400);
+  return { during, after: await forceState() };
+};
+const steppedForce = await aimNewForceAt(25, { holdOption: true });
+record(
+  'Option steps a new force in 15°, with no guide',
+  steppedForce.during.guides === 0 &&
+    Math.abs(steppedForce.during.degrees - 30) < 1e-6 &&
+    Math.abs(steppedForce.after.degrees - 30) < 1e-6,
+  steppedForce
+);
+const freeForce = await aimNewForceAt(25, { holdOption: false });
+record(
+  'and without Option a slanted force lands where it was aimed',
+  freeForce.after.count === 1 && offStep(freeForce.after.degrees, 15) > 0.5,
+  freeForce
+);
+
+/** Drag the selected crane load's arrowhead to `degrees` from its anchor. */
+const dragForceHead = async (degrees, { holdOption }) => {
+  await load(payloads['Derrick_Crane']);
+  await inAngular(page, () => {
+    const grid = ng.getComponent(document.querySelector('app-new-grid'));
+    grid.activeObjService.updateSelectedObj(grid.mechanismSrv.forces[0]);
+  });
+  // A real input after the poke, so the page draws the handles (see e2e/README).
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(300);
+  const handle = await page.locator('#endForceEndpoint rect.forceEndpointHandle').boundingBox();
+  const anchor = await page.locator('circle.forceDisc').boundingBox();
+  const ax = anchor.x + anchor.width / 2;
+  const ay = anchor.y + anchor.height / 2;
+  const r = 140;
+  const to = [
+    ax + r * Math.cos((degrees * Math.PI) / 180),
+    ay - r * Math.sin((degrees * Math.PI) / 180),
+  ];
+  if (holdOption) await page.keyboard.down('Alt');
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to[0], to[1], { steps: 14 });
+  await page.waitForTimeout(200);
+  const during = await forceState();
+  await page.screenshot({
+    path: `artifacts/snap-alignment-force-drag-${degrees}${holdOption ? '-option' : ''}.png`,
+  });
+  await page.mouse.up();
+  if (holdOption) await page.keyboard.up('Alt');
+  await page.waitForTimeout(400);
+  return { during, after: await forceState() };
+};
+
+const plumbDrag = await dragForceHead(-91.2, { holdOption: false });
+record(
+  "dragging a force's arrowhead nearly plumb squares it to -90°, guide and angle pill on",
+  plumbDrag.during.guides === 1 &&
+    plumbDrag.during.pill !== null &&
+    plumbDrag.during.pillClearsName &&
+    Math.abs(Math.abs(plumbDrag.after.degrees) - 90) < 1e-6 &&
+    plumbDrag.after.guides === 0 &&
+    plumbDrag.after.pill === null,
+  plumbDrag
+);
+const levelDrag = await dragForceHead(1.2, { holdOption: false });
+record(
+  'and dragging it level keeps the angle pill clear of the force name',
+  levelDrag.during.guides === 1 &&
+    levelDrag.during.pill !== null &&
+    levelDrag.during.pillClearsName &&
+    Math.abs(levelDrag.after.degrees) < 1e-6,
+  levelDrag
+);
+const stepDrag = await dragForceHead(-52, { holdOption: true });
+record(
+  "Option-dragging a force's arrowhead steps it in 15°",
+  stepDrag.during.guides === 0 &&
+    stepDrag.during.pillClearsName &&
+    offStep(stepDrag.after.degrees, 15) < 1e-6,
+  stepDrag
+);
+const looseDrag = await dragForceHead(-52, { holdOption: false });
+record(
+  'and without Option it lands where it was let go',
+  offStep(looseDrag.after.degrees, 15) > 0.5,
+  looseDrag
+);
+
 // --- turned off entirely -----------------------------------------------------
 await load(payloads['Cylinder_Boom']);
 await setOption('snapToAlignment', false);
 const off = await squareTheRam({ alreadyLoaded: true });
 record('and the toggle turns it off entirely', off.guides === 0 && off.outOfLevel > 1e-4, off);
+await load(payloads['4-Bar']);
+const createdOff = await attachLevelFrom('B', { alreadyLoaded: true });
+record(
+  'and turns off creation alignment guides too',
+  createdOff.guides === 0 && createdOff.outOfLevel > 1e-4,
+  createdOff
+);
 record(
   'which is remembered on this machine',
   (await page.evaluate(() => localStorage.getItem('snapToAlignment'))) === 'false'
