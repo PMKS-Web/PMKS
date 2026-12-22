@@ -944,10 +944,12 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
         () => this.urlProcessor.openFile(contents),
         () => this.svgGrid.nextFramed()
       );
-      this.notify.success('file.loaded', 'Mechanism loaded.');
+      this.notify.success('file.loaded', 'Mechanism loaded.', { cooldownMs: 0 });
     } catch (error) {
       console.error('Unable to open the file', error);
-      this.notify.failure('file.unreadable', 'That file could not be opened. Choose a PMKS file.');
+      this.notify.failure('file.unreadable', 'That file could not be opened. Choose a PMKS file.', {
+        cooldownMs: 0,
+      });
     } finally {
       input.value = '';
     }

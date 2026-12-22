@@ -235,14 +235,35 @@ export class UrlProcessorService {
     const decoder = new StringTranscoder();
     decoder.decodeURL(contents.trim());
 
-    // The builder installs the joints before it restores holds and settings.
-    // If a later step fails, put the old drawing back without recording an edit.
+    // The builder installs the joints before it restores holds, mode, and
+    // framing. If any step fails, put the old drawing, selection, tab, and
+    // playback pose back without recording an edit.
+    const mechanismSrv = this.injector.get(MechanismService);
+    const tabs = this.injector.get(SelectedTabService);
     const previous = this.injector.get(UrlGenerationService).generateUrlQuery();
+    const prevPartSelection = this.activeObj.snapshotPartSelection();
+    const prevForceId =
+      this.activeObj.objType === 'Force' ? this.activeObj.selectedForce?.id : undefined;
+    const prevStep = mechanismSrv.mechanismTimeStep;
+    const prevTab = tabs.getCurrentTab();
     try {
       this.applyDocument(decoder, 'fit', true, true, false);
     } catch (error) {
       // The failed import may have changed units, but has not reframed the drawing.
       this.applyDocument(previous, 'preserve', true, false, true);
+      if (prevPartSelection.refs.length) {
+        this.activeObj.restorePartSelection(
+          prevPartSelection,
+          mechanismSrv.joints,
+          mechanismSrv.links,
+          mechanismSrv.forces
+        );
+      } else if (prevForceId) {
+        const restored = mechanismSrv.forces.find((force) => force.id === prevForceId);
+        if (restored) this.activeObj.updateSelectedObj(restored);
+      }
+      if (tabs.getCurrentTab() !== prevTab) tabs.setTab(prevTab);
+      if (prevStep > 0) mechanismSrv.animate(prevStep, false);
       throw error;
     }
   }
@@ -480,7 +501,7 @@ export class UrlProcessorService {
     // `finishStructuralEdit` threw away the ones it had just taken, and every
     // freshly opened mechanism had no anchor at all until its first edit.
     mechanismSrv.forgetAnchors();
-    mechanismSrv.finishStructuralEdit(save);
+    mechanismSrv.finishStructuralEdit(false);
 
     // Undo rewinds. A saved URL stores the drawing at its start pose, so this
     // used to note which sample was showing, rebuild, and jump forward to that
@@ -538,6 +559,9 @@ export class UrlProcessorService {
     } else if (view === 'compensate') {
       this.svgGrid.compensateForUnitChange(unitBefore, this.settingsSrv.lengthUnit.value);
     }
+    // Commit history and recovery storage only once every rebuild, mode, and
+    // framing step has succeeded, so a late throw cannot pollute either.
+    if (save) mechanismSrv.save();
     return replaced;
   }
 }

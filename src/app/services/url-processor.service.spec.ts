@@ -3,6 +3,8 @@ import { MechanismService } from './mechanism.service';
 import { UrlProcessorService } from './url-processor.service';
 import { TEMPLATE_LINKAGES } from '../component/MODALS/templates/template-linkages';
 import { ActiveObjService } from './active-obj.service';
+import { SaveHistoryService } from './save-history.service';
+import { SvgGridService } from './svg-grid.service';
 import { RealLink } from '../model/link';
 import { RealJoint } from '../model/joint';
 import { NotificationService } from './notification.service';
@@ -180,5 +182,39 @@ describe('transient multi-selection through URL-backed history', () => {
       expect(active.selectedParts[1]).not.toBe(before[1]);
       expect(active.objType).toBe('MultiSelection');
     }
+  });
+});
+
+describe('openFile rollback on late failure', () => {
+  const FOUR_BAR = TEMPLATE_LINKAGES['4-Bar'];
+  const WATT = TEMPLATE_LINKAGES['Watt_I'];
+
+  it('leaves history, selection, and playback step intact when framing throws', () => {
+    TestBed.configureTestingModule({});
+    const mechanism = TestBed.inject(MechanismService);
+    const urls = TestBed.inject(UrlProcessorService);
+    const active = TestBed.inject(ActiveObjService);
+    const history = TestBed.inject(SaveHistoryService);
+    const svgGrid = TestBed.inject(SvgGridService);
+
+    urls.updateFromURL(FOUR_BAR, false, true, true);
+    const beforeJointIds = mechanism.joints.map((j) => j.id).sort();
+    const firstJoint = mechanism.joints.find((j): j is RealJoint => j instanceof RealJoint)!;
+    active.replacePartSelection(firstJoint);
+    mechanism.animate(15, false);
+    const canUndoBefore = history.canUndo();
+    const canRedoBefore = history.canRedo();
+
+    const fitSpy = vi.spyOn(svgGrid, 'scaleToFitLinkage').mockImplementationOnce(() => {
+      throw new Error('Simulated framing failure');
+    });
+
+    expect(() => urls.openFile(WATT)).toThrow('Simulated framing failure');
+    expect(fitSpy).toHaveBeenCalledTimes(1);
+    expect(mechanism.joints.map((j) => j.id).sort()).toEqual(beforeJointIds);
+    expect(active.selectedJoint?.id).toBe(firstJoint.id);
+    expect(mechanism.mechanismTimeStep).toBe(15);
+    expect(history.canUndo()).toBe(canUndoBefore);
+    expect(history.canRedo()).toBe(canRedoBefore);
   });
 });
