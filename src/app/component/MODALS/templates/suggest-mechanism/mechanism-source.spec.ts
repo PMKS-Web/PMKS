@@ -103,4 +103,8 @@ describe('a pasted link', () => {
     expect(read.summary.inLibrary?.name).toBe('Four-Bar');
     expect(read.summary.inLibrary?.section).toBe('Start Here');
   });
+
+  it('rejects a link whose fragment has a malformed percent-escape, matching startup', () => {
+    expect(readPastedLink(`${fourBar}#backdrop=%`, here).kind).toBe('broken');
+  });
 });

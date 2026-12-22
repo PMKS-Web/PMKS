@@ -38,15 +38,38 @@ function returningToThePage(): boolean {
 }
 
 /**
+ * Whether one `&`-separated piece of a query is a mechanism (or `library`)
+ * rewritten with an empty value by `URL.searchParams` (`?<payload>=&utm...`
+ * or `?library=&utm...`). Every mechanism payload carries `.` separators,
+ * keeping empty tracking tags like `utm_term=` classed as query parameters.
+ */
+function trailingEqualsKey(piece: string): string | undefined {
+  const eq = piece.indexOf('=');
+  if (eq === -1 || eq !== piece.length - 1) return undefined;
+  const key = piece.slice(0, -1);
+  if (key.includes('.') || key.trim().toLowerCase() === LIBRARY_QUERY) return key;
+  return undefined;
+}
+
+/**
  * Whether one `&`-separated piece of a query is somebody else's parameter.
  *
  * The codec's alphabet is letters, digits, `_` and `-`, with `.`, `,`, `~` and
- * `*` for its separators; it never writes an `=`. So any piece carrying one --
- * a campaign tag, a click id -- is a decoration added on the way here, never
- * part of a mechanism.
+ * `*` for its separators; it never writes an `=`. Any `key=value` piece --
+ * except a payload or `library` given an empty trailing `=` by `URLSearchParams`
+ * -- is a decoration added on the way here, never part of a mechanism.
  */
 function isQueryParameter(piece: string): boolean {
-  return piece.includes('=');
+  return piece.includes('=') && trailingEqualsKey(piece) === undefined;
+}
+
+function decodePayloadPiece(piece: string): string {
+  const key = trailingEqualsKey(piece);
+  // `URLSearchParams` encodes spaces as `+` (and literal `+` as `%2B`); raw
+  // bare payloads only percent-encode, so keep literal `+` intact there.
+  return key !== undefined
+    ? decodeURIComponent(key.replace(/\+/g, ' '))
+    : decodeURIComponent(piece);
 }
 
 /**
@@ -103,7 +126,7 @@ export function payloadOfAddress(href: string): string | null {
   if (pieces.length === 0) return null;
   const bare = pieces.filter((piece) => !isQueryParameter(piece));
   if (bare.length > 1) throw new Error('The address carries more than one payload');
-  return bare.length === 1 ? decodeURI(bare[0]) : query;
+  return bare.length === 1 ? decodePayloadPiece(bare[0]) : query;
 }
 
 /** What a new tab's fragment says before the template's name. */
@@ -427,16 +450,17 @@ export class UrlProcessorService {
         // tracking, not our payload.
         if (looksLikeQueryParameters(url)) {
           this.decoded = 'not-a-mechanism';
-          window.history.replaceState({}, document.title, window.location.pathname);
-          return false;
+          // Fall through so startup still records the initial blank state in
+          // history and recovery storage (enabling Undo on the first edit).
+        } else {
+          // Deferred because this can run inside the service's own constructor,
+          // before there is an overlay to open into. A failure, and it waits to
+          // be dismissed: the reader followed a link that did not work, and the
+          // grid they are looking at instead is not an obvious clue that it
+          // didn't.
+          this.decoded = 'refused';
+          this.reportInvalidURL(error);
         }
-        // Deferred because this can run inside the service's own constructor,
-        // before there is an overlay to open into. A failure, and it waits to
-        // be dismissed: the reader followed a link that did not work, and the
-        // grid they are looking at instead is not an obvious clue that it
-        // didn't.
-        this.decoded = 'refused';
-        this.reportInvalidURL(error);
       } finally {
         // Invalid data must not remain in the address bar or be retried on refresh.
         window.history.replaceState({}, document.title, window.location.pathname);

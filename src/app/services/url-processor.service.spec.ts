@@ -7,6 +7,7 @@ import { RealLink } from '../model/link';
 import { RealJoint } from '../model/joint';
 import { NotificationService } from './notification.service';
 import { AnalyticsService } from './analytics.service';
+import { SaveHistoryService } from './save-history.service';
 
 describe('malformed address recovery', () => {
   afterEach(() => {
@@ -66,6 +67,40 @@ describe('malformed address recovery', () => {
     // The checksum still sees the whole piece, and two pieces are not a guess.
     expect(entryFor(`${broken}&utm_source=web`)).toBe('bad_link');
     expect(entryFor(`${good}&${good}`)).toBe('bad_link');
+
+    // Standard URL tools (`URL.searchParams.append`) add a trailing `=` and
+    // encode commas as `%2C` and spaces as `+`.
+    const decoratedScotch = new URL(
+      `https://app.pmksplus.com/?${TEMPLATE_LINKAGES['Scotch_Yoke']}`
+    );
+    decoratedScotch.searchParams.append('utm_source', 'web');
+    expect(entryFor(decoratedScotch.search.slice(1))).toBe('link');
+    expect(TestBed.inject(MechanismService).joints).toHaveLength(4);
+
+    const decoratedLibrary = new URL('https://app.pmksplus.com/?library');
+    decoratedLibrary.searchParams.append('utm_source', 'web');
+    expect(entryFor(decoratedLibrary.search.slice(1))).toBe('library');
+    expect(TestBed.inject(UrlProcessorService).wantsLibrary).toBe(true);
+
+    // Component-encoded payloads (`%2C`) without a trailing `=` decode too.
+    expect(entryFor(`${encodeURIComponent(good)}&utm_source=email`)).toBe('link');
+    // An empty tracking tag without `.` still counts as tracking, not a payload.
+    expect(entryFor('utm_term=&utm_source=web')).toBe('blank');
+  });
+
+  it('records the initial blank history entry on a tracking-only arrival so the first edit can undo', () => {
+    window.history.replaceState({}, '', '/?utm_source=web&utm_campaign=fall');
+    TestBed.configureTestingModule({});
+    TestBed.inject(UrlProcessorService);
+    const mechanism = TestBed.inject(MechanismService);
+    const history = TestBed.inject(SaveHistoryService);
+
+    expect(mechanism.joints).toHaveLength(0);
+    expect(history.canUndo()).toBe(false);
+    // Simulate a first edit saved to history; it must be undoable back to blank.
+    mechanism.mergeToJoints([mechanism.createRevJoint('0', '0')]);
+    mechanism.finishStructuralEdit(true);
+    expect(history.canUndo()).toBe(true);
   });
 
   it('still opens a valid mechanism with a percent-encoded backdrop name', () => {

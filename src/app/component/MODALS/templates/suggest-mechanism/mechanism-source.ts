@@ -164,6 +164,7 @@ export function readPastedLink(text: string, here: string): PastedLink {
 
   let payload: string | null;
   try {
+    if (url.hash) decodeURI(url.hash);
     payload = payloadOfAddress(address);
   } catch {
     return { kind: 'broken' };
