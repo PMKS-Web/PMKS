@@ -57,13 +57,16 @@ export class PlacementTargetService {
     source?: Joint | Link;
     placingEnd: boolean;
     snapSuspended: boolean;
+    cylinder?: boolean;
   }): CreationPlacement {
     // Picking a start on a joint or a link starts from that part, not from the
     // grid, so guides there would promise a landing the click never makes.
     if (!opts.placingEnd && this.hoveringAPart()) {
       return { point: this.svgGrid.snapToGrid(opts.cursor, opts.snapSuspended), guides: [] };
     }
-    const mergeTarget = opts.placingEnd ? this.target(opts.cursor, opts.source) : undefined;
+    const mergeTarget = opts.placingEnd
+      ? this.target(opts.cursor, opts.source, opts.cylinder)
+      : undefined;
     const references = this.mechanism
       .visibleJoints()
       .filter((other) => !(other instanceof PrisJoint));

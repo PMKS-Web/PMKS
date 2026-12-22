@@ -1888,6 +1888,7 @@ export class NewGridComponent implements OnDestroy {
       source: this.cylinderCreateAt ?? this.linkCreateFrom,
       placingEnd: this.dragState.isCreatingPart,
       snapSuspended: suspended,
+      cylinder: this.dragState.grid === gridStates.createCylinder,
     });
   }
 
