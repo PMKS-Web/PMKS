@@ -785,11 +785,98 @@ record(
   afterDragChain.joints === 3 && afterDragChain.links === 2 && (await gestureIdle()),
   afterDragChain
 );
-// Cancel an armed tool without committing anything, then Undo removes the chained link.
+// Cancel an armed tool without committing anything, then verify Attach Link pressed
+// on bare grid (away from the joint) aims the free end as the finger drags without
+// panning the grid and places on release, and Undo removes both chained links.
 await tipPanel.getByRole('button', { name: 'Attach Link', exact: true }).tap();
 await page.waitForTimeout(200);
 await page.getByRole('button', { name: 'Cancel' }).tap();
 await page.waitForTimeout(250);
+await tipPanel.getByRole('button', { name: 'Attach Link', exact: true }).tap();
+await page.waitForTimeout(250);
+const offJointStart = { x: 240, y: 170 };
+const offJointEnd = { x: 140, y: 130 };
+const panBeforeOffJoint = await page.evaluate(() => {
+  const g = window.ng.getComponent(document.querySelector('app-new-grid'));
+  return { pan: g.svgGrid.getPan(), links: g.mechanismSrv.links.length };
+});
+const offCdp = await context.newCDPSession(page);
+await offCdp.send('Input.dispatchTouchEvent', {
+  type: 'touchStart',
+  touchPoints: [{ x: offJointStart.x, y: offJointStart.y, id: 13 }],
+});
+await page.waitForTimeout(50);
+const midTouchdown = await page.evaluate(() => {
+  const g = window.ng.getComponent(document.querySelector('app-new-grid'));
+  return {
+    links: g.mechanismSrv.links.length,
+    preview: !!g.linkPreview,
+    stroke: g.dragState.stroke.live,
+  };
+});
+for (let step = 1; step <= 6; step++) {
+  await offCdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      {
+        x: Math.round(offJointStart.x + ((offJointEnd.x - offJointStart.x) * step) / 6),
+        y: Math.round(offJointStart.y + ((offJointEnd.y - offJointStart.y) * step) / 6),
+        id: 13,
+      },
+    ],
+  });
+  await page.waitForTimeout(25);
+}
+const midOffDrag = await page.evaluate(() => {
+  const g = window.ng.getComponent(document.querySelector('app-new-grid'));
+  const to = g.linkPreview ? g.svgGrid.modelToScreen(g.linkPreview.to) : null;
+  return {
+    links: g.mechanismSrv.links.length,
+    pan: g.svgGrid.getPan(),
+    previewTo: to ? { x: to.x, y: to.y } : null,
+  };
+});
+await offCdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await offCdp.detach();
+await page.waitForTimeout(450);
+const afterOffJoint = await page.evaluate(() => {
+  const g = window.ng.getComponent(document.querySelector('app-new-grid'));
+  const tip = g.mechanismSrv.joints[g.mechanismSrv.joints.length - 1];
+  const tipScreen = tip ? g.svgGrid.modelToScreen(tip) : null;
+  return {
+    links: g.mechanismSrv.links.length,
+    pan: g.svgGrid.getPan(),
+    tipScreen: tipScreen ? { x: tipScreen.x, y: tipScreen.y } : null,
+  };
+});
+record(
+  'touch Attach Link pressed away from the joint follows the finger without panning and places on release',
+  midTouchdown.links === panBeforeOffJoint.links &&
+    midTouchdown.stroke &&
+    midTouchdown.preview &&
+    midOffDrag.links === panBeforeOffJoint.links &&
+    midOffDrag.previewTo &&
+    Math.hypot(midOffDrag.previewTo.x - offJointEnd.x, midOffDrag.previewTo.y - offJointEnd.y) <
+      25 &&
+    Math.hypot(
+      midOffDrag.pan.x - panBeforeOffJoint.pan.x,
+      midOffDrag.pan.y - panBeforeOffJoint.pan.y
+    ) < 2 &&
+    afterOffJoint.links === panBeforeOffJoint.links + 1 &&
+    Math.hypot(
+      afterOffJoint.pan.x - panBeforeOffJoint.pan.x,
+      afterOffJoint.pan.y - panBeforeOffJoint.pan.y
+    ) < 2 &&
+    afterOffJoint.tipScreen &&
+    Math.hypot(
+      afterOffJoint.tipScreen.x - offJointEnd.x,
+      afterOffJoint.tipScreen.y - offJointEnd.y
+    ) < 25 &&
+    (await gestureIdle()),
+  { panBeforeOffJoint, midTouchdown, midOffDrag, afterOffJoint }
+);
+await page.locator('button[aria-label="Undo"]').tap();
+await page.waitForTimeout(350);
 await page.locator('button[aria-label="Undo"]').tap();
 await page.waitForTimeout(400);
 const afterUndoDrag = await page.evaluate(() => {
@@ -810,10 +897,16 @@ const touchRoutes = await tipPanel.evaluate((panel) => ({
   bg: !!panel.querySelector('button[aria-label="Background Image"]'),
   lockAll: !!panel.querySelector('button[aria-label="Lock All"]'),
   unlockAll: !!panel.querySelector('button[aria-label="Unlock All"]'),
+  scrollFadesVisible: [...panel.querySelectorAll('.scrollFadeBottom')].filter(
+    (el) => getComputedStyle(el).display !== 'none'
+  ).length,
 }));
 record(
-  'expanded Edit sheet exposes Background Image and Lock/Unlock All on touch',
-  touchRoutes.bg && touchRoutes.lockAll && touchRoutes.unlockAll,
+  'expanded Edit sheet exposes Background Image and Lock/Unlock All on touch without bottom scroll fade',
+  touchRoutes.bg &&
+    touchRoutes.lockAll &&
+    touchRoutes.unlockAll &&
+    touchRoutes.scrollFadesVisible === 0,
   touchRoutes
 );
 await page.locator('.sheetHandle').click();
@@ -2015,6 +2108,41 @@ const screenOf = (id) =>
       fullMetrics.stop === 'full' &&
       fullMetrics.plotHeight >= halfMetrics.plotHeight + 40,
     { halfMetrics, fullMetrics }
+  );
+
+  // Switching graph pills on phone slides horizontally (no vertical unroll),
+  // and touch Kinematic Analysis omits the Edit-mode Attach Tracer / Force strip.
+  // Joint B opens on Velocity (index 1), so Acceleration (index 2) slides from
+  // the right and Position (index 0) slides back from the left.
+  await sPage.locator('app-left-tabs .phoneGraphTabs button').nth(2).tap();
+  await sPage.waitForTimeout(100);
+  const slideRight = await sPage.evaluate(() => {
+    const inner = document.querySelector(
+      'app-left-tabs app-analysis-graph-section:not(.phoneHidden) .graphBodyInner'
+    );
+    return !!inner && inner.classList.contains('slideFromRight');
+  });
+  await sPage.locator('app-left-tabs .phoneGraphTabs button').nth(0).tap();
+  await sPage.waitForTimeout(100);
+  const slideLeft = await sPage.evaluate(() => {
+    const inner = document.querySelector(
+      'app-left-tabs app-analysis-graph-section:not(.phoneHidden) .graphBodyInner'
+    );
+    return !!inner && inner.classList.contains('slideFromLeft');
+  });
+  await sPage.evaluate(() => {
+    const grid = window.ng.getComponent(document.querySelector('app-new-grid'));
+    const link = grid.mechanismSrv.links[0];
+    grid.activeObjService.replacePartSelection(link);
+  });
+  await sPage.waitForTimeout(400);
+  const analysisAttachCount = await sPage.evaluate(
+    () => document.querySelectorAll('app-left-tabs .analysisAttach').length
+  );
+  record(
+    'phone Kinematic Analysis slides graphs horizontally between pills and omits Attach buttons',
+    slideRight && slideLeft && analysisAttachCount === 0,
+    { slideRight, slideLeft, analysisAttachCount }
   );
 
   // 4. Force Analysis Setup shows all suggested fixes above the viewport edge,

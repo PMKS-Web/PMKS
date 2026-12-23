@@ -66,7 +66,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { fromEvent } from 'rxjs';
 import { MechanismService } from '../../services/mechanism.service';
 import { TutorialService } from '../../services/tutorial.service';
-import { guidedCreation, tutorialPlacement } from '../../model/tutorial-editor-guide';
+import { guidedCreation } from '../../model/tutorial-editor-guide';
 import { WhatsNewService } from '../../services/whats-new.service';
 import { UrlProcessorService } from '../../services/url-processor.service';
 import { GridUtilsService } from '../../services/grid-utils.service';
@@ -87,7 +87,7 @@ import { groupTransformRefusal } from '../../model/group-transform-refusal';
 import { Lockable } from '../../model/lock-set';
 import { Joint, PrisJoint, RealJoint, RevJoint } from '../../model/joint';
 import { Coord } from '../../model/coord';
-import { landsOnItsStart, missedOwnJoint, strokeTarget } from './stroke-landing';
+import * as strokeLanding from './stroke-landing';
 import { holdOffJoint, refuseForceOnJoint, refusedJointAt } from '../../model/force-on-joint';
 import { constrainForceAnchor } from '../../model/force-anchor';
 import {
@@ -1215,7 +1215,8 @@ export class NewGridComponent implements OnDestroy {
     if (
       this.dragState.grid === gridStates.pickLinkStart ||
       this.dragState.grid === gridStates.pickCylinderStart ||
-      this.dragState.grid === gridStates.placeInSlot
+      this.dragState.grid === gridStates.placeInSlot ||
+      strokeLanding.isTouchEndpointDown(event, this.dragState.isCreatingPart)
     ) {
       return;
     }
@@ -3821,15 +3822,21 @@ export class NewGridComponent implements OnDestroy {
     return this.synthCanvas.dragging || this.selectionGesture !== undefined || held;
   }
 
-  /** A travelled stroke's release is the second click, delivered where it came up. */
+  /** A creation stroke's release delivers the second click where the finger came up. */
   private finishCreationStroke($event: MouseEvent): void {
     const travelled = $event.button === 0 && !this.pressDidNotTravel($event);
     if (!this.dragState.finishStroke(travelled)) return;
     this.mouseLocation = this.svgGrid.screenToModelFromXY($event.clientX, $event.clientY);
     this.snapSuspended = $event.altKey;
     const start = this.linkCreateStart ?? this.cylinderCreateStart;
-    if (!this.creationMergeTarget && landsOnItsStart(start, this.creationLanding())) return;
-    const target = strokeTarget($event, this.mechanismSrv.joints, this.mechanismSrv.links);
+    if (!this.creationMergeTarget && strokeLanding.landsOnItsStart(start, this.creationLanding()))
+      return;
+    const target = strokeLanding.resolveStrokeTarget(
+      $event,
+      this.mechanismSrv.joints,
+      this.mechanismSrv.links,
+      this.creationStart()
+    );
     if (!target) return;
     this.setLastLeftClick(target, $event);
     this.mouseDown($event);
@@ -4138,8 +4145,37 @@ export class NewGridComponent implements OnDestroy {
   /** Whether a synthesis handle claimed the press that is in flight. */
   private synthPressTaken = false;
 
+  private creationStart() {
+    return {
+      grid: this.dragState.grid,
+      cylinderCreateAt: this.cylinderCreateAt,
+      linkCreateFrom: this.linkCreateFrom,
+    };
+  }
+
+  private beginTouchCreationEndpoint(event: MouseEvent): boolean {
+    if (!strokeLanding.isTouchEndpointDown(event, this.dragState.isCreatingPart)) return false;
+    this.timeMouseDown = Date.now();
+    this.synthPressTaken = false;
+    this.dragState.press();
+    const { clientX, clientY, pageX, pageY, altKey } = event;
+    [this.startX, this.startY, this.snapSuspended] = [pageX, pageY, altKey];
+    this.mouseLocation = this.svgGrid.cursorAt = this.svgGrid.screenToModelFromXY(clientX, clientY);
+    this.syncCreationGuides();
+    const { dragState, lastLeftClick, notify, viewport } = this;
+    strokeLanding.startTouchEndpointStroke(
+      dragState,
+      this.creationStart(),
+      lastLeftClick,
+      notify,
+      viewport
+    );
+    return true;
+  }
+
   mouseDown($event: MouseEvent) {
     if ($event instanceof PointerEvent && this.placeSynthesisByTouch($event)) return;
+    if (this.beginTouchCreationEndpoint($event)) return;
     // A press that *finishes* a creation gesture -- the second click of a link
     // or a cylinder -- makes a part whose geometry is read off the pose it was
     // drawn at. That is capturing, in the plan's §6.2 terms, so it is staged
@@ -4155,12 +4191,14 @@ export class NewGridComponent implements OnDestroy {
       // makes is half one and half the other, exactly what the merge and
       // slot-cut refusals exist to prevent. Refused the same way, and offered
       // again at the start pose where both halves mean the same thing.
-      if (this.creationWouldCrossMachines()) {
+      if (
+        strokeLanding.creationCrossesMachines(this.creationAnchorPart(), this.lastLeftClick, (p) =>
+          this.mechanismSrv.indexOfMechanismContaining(p)
+        )
+      ) {
         this.notify.refusal('merge.crosses-machines', MERGE_REFUSAL_MESSAGES['crosses-machines']);
         this.dragState.cancel();
-        this.linkCreateStart = undefined;
-        this.linkCreateFrom = undefined;
-        this.panelArmedTool = undefined;
+        this.linkCreateStart = this.linkCreateFrom = this.panelArmedTool = undefined;
         this.axisSnapGuides = [];
         return;
       }
@@ -4170,57 +4208,28 @@ export class NewGridComponent implements OnDestroy {
     this.mouseDownNow($event);
   }
 
-  /**
-   * Whether the part this creation gesture started from and the one it is about
-   * to land on belong to two different machines.
-   *
-   * The staged machine is whichever end the canvas has selected; the other end
-   * is not staged, so it would be restored to its own start by the same rebuild
-   * that keeps the first at the reader's pose.
-   */
-  private creationWouldCrossMachines(): boolean {
-    const from = this.creationAnchorPart();
-    const onto = this.lastLeftClick;
-    if (!from || typeof onto === 'string' || onto instanceof SynthesisPose) return false;
-    if (!(onto instanceof Joint || onto instanceof Link)) return false;
-    const a = this.mechanismSrv.indexOfMechanismContaining(from);
-    const b = this.mechanismSrv.indexOfMechanismContaining(onto);
-    return a !== -1 && b !== -1 && a !== b;
-  }
-
   /** Reject an invalid landing before the canvas wires up either end. */
   private refusesCreationHere(): boolean {
     const cylinder = this.dragState.grid === gridStates.createCylinder;
     if (!this.dragState.isCreatingLink && !cylinder) return false;
-    const landed =
-      this.lastLeftClickType === 'Joint' && this.lastLeftClick instanceof Joint
-        ? this.lastLeftClick
-        : undefined;
-    const from = cylinder ? (this.cylinderCreateAt ?? this.cylinderCreateOn) : this.linkCreateFrom;
-    const guide = this.tutorial.editorGuide();
-    const placement =
-      guide &&
-      tutorialPlacement(guide, {
-        kind: cylinder ? 'cylinder' : 'bar',
-        source: from,
-        target: landed ?? this.creationMergeTarget,
-        grid: this.lastLeftClickType === 'Grid',
-        start: cylinder ? this.cylinderCreateStart : this.linkCreateStart,
-        end: this.creationLanding(),
-      });
-    if (placement === 'retry') {
-      this.dragState.keepCreatingThroughRelease();
-      this.notify.refusal(
-        'tutorial.place-free-end',
-        'Place the new end on an open spot on the grid, away from the existing joints and links.'
-      );
-      return true;
+    const verdict = strokeLanding.creationLandingRefusal({
+      cylinder,
+      landed: this.lastLeftClick instanceof Joint ? this.lastLeftClick : undefined,
+      from: cylinder ? (this.cylinderCreateAt ?? this.cylinderCreateOn) : this.linkCreateFrom,
+      mergeTarget: this.creationMergeTarget,
+      onGrid: this.lastLeftClickType === 'Grid',
+      start: cylinder ? this.cylinderCreateStart : this.linkCreateStart,
+      end: this.creationLanding(),
+      guide: this.tutorial.editorGuide(),
+      attachRefusal: (part) => this.mechanismSrv.attachRefusal(part),
+      dragState: this.dragState,
+      notify: this.notify,
+    });
+    if (verdict === 'allow') return false;
+    if (verdict === 'cancel') {
+      this.abandonGesture();
+      this.cylinderCreateOn = this.cylinderCreateAt = undefined;
     }
-    const closed = this.mechanismSrv.attachRefusal(landed) ?? this.mechanismSrv.attachRefusal(from);
-    if (!closed && placement !== 'cancel') return false;
-    if (closed) this.notify.refusal(closed.code, closed.long);
-    this.abandonGesture();
-    this.cylinderCreateOn = this.cylinderCreateAt = undefined;
     return true;
   }
 
@@ -4370,7 +4379,9 @@ export class NewGridComponent implements OnDestroy {
           // Except the joint it starts from, which would make a ram of no
           // length: the press is a drag's start or a miss, as for a link.
           if (onto && onto === this.cylinderCreateAt) {
-            this.dragState.pressOnStart(missedOwnJoint('cylinder', this.notify, this.viewport));
+            this.dragState.pressOnStart(
+              strokeLanding.missedOwnJoint('cylinder', this.notify, this.viewport)
+            );
             break;
           }
           this.commitCylinderCreation(
@@ -4482,7 +4493,9 @@ export class NewGridComponent implements OnDestroy {
                 // stroke holds the canvas still, its release is the second
                 // click, and the notice waits for a release that did not travel.
                 if (from.id === joint2.id) {
-                  this.dragState.pressOnStart(missedOwnJoint('link', this.notify, this.viewport));
+                  this.dragState.pressOnStart(
+                    strokeLanding.missedOwnJoint('link', this.notify, this.viewport)
+                  );
                   return;
                 }
                 // Make sure link is not being attached to the same link
@@ -4619,6 +4632,7 @@ export class NewGridComponent implements OnDestroy {
   }
 
   handleTap() {
+    if (this.dragState.isPlacingTool) return;
     if (this.lastLeftClick == 'grid') {
       console.log('tap on grid');
       this.activeObjService.updateSelectedObj(undefined);

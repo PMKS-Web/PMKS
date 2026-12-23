@@ -10,6 +10,8 @@
  */
 export class CreationStroke {
   private held = false;
+  /** Whether lifting without travelling still finishes the part (touch second-end placement). */
+  private commitWithoutTravel = false;
   /** Said when a stroke from the part's own first joint comes up without travelling. */
   private onMiss?: () => void;
 
@@ -21,27 +23,34 @@ export class CreationStroke {
   /**
    * `onMiss` is for a press on the joint the part starts from: a drag from it
    * draws the part, and a tap on it is a second click that cannot finish it.
+   * `commitOnTap` is for a touch press placing the second end anywhere else:
+   * dragging aims the free end without panning the grid, and both a drag and a
+   * plain tap finish the part on release.
    */
-  begin(onMiss?: () => void): void {
+  begin(onMiss?: () => void, commitOnTap = false): void {
     this.held = true;
     this.onMiss = onMiss;
+    this.commitWithoutTravel = commitOnTap;
   }
 
   /** Every way out of a gesture that is not this stroke's own release. */
   drop(): void {
     this.held = false;
     this.onMiss = undefined;
+    this.commitWithoutTravel = false;
   }
 
   /**
    * The pointer came up. Returns whether that release finishes the part --
-   * true only for a stroke that travelled while the gesture is still open.
+   * true when the gesture is still open and the press either travelled or was
+   * started to commit on tap.
    */
   release(travelled: boolean, open: boolean): boolean {
     const was = this.held;
     const miss = this.onMiss;
+    const commitOnTap = this.commitWithoutTravel;
     this.drop();
     if (was && !travelled) miss?.();
-    return was && travelled && open;
+    return was && (travelled || commitOnTap) && open;
   }
 }

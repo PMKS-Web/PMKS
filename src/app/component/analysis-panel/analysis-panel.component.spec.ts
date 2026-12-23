@@ -19,8 +19,6 @@ import {
 import { TEMPLATE_LINKAGES } from '../MODALS/templates/template-linkages';
 import { AnalysisPanelStateService } from '../../services/analysis-panel-state.service';
 import { ViewportService } from '../../services/viewport.service';
-import { TutorialService } from '../../services/tutorial.service';
-import { EditPermissionService } from '../../services/edit-permission.service';
 import { AnalysisPanelComponent } from './analysis-panel.component';
 
 async function createPanel(payload: string, selectedId: string, mode: TabID = TabID.ANALYZE) {
@@ -55,10 +53,6 @@ async function createPanel(payload: string, selectedId: string, mode: TabID = Ta
       { provide: MechanismService, useValue: fixtureData.service },
       { provide: SettingsService, useValue: fixtureData.settings },
       { provide: SelectedTabService, useValue: tabs },
-      {
-        provide: TutorialService,
-        useValue: { editorGuide: () => undefined },
-      },
     ],
     schemas: [NO_ERRORS_SCHEMA],
   })
@@ -669,33 +663,29 @@ describe('AnalysisPanelComponent drawing switches', () => {
     fixture.destroy();
   });
 
-  it('enforces tutorial guidedCreation on touch Force and Tracer buttons', async () => {
-    const { fixture, fixtureData } = await createPanel(
-      TEMPLATE_LINKAGES['4-Bar'],
-      'AB',
-      TabID.FORCE
-    );
-    TestBed.inject(ViewportService).isTouch.set(true);
-    vi.spyOn(TestBed.inject(EditPermissionService), 'linkAttachmentRefusal').mockReturnValue(
-      undefined
-    );
-    const tutorial = TestBed.inject(TutorialService);
-    vi.spyOn(tutorial, 'editorGuide').mockReturnValue({ action: 'observe' });
-    const createForce = vi.fn();
-    const addTracer = vi.fn();
-    Object.assign(fixtureData.service, {
-      createForceAtCOM: createForce,
-      addJointAtCOM: addTracer,
-    });
+  it('omits edit attach buttons on touch analysis panels and tracks horizontal pill slide direction', async () => {
+    const { fixture } = await createPanel(TEMPLATE_LINKAGES['4-Bar'], 'AB', TabID.ANALYZE);
+    const viewport = TestBed.inject(ViewportService);
+    viewport.isTouch.set(true);
+    viewport.isPhone.set(true);
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.querySelector('.analysisAttach')).toBeNull();
     const panel = fixture.componentInstance;
-    expect(panel.attachRefusal('force')).toContain('Not part of this tutorial step');
-    expect(panel.attachRefusal('tracer')).toContain('Not part of this tutorial step');
-    panel.addForceAtCOM();
-    panel.addTracerAtCOM();
-    expect(createForce).not.toHaveBeenCalled();
-    expect(addTracer).not.toHaveBeenCalled();
+    expect(panel.phoneGraphSlide).toBe('none');
+
+    const keys = ['LAng', 'LAngVel', 'LAngAcc'] as const;
+    panel.choosePhoneGraph(keys, 2);
+    expect(panel.phoneGraphSlide).toBe('right');
+    panel.choosePhoneGraph(keys, 0);
+    expect(panel.phoneGraphSlide).toBe('left');
+    panel.choosePhoneGraph(keys, 0);
+    expect(panel.phoneGraphSlide).toBe('none');
+
+    panel.selectPanelTab(1);
+    expect(panel.phoneGraphSlide).toBe('right');
+    panel.selectPanelTab(0);
+    expect(panel.phoneGraphSlide).toBe('left');
     fixture.destroy();
   });
 });

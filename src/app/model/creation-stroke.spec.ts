@@ -42,4 +42,18 @@ describe('CreationStroke', () => {
     expect(stroke.release(false, true)).toBe(false);
     expect(miss).not.toHaveBeenCalled();
   });
+
+  it('commits on both tap and drag when begun with commitOnTap', () => {
+    const stroke = new CreationStroke();
+    stroke.begin(undefined, true);
+    expect(stroke.live).toBe(true);
+    expect(stroke.release(false, true)).toBe(true);
+    expect(stroke.live).toBe(false);
+
+    stroke.begin(undefined, true);
+    expect(stroke.release(true, true)).toBe(true);
+
+    stroke.begin(undefined, true);
+    expect(stroke.release(false, false)).toBe(false);
+  });
 });

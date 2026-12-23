@@ -264,6 +264,7 @@
             [expanded]="viewport.isPhone() ? !phoneHides('JPos') : isExpanded('JPos')"
             [collapsible]="!viewport.isPhone()"
             [tabTitled]="viewport.isPhone()"
+            [slideDirection]="phoneGraphSlide"
             [class.phoneHidden]="phoneHides('JPos')"
             [attr.id]="viewport.isPhone() ? 'phone-graph-0' : null"
             [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -289,6 +290,7 @@
             [expanded]="viewport.isPhone() ? !phoneHides('JVel') : isExpanded('JVel', true)"
             [collapsible]="!viewport.isPhone()"
             [tabTitled]="viewport.isPhone()"
+            [slideDirection]="phoneGraphSlide"
             [class.phoneHidden]="phoneHides('JVel')"
             [attr.id]="viewport.isPhone() ? 'phone-graph-1' : null"
             [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -305,6 +307,7 @@
             [expanded]="viewport.isPhone() ? !phoneHides('JAcc') : isExpanded('JAcc')"
             [collapsible]="!viewport.isPhone()"
             [tabTitled]="viewport.isPhone()"
+            [slideDirection]="phoneGraphSlide"
             [class.phoneHidden]="phoneHides('JAcc')"
             [attr.id]="viewport.isPhone() ? 'phone-graph-2' : null"
             [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -343,6 +346,7 @@
                 [expanded]="viewport.isPhone() ? !phoneHides('LAng') : isExpanded('LAng')"
                 [collapsible]="!viewport.isPhone()"
                 [tabTitled]="viewport.isPhone()"
+                [slideDirection]="phoneGraphSlide"
                 [class.phoneHidden]="phoneHides('LAng')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-0' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -361,6 +365,7 @@
                 "
                 [collapsible]="!viewport.isPhone()"
                 [tabTitled]="viewport.isPhone()"
+                [slideDirection]="phoneGraphSlide"
                 [class.phoneHidden]="phoneHides('LAngVel')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-1' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -377,6 +382,7 @@
                 [expanded]="viewport.isPhone() ? !phoneHides('LAngAcc') : isExpanded('LAngAcc')"
                 [collapsible]="!viewport.isPhone()"
                 [tabTitled]="viewport.isPhone()"
+                [slideDirection]="phoneGraphSlide"
                 [class.phoneHidden]="phoneHides('LAngAcc')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-2' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -406,6 +412,7 @@
                 [expanded]="viewport.isPhone() ? !phoneHides('LPos') : isExpanded('LPos')"
                 [collapsible]="!viewport.isPhone()"
                 [tabTitled]="viewport.isPhone()"
+                [slideDirection]="phoneGraphSlide"
                 [class.phoneHidden]="phoneHides('LPos')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-0' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -423,6 +430,7 @@
                 [expanded]="viewport.isPhone() ? !phoneHides('LVel') : isExpanded('LVel', true)"
                 [collapsible]="!viewport.isPhone()"
                 [tabTitled]="viewport.isPhone()"
+                [slideDirection]="phoneGraphSlide"
                 [class.phoneHidden]="phoneHides('LVel')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-1' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -440,6 +448,7 @@
                 [expanded]="viewport.isPhone() ? !phoneHides('LAcc') : isExpanded('LAcc')"
                 [collapsible]="!viewport.isPhone()"
                 [tabTitled]="viewport.isPhone()"
+                [slideDirection]="phoneGraphSlide"
                 [class.phoneHidden]="phoneHides('LAcc')"
                 [attr.id]="viewport.isPhone() ? 'phone-graph-2' : null"
                 [attr.role]="viewport.isPhone() ? 'tabpanel' : null"
@@ -453,48 +462,6 @@
         </div>
       } @else {
         <ng-container [ngTemplateOutlet]="forceContent"></ng-container>
-      }
-      <!-- Touch readers reach link annotations below the graphs so graphs stay
-           immediately visible at Half and Full without scrolling past Attach. -->
-      @if (viewport.isTouch() && shownLink && !selectedCylinder) {
-        @let forceRefusal = attachRefusal('force');
-        @let tracerRefusal = attachRefusal('tracer');
-        @let sharedRefusal =
-          inForceAnalysis
-            ? forceRefusal && forceRefusal === tracerRefusal
-              ? forceRefusal
-              : null
-            : tracerRefusal;
-        <div class="analysisAttach">
-          <div class="analysisAttachOverline">Attach</div>
-          @if (sharedRefusal) {
-            <p class="analysisAttachRefusal">{{ sharedRefusal }}</p>
-          }
-          <div class="analysisAttachStrip">
-            @if (inForceAnalysis) {
-              <button-block
-                customIcon="add_force"
-                ariaLabel="Add Force"
-                [tooltip]="
-                  forceRefusal ?? 'Attach an external force at this link’s center of mass.'
-                "
-                [disabled]="!!forceRefusal"
-                [class.tutorial-next]="tutorialAttachActive('force')"
-                (pressed)="addForceAtCOM()"
-                >Force</button-block
-              >
-            }
-            <button-block
-              customIcon="add_tracer"
-              ariaLabel="Add Tracer Point"
-              [tooltip]="tracerRefusal ?? 'Place a tracer point at this link’s center of mass.'"
-              [disabled]="!!tracerRefusal"
-              [class.tutorial-next]="tutorialAttachActive('tracer')"
-              (pressed)="addTracerAtCOM()"
-              >Tracer Point</button-block
-            >
-          </div>
-        </div>
       }
     </panel-section>
   }

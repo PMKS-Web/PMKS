@@ -1,8 +1,124 @@
 import { Coord } from '../../model/coord';
-import { Joint } from '../../model/joint';
+import { Force } from '../../model/force';
+import { Joint, RealJoint } from '../../model/joint';
 import { Link, RealLink } from '../../model/link';
+import { TutorialEditorGuide, tutorialPlacement } from '../../model/tutorial-editor-guide';
+import { gridStates } from '../../model/utils';
+import { DragStateService } from '../../services/drag-state.service';
 import { NotificationService } from '../../services/notification.service';
 import { ViewportService } from '../../services/viewport.service';
+
+export interface CreationStart {
+  readonly grid: gridStates;
+  readonly cylinderCreateAt: RealJoint | undefined;
+  readonly linkCreateFrom: Joint | Link | undefined;
+}
+
+/** True for a touch/pen primary pointerdown while placing a link or cylinder's second end. */
+export function isTouchEndpointDown(
+  event: MouseEvent | undefined,
+  isCreatingPart: boolean
+): event is PointerEvent {
+  return (
+    isCreatingPart &&
+    event instanceof PointerEvent &&
+    event.type === 'pointerdown' &&
+    event.button === 0 &&
+    event.pointerType !== 'mouse'
+  );
+}
+
+/** The existing joint an armed creation gesture started from, if any. */
+function creationStartJoint({
+  grid,
+  cylinderCreateAt,
+  linkCreateFrom,
+}: CreationStart): RealJoint | undefined {
+  if (grid === gridStates.createCylinder) return cylinderCreateAt;
+  return linkCreateFrom instanceof RealJoint ? linkCreateFrom : undefined;
+}
+
+/** Whether `target` is the same joint an armed creation gesture started from. */
+function isCreationStartJoint(target: unknown, startJoint: RealJoint | undefined): boolean {
+  return !!startJoint && target instanceof RealJoint && target.id === startJoint.id;
+}
+
+/** Start a touch preview stroke for placing a link or cylinder's second end. */
+export function startTouchEndpointStroke(
+  dragState: DragStateService,
+  start: CreationStart,
+  clicked: unknown,
+  notify: NotificationService,
+  viewport: ViewportService
+): void {
+  if (isCreationStartJoint(clicked, creationStartJoint(start))) {
+    const part = dragState.grid === gridStates.createCylinder ? 'cylinder' : 'link';
+    dragState.pressOnStart(missedOwnJoint(part, notify, viewport));
+  } else {
+    dragState.pressToPlaceEndpoint();
+  }
+}
+
+/** Whether a creation gesture's start part and landing part belong to different mechanisms. */
+export function creationCrossesMachines(
+  from: Joint | Link | Force | undefined,
+  onto: unknown,
+  mechanismOf: (part: Joint | Link | Force) => number
+): boolean {
+  if (!from || !(onto instanceof Joint || onto instanceof Link)) return false;
+  const a = mechanismOf(from);
+  const b = mechanismOf(onto);
+  return a !== -1 && b !== -1 && a !== b;
+}
+
+/** Where a stroke ended, excluding the joint an armed creation started from. */
+export function resolveStrokeTarget(
+  event: MouseEvent,
+  joints: readonly Joint[],
+  links: Link[],
+  start: CreationStart
+): Joint | RealLink | 'grid' | undefined {
+  const target = strokeTarget(event, joints, links);
+  return !target || isCreationStartJoint(target, creationStartJoint(start)) ? undefined : target;
+}
+
+/** Check whether an armed creation landing is refused by a tutorial or mechanism rule. */
+export function creationLandingRefusal(opts: {
+  cylinder: boolean;
+  landed: Joint | undefined;
+  from: Joint | Link | undefined;
+  mergeTarget: Joint | undefined;
+  onGrid: boolean;
+  start: Coord | undefined;
+  end: Coord;
+  guide: TutorialEditorGuide | undefined;
+  attachRefusal: (part: Joint | Link | undefined) => { code: string; long: string } | undefined;
+  dragState: DragStateService;
+  notify: NotificationService;
+}): 'allow' | 'retry' | 'cancel' {
+  const placement =
+    opts.guide &&
+    tutorialPlacement(opts.guide, {
+      kind: opts.cylinder ? 'cylinder' : 'bar',
+      source: opts.from,
+      target: opts.landed ?? opts.mergeTarget,
+      grid: opts.onGrid,
+      start: opts.start,
+      end: opts.end,
+    });
+  if (placement === 'retry') {
+    opts.dragState.keepCreatingThroughRelease();
+    opts.notify.refusal(
+      'tutorial.place-free-end',
+      'Place the new end on an open spot on the grid, away from the existing joints and links.'
+    );
+    return 'retry';
+  }
+  const closed = opts.attachRefusal(opts.landed) ?? opts.attachRefusal(opts.from);
+  if (!closed && placement !== 'cancel') return 'allow';
+  if (closed) opts.notify.refusal(closed.code, closed.long);
+  return 'cancel';
+}
 
 /**
  * Whether a stroke would land on its own first point: a wobble past the drag

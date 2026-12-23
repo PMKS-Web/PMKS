@@ -50,10 +50,6 @@ export interface ForceAnalysisRow {
   label: string;
 }
 
-import { EditPermissionService } from '../../services/edit-permission.service';
-import { TutorialService } from '../../services/tutorial.service';
-import { guidedCreation, tutorialRefusal } from '../../model/tutorial-editor-guide';
-import { ButtonComponent } from '../BLOCKS/button/button.component';
 @Component({
   selector: 'app-analysis-panel',
   templateUrl: './analysis-panel.component.html',
@@ -71,7 +67,6 @@ import { ButtonComponent } from '../BLOCKS/button/button.component';
     ReactiveFormsModule,
     NgTemplateOutlet,
     DrawingSwitchesComponent,
-    ButtonComponent,
   ],
 })
 export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
@@ -84,9 +79,10 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
   private tabs = inject(SelectedTabService);
   private comparison = inject(AnalysisCompareService);
   private readonly panelState = inject(AnalysisPanelStateService);
-  private readonly tutorial = inject(TutorialService);
   readonly kinematicsTab = this.panelState.linkKinematicsTab;
   readonly analysisWide = this.panelState.widePanel;
+  /** Direction a phone graph tab slides in from on pill/tab switches. */
+  phoneGraphSlide: 'left' | 'right' | 'none' = 'none';
 
   toggleAnalysisWidth(): void {
     this.panelState.toggleWidePanel();
@@ -111,6 +107,8 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   selectPanelTab(index: number): void {
+    const prev = this.panelTabIndex;
+    this.phoneGraphSlide = index > prev ? 'right' : index < prev ? 'left' : 'none';
     if (this.showKinematic) this.kinematicsTab.set(index === 1 ? 'com' : 'rot');
     else this.forceAnalysisFormGroup.patchValue({ mode: String(index) });
   }
@@ -326,8 +324,6 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
     this.tabs.setTab(TabID.FORCE);
   }
 
-  private permission = inject(EditPermissionService);
-
   /** The three graphs a phone shows as tabs for what is selected, if any. */
   get phoneGraphs(): { keys: readonly string[]; labels: readonly string[] } | null {
     if (!this.viewport.isPhone() || !this.showKinematic || !this.selectionIsSimulatable)
@@ -353,46 +349,12 @@ export class AnalysisPanelComponent implements OnInit, OnDestroy, DoCheck {
     return graphs.keys[this.phoneGraph(graphs.keys)] !== key;
   }
 
-  /** A tab chosen: that graph alone is open, and the card shows it whole. */
+  /** A tab chosen: that graph alone is open, sliding horizontally in the pill's direction. */
   choosePhoneGraph(keys: readonly string[], index: number): void {
+    const prev = this.phoneGraph(keys);
+    this.phoneGraphSlide = index > prev ? 'right' : index < prev ? 'left' : 'none';
     keys.forEach((key, i) => this.setExpanded(key, i === index));
     this.revealPhoneGraph();
-  }
-
-  /**
-   * Why a force or tracer point cannot be attached to the shown link now, or
-   * undefined when it can: at the start pose, on a link that takes them, and
-   * permitted by any active tutorial step.
-   */
-  attachRefusal(kind?: 'force' | 'tracer'): string | undefined | null {
-    const link = this.shownLink;
-    if (!link) return null;
-    const refused = this.permission.linkAttachmentRefusal(link)?.long;
-    if (refused) return refused;
-    const guide = this.tutorial.editorGuide();
-    if (guide && kind && !guidedCreation(guide, kind, link)) {
-      return tutorialRefusal(guide).long;
-    }
-    return undefined;
-  }
-
-  tutorialAttachActive(kind: 'force' | 'tracer'): boolean {
-    const guide = this.tutorial.editorGuide();
-    const link = this.shownLink;
-    return (
-      !!guide &&
-      !!link &&
-      !this.permission.linkAttachmentRefusal(link) &&
-      guidedCreation(guide, kind, link)
-    );
-  }
-
-  addForceAtCOM(): void {
-    if (this.attachRefusal('force') === undefined) this.mechanismService.createForceAtCOM();
-  }
-
-  addTracerAtCOM(): void {
-    if (this.attachRefusal('tracer') === undefined) this.mechanismService.addJointAtCOM();
   }
 
   /** The selected joint or link, when the selection is one of those. */

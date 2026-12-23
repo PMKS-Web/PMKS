@@ -57,42 +57,6 @@
     // }
   }
 
-  // A link's Attach row in the analysis modes (#396): the Edit panel's band.
-  .analysisAttach {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 2px 15px 6px;
-    border-bottom: 1px solid var(--border-rule);
-  }
-
-  .analysisAttachOverline {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    line-height: 15px;
-    color: var(--text-secondary);
-  }
-
-  .analysisAttachRefusal {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 19px;
-  }
-
-  .analysisAttachStrip {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-
-    button-block {
-      display: block;
-      min-width: 0;
-    }
-  }
-
   // A phone's graph tabs (#396): the chosen graph alone, opened, with its own
   // row reduced to the reading -- the tab is how it closes and opens now.
   // Beat `.rowList > app-analysis-graph-section { display: grid }` in
@@ -163,19 +127,10 @@
       }
     }
 
-    .analysisAttachStrip button {
-      min-height: 44px;
-    }
-
-    .analysisAttach {
-      border-bottom: 0;
-      border-top: 1px solid var(--border-rule);
-      padding: 8px 15px 12px;
-    }
-
     .rowList:last-child,
     .analysisTabPanel {
       padding-bottom: 16px;
+      overflow-x: clip;
     }
   }
 

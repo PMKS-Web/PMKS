@@ -221,6 +221,16 @@ export class DragStateService {
     this.stroke.begin(onMiss);
   }
 
+  /**
+   * A touch press placing the second end of a link or cylinder anywhere on the
+   * canvas: kept open through its release so dragging aims the free end
+   * without panning the grid, while a plain tap still commits where lifted.
+   */
+  pressToPlaceEndpoint(): void {
+    this.keepCreatingThroughRelease();
+    this.stroke.begin(undefined, true);
+  }
+
   /** A creation gesture reached its second click and produced its object. */
   finishCreating(): void {
     // A creation stroke finishes inside the press that began it (#396), whose

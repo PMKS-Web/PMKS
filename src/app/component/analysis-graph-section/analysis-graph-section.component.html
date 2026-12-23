@@ -76,63 +76,69 @@
     </button>
   }
 
-  <div class="graphBody" [@openClose]="expanded() ? 'open' : 'closed'">
+  <div class="graphBody" [@openClose]="tabTitled() ? 'open' : expanded() ? 'open' : 'closed'">
     @if (expanded()) {
-      @if (tabTitled() && !collapsedOnPhone) {
-        <div class="graphTabBar">
-          @if (hasSplit) {
-            <segmented-block
-              class="seriesSplit"
-              [options]="splitOptions"
-              [selected]="mode === 'mag' ? 0 : 1"
-              [compact]="true"
-              (selectedChange)="setMode($event === 0 ? 'mag' : 'xy')"
-            ></segmented-block>
-          } @else {
-            <span class="graphTabCaption">{{ rowLabel() || label() }}</span>
-          }
-          <span class="graphReading">
-            <span class="graphValue">
-              @if (readout) {
-                {{ readout }} <span class="graphUnit">{{ unit }}</span>
-              } @else {
-                —
+      <div
+        class="graphBodyInner"
+        [class.slideFromRight]="tabTitled() && slideDirection() === 'right'"
+        [class.slideFromLeft]="tabTitled() && slideDirection() === 'left'"
+      >
+        @if (tabTitled() && !collapsedOnPhone) {
+          <div class="graphTabBar">
+            @if (hasSplit) {
+              <segmented-block
+                class="seriesSplit"
+                [options]="splitOptions"
+                [selected]="mode === 'mag' ? 0 : 1"
+                [compact]="true"
+                (selectedChange)="setMode($event === 0 ? 'mag' : 'xy')"
+              ></segmented-block>
+            } @else {
+              <span class="graphTabCaption">{{ rowLabel() || label() }}</span>
+            }
+            <span class="graphReading">
+              <span class="graphValue">
+                @if (readout) {
+                  {{ readout }} <span class="graphUnit">{{ unit }}</span>
+                } @else {
+                  —
+                }
+              </span>
+              @for (room of widestReadouts; track $index) {
+                <span class="graphValueRoom" aria-hidden="true"
+                  >{{ room }} <span class="graphUnit">{{ unit }}</span></span
+                >
               }
             </span>
-            @for (room of widestReadouts; track $index) {
-              <span class="graphValueRoom" aria-hidden="true"
-                >{{ room }} <span class="graphUnit">{{ unit }}</span></span
-              >
-            }
-          </span>
-        </div>
-      } @else if (hasSplit) {
-        <!-- Two lines or four, never six, and never a lone component: a plot
-             with a magnitude offers it or the pair, and a plot with only the
-             pair (a position) or only a magnitude (an angle) offers no choice. -->
-        <segmented-block
-          class="seriesSplit"
-          [options]="splitOptions"
-          [selected]="mode === 'mag' ? 0 : 1"
-          [compact]="true"
-          (selectedChange)="setMode($event === 0 ? 'mag' : 'xy')"
-        ></segmented-block>
-      }
-      <app-analysis-graph
-        #graph
-        [analysis]="analysis()"
-        [analysisType]="analysisType()"
-        [mechProp]="mechProp()"
-        [mechPart]="mechPart()"
-        [displayLabel]="label()"
-        [emphasize]="
-          hasSplit && mode !== 'mag' && emphasize() !== 'y-max' ? undefined : emphasize()
-        "
-        [reactionLinkId]="reactionLinkId()"
-        [unit]="unit"
-        [initialSeries]="shownSeries"
-        (shownSeriesChange)="adoptSeries($event)"
-      ></app-analysis-graph>
+          </div>
+        } @else if (hasSplit) {
+          <!-- Two lines or four, never six, and never a lone component: a plot
+               with a magnitude offers it or the pair, and a plot with only the
+               pair (a position) or only a magnitude (an angle) offers no choice. -->
+          <segmented-block
+            class="seriesSplit"
+            [options]="splitOptions"
+            [selected]="mode === 'mag' ? 0 : 1"
+            [compact]="true"
+            (selectedChange)="setMode($event === 0 ? 'mag' : 'xy')"
+          ></segmented-block>
+        }
+        <app-analysis-graph
+          #graph
+          [analysis]="analysis()"
+          [analysisType]="analysisType()"
+          [mechProp]="mechProp()"
+          [mechPart]="mechPart()"
+          [displayLabel]="label()"
+          [emphasize]="
+            hasSplit && mode !== 'mag' && emphasize() !== 'y-max' ? undefined : emphasize()
+          "
+          [reactionLinkId]="reactionLinkId()"
+          [unit]="unit"
+          [initialSeries]="shownSeries"
+          (shownSeriesChange)="adoptSeries($event)"
+        ></app-analysis-graph>
+      </div>
     }
   </div>
 </div>

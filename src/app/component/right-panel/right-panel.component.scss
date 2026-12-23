@@ -412,6 +412,13 @@
       }
     }
 
+    // No "more below" fade on a phone: matches the mode sheet and keeps iOS 26
+    // Safari's bottom toolbar from sampling a tinted fade strip.
+    #rightPanel .scrollFadeBottom,
+    #rightPanel .setupScrollMore {
+      display: none;
+    }
+
     .closeDrawer,
     .lessonHead .closeCard {
       .closeButton {

@@ -122,6 +122,8 @@ export class AnalysisGraphSectionComponent {
   readonly collapsible = input(true);
   /** True on phones when an outer tab already names this graph, merging split + readout on one row. */
   readonly tabTitled = input(false);
+  /** Direction a phone tab-switched graph slides in from ('left', 'right', or 'none'). */
+  readonly slideDirection = input<'left' | 'right' | 'none'>('none');
   readonly expandedChange = output<boolean>();
   readonly graph = viewChild<AnalysisGraphComponent>('graph');
 

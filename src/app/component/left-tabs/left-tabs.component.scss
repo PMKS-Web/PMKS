@@ -352,13 +352,16 @@
         padding-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - #{nav.$sheet-lift}));
       }
 
-      // Hide the bottom fade at Small and give the primary band clean bottom
-      // breathing room so Small ends on white card padding with zero sliced text.
-      &[data-sheet-height='small'] {
-        .scrollFadeBottom {
-          display: none;
-        }
+      // No "more below" fade on a phone: the sheet runs off the bottom of the
+      // screen already, and a tinted bottom-edge fade makes iOS 26 Safari
+      // sample that color and tint the entire browser toolbar bar below it.
+      .scrollFadeBottom {
+        display: none;
+      }
 
+      // Give Small's primary band clean bottom breathing room so it ends on
+      // white card padding with zero sliced text.
+      &[data-sheet-height='small'] {
         [data-sheet-primary]:not([data-sheet-no-peek], .statePrimaryGroup) {
           padding-bottom: nav.$sheet-inset;
         }
@@ -367,11 +370,6 @@
       // Keep the complete axis clear of the rail. A summary that cannot fit
       // starts below the fold instead of leaving half a line above the rail.
       &[data-sheet-height='half'] #analysisWrapper {
-        .scrollFadeBottom {
-          height: 10px;
-          margin-top: -10px;
-        }
-
         .statsTable {
           margin-top: 14px;
         }

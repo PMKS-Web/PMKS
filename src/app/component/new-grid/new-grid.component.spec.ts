@@ -1959,4 +1959,74 @@ describe('NewGridComponent Attach Link from a selected link (#406)', () => {
     expect(component['cylinderCreateOn']).toBe(ab);
     expect(component['cylinderCreateStart']?.x).toBeCloseTo(2 * MODEL_SCALE, 6);
   });
+
+  it('on touch, Attach Link pressed on empty grid tracks a drag without committing early and places on release', () => {
+    const { mechanism, b, component } = setUpBar();
+    const svg = TestBed.inject(SvgGridService);
+    const dragState = TestBed.inject(DragStateService);
+    const touchDownAt = new Coord(5 * MODEL_SCALE, 1 * MODEL_SCALE);
+    const dragReleaseAt = new Coord(7 * MODEL_SCALE, 3 * MODEL_SCALE);
+    vi.spyOn(svg, 'screenToModelFromXY').mockImplementation((x) =>
+      x >= 200 ? dragReleaseAt : touchDownAt
+    );
+    vi.spyOn(svg, 'snapToGrid').mockImplementation((coord) => coord);
+    const canvas = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    canvas.id = 'canvas';
+    document.body.appendChild(canvas);
+    const prevElementFromPoint = document.elementFromPoint;
+    const prevElementsFromPoint = document.elementsFromPoint;
+    document.elementFromPoint = () => canvas;
+    document.elementsFromPoint = () => [canvas];
+
+    try {
+      component.beginAttachLink(b);
+      const down = new PointerEvent('pointerdown', {
+        button: 0,
+        pointerType: 'touch',
+        clientX: 100,
+        clientY: 100,
+      });
+      component.setLastLeftClick('grid', down);
+      component.mouseDown(down);
+
+      // Touchdown starts a live stroke (blocking pan) and shows preview without committing yet.
+      expect(dragState.stroke.live).toBe(true);
+      expect(component.isGestureLive()).toBe(true);
+      expect(mechanism.links.length).toBe(1);
+      expect(component.linkPreview?.to.x).toBeCloseTo(touchDownAt.x, 6);
+
+      // Dragging updates the preview endpoint.
+      const move = new PointerEvent('pointermove', {
+        button: 0,
+        pointerType: 'touch',
+        clientX: 250,
+        clientY: 180,
+      });
+      component.mouseMove(move);
+      expect(mechanism.links.length).toBe(1);
+      expect(component.linkPreview?.to.x).toBeCloseTo(dragReleaseAt.x, 6);
+      expect(component.linkPreview?.to.y).toBeCloseTo(dragReleaseAt.y, 6);
+
+      // Releasing places the new joint at the release point, not touchdown.
+      const up = new PointerEvent('pointerup', {
+        button: 0,
+        pointerType: 'touch',
+        clientX: 250,
+        clientY: 180,
+      });
+      Object.defineProperty(up, 'pageX', { value: 250 });
+      Object.defineProperty(up, 'pageY', { value: 180 });
+      component.mouseUp(up);
+
+      expect(dragState.stroke.live).toBe(false);
+      expect(mechanism.links.length).toBe(2);
+      const created = mechanism.joints[mechanism.joints.length - 1];
+      expect(created.x).toBeCloseTo(dragReleaseAt.x, 6);
+      expect(created.y).toBeCloseTo(dragReleaseAt.y, 6);
+    } finally {
+      document.elementFromPoint = prevElementFromPoint;
+      document.elementsFromPoint = prevElementsFromPoint;
+      canvas.remove();
+    }
+  });
 });
