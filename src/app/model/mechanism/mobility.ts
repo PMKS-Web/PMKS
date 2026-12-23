@@ -256,7 +256,9 @@ function survivingSubspace(
       for (let idx = 0; idx < residualVec.length; idx++) residualVec[idx] -= dot * u[idx];
     }
     const len = norm(residualVec);
-    if (len <= 1e-9) return;
+    // Golden-section roots on a nearly flat minimum carry ~1e-9..1e-5 error;
+    // keep only directions genuinely independent of those already recorded.
+    if (len <= 1e-3) return;
     ortho.push(residualVec.map((value) => value / len));
     found.push(c);
   };

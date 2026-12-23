@@ -171,6 +171,36 @@ describe('a mechanism Gruebler counts as rigid', () => {
         links: [...welded.links, { joints: 'XAY' }, { joints: 'UAV' }],
       })
     ).toBe(2);
+
+    // Collinear linkages whose surviving directions are combinations of basis
+    // vectors (found by golden-section search) must not double-count near-
+    // dependent roots as extra freedoms.
+    expect(
+      geometry({
+        joints: [
+          { id: 'A', x: 8, y: 0, ground: true },
+          { id: 'B', x: 11, y: 0 },
+          { id: 'C', x: 5, y: 0 },
+          { id: 'X', x: 7, y: 0 },
+          { id: 'Y', x: 9, y: 0 },
+        ],
+        links: [{ joints: 'AC' }, { joints: 'AB' }, { joints: 'BC' }, { joints: 'XAY' }],
+        inputAngVel: 1,
+      })
+    ).toBe(2);
+
+    expect(
+      geometry({
+        joints: [
+          { id: 'A', x: 4, y: 0, ground: true },
+          { id: 'B', x: 1, y: 0 },
+          { id: 'C', x: 5, y: 0, ground: true },
+          { id: 'D', x: 6, y: 0 },
+        ],
+        links: [{ joints: 'AD' }, { joints: 'CD' }, { joints: 'AB' }],
+        inputAngVel: 1,
+      })
+    ).toBe(1);
   });
 
   it('leaves an ordinary four-bar exactly where it found it', () => {
