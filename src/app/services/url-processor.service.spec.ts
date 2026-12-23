@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MechanismService } from './mechanism.service';
+import { UrlGenerationService } from './url-generation.service';
 import { UrlProcessorService } from './url-processor.service';
 import { TEMPLATE_LINKAGES } from '../component/MODALS/templates/template-linkages';
 import { ActiveObjService } from './active-obj.service';
@@ -216,5 +217,56 @@ describe('openFile rollback on late failure', () => {
     expect(mechanism.mechanismTimeStep).toBe(15);
     expect(history.canUndo()).toBe(canUndoBefore);
     expect(history.canRedo()).toBe(canRedoBefore);
+  });
+
+  it('restores unsynced per-machine playback positions when framing throws', () => {
+    TestBed.configureTestingModule({});
+    const mechanism = TestBed.inject(MechanismService);
+    const urls = TestBed.inject(UrlProcessorService);
+    const svgGrid = TestBed.inject(SvgGridService);
+
+    urls.updateFromURL(TEMPLATE_LINKAGES['Three_Machines'], false, true, true);
+    mechanism.syncMechanisms = false;
+    mechanism.seekMechanism(0, 2);
+    const beforeClocks = mechanism.mechanisms.map((_, i) => mechanism.secondsOf(i));
+    expect(beforeClocks[0]).toBeCloseTo(2, 4);
+    expect(beforeClocks[1]).toBe(0);
+
+    vi.spyOn(svgGrid, 'scaleToFitLinkage').mockImplementationOnce(() => {
+      throw new Error('Simulated framing failure');
+    });
+
+    expect(() => urls.openFile(WATT)).toThrow('Simulated framing failure');
+    expect(mechanism.syncMechanisms).toBe(false);
+    expect(mechanism.secondsOf(0)).toBeCloseTo(beforeClocks[0], 4);
+    expect(mechanism.secondsOf(1)).toBeCloseTo(beforeClocks[1], 4);
+    expect(mechanism.secondsOf(2)).toBeCloseTo(beforeClocks[2], 4);
+  });
+
+  it('preserves redo entries when save() fails to encode the imported drawing', () => {
+    TestBed.configureTestingModule({});
+    const mechanism = TestBed.inject(MechanismService);
+    const urls = TestBed.inject(UrlProcessorService);
+    const history = TestBed.inject(SaveHistoryService);
+    const urlGen = TestBed.inject(UrlGenerationService);
+
+    urls.updateFromURL(FOUR_BAR, false, true, true);
+    urls.updateFromURL(WATT, false, true, true);
+    history.undo();
+    expect(history.canRedo()).toBe(true);
+    const beforeJointIds = mechanism.joints.map((j) => j.id).sort();
+
+    const realGenerate = urlGen.generateUrlQuery.bind(urlGen);
+    let calls = 0;
+    vi.spyOn(urlGen, 'generateUrlQuery').mockImplementation(() => {
+      calls++;
+      // Call 1 captures `previous` in openFile; call 2 runs inside history.save().
+      if (calls === 2) throw new Error('Simulated encode failure');
+      return realGenerate();
+    });
+
+    expect(() => urls.openFile(WATT)).toThrow('Simulated encode failure');
+    expect(mechanism.joints.map((j) => j.id).sort()).toEqual(beforeJointIds);
+    expect(history.canRedo()).toBe(true);
   });
 });

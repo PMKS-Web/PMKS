@@ -244,7 +244,8 @@ export class UrlProcessorService {
     const prevPartSelection = this.activeObj.snapshotPartSelection();
     const prevForceId =
       this.activeObj.objType === 'Force' ? this.activeObj.selectedForce?.id : undefined;
-    const prevStep = mechanismSrv.mechanismTimeStep;
+    const prevPose = mechanismSrv.capturePausedPose();
+    const prevSynced = mechanismSrv.syncMechanisms;
     const prevTab = tabs.getCurrentTab();
     try {
       this.applyDocument(decoder, 'fit', true, true, false);
@@ -263,7 +264,10 @@ export class UrlProcessorService {
         if (restored) this.activeObj.updateSelectedObj(restored);
       }
       if (tabs.getCurrentTab() !== prevTab) tabs.setTab(prevTab);
-      if (prevStep > 0) mechanismSrv.animate(prevStep, false);
+      mechanismSrv.syncMechanisms = prevSynced;
+      if (prevPose.mechanisms.some((one) => one.fraction > 0)) {
+        mechanismSrv.restorePausedPose(prevPose);
+      }
       throw error;
     }
   }

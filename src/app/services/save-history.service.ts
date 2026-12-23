@@ -47,6 +47,10 @@ export class SaveHistoryService {
   save() {
     console.log('SAVE');
 
+    // Encode before trimming redo entries so an encoding failure leaves the
+    // existing undo/redo history intact.
+    const state = this.urlGenerationService.generateUrlQuery();
+
     // if the current state is not the last state in the history,
     // delete all states after the current state
     if (this.index < this.history.length - 1) {
@@ -55,7 +59,6 @@ export class SaveHistoryService {
     }
 
     // add the new state to the end of the history
-    let state = this.urlGenerationService.generateUrlQuery();
     this.history.push(state);
     this.ids.push(this.nextId++);
 
