@@ -374,6 +374,31 @@ describe('what the drawer says about a mistake it has learned to name', () => {
     expect(issue.fixes).toContain('Set joint C to Pin-in-slot');
   });
 
+  it('still offers Pin-in-slot when two members meet at the slider but stay whole through other welds', () => {
+    // Crank AB + welded triangle rod (BKM, CK, CM welded at K, M, and C) + Prismatic slider C.
+    const weldedLoopRod = {
+      joints: [
+        { id: 'A', x: 0, y: 0, ground: true, input: true },
+        { id: 'B', x: 0, y: 1 },
+        { id: 'K', x: 1.5, y: 1.5 },
+        { id: 'M', x: 1.5, y: -0.5 },
+        { id: 'C', x: 3, y: 0 },
+      ],
+      links: [
+        { joints: 'AB' },
+        {
+          joints: 'BCKM',
+          subset: [{ joints: 'BKM' }, { joints: 'CK' }, { joints: 'CM' }],
+        },
+      ],
+      sliders: [{ at: 'C', angleRad: 0 }],
+      welds: ['K', 'M', 'C'],
+      inputAngVel: 1,
+    };
+    const [issue] = said(weldedLoopRod).issues;
+    expect(issue.fixes).toContain('Set joint C to Pin-in-slot');
+  });
+
   it('does not offer a pin-release fix that leaves overlapping grounded plates stuck at the input', () => {
     const overlapping = inputPlateGroundedThriceFixture();
     overlapping.joints.push({ id: 'F', x: 0.5, y: -1, ground: true });

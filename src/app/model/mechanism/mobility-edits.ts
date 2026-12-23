@@ -360,36 +360,25 @@ export function hiddenJoints(joints: Joint[]): Set<string> {
   return hidden;
 }
 
-/**
- * The drawing with a weld taken out at `joint`, as Unweld leaves it: the
- * compound goes back to the members it was welded from, grouped by the welds
- * that are left.
- *
- * Only a compound that is a body of its own is split here. One that is itself
- * rigid with something else -- welded into a cylinder's barrel, say -- is a
- * bigger question than one weld, and is not offered.
- */
-export function unweldedAt(
+type UnweldOutcome = { kind: 'split'; edit: Edit } | { kind: 'whole' } | { kind: 'refused' };
+
+function inspectUnweldAt(
   joints: Joint[],
   links: Link[],
   assignment: BodyAssignment,
   joint: RealJoint,
-  /**
-   * The driven joint, where the input turns the compound: asked about the
-   * compound afterwards, the hold means the piece the input is on.
-   */
   drivenAt?: Joint
-): Edit | undefined {
+): UnweldOutcome {
   const compound = joint.links.find(
     (link): link is RealLink => link instanceof RealLink && link.subset.length > 1
   );
-  if (!compound || !links.includes(compound)) return undefined;
+  if (!compound || !links.includes(compound)) return { kind: 'refused' };
   const body = assignment.bodyOf(compound);
   if (
     body === WORLD ||
     links.some((link) => link !== compound && assignment.bodyOf(link) === body)
   ) {
-    return undefined;
+    return { kind: 'refused' };
   }
   const leaves = leavesOf(compound);
   // A bracket welded to a cylinder's barrel or rod is a mount (decision S16),
@@ -400,7 +389,7 @@ export function unweldedAt(
       leaves.some((leaf) => leaf.id === cylinder.barrel.id || leaf.id === cylinder.rod.id)
     )
   ) {
-    return undefined;
+    return { kind: 'refused' };
   }
   // By letter rather than by object: a member can still hold the joint a
   // slider replaced, and it is the same joint as far as the drawing goes.
@@ -425,29 +414,56 @@ export function unweldedAt(
   }
   const bodyOfLeaf = (leaf: Link) => `${body}/${find(leaf.id)}`;
   const pieces = new Set(leaves.map(bodyOfLeaf));
-  if (pieces.size < 2) return undefined;
+  if (pieces.size < 2) return { kind: 'whole' };
   const movingBodies = new Set(assignment.movingBodies);
   movingBodies.delete(body);
   pieces.forEach((piece) => movingBodies.add(piece));
   return {
-    groundedAt: (one) => one.ground,
-    links: links.filter((link) => link !== compound).concat(leaves),
-    assignment: {
-      bodyOf: (link) =>
-        leaves.includes(link)
-          ? bodyOfLeaf(link)
-          : link === compound
-            ? bodyOfLeaf(leaves.find((leaf) => holds(leaf, drivenAt)) ?? leaves[0])
-            : assignment.bodyOf(link),
-      movingBodies,
-      bodiesAt: (at) => {
-        const bodies = assignment.bodiesAt(at);
-        if (!bodies.delete(body)) return bodies;
-        leaves.filter((leaf) => holds(leaf, at)).forEach((leaf) => bodies.add(bodyOfLeaf(leaf)));
-        return bodies;
+    kind: 'split',
+    edit: {
+      groundedAt: (one) => one.ground,
+      links: links.filter((link) => link !== compound).concat(leaves),
+      assignment: {
+        bodyOf: (link) =>
+          leaves.includes(link)
+            ? bodyOfLeaf(link)
+            : link === compound
+              ? bodyOfLeaf(leaves.find((leaf) => holds(leaf, drivenAt)) ?? leaves[0])
+              : assignment.bodyOf(link),
+        movingBodies,
+        bodiesAt: (at) => {
+          const bodies = assignment.bodiesAt(at);
+          if (!bodies.delete(body)) return bodies;
+          leaves.filter((leaf) => holds(leaf, at)).forEach((leaf) => bodies.add(bodyOfLeaf(leaf)));
+          return bodies;
+        },
       },
     },
   };
+}
+
+/**
+ * The drawing with a weld taken out at `joint`, as Unweld leaves it: the
+ * compound goes back to the members it was welded from, grouped by the welds
+ * that are left.
+ *
+ * Only a compound that is a body of its own is split here. One that is itself
+ * rigid with something else -- welded into a cylinder's barrel, say -- is a
+ * bigger question than one weld, and is not offered.
+ */
+export function unweldedAt(
+  joints: Joint[],
+  links: Link[],
+  assignment: BodyAssignment,
+  joint: RealJoint,
+  /**
+   * The driven joint, where the input turns the compound: asked about the
+   * compound afterwards, the hold means the piece the input is on.
+   */
+  drivenAt?: Joint
+): Edit | undefined {
+  const outcome = inspectUnweldAt(joints, links, assignment, joint, drivenAt);
+  return outcome.kind === 'split' ? outcome.edit : undefined;
 }
 
 /** The members a compound was welded from, however deeply. */
@@ -603,8 +619,10 @@ export function pinInSlotAt(
       leavesOf(link).filter((leaf) => leaf.joints.some((one) => one.id === joint.id)).length >= 2
   );
   if (!fusedHere) return { groundedAt, assignment, rotates };
-  const split = unweldedAt(joints, links, assignment, joint, drivenAt);
-  return split && { ...split, rotates };
+  const outcome = inspectUnweldAt(joints, links, assignment, joint, drivenAt);
+  if (outcome.kind === 'split') return { ...outcome.edit, rotates };
+  if (outcome.kind === 'whole') return { groundedAt, assignment, rotates };
+  return undefined;
 }
 
 /** These moving bodies as one. */
