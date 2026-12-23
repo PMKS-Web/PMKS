@@ -841,7 +841,9 @@ function barrelAt(
 ): CylinderEdit {
   const { r } = context;
   const travel = cylinderStrokeAlong(barrelLength, r);
-  if (!travel.usable) {
+  // Keep edits at or above the nominal floor so subsequent joint coordinate
+  // rounding still stays inside `cylinderStrokeAlong`'s tolerance.
+  if (barrelLength < cylinderBarrelFloor(r) - 1e-9 * r || !travel.usable) {
     return refuse(
       BARREL,
       'no room to slide',
@@ -922,7 +924,10 @@ function rodAt(
       );
     }
     const shortened = rodLength + HEAD_CLEARANCE_R * r;
-    if (!cylinderStrokeAlong(shortened, r).usable) {
+    if (
+      shortened < cylinderBarrelFloor(r) - 1e-9 * r ||
+      !cylinderStrokeAlong(shortened, r).usable
+    ) {
       return refuse(
         ROD,
         'too short for any cylinder',

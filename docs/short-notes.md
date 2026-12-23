@@ -1993,8 +1993,8 @@ agree to the last bit.
 
 The guard now tolerates `1e-5 * R` of rounding error (#333), covering floating-point subtraction
 and 6-decimal joint rounding, and cylinder creation places interior joints to six decimals like
-edits do. Barrel and rod edits use the same verdict as the panel and the solver. The stroke formula
-is unchanged.
+edits do. Barrel and rod edits clamp at the nominal floor (`cylinderBarrelFloor(r) - 1e-9 * r`)
+so rounding the moved joints stays inside that tolerance. The stroke formula is unchanged.
 
 ### The rod's path covers the cylinder's black square exactly, so the square takes no clicks
 

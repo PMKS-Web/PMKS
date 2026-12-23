@@ -830,4 +830,38 @@ describe('the rungs D11 and S6 already had still answer the same way', () => {
       9
     );
   });
+
+  it('keeps a barrel or rod typed below the floor drivable after coordinate rounding', () => {
+    const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
+    for (const objectScale of [0.37, 0.7, 1.0]) {
+      const r = 30 * objectScale;
+      const floor = cylinderBarrelFloor(r);
+      const len = floor * 2;
+      const along = cylinderStrokeAlong(len, r).min + r;
+      for (let i = 0; i < 36; i++) {
+        const angle = (i * 2 * Math.PI) / 36;
+        const part = cylinder({ barrel: len, rod: len, along, groundA: true, angle });
+        const ctx = context({ r });
+
+        for (const factor of [0.5, 0.9]) {
+          const barrelEdit = poseForBarrelLength(part, floor * factor, ctx);
+          expect(barrelEdit.ok).toBe(true);
+          if (barrelEdit.ok) {
+            const dx = round6(barrelEdit.pose.inner.x) - round6(barrelEdit.pose.mountA.x);
+            const dy = round6(barrelEdit.pose.inner.y) - round6(barrelEdit.pose.mountA.y);
+            expect(cylinderStrokeAlong(Math.hypot(dx, dy), r).usable).toBe(true);
+          }
+
+          const rodFloor = floor - HEAD_CLEARANCE_R * r;
+          const rodEdit = poseForRodLength(part, rodFloor * factor, ctx);
+          expect(rodEdit.ok).toBe(true);
+          if (rodEdit.ok) {
+            const dx = round6(rodEdit.pose.inner.x) - round6(rodEdit.pose.mountA.x);
+            const dy = round6(rodEdit.pose.inner.y) - round6(rodEdit.pose.mountA.y);
+            expect(cylinderStrokeAlong(Math.hypot(dx, dy), r).usable).toBe(true);
+          }
+        }
+      }
+    }
+  });
 });
