@@ -14,6 +14,7 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip, TooltipPosition } from '@angular/material/tooltip';
 import { TOOLTIPS_ARE_LABELS } from '../tooltips-are-labels';
+import { ViewportService } from '../../../services/viewport.service';
 
 /** Makes each block's element ids its own, however many share a page. */
 let blocksMade = 0;
@@ -51,6 +52,7 @@ const WRAPPED_COLUMNS = 2;
   providers: [TOOLTIPS_ARE_LABELS],
 })
 export class SegmentedComponent implements AfterViewInit, OnDestroy {
+  protected readonly viewport = inject(ViewportService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** The labels, in order. */

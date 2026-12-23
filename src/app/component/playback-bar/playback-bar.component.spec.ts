@@ -194,6 +194,59 @@ describe('PlaybackBarComponent scrubbing back to the start', () => {
   });
 });
 
+describe('PlaybackBarComponent touch on a rail', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  /** A touch pointer event at a point on the screen. */
+  const touch = (type: string, x: number, y: number) =>
+    Object.assign(new Event(type), { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y });
+
+  /** Put a finger down on a handle, and have the range take a value under it. */
+  function press(fixture: ComponentFixture<PlaybackBarComponent>, row: PlaybackRow, to: number) {
+    const handle = handleOf(fixture, row);
+    handle.dispatchEvent(touch('pointerdown', 100, 100));
+    handle.value = String(to);
+    handle.dispatchEvent(new Event('input'));
+    return handle;
+  }
+
+  it('moves nothing while a finger has not shown which way it is going', async () => {
+    const { fixture, bar, service } = await createBar('4-Bar');
+    const row = bar.rows.find((candidate) => candidate.master)!;
+    press(fixture, row, 500);
+    window.dispatchEvent(touch('pointermove', 103, 102));
+    expect(service.isAtStartPose()).toBe(true);
+  });
+
+  it('scrubs once the finger goes sideways', async () => {
+    const { fixture, bar, service } = await createBar('4-Bar');
+    const row = bar.rows.find((candidate) => candidate.master)!;
+    press(fixture, row, 500);
+    window.dispatchEvent(touch('pointermove', 120, 103));
+    expect(service.isAtStartPose()).toBe(false);
+  });
+
+  it('leaves a vertical swipe to the rows and puts the handle back', async () => {
+    const { fixture, bar, service } = await createBar('4-Bar');
+    const row = bar.rows.find((candidate) => candidate.master)!;
+    const handle = press(fixture, row, 500);
+    window.dispatchEvent(touch('pointermove', 102, 130));
+    handle.value = '650';
+    handle.dispatchEvent(new Event('input'));
+    window.dispatchEvent(touch('pointercancel', 102, 160));
+    expect(service.isAtStartPose()).toBe(true);
+    expect(handle.value).toBe(String(row.scrub));
+  });
+
+  it('takes a tap that never moved to where it landed', async () => {
+    const { fixture, bar, service } = await createBar('4-Bar');
+    const row = bar.rows.find((candidate) => candidate.master)!;
+    press(fixture, row, 500);
+    window.dispatchEvent(touch('pointerup', 100, 100));
+    expect(service.isAtStartPose()).toBe(false);
+  });
+});
+
 describe('PlaybackBarComponent points of interest', () => {
   afterEach(() => TestBed.resetTestingModule());
 

@@ -30,6 +30,8 @@ import {
 import { lessonById } from '../model/tutorials/lessons';
 import {
   fillNames,
+  taskView,
+  type TaskView,
   linkBetween,
   progressOfLesson,
   type DrawingProgress,
@@ -49,14 +51,6 @@ const AUTO_ADVANCE_KEY = 'tutorialAutoAdvance';
  * because the drawing a reload brings back is this tab's too.
  */
 const IN_PROGRESS_KEY = 'tutorialInProgress';
-
-/** One task as the card shows it: its words with this drawing's names, and whether it is done. */
-export interface TaskView {
-  spec: TaskSpec;
-  before: string;
-  after: string;
-  done: boolean;
-}
 
 /**
  * The guided lessons: which one is open, which step the learner is on, and
@@ -279,16 +273,16 @@ export class TutorialService {
   tasks(step = this.viewedStep): TaskView[] {
     const roles = this.roles();
     const links = this.drawing().links;
-    return (this.lesson.steps[step - 1]?.tasks ?? []).map((spec, index) => {
-      const label = spec.control?.label;
-      const at = label ? spec.say.indexOf(label) : -1;
-      return {
-        spec,
-        before: fillNames(at < 0 ? spec.say : spec.say.slice(0, at), roles, links),
-        after: at < 0 ? '' : fillNames(spec.say.slice(at + label!.length), roles, links),
-        done: this.taskDone(step - 1, index),
-      };
-    });
+    return (this.lesson.steps[step - 1]?.tasks ?? []).map((spec, index) =>
+      taskView(spec, roles, links, this.taskDone(step - 1, index), this.viewport.isPhone())
+    );
+  }
+
+  /** These pages replace the editor and transport. An active step shares their sheet. */
+  phonePageOpen(): boolean {
+    return (
+      this.viewport.isPhone() && (this.lessons.visible() || (this.isRunning() && this.onSummary()))
+    );
   }
 
   /**
@@ -298,7 +292,11 @@ export class TutorialService {
   tip(step = this.viewedStep): string | undefined {
     const tip = this.lesson.steps[step - 1]?.tip;
     if (!tip) return undefined;
-    if (this.viewport.isTouch() && /right-click|\{multiSelect\}/.test(tip)) return undefined;
+    if (
+      (this.viewport.isTouch() || this.viewport.isPhone()) &&
+      /right-click|\{multiSelect\}/.test(tip)
+    )
+      return undefined;
     const multi =
       this.shortcuts.modifiers.find(({ id }) => id === 'select.add')?.keys ?? 'Shift + click';
     return fillNames(tip.replace('{multiSelect}', multi), this.roles(), this.drawing().links);
@@ -767,7 +765,7 @@ export class TutorialService {
     return !this.started && !this.seen;
   }
 
-  /** The one line the Edit panel keeps while the card is put away. */
+  /** Whether an exited tutorial can be resumed from the Tutorials menu. */
   resumeVisible(): boolean {
     return this.canResume() && !this.isRunning();
   }
@@ -775,12 +773,6 @@ export class TutorialService {
   /** Opening this lesson now carries on with its own drawing. */
   canResume(id: LessonId = this.lesson.id): boolean {
     return this.started && this.lesson.id === id && this.ownsDrawing();
-  }
-
-  resumeLabel(): string {
-    if (this.done && this.step() > this.stepCount()) return `Review ${this.lesson.title} Tutorial`;
-    const step = Math.min(this.step(), this.stepCount());
-    return `Resume ${this.lesson.title}, step ${step} of ${this.stepCount()}`;
   }
 
   /** Carry on with the lesson's own drawing, at the step the drawing is on. */

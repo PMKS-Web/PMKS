@@ -279,17 +279,33 @@ await film.during(35, 7, 'advance', () => card.getByRole('button', { name: 'Next
 check('advancing after a drag updates the still', (await preview.innerHTML()) !== beforeDrag);
 await contactSheet(`${OUT}/frozen-preview/*.png`, `${OUT}/frozen-preview.png`, 4, 0.45);
 
-// ---- closing keeps the drawing, and the Edit panel offers to resume ----
+// ---- closing keeps the drawing, and Tutorials offers to resume ----
 
 await page.locator('.tutorialCard close-button button').click();
 await settle();
-const resume = page.locator('.resumeCard');
-check('closing leaves a resume line in the Edit panel', await resume.isVisible());
-check('the resume line names the lesson and step', (await resume.innerText()).includes('Four-Bar'));
+check(
+  'closing leaves no resume bar in the Edit panel',
+  (await page.locator('.resumeCard').count()) === 0
+);
+await page.getByRole('button', { name: 'Project menu' }).click();
+await settle();
+check(
+  'Project menu marks Tutorials as resumable',
+  (await page.locator('#tutorialButton').innerText()).includes('Resume')
+);
+await page.locator('#tutorialButton').click();
+await settle();
+const resume = page.locator('.resumeLessonCard');
+check('Tutorials shows the in-progress lesson to continue', await resume.isVisible());
+check(
+  'the resume card names the lesson and step',
+  (await page.locator('.resumeSection').innerText()).includes('Four-Bar') &&
+    (await page.locator('.resumeSection').innerText()).includes('Step 3 of 6')
+);
 await resume.click();
 await card.waitFor();
 // Step 2 was finished before the card was closed, so the drawing is on step 3.
-check('Resume opens the card where the drawing is', (await stepCount()).startsWith('Step 3'));
+check('Continue opens the card where the drawing is', (await stepCount()).startsWith('Step 3'));
 
 // ---- Synthesis is the one locked mode, and it says why ----
 

@@ -15,6 +15,10 @@ import {
 } from '../../services/context-menu-builder.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { MechanismService } from '../../services/mechanism.service';
+import { NotificationService } from '../../services/notification.service';
+import { GridUtilsService } from '../../services/grid-utils.service';
+import { TutorialService } from '../../services/tutorial.service';
+import { TutorialEditorGuide } from '../../model/tutorial-editor-guide';
 import { EditPanelComponent } from './edit-panel.component';
 
 /**
@@ -200,5 +204,66 @@ describe('the Edit panel and the context menu agree', () => {
     expect(fixture.componentInstance.linkAttachTooltip('link')).toBe(
       menuRow(menu, 'Link').refusal?.long
     );
+  });
+
+  it('keeps Grounded disabled when a tutorial step locks it, even after selection field sync and pose unfreeze', () => {
+    let guide: TutorialEditorGuide | undefined = { action: 'attach', joints: [parts.o] };
+    vi.spyOn(TestBed.inject(TutorialService), 'editorGuide').mockImplementation(() => guide);
+    let editState: EditState = { ...STATES['at the start'] };
+    vi.spyOn(TestBed.inject(EditPermissionService), 'state').mockImplementation(() => editState);
+
+    select(parts.a);
+    const panel = fixture.componentInstance;
+    panel.disableAndEnableJointFields();
+    fixture.detectChanges();
+
+    expect(panel.jointForm.controls['ground'].disabled).toBe(true);
+    expect(panelButton('Grounded').disabled).toBe(true);
+
+    // Entering and returning from a displaced pose must not release a tutorial lock.
+    editState = { ...STATES['paused mid-cycle'] };
+    fixture.detectChanges();
+    editState = { ...STATES['at the start'] };
+    fixture.detectChanges();
+    expect(panel.jointForm.controls['ground'].disabled).toBe(true);
+    expect(panelButton('Grounded').disabled).toBe(true);
+
+    // Advancing to a grounding step for this joint (or closing the tutorial) re-enables it.
+    guide = { action: 'ground', joints: [parts.a] };
+    fixture.detectChanges();
+    expect(panel.jointForm.controls['ground'].disabled).toBe(false);
+    expect(panelButton('Grounded').disabled).toBe(false);
+  });
+
+  it('reports hold refusals on typed joint coordinates without wiping redo history', () => {
+    vi.spyOn(TestBed.inject(EditPermissionService), 'state').mockReturnValue({
+      ...STATES['at the start'],
+    });
+    select(parts.a);
+    const panel = fixture.componentInstance;
+    const gridUtils = TestBed.inject(GridUtilsService);
+    const mechanism = TestBed.inject(MechanismService);
+    const notify = TestBed.inject(NotificationService);
+
+    vi.spyOn(gridUtils, 'dragJoint').mockImplementation(() => {
+      gridUtils.lastHoldRefusal = {
+        bars: [parts.crank],
+        immovable: [],
+        shortfall: 1,
+        satisfied: false,
+      };
+      return parts.a;
+    });
+    const save = vi.spyOn(mechanism, 'save');
+    const refuse = vi.spyOn(notify, 'refusal');
+
+    panel.jointForm.controls['xPos'].setValue('99');
+
+    expect(refuse).toHaveBeenCalledWith(
+      'hold.typed',
+      expect.stringContaining('No mechanism position satisfies this position'),
+      expect.any(Object)
+    );
+    expect(save).not.toHaveBeenCalled();
   });
 });

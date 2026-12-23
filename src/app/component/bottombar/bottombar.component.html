@@ -18,6 +18,9 @@
     } @else {
       <span class="status" [class.tuning]="statusIsTuning">{{ status }}</span>
     }
+    @if (canCancelTool && viewport.isTouch()) {
+      <button type="button" class="statusCancel" (click)="cancelTool()">Cancel</button>
+    }
     <span class="spacer"></span>
     <!-- Mobility, said in the one place that already reports what the drawing is
        rather than what it is doing. It is the number every refusal in this app
@@ -36,7 +39,7 @@
         Degrees of freedom: {{ degreesOfFreedom }}
       </button>
     }
-    @if (cursor) {
+    @if (cursor && !viewport.isTouch()) {
       <span class="cursor">Cursor: {{ cursor }}</span>
     }
     <!-- A way in as well as a readout: the units are changed in Settings, and

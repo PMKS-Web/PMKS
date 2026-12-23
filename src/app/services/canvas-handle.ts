@@ -58,6 +58,7 @@ export interface CanvasHandle {
   beginAttachLink(target: RealJoint | RealLink): void;
   beginAttachCylinder(target: RealJoint | RealLink): void;
   beginPlaceInSlot(joint: RealJoint): void;
+  openBackgroundImage(): void;
   cancelCanvasTool(): void;
   armedCanvasTool():
     'addLink' | 'addCylinder' | 'attachLink' | 'attachCylinder' | 'placeInSlot' | undefined;

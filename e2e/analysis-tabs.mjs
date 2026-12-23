@@ -132,10 +132,8 @@ try {
     };
   });
   check(
-    // The pill tabs sit 12px in, a little short of the content's 15px, so
-    // their rounded ends line up with the text inside them.
-    'content aligns at 15px and the tab pills at 12px',
-    layout.edges.every((edge) => Math.abs(edge - 15) < 1) && Math.abs(layout.tabEdge - 12) < 1,
+    'the underline tabs and content share the 15px gutter',
+    layout.edges.every((edge) => Math.abs(edge - 15) < 1) && Math.abs(layout.tabEdge - 15) < 1,
     layout
   );
   check(
@@ -210,8 +208,8 @@ try {
   await contactSheet(`${OUT}/tuning-film/*-drag.png`, `${OUT}/tuning-film.png`, 5);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  // The handle names what it opens: "Expand Kinematic · Link AB".
-  const expand = page.getByRole('button', { name: /^Expand / });
+  // The phone card announces its current height and what a tap will do.
+  const expand = page.getByRole('button', { name: 'Panel, Small. Show more' });
   await expand.waitFor({ state: 'visible' });
   await expand.click();
   await tab('Center of Mass').click();

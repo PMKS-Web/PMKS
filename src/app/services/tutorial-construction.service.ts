@@ -186,7 +186,8 @@ export class TutorialConstructionService {
     if (task.graph === 'torque') this.settings.forceAnalysisMode.next('static');
     this.tabs.setTab(task.graph === 'torque' ? TabID.FORCE : TabID.ANALYZE);
     this.selection.updateSelectedObj(part);
-    if (this.viewport.isPhone()) this.tabs.sheetExpanded.set(true);
+    // The lesson asks for a reading beneath the plot, beyond Half on a short phone.
+    if (this.viewport.isPhone()) this.tabs.sheetHeight.set('full');
   }
 
   lowerFourBarJoint({ A: a, B: b, C: c, D: d }: Roles): boolean {
@@ -475,28 +476,29 @@ export class TutorialConstructionService {
       tall = MIN_HEIGHT
     ) => room.right - room.left >= MIN_WIDTH && room.bottom - room.top >= tall;
 
-    // On a phone the drawer is a card across the whole width, so there is no
-    // room beside it -- and falling back to the whole canvas built the
-    // four-bar under the very card that names its joints. Under the card is
-    // the other clear strip. It is short, so it is held to less height than
-    // the side strip: a four-bar is wider than it is tall.
-    const below = drawer
-      ? {
-          left: leftPanel && !phone ? beside.left : box.left,
-          right: box.right,
-          top: Math.max(ceiling, drawer.bottom + gap),
-          bottom: floor,
-        }
-      : undefined;
-    const belowFits = below && fits(below, phone ? 40 : MIN_HEIGHT / 1.5);
+    // On a phone the active tutorial floats directly below the top strip and
+    // the Edit sheet sits at the bottom. Place the drawing in the clear band
+    // between them.
+    const between = {
+      left: box.left,
+      right: box.right,
+      top: drawer ? Math.max(ceiling, drawer.bottom + gap) : ceiling,
+      bottom: Math.min(floor, leftPanel ? leftPanel.top - gap : box.bottom),
+    };
+    const below = drawer && {
+      left: beside.left,
+      right: box.right,
+      top: Math.max(ceiling, drawer.bottom + gap),
+      bottom: floor,
+    };
     const best =
-      phone && belowFits
-        ? below
+      phone && fits(between, 40)
+        ? between
         : fits(beside)
           ? beside
-          : belowFits
+          : below && fits(below, MIN_HEIGHT / 1.5)
             ? below
-            : { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+            : box;
 
     const from = this.grid.screenToModelFromXY(best.left, best.top);
     const to = this.grid.screenToModelFromXY(best.right, best.bottom);

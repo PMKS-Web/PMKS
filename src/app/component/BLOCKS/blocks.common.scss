@@ -154,7 +154,7 @@
 // with an inset shadow cut the last row off at a gray line, and ending at the
 // card's white drew a pale band across an open graph, whose section is tinted.
 // `ScrollShadowDirective` says which color that is (`--scroll-fade-to`).
-$scroll-more-fade: 18px;
+$scroll-more-fade: 15px;
 
 @mixin scroll-more-cue {
   height: $scroll-more-fade;
@@ -164,9 +164,10 @@ $scroll-more-fade: 18px;
   transition: opacity 0.15s ease-in-out;
   background: linear-gradient(
     to bottom,
-    transparent 0%,
-    var(--scroll-fade-to, var(--card-surface)) 100%
+    transparent,
+    var(--scroll-fade-to, var(--card-surface)) 92%
   );
+  box-shadow: none;
 }
 
 @mixin css($theme) {

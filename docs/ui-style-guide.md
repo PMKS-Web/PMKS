@@ -27,8 +27,9 @@ A click selects (`ActiveObjService`). What the reader can then do with the selec
 two places, and nowhere else:
 
 - **The Edit panel** shows the selection's properties as fields and switches.
-- **The context menu** (right-click, or a long press on touch through `LongPressDirective`) offers
-  the actions. It is built for whatever was right-clicked, in the current mode, by
+- **The context menu** (right-click on desktop; on touch devices, those actions live directly in
+  the Edit and Analysis panels rather than behind a long-press menu) offers the actions. It is
+  built for whatever was right-clicked, in the current mode, by
   [`context-menu-builder.service.ts`](../src/app/services/context-menu-builder.service.ts).
   A new action is a row in the builder. The canvas only supplies the gesture handlers.
 
@@ -164,6 +165,13 @@ agent that has composed a panel has made this mistake at least once. Pad only yo
 paragraph, a list you wrote), and let a block sit on the card's edge. Before calling a panel done,
 compare the left edges in a screenshot: the title's first letter, the section header's, and the
 first field's label should share one x.
+
+**Match nested corners on phones.** The floating sheet has a 20px radius. In Edit, align
+the title and controls to a 12px gutter. Give a control next to a rounded corner the same
+inset on both edges and subtract it from the outer radius. This gives an 8px radius for the
+attachment buttons and 14px for the playback row at its 6px inset. Use the shared values in
+`left-tabs.vars.scss`. Keep running and paused guidance on the sheet surface, with a text
+action at least 44px tall.
 
 **Layers are tokens.** Who paints over whom at the app level is the `--layer-*` group in the token
 file: panel, strip, status, cluster, drawer, menu, toast, loading, in that order. A card's own

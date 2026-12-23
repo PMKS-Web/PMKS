@@ -9,6 +9,8 @@
  * share.
  */
 
+import { MODEL_SCALE } from '../model/render-scale';
+
 export interface Rect {
   x: number;
   y: number;
@@ -217,4 +219,155 @@ export function sameRect(a: Rect | null, b: Rect | null): boolean {
     Math.abs(a.width - b.width) < 1 &&
     Math.abs(a.height - b.height) < 1
   );
+}
+
+/**
+ * The layers a fit is about.
+ *
+ * The grid ruling and the axes are drawn to the viewport, so they are always
+ * exactly as big as the window: a bounding box that includes them cannot be
+ * fitted to anything. Ordered as they are drawn, which is only for reading.
+ */
+export const DRAWING_LAYERS = [
+  'railHolder',
+  'jointBGHolder',
+  'motorHolder',
+  'linkHolder',
+  'sliderHolder',
+  'jointHolder',
+  'jointTagHolder',
+  'linkTagHolder',
+  'pathsHolder',
+  'forcesHolder',
+  // Synthesis is drawing too: in that mode the positions being designed for are
+  // often the only thing on the canvas, and a fit that could not see them
+  // framed an empty grid and left them off the side of it.
+  'synthesis',
+] as const;
+
+const SCENERY_LAYERS = [
+  'backgroundImageHolder',
+  'backgroundImageHandles',
+  'backgroundImageGrips',
+  'comTagHolder',
+] as const;
+
+/** The canvas's own top-left and size in client pixels, which `pan` is measured from. */
+export function canvasBounds(doc: Document = document): Rect | null {
+  const canvas = doc.getElementById('canvas');
+  if (!canvas) return null;
+  const box = canvas.getBoundingClientRect();
+  return { x: box.left, y: box.top, width: box.width, height: box.height };
+}
+
+/** The matrix the canvas is drawn under right now, which may be a frame old. */
+export function drawnMatrix(doc: Document = document): DOMMatrix | null {
+  const viewport = doc.querySelector('svg#canvas > g') as SVGGElement | null;
+  const matrix = viewport?.getCTM();
+  return matrix && matrix.a > 0 && matrix.d > 0 ? matrix : null;
+}
+
+/** Where a model box currently sits on screen, in client pixels. */
+export function screenBoxOf(box: Rect, doc: Document = document): Rect | null {
+  const canvas = canvasBounds(doc);
+  const matrix = drawnMatrix(doc);
+  if (!canvas || !matrix) return null;
+  return {
+    x: canvas.x + matrix.e + matrix.a * box.x,
+    y: canvas.y + matrix.f + matrix.d * box.y,
+    width: matrix.a * box.width,
+    height: matrix.d * box.height,
+  };
+}
+
+/** Hide non-linkage scenery layers while measuring, returning a restore callback. */
+export function hideSceneryWhileMeasuring(doc: Document = document): () => void {
+  const layers = SCENERY_LAYERS.map((id) => doc.getElementById(id)).filter(
+    (node): node is HTMLElement => node !== null
+  );
+  // A plain bar's mark is painted with its body, outside #comTagHolder (#403).
+  const hidden = [...layers, ...doc.querySelectorAll<SVGElement>('[data-com-mark]')];
+  const was = hidden.map((node) => node.style.display);
+  hidden.forEach((node) => (node.style.display = 'none'));
+  return () => hidden.forEach((node, index) => (node.style.display = was[index]));
+}
+
+/**
+ * The drawing's box in model units, with non-linkage scenery hidden while measuring.
+ *
+ * Measured on screen and divided back by the matrix that drew it, rather than
+ * asked for as a `getBBox`: a joint is a nested `<svg>` that overflows its
+ * own 20x20 box, so the bounding box the browser reports for the layers is
+ * not the ink the reader sees.
+ */
+export function measureDrawingBox(doc: Document = document): Rect | null {
+  const restoreScenery = hideSceneryWhileMeasuring(doc);
+  const box = drawingScreenBox(DRAWING_LAYERS, doc);
+  restoreScenery();
+  const canvas = canvasBounds(doc);
+  const drawnUnder = drawnMatrix(doc);
+  if (!box || !canvas || !drawnUnder) return null;
+  return {
+    x: (box.x - canvas.x - drawnUnder.e) / drawnUnder.a,
+    y: (box.y - canvas.y - drawnUnder.f) / drawnUnder.d,
+    width: box.width / drawnUnder.a,
+    height: box.height / drawnUnder.d,
+  };
+}
+
+/**
+ * Minor lines to a major cell, decided by the major cell.
+ *
+ * The rule is that the minor step has to be a round number too (1, 2, or 5 of a
+ * decade), so major 1 -> 10 divisions, major 2 -> 4 divisions, major 5 -> 5
+ * divisions, and major 10 -> 10 divisions.
+ */
+export function minorDivisionsFor(majorModelUnits: number): number {
+  const units = majorModelUnits / MODEL_SCALE;
+  if (!(units > 0) || !Number.isFinite(units)) return 5;
+  const decade = 10 ** Math.floor(Math.log10(units) + 1e-9);
+  const mantissa = units / decade;
+  const step = [1, 2, 5, 10].reduce((best, candidate) =>
+    Math.abs(candidate - mantissa) < Math.abs(best - mantissa) ? candidate : best
+  );
+  return step === 2 ? 4 : step === 5 ? 5 : 10;
+}
+
+/**
+ * How far apart the labeled lines go at this zoom.
+ *
+ * One, two or five of whatever decade fits, which is the ladder every graph
+ * paper and plotting library climbs: 0.5, 1, 2, 5, 10, 20, 50. Five minor
+ * lines to a major, so the labeled lines land on round numbers and the
+ * grid subdivides at a steady rate rather than in jumps.
+ *
+ * It used to halve and quarter its way down from a fixed starting size,
+ * which is a one-two-four ladder: the labels came out on multiples of four
+ * and the lines between them on quarters of whatever the label said.
+ */
+export function cellSizeFor(zoom: number, fallback: number): number {
+  const MAX_MAJOR_PX = 200;
+  const unitsPerMajor = MAX_MAJOR_PX / (zoom * MODEL_SCALE);
+  if (!(unitsPerMajor > 0) || !Number.isFinite(unitsPerMajor)) {
+    return fallback;
+  }
+  // The largest one, two or five of this decade that still fits the budget.
+  const decade = 10 ** Math.floor(Math.log10(unitsPerMajor));
+  const majorUnits = [5, 2, 1].find((step) => decade * step <= unitsPerMajor) ?? 1;
+  return decade * majorUnits * MODEL_SCALE;
+}
+
+/** Offset between two screen-space centers, preserved through panel changes. */
+export function centerOffset(box: Rect, reference: Rect) {
+  const center = centerOf(box);
+  const origin = centerOf(reference);
+  return { x: center.x - origin.x, y: center.y - origin.y };
+}
+
+/** Zoom relative to the SVG origin, centered on the uncovered canvas. */
+export function zoomAnchor(free: Rect | null) {
+  const canvas = canvasBounds();
+  if (!canvas || !free) return { x: 0, y: 0 };
+  const middle = centerOf(free);
+  return { x: middle.x - canvas.x, y: middle.y - canvas.y };
 }

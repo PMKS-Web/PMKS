@@ -6,6 +6,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { ViewportService } from '../../services/viewport.service';
+import { SelectedTabService } from '../../selected-tab.service';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { FormControl, FormGroup } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -76,6 +78,36 @@ export class TutorialPanelComponent implements DoCheck {
   protected readonly entry = inject(TutorialEntryService);
   private readonly comparison = inject(AnalysisCompareService);
   private readonly catalog = inject(TutorialLessonsService);
+  protected readonly viewport = inject(ViewportService);
+  protected readonly tabs = inject(SelectedTabService);
+  private readonly foldOverride = signal<'folded' | 'expanded' | null>(null);
+  protected readonly details = signal(false);
+  private lastStep?: number;
+  private lastSheetHeight = this.tabs.sheetHeight();
+
+  protected get setupOpen(): boolean {
+    return RightPanelComponent.isOpen;
+  }
+
+  protected get foldedOnPhone(): boolean {
+    if (!this.viewport.isPhone() || this.tutorial.onSummary()) return false;
+    const override = this.foldOverride();
+    if (override === 'folded') return true;
+    if (override === 'expanded') return false;
+    return this.tabs.sheetHeight() !== 'small' && !this.setupOpen;
+  }
+
+  protected toggleFold(): void {
+    this.optionsOpen.set(false);
+    this.details.set(false);
+    const next = this.foldedOnPhone ? 'expanded' : 'folded';
+    if (next === 'expanded' && !this.setupOpen && this.tabs.sheetHeight() === 'full') {
+      this.tabs.sheetHeight.set('half');
+      this.lastSheetHeight = 'half';
+    }
+    this.foldOverride.set(next);
+  }
+
   protected readonly round = Math.round;
   protected readonly optionsOpen = signal(false);
   protected readonly preferences = new FormGroup({
@@ -96,6 +128,21 @@ export class TutorialPanelComponent implements DoCheck {
    */
   ngDoCheck(): void {
     this.tutorial.noticeStep();
+    const sheetHeight = this.tabs.sheetHeight();
+    if (sheetHeight !== this.lastSheetHeight) {
+      this.lastSheetHeight = sheetHeight;
+      this.foldOverride.set(null);
+      if (sheetHeight !== 'small') {
+        this.details.set(false);
+        this.optionsOpen.set(false);
+      }
+    }
+    if (this.lastStep !== this.tutorial.viewedStep) {
+      this.lastStep = this.tutorial.viewedStep;
+      this.foldOverride.set(null);
+      this.details.set(false);
+      this.optionsOpen.set(false);
+    }
     this.scheduleAdvance();
   }
 
@@ -113,6 +160,10 @@ export class TutorialPanelComponent implements DoCheck {
   protected get stepLabel(): string {
     if (this.tutorial.onSummary()) return 'Complete';
     return `Step ${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}`;
+  }
+
+  protected get compactStepCounter(): string {
+    return `${this.tutorial.viewedStep} of ${this.tutorial.stepCount()}`;
   }
 
   protected get stepCopy() {

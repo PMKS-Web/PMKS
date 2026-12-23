@@ -246,7 +246,13 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   `nav.$phone-max-width` from `left-tabs.vars.scss`, and `stylesheet-fences.spec.ts` keeps the two
   equal). Below it the mode panel is a
   bottom sheet that starts collapsed and is opened by its handle, and it declares
-  `data-canvas-inset="bottom"` so `freeCanvasRect` frames above it rather than beside it. The sheet
+  `data-canvas-inset="bottom"` so `freeCanvasRect` frames above it rather than beside it. At
+  Small it floats -- inset, rounded, with the transport and the tutorial's band floating with it
+  -- and it opens out to the window's edges as it grows (`--sheet-float`). Number fields ask for
+  the decimal pad, and `app-number-keys` puts a sign key at the end of the focused field, since
+  an iPhone's pad has no minus; fields read at 16px so iOS does not zoom in on them. In a Safari
+  tab the grid stops at Safari's bars, so it fades out into white there (`hasSafariBars`; other
+  browsers get no fade, see short-notes). The sheet
   publishes `--sheet-height`, and stands on `--controls-top` -- the measured
   distance from the bottom of the window to the top of the controls row. Every
   gap in the phone's bottom stack is `$card-inset`, the same one the top strip
@@ -254,10 +260,14 @@ The **modes are tabs in the top strip, not a left rail**, and there are four of 
   The sheet slides open and shut from `LeftTabsComponent.slide`, between the two
   heights it has measured, rather than from a CSS transition on `max-height`:
   the panel is capped well above its usual content, so a transition on the cap
-  spends most of its time moving a ceiling nothing is touching. `LongPressDirective` on the
-  canvas turns a held finger into a `contextmenu` event, so the whole right-click menu works on
-  touch without a second code path — see `onLongPress` in `new-grid.component.ts`. There is no
-  touchscreen warning dialog any more; `e2e/mobile.mjs` is what guards all of this.
+  spends most of its time moving a ceiling nothing is touching.
+  On phones a new link selects its free endpoint so Attach, Grounded and Driven Input
+  stay in reach. Tap the grid to deselect. A long press opens no menu. Both Edit and
+  analysis use the same Play action to frame the cycle, preserving manual pan and zoom.
+  In Analysis, tapping the handle cycles through the available sheet heights. Edit keeps
+  its two-way tap. Selected parts have Delete in their title row on phones. Whole mechanisms
+  keep a separate Delete action below the content.
+  `e2e/mobile.mjs` checks the phone flows.
 - **Arriving.** Three things can greet a reader and exactly one of them does, decided in
   `NewGridComponent.ngOnInit`. `?library` wins outright (see below). Otherwise `WhatsNewService`
   asks whether `localStorage` holds any mark of a previous visit: if it does, the release notes in

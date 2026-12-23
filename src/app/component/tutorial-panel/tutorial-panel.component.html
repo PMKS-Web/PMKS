@@ -1,17 +1,60 @@
 @let summary = tutorial.onSummary();
-<div class="tutorialCard" [class.doneCard]="summary">
-  <back-link label="All Tutorials" (pressed)="entry.browse()"></back-link>
-  <close-button
-    class="closeCard"
-    label="Close Tutorial"
-    tooltip="Your drawing stays on the grid."
-    (pressed)="close()"
-  ></close-button>
-
-  <header class="cardHead">
-    <h2 class="cardTitle">{{ lesson.title }}</h2>
-    <p class="stepCount" aria-live="polite">{{ stepLabel }}</p>
-  </header>
+@let phone = viewport.isPhone() && !summary;
+@let folded = foldedOnPhone;
+@let compact = phone && !details();
+<div
+  class="tutorialCard"
+  [class.doneCard]="summary"
+  [class.phoneFolded]="folded"
+  [class.phoneFoldedDone]="folded && tutorial.canGoForward()"
+  [class.phoneDetails]="phone && details() && !folded"
+>
+  @if (phone) {
+    <header class="phoneHead">
+      <button type="button" class="stepCount" [attr.aria-expanded]="!folded" (click)="toggleFold()">
+        <span class="cdk-visually-hidden">{{ lesson.title }}. </span>
+        @if (folded && tutorial.viewingCompleted()) {
+          <mat-icon class="foldedDone" aria-hidden="true">check_circle</mat-icon>
+        }
+        <span class="stepName">{{ stepCopy.title }}</span>
+        <mat-icon class="foldChevron" aria-hidden="true">{{
+          setupOpen
+            ? folded
+              ? 'expand_less'
+              : 'expand_more'
+            : folded
+              ? 'expand_more'
+              : 'expand_less'
+        }}</mat-icon>
+        <span class="stepCounter" aria-live="polite"
+          ><span class="cdk-visually-hidden">Step </span>{{ compactStepCounter }}</span
+        >
+      </button>
+      @if (folded && tutorial.canGoForward()) {
+        <button type="button" class="foldedNext" (click)="advance()">
+          {{ tutorial.viewedStep === tutorial.stepCount() ? 'Finish' : 'Next' }}
+        </button>
+      }
+      <close-button
+        class="closeCard"
+        label="Close Tutorial"
+        tooltip="Your drawing stays on the grid."
+        (pressed)="close()"
+      ></close-button>
+    </header>
+  } @else {
+    <back-link label="All Tutorials" (pressed)="entry.browse()"></back-link>
+    <close-button
+      class="closeCard"
+      label="Close Tutorial"
+      tooltip="Your drawing stays on the grid."
+      (pressed)="close()"
+    ></close-button>
+    <header class="cardHead">
+      <h2 class="cardTitle">{{ lesson.title }}</h2>
+      <p class="stepCount" aria-live="polite">{{ stepLabel }}</p>
+    </header>
+  }
   <div
     class="progressTrack"
     role="progressbar"
@@ -28,6 +71,7 @@
     <div
       #stepBody
       class="stepBody"
+      [class.compactStep]="compact"
       [@stepSwap]="tutorial.viewedStep"
       (@stepSwap.start)="stepBody.scrollTop = 0"
     >
@@ -176,7 +220,7 @@
             (document:focusin)="closeIfOutside($event, optionsAnchor)"
           >
             <toggle-block
-              [compact]="true"
+              [compact]="!phone"
               [formGroup]="preferences"
               _formControl="autoAdvance"
               ariaLabel="Move On Automatically"
@@ -192,15 +236,39 @@
                 class="restartButton"
                 type="button"
                 aria-label="Restart Tutorial"
+                [matTooltipDisabled]="phone"
                 matTooltip="Restart this tutorial from the beginning."
                 (click)="optionsOpen.set(false); entry.restart()"
               >
                 <mat-icon aria-hidden="true">restart_alt</mat-icon>Restart Tutorial
               </button>
             }
+            @if (phone) {
+              <button
+                mat-button
+                color="primary"
+                class="restartButton"
+                type="button"
+                (click)="optionsOpen.set(false); entry.browse()"
+              >
+                <mat-icon aria-hidden="true">school</mat-icon>All Tutorials
+              </button>
+            }
           </div>
         }
       </div>
+      @if (phone) {
+        <button
+          class="optionsButton"
+          type="button"
+          aria-label="Step details"
+          [attr.aria-pressed]="details()"
+          [class.open]="details()"
+          (click)="details.set(!details())"
+        >
+          <mat-icon>info_outline</mat-icon>
+        </button>
+      }
       @if (showHelp) {
         <span class="actionDivider" aria-hidden="true"></span>
         <button
@@ -210,7 +278,7 @@
           color="primary"
           (click)="doThisStepForMe()"
         >
-          Do this step for me
+          {{ phone ? 'Show me' : 'Do this step for me' }}
         </button>
       }
       <span class="actionsEnd">

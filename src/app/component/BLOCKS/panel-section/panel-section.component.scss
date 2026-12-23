@@ -115,7 +115,7 @@
     // whatever is passing under it.
     &.scrolled > .sectionHead,
     &.scrolled > .sectionBody:first-child > .panelHead:first-child {
-      border-bottom: 1px solid var(--border-rule);
+      border-bottom: 1px solid var(--border-divider);
       box-shadow: var(--scroll-shadow);
     }
 

@@ -90,13 +90,19 @@
     // reason.
     &.toggle-block--disabled {
       .label {
-        color: var(--text-tertiary);
-        opacity: 0.85;
+        color: var(--text-disabled);
       }
 
       mat-slide-toggle {
-        opacity: 0.55;
+        opacity: 0.45;
         pointer-events: none;
+
+        // Material's handle sets `pointer-events: auto` inside
+        // `.mdc-switch__handle-track`, which otherwise escapes the host's
+        // `pointer-events: none`.
+        .mdc-switch__handle {
+          pointer-events: none;
+        }
       }
     }
 
@@ -160,6 +166,48 @@
         padding: 0 8px;
         box-sizing: border-box;
       }
+    }
+  }
+
+  html.touch-device #toggle-block {
+    &:not(.compact):not(.bare) {
+      .row {
+        min-height: 42px;
+      }
+
+      mat-slide-toggle {
+        transform: scale(1);
+      }
+    }
+
+    &.compact mat-slide-toggle,
+    &.bare mat-slide-toggle {
+      transform: scale(0.9);
+    }
+
+    .customInputForm .mat-mdc-text-field-wrapper {
+      height: 38px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    #toggle-block:not(.compact):not(.bare) {
+      .row {
+        min-height: 42px;
+      }
+
+      mat-slide-toggle {
+        transform: scale(1);
+      }
+    }
+
+    #toggle-block.compact mat-slide-toggle,
+    #toggle-block.bare mat-slide-toggle {
+      transform: scale(0.9);
+    }
+
+    #toggle-block .customInputForm .mat-mdc-text-field-wrapper {
+      height: 38px;
     }
   }
 }

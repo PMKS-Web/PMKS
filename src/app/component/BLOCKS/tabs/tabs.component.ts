@@ -1,6 +1,7 @@
-import { Component, ElementRef, input, output, viewChildren } from '@angular/core';
+import { Component, ElementRef, inject, input, output, viewChildren } from '@angular/core';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TOOLTIPS_ARE_LABELS } from '../tooltips-are-labels';
+import { ViewportService } from '../../../services/viewport.service';
 
 /** Panel navigation, separate from a segmented control that edits a setting. */
 @Component({
@@ -11,6 +12,7 @@ import { TOOLTIPS_ARE_LABELS } from '../tooltips-are-labels';
   providers: [TOOLTIPS_ARE_LABELS],
 })
 export class TabsComponent {
+  protected readonly viewport = inject(ViewportService);
   readonly options = input.required<readonly string[]>();
   readonly selected = input(0);
   readonly tooltips = input<readonly string[]>([]);
@@ -18,7 +20,10 @@ export class TabsComponent {
   readonly idPrefix = input.required<string>();
   readonly panelIds = input.required<readonly string[]>();
   readonly label = input.required<string>();
+  readonly variant = input<'pill' | 'underline'>('pill');
   readonly selectedChange = output<number>();
+  /** A press can act on the current tab without changing its selection. */
+  readonly activated = output<number>();
   /** Lets a panel preview the subject of a tab without selecting it. */
   readonly hoveredChange = output<number | null>();
 
@@ -26,6 +31,7 @@ export class TabsComponent {
 
   protected select(index: number): void {
     if (index !== this.selected()) this.selectedChange.emit(index);
+    this.activated.emit(index);
   }
 
   protected navigate(event: KeyboardEvent, index: number): void {

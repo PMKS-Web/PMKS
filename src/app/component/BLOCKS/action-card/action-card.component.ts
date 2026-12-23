@@ -67,7 +67,7 @@ import { MatIcon } from '@angular/material/icon';
       aspect-ratio: 4 / 3;
       overflow: hidden;
       border-radius: 4px;
-      background: var(--card-surface);
+      background: transparent;
     }
 
     .preview > * {

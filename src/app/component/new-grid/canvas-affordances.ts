@@ -14,7 +14,6 @@ import { Link, RealLink } from '../../model/link';
 import { derivedCenterOfMass } from '../../model/link-body';
 import { heldBars, heldBarsReaching } from '../../model/link-holds';
 import { AngleUnit, LengthUnit, gridStates, radToDeg } from '../../model/utils';
-import type { SettingsService } from '../../services/settings.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { NumberUnitParserService } from '../../services/number-unit-parser.service';
 
@@ -31,6 +30,8 @@ export interface LinkEditEndpoints {
   moving: Joint;
   radius: number;
   pillOffset: number;
+  anchorPillAbove?: boolean;
+  movingPillAbove?: boolean;
 }
 
 export interface HeldChip {
@@ -197,11 +198,17 @@ export function computeLinkEditEndpoints(opts: {
   const grounded = (at: number) => (joints[at] as RevJoint).ground;
   const anchorIdx = held(0) ? 0 : held(1) ? 1 : grounded(1) ? 1 : 0;
   const movingIdx = anchorIdx === 0 ? 1 : 0;
+  const anchor = joints[anchorIdx]!;
+  const moving = joints[movingIdx]!;
+  const anchorPillAbove = which === 'angle' && moving.y < anchor.y;
+  const movingPillAbove = moving.y >= anchor.y;
   return {
-    anchor: joints[anchorIdx]!,
-    moving: joints[movingIdx]!,
+    anchor,
+    moving,
     radius: 0.24 * opts.drawingScale,
     pillOffset: opts.pillOffset,
+    ...(anchorPillAbove ? { anchorPillAbove: true } : {}),
+    ...(movingPillAbove ? { movingPillAbove: true } : {}),
   };
 }
 
@@ -220,8 +227,10 @@ export function buildHeldChips(opts: {
   lengthChipPlace: (link: Link, w: number) => { x: number; y: number } | undefined;
 }): HeldChip[] {
   const chips: HeldChip[] = [];
+  const endpoints = new Map<string, { a: Coord; b: Coord }>();
   for (const { id, link, hold, a, b } of holdChips(opts.links, opts.cylinders)) {
     if (opts.isLocked(link) || !opts.isChipShown(link)) continue;
+    endpoints.set(id, { a, b });
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const text =
@@ -243,14 +252,25 @@ export function buildHeldChips(opts: {
     const { x, y } = (hold === 'length' && opts.lengthChipPlace(link, w)) || at;
     chips.push({ id, hold, x, y, text, w });
   }
-  // When both length and angle are fixed on the same bar, push the angle chip
-  // cleanly away if its pill bounding box touches the length chip.
+  // When both length and angle are fixed on the same bar, keep them clear of
+  // each other and off endpoint joints / bar labels.
   for (const ang of chips) {
     if (ang.hold !== 'angle') continue;
     const len = chips.find((c) => c.id === ang.id && c.hold === 'length');
     if (!len) continue;
     const px = ang.w / pillWidthPx(ang.text, true);
-    const minY = 28 * px;
+    const ends = endpoints.get(ang.id);
+    if (ends && Math.abs(ends.b.y - ends.a.y) > Math.abs(ends.b.x - ends.a.x)) {
+      const mx = (ends.a.x + ends.b.x) / 2;
+      const my = (ends.a.y + ends.b.y) / 2;
+      const gap = 16 * px;
+      len.x = mx - len.w / 2 - gap;
+      len.y = my;
+      ang.x = mx + ang.w / 2 + gap;
+      ang.y = my;
+      continue;
+    }
+    const minY = 30 * px;
     const minX = (len.w + ang.w) / 2 + 6 * px;
     if (Math.abs(ang.x - len.x) < minX && Math.abs(ang.y - len.y) < minY) {
       ang.y = ang.y <= len.y ? len.y - minY : len.y + minY;
@@ -280,6 +300,8 @@ export interface ArmedCanvasClickHost {
     onLink: RealLink | undefined
   ) => void;
   keepCreatingThroughRelease: () => void;
+  /** This press began the part, so a drag from here draws it (#396). */
+  beginStroke: () => void;
   commitSlotPlacement: (source: RealJoint, slot: SlotDropCandidate) => void;
   mechanismSrv: Pick<MechanismService, 'links' | 'sealedStructures'>;
 }
@@ -314,6 +336,7 @@ export function handleArmedCanvasClick(
       const onGrid = (host.snapStartPoint ?? host.snapToGrid)(mousePosInSvg, altKey);
       host.startLinkFromGrid(new Coord(onGrid.x, onGrid.y));
     }
+    host.beginStroke();
     host.keepCreatingThroughRelease();
     return true;
   }
@@ -344,6 +367,7 @@ export function handleArmedCanvasClick(
         undefined
       );
     }
+    host.beginStroke();
     host.keepCreatingThroughRelease();
     return true;
   }
@@ -844,33 +868,4 @@ export function displayCanvasLinkName(name: string): string {
     return `${name.slice(0, 6)}…`;
   }
   return name;
-}
-
-export function canvasLinkTagKey(
-  mechanism: MechanismService,
-  settings: SettingsService,
-  pointerDown: boolean,
-  takesSpace: (link: Link) => boolean
-): string {
-  const bodies = mechanism
-    .getLinks()
-    .map(
-      (link) =>
-        `${link.id}:${mechanism.visibleBodyName(link)}:${mechanism.isPartInert(link) ? 1 : 0}` +
-        `${takesSpace(link) ? 1 : 0}`
-    )
-    .join('|');
-  return [
-    mechanism.poseRevision,
-    mechanism.solveRevision,
-    mechanism.drawingRevision,
-    settings.forceScale,
-    settings.drawingScale,
-    settings.drawingZoom,
-    settings.drawingStyle.value,
-    settings.isShowCOM.value,
-    settings.isShowID.value,
-    pointerDown,
-    bodies,
-  ].join('/');
 }

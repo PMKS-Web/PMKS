@@ -1,4 +1,4 @@
-import { Directive, ElementRef, NgZone, OnDestroy, inject, output } from '@angular/core';
+import { Directive, ElementRef, NgZone, OnDestroy, inject, input, output } from '@angular/core';
 
 /** Where the press happened, in client pixels. */
 export interface LongPress {
@@ -43,6 +43,17 @@ export class LongPressDirective implements OnDestroy {
    * mechanism.
    */
   readonly pinched = output<void>();
+
+  /**
+   * Whether a held finger opens the menu. Off on the canvas (#396): every row
+   * the menu offered a touch reader is in the panels, and a hold that opened a
+   * menu raced the drag a reader meant. With it off, the browser's own
+   * long-press menu is refused too, so a held finger does nothing at all.
+   */
+  readonly holdOpensMenu = input(true);
+
+  /** What the last press was made with, so a touch's own context menu can be refused. */
+  private lastPointer = 'mouse';
 
   /**
    * Whether a press is still deciding what it is.
@@ -98,6 +109,7 @@ export class LongPressDirective implements OnDestroy {
       // A press that leaves the canvas is a press that is no longer about
       // anything on it.
       el.addEventListener('pointerleave', this.cancel, { passive: true, capture: true });
+      el.addEventListener('contextmenu', this.onNativeMenu, { capture: true });
     });
   }
 
@@ -108,10 +120,19 @@ export class LongPressDirective implements OnDestroy {
     el.removeEventListener('pointerup', this.cancel, true);
     el.removeEventListener('pointercancel', this.cancel, true);
     el.removeEventListener('pointerleave', this.cancel, true);
+    el.removeEventListener('contextmenu', this.onNativeMenu, true);
     this.cancel();
   }
 
+  /** A long-press menu the browser raised for a finger, when holding is off. */
+  private onNativeMenu = (event: Event): void => {
+    if (this.holdOpensMenu() || this.lastPointer === 'mouse') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
   private onDown = (event: PointerEvent): void => {
+    this.lastPointer = event.pointerType;
     if (event.pointerType === 'mouse') return;
     this.down.add(event.pointerId);
     // A second finger is a pinch, and a pinch is not a press being held still
@@ -145,7 +166,10 @@ export class LongPressDirective implements OnDestroy {
       id: event.pointerId,
       on: event.target instanceof Element ? event.target : null,
     };
-    this.timer = setTimeout(() => this.fire(), HOLD_MS);
+    // With the menu off the press still decides, and never matures: a finger is
+    // never still, so until it has moved the slop it is not a drag either, and
+    // the mouse's rule of four pixels held 150ms turned a tremor into one.
+    if (this.holdOpensMenu()) this.timer = setTimeout(() => this.fire(), HOLD_MS);
   };
 
   private onMove = (event: PointerEvent): void => {

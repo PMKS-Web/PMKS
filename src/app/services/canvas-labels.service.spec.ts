@@ -8,6 +8,7 @@ import {
 import { MechanismService } from './mechanism.service';
 import { ObjectDisplayService } from './object-display.service';
 import { SettingsService } from './settings.service';
+import { ViewportService } from './viewport.service';
 import { RevJoint } from '../model/joint';
 import { RealLink } from '../model/link';
 
@@ -142,5 +143,67 @@ describe('laying out every body name for one redraw', () => {
     // the bodies, where a key built per body cost one lookup per pair.
     expect(nameLookups).toBe(2 * links.length);
     expect(firstPass).toBeLessThan(links.length * links.length + 3 * links.length);
+  });
+});
+
+describe('CanvasLabelsService joint label visibility', () => {
+  const crowded = Array.from({ length: 14 }, (_, i) => new RevJoint(`J${i}`, i * 0.1, 0));
+
+  function makeService(phone: boolean, touch: boolean): CanvasLabelsService {
+    const model = {
+      solveRevision: 1,
+      drawingRevision: 1,
+      mechanismTimeStep: 0,
+      mechanisms: [{ joints: [crowded] }],
+      forces: [],
+      visibleJoints: () => crowded,
+      getLinks: () => [],
+      visibleBodyName: () => '',
+      isPartInert: () => false,
+      cylinderOfBar: () => undefined,
+      cylinderAt: () => undefined,
+      mechanismContaining: () => ({ joints: [crowded] }),
+    };
+    const flag = (value: boolean) => ({ value });
+    const settings = {
+      forceScale: 1,
+      drawingZoom: 0.2,
+      drawingScale: 1,
+      isSchematic: false,
+      drawingStyle: flag(false),
+      isShowCOM: flag(false),
+      isShowID: flag(true),
+    };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MechanismService, useValue: model },
+        { provide: SettingsService, useValue: settings },
+        { provide: ObjectDisplayService, useValue: {} },
+      ],
+    });
+    const viewport = TestBed.inject(ViewportService);
+    viewport.isPhone.set(phone);
+    viewport.isTouch.set(touch);
+    return TestBed.inject(CanvasLabelsService);
+  }
+
+  afterEach(() => {
+    for (const j of crowded) j.showHighlight = false;
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps every crowded joint name visible on desktop', () => {
+    const svc = makeService(false, false);
+    expect(crowded.every((j) => svc.isJointLabelClear(j))).toBe(true);
+  });
+
+  it('culls colliding joint names on phones but always shows the hovered joint', () => {
+    const svc = makeService(true, true);
+    const hidden = crowded.filter((j) => !svc.isJointLabelClear(j));
+    expect(hidden.length).toBeGreaterThan(0);
+
+    hidden[0].showHighlight = true;
+    expect(svc.isJointLabelClear(hidden[0])).toBe(true);
   });
 });

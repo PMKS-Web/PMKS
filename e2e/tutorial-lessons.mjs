@@ -8,6 +8,7 @@
  * `artifacts/tutorial-lessons/`, which is also how the lessons are reviewed.
  *
  *   PMKS_BASE_URL=<origin> node e2e/tutorial-lessons.mjs
+ *   PMKS_TUTORIAL_PHONE=1 node e2e/tutorial-lessons.mjs   # touch, 360 × 640
  *   PMKS_TUTORIAL_LESSON=bell-crank node e2e/tutorial-lessons.mjs   # one lesson
  *   PMKS_WRITE_TUTORIAL_THUMBNAILS=1 node e2e/tutorial-lessons.mjs   # refresh assets
  */
@@ -20,9 +21,11 @@ import { chooseLesson } from './tutorial-catalog.mjs';
 import { waitForReady } from './app-ready.mjs';
 
 const BASE = process.env.PMKS_BASE_URL ?? 'http://localhost:4200';
-const OUT = 'artifacts/tutorial-lessons';
+const phone = process.env.PMKS_TUTORIAL_PHONE === '1';
+const OUT = phone ? 'artifacts/tutorial-phone' : 'artifacts/tutorial-lessons';
 const THUMBNAILS = 'src/assets/tutorials';
 const writeThumbnails = process.env.PMKS_WRITE_TUTORIAL_THUMBNAILS === '1';
+if (phone && writeThumbnails) throw new Error('Refresh tutorial thumbnails in desktop mode.');
 mkdirSync(OUT, { recursive: true });
 
 const ALL_LESSONS = [
@@ -48,8 +51,13 @@ const check = (name, pass, extra = '') => {
 };
 
 const browser = await chromium.launch();
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const context = await browser.newContext(
+  phone
+    ? { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }
+    : { viewport: { width: 1440, height: 900 } }
+);
 const page = await context.newPage();
+if (phone) page.setDefaultTimeout(6000);
 const thumbnailPage = writeThumbnails ? await context.newPage() : undefined;
 const thumbnails = new Map();
 const completed = new Set();
@@ -119,7 +127,13 @@ async function openFromCatalog(id) {
 }
 
 async function stepLabel() {
-  return (await page.locator('.stepCount').textContent())?.trim() ?? '';
+  return (
+    (
+      await page
+        .locator(phone ? '.stepCount [aria-live], .doneCard .stepCount' : '.stepCount')
+        .textContent()
+    )?.trim() ?? ''
+  );
 }
 
 /** Press the card's own buttons until the summary shows, a screenshot per step. */
@@ -127,7 +141,26 @@ async function walk(id) {
   const seen = new Set();
   for (let press = 0; press < 60; press++) {
     if (await page.locator('.tutorialCard.doneCard').isVisible()) return true;
+    if (phone && (await card.locator('button.stepCount[aria-expanded="false"]').count())) {
+      if (id === 'four-bar' && (await page.locator('.rowScrubber.tutorialScrub').isVisible())) {
+        await page.locator('.statsRow:visible').last().waitFor();
+        await page
+          .locator('.panel.sheet')
+          .evaluate((panel) =>
+            Promise.allSettled(panel.getAnimations().map((animation) => animation.finished))
+          );
+        const last = await page.locator('.statsRow:visible').last().boundingBox();
+        const bar = await page.locator('.scrubCard:visible').first().boundingBox();
+        check('the last velocity reading clears the playback bar', last.y + last.height <= bar.y);
+      }
+      await card.locator('button.stepCount').tap();
+      await page.waitForTimeout(400);
+    }
     const label = await stepLabel();
+    if (phone && process.env.PMKS_TUTORIAL_TRACE) {
+      console.log(id, label, press);
+      await page.screenshot({ path: OUT + '/' + id + '-action-' + press + '.png' });
+    }
     if (!seen.has(label)) {
       seen.add(label);
       await page.waitForTimeout(350);
@@ -155,18 +188,26 @@ async function walk(id) {
       );
     }
     const next = page.locator('.tutorialCard .nextButton button');
-    const assist = card.getByRole('button', { name: 'Do this step for me', exact: true });
-    if (await next.isVisible()) await next.click();
+    const assist = card.getByRole('button', {
+      name: phone ? 'Show me' : 'Do this step for me',
+      exact: true,
+    });
+    if (await next.isVisible()) await (phone ? next.tap() : next.click());
     else if (await assist.isVisible()) {
-      const changingLoad = id === 'force' && label === 'Step 4 of 6';
-      const stop = page.locator('.stopButton');
+      const changingLoad = id === 'force' && label.startsWith('Step 4 of ');
+      // Edit on a phone has no transport bar. Check the pose itself in both modes.
+      const awayFromStart = () =>
+        page.evaluate(
+          () =>
+            !ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv.isAtStartPose()
+        );
       if (changingLoad)
-        check('force: Step 4 begins away from the start pose', await stop.isEnabled());
-      await assist.click();
+        check('force: Step 4 begins away from the start pose', await awayFromStart());
+      await (phone ? assist.tap() : assist.click());
       if (changingLoad)
         check(
           'force: assisting Step 4 keeps the mechanism away from the start pose',
-          await stop.isEnabled()
+          await awayFromStart()
         );
     }
     await page.waitForTimeout(500);

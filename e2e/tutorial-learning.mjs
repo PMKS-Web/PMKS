@@ -194,7 +194,9 @@ try {
   if (await stop.isEnabled()) await click(stop);
   await page.mouse.click(...(await center(page.locator('#forcesHolder .forceLine').first())));
   await click(page.getByRole('button', { name: 'Link (BC)', exact: true }));
-  await click(page.locator('.resumeCard'));
+  await click(button('Project menu'));
+  await click(page.locator('#tutorialButton'));
+  await click(page.locator('.resumeLessonCard'));
   await card.getByText(/set its magnitude to 1 N to take a fresh reading/).waitFor();
   assert.equal(await readings.count(), 0);
   console.log('PASS changing the force reference frame invalidates the torque comparison');
@@ -217,7 +219,9 @@ try {
   await click(button('Edit'));
   await click(joint('C'));
   await click(page.locator('app-edit-panel [aria-label^=Delete]'));
-  await click(page.locator('.resumeCard'));
+  await click(button('Project menu'));
+  await click(page.locator('#tutorialButton'));
+  await click(page.locator('.resumeLessonCard'));
   assert.ok(!(await page.locator('.doneCard').isVisible()));
   await shot('resumed');
   console.log('PASS requested joint and resume after deletion');
@@ -338,7 +342,11 @@ try {
   await click(button('Done'));
   await click(button('Edit'));
   assert.equal(await page.locator('.resumeCard').count(), 0);
-  console.log('PASS Done finishes the tutorial with no resume card left behind');
+  await click(button('Project menu'));
+  assert.ok(!(await page.locator('#tutorialButton').innerText()).includes('Resume'));
+  await click(page.locator('#tutorialButton'));
+  assert.equal(await page.locator('.resumeLessonCard').count(), 0);
+  console.log('PASS Done finishes the tutorial with no resume prompt left behind');
   assert.deepEqual(errors, []);
 } catch (e) {
   await shot('failure').catch(() => {});

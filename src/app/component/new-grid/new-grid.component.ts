@@ -20,7 +20,6 @@ import {
   ArmedCanvasTool,
   buildHeldChips,
   CanvasPill,
-  canvasLinkTagKey,
   computeComMeasureCaps,
   computeComMeasureLine,
   computeCreationDimensionPill,
@@ -67,13 +66,13 @@ import { NgTemplateOutlet } from '@angular/common';
 import { fromEvent } from 'rxjs';
 import { MechanismService } from '../../services/mechanism.service';
 import { TutorialService } from '../../services/tutorial.service';
-import { guidedCreation, tutorialPlacement } from '../../model/tutorial-editor-guide';
+import { guidedCreation } from '../../model/tutorial-editor-guide';
 import { WhatsNewService } from '../../services/whats-new.service';
 import { UrlProcessorService } from '../../services/url-processor.service';
 import { GridUtilsService } from '../../services/grid-utils.service';
 import { SettingsService } from '../../services/settings.service';
 import { ActiveObjService } from '../../services/active-obj.service';
-import { LongPress, LongPressDirective } from '../../long-press.directive';
+import { LongPressDirective } from '../../long-press.directive';
 import { ModelFrameDirective, ModelPoint, UprightDirective } from '../../model-frame.directive';
 import { turnsClockwise } from '../../model/drive-direction';
 import { ViewportService } from '../../services/viewport.service';
@@ -88,6 +87,7 @@ import { groupTransformRefusal } from '../../model/group-transform-refusal';
 import { Lockable } from '../../model/lock-set';
 import { Joint, PrisJoint, RealJoint, RevJoint } from '../../model/joint';
 import { Coord } from '../../model/coord';
+import * as strokeLanding from './stroke-landing';
 import { holdOffJoint, refuseForceOnJoint, refusedJointAt } from '../../model/force-on-joint';
 import { constrainForceAnchor } from '../../model/force-anchor';
 import {
@@ -102,6 +102,7 @@ import {
 import { Force } from '../../model/force';
 import { NotificationService } from '../../services/notification.service';
 import { ForceRefusalNotice } from './force-refusal-notice';
+import { computeForceHitGeometry } from './force-hit-geometry';
 import { CanvasMarksDigest } from './canvas-marks-digest';
 import { DeleteWaysOut, sayWhyNotDeleted } from './delete-refusal';
 import { BackgroundImageService, MIN_WIDTH } from '../../services/background-image.service';
@@ -936,7 +937,7 @@ export class NewGridComponent implements OnDestroy {
    * The one menu item, doing whichever half applies: pick a file if there is no
    * picture yet, otherwise just open the panel on the one there is.
    */
-  private openBackgroundImage(): void {
+  openBackgroundImage(): void {
     this.tabService.setTab(TabID.EDIT);
     if (this.bgImage.image()) {
       this.activeObjService.selectBackgroundImage();
@@ -1062,6 +1063,7 @@ export class NewGridComponent implements OnDestroy {
     if (!start) return;
     const count = this.mechanismSrv.links.length;
     this.mechanismSrv.createCylinderFromGesture({ at: start, ...from }, { at: end, joint: endAt });
+    this.svgGrid.disengageFit?.();
     if (endAt && this.mechanismSrv.links.length > count) this.popJoint(endAt.id);
   }
 
@@ -1132,6 +1134,8 @@ export class NewGridComponent implements OnDestroy {
     this.activeObjService.updateSelectedObj(force.startCoord, force);
     this.mouseDown(event);
   }
+
+  readonly forceHit = computeForceHitGeometry;
 
   /**
    * The joint a force's base is standing on, in the modes that have graphs
@@ -1211,7 +1215,8 @@ export class NewGridComponent implements OnDestroy {
     if (
       this.dragState.grid === gridStates.pickLinkStart ||
       this.dragState.grid === gridStates.pickCylinderStart ||
-      this.dragState.grid === gridStates.placeInSlot
+      this.dragState.grid === gridStates.placeInSlot ||
+      strokeLanding.isTouchEndpointDown(event, this.dragState.isCreatingPart)
     ) {
       return;
     }
@@ -1471,10 +1476,12 @@ export class NewGridComponent implements OnDestroy {
   /** The drawn box: the parts' own bounds, held off by the inset. */
   selectionBox(bounds: SelectionBounds): SelectionBounds {
     const inset = this.selectionInset();
+    // Leave room for names beside the joints without moving the rotate grip up into the toolbar.
+    const side = this.viewport.isTouch() ? inset * 2 : inset;
     return {
-      minX: bounds.minX - inset,
+      minX: bounds.minX - side,
       minY: bounds.minY - inset,
-      maxX: bounds.maxX + inset,
+      maxX: bounds.maxX + side,
       maxY: bounds.maxY + inset,
     };
   }
@@ -1853,6 +1860,10 @@ export class NewGridComponent implements OnDestroy {
     );
   }
 
+  private newEndpoint(at: Coord, previous?: string): RevJoint {
+    return this.mechanismSrv.createRevJoint(String(at.x), String(at.y), previous);
+  }
+
   private creationPlacement(cursor = this.mouseLocation, suspended = this.snapSuspended) {
     return this.placementTargets.resolveCreation({
       cursor,
@@ -2055,12 +2066,23 @@ export class NewGridComponent implements OnDestroy {
   private linkCreateFrom?: Joint | Link;
 
   /** End a link-creation gesture: back to waiting, with no start and no origin. */
-  private endLinkCreation(): void {
+  private endLinkCreation(tip?: RevJoint): void {
     this.dragState.finishCreating();
-    this.linkCreateStart = undefined;
-    this.linkCreateFrom = undefined;
-    this.panelArmedTool = undefined;
+    this.linkCreateStart = this.linkCreateFrom = this.panelArmedTool = undefined;
     this.axisSnapGuides = [];
+    this.svgGrid.disengageFit?.();
+    // Keep the new end ready for Attach, Ground or a drag. A blank tap
+    // still deselects. Never arm another stroke without a deliberate press.
+    if (
+      tip &&
+      this.viewport.isPhone() &&
+      !this.tutorial.isRunning() &&
+      this.tabService.getCurrentTab() === TabID.EDIT
+    ) {
+      // Record the landing too, otherwise Hammer's tap clears the selection
+      // on release because the original target was empty grid.
+      this.setLastLeftClick(tip);
+    }
   }
 
   mouseMove($event: MouseEvent) {
@@ -3273,9 +3295,6 @@ export class NewGridComponent implements OnDestroy {
   /** The gesture arbiter on the canvas, asked whether a press is undecided. */
   private longPress = viewChild(LongPressDirective);
 
-  /** Set when a press turned into a menu, so its release places nothing. */
-  private pressBecameMenu = false;
-
   /**
    * Put down whatever the canvas had hold of, whoever was holding it.
    *
@@ -3382,7 +3401,7 @@ export class NewGridComponent implements OnDestroy {
     this.panelArmedTool = undefined;
     this.slotCandidate = undefined;
     this.axisSnapGuides = [];
-    if (this.showSynthesis()) this.synthCanvas.release();
+    if (this.showSynthesis()) this.synthCanvas.release(revert);
   }
 
   onContextMenu($event: MouseEvent) {
@@ -3413,22 +3432,6 @@ export class NewGridComponent implements OnDestroy {
   }
 
   /**
-   * A finger held still, which is what a touch device has instead of a right
-   * button.
-   *
-   * The press has already started a drag -- `mouseDown` cannot know at the
-   * time whether a finger is going to move -- so the first thing to do is put
-   * that drag down *and put the drawing back*, which is exactly what the
-   * right-button case of `mouseDown` does and for the same reason.
-   *
-   * Then it asks the element under the finger for a `contextmenu`, rather than
-   * building a menu here. Every part on this canvas already answers that event
-   * with `setLastRightClick`, the trigger on the canvas already turns it into
-   * an open menu, and the builder already knows what belongs in one. A second
-   * path to the same menu would be a second path to get wrong -- so a long
-   * press does not *resemble* a right-click, it becomes one.
-   */
-  /**
    * A second finger, which makes this a pinch.
    *
    * The same three things a right-click does, for the same reason: the first
@@ -3445,59 +3448,6 @@ export class NewGridComponent implements OnDestroy {
     // because a view gesture mints no entry to undo with.
     this.putBackTheDrag();
     this.letGoOfEverything(true);
-  }
-
-  onLongPress(press: LongPress) {
-    // Synthesis places a position on the *release* of a press that did not
-    // travel, and a press held still is exactly that -- so a hold on the canvas
-    // with placing armed opened the menu and then dropped a position under it
-    // on the way out. Spent by the release that follows.
-    this.pressBecameMenu = true;
-    this.putBackTheDrag();
-    this.letGoOfEverything(true);
-    // Aimed at whatever is under the finger *now*, not at the node the press
-    // began on. Letting go of the gesture above re-renders the canvas, and
-    // Angular replaces the marks it re-creates -- so the captured target is
-    // often a detached node by this line, and an event dispatched into it
-    // bubbles to nothing. The menu then opened with no rows at all, because
-    // nothing had told it what was pressed: a held finger on a selected joint
-    // produced an empty card.
-    const under = document.elementFromPoint(press.x, press.y);
-    (under ?? press.target ?? document.getElementById('canvas'))?.dispatchEvent(
-      new MouseEvent('contextmenu', {
-        bubbles: true,
-        cancelable: true,
-        clientX: press.x,
-        clientY: press.y,
-        button: 2,
-      })
-    );
-  }
-
-  /**
-   * Show the panel about the thing that was just tapped.
-   *
-   * On the *release*, and only for a press that neither traveled nor became a
-   * menu. Doing it on selection was tried and is worse than it sounds:
-   * selecting happens on press, so a finger going down on a joint raised the
-   * sheet over that joint while the finger was still on it, and a long press
-   * held there then found the sheet under it rather than the joint it had been
-   * aimed at.
-   *
-   * Only what a panel has something to say about. `Grid` is the press that
-   * landed on bare canvas and cleared the selection, and opening a panel to
-   * say "nothing is selected" is the opposite of what that gesture asked for.
-   */
-  private openPanelForTap($event: MouseEvent): void {
-    if (!this.viewport.isPhone() || this.pressBecameMenu) return;
-    if ($event.button !== 0 || !this.pressDidNotTravel($event)) return;
-    // What the press landed on, recorded when it went down, rather than what is
-    // selected now. The selection is cleared by a tap on bare canvas later in
-    // this same gesture than anything here can read it -- so asking the
-    // selection opened the panel about the joint the reader had just tapped
-    // away from. `String` is the grid: `setLastLeftClick('grid')`.
-    if (this.objectKind(this.lastLeftClick) === 'String') return;
-    this.tabService.sheetExpanded.set(true);
   }
 
   private pendingDragMove?: MouseEvent;
@@ -3540,6 +3490,8 @@ export class NewGridComponent implements OnDestroy {
     this.applyPendingDragMove();
     // After that move, which can refuse a joint all over again.
     this.forceRefusal.forget();
+    // Before anything below releases the gesture: a stroke's release is a click.
+    this.finishCreationStroke($event);
     //This is the mouseUp that is called no matter what is clicked on
     this.bgDrag = undefined;
     if (this.showSynthesis()) {
@@ -3556,7 +3508,6 @@ export class NewGridComponent implements OnDestroy {
         $event.button === 0 &&
         !wasDragging &&
         !this.synthPressTaken &&
-        !this.pressBecameMenu &&
         this.synthesisBuilder.armed &&
         this.pressDidNotTravel($event)
       ) {
@@ -3591,12 +3542,6 @@ export class NewGridComponent implements OnDestroy {
     this.heldGestureNotice = undefined;
 
     if (!this.finishSelectionGesture()) this.finishMechanismDrag($event);
-
-    // Last, once the press has finished deciding what it selected. Run first,
-    // this read the selection the *previous* gesture left: a tap on bare canvas
-    // clears the selection later in this same method, so the panel opened about
-    // a joint the reader had just tapped away from.
-    this.openPanelForTap($event);
   }
 
   /**
@@ -3824,12 +3769,13 @@ export class NewGridComponent implements OnDestroy {
     this.applyPendingDragMove();
     this.forceRefusal.forget();
     this.bgDrag = undefined;
-    if (this.synthCanvas.dragging) {
-      this.synthCanvas.release();
+    if (this.synthCanvas.dragging && this.synthCanvas.release(event?.type !== 'pointerup')) {
       this.mechanismSrv.save();
     }
     this.axisSnapGuides = [];
     this.heldGestureNotice = undefined;
+    // A stroke let go of over a panel builds nothing; the tool waits for a tap.
+    this.dragState.stroke.drop();
     // Only a drag. A creation gesture is armed by the menu and committed by the
     // next click, with no pointer held down in between: releasing it here would
     // cancel the rubber band whenever a button anywhere else was pressed.
@@ -3871,8 +3817,29 @@ export class NewGridComponent implements OnDestroy {
   /** Either of the two, for the pan-zoom service (`CanvasHandle`). */
   isGestureLive(): boolean {
     // A press on a locked part holds the canvas too: the hand meant the part.
-    const held = this.heldGestureNotice !== undefined;
+    // So does a stroke from an armed Add tool: the finger is drawing the part.
+    const held = this.heldGestureNotice !== undefined || this.dragState.stroke.live;
     return this.synthCanvas.dragging || this.selectionGesture !== undefined || held;
+  }
+
+  /** A creation stroke's release delivers the second click where the finger came up. */
+  private finishCreationStroke($event: MouseEvent): void {
+    const travelled = $event.button === 0 && !this.pressDidNotTravel($event);
+    if (!this.dragState.finishStroke(travelled)) return;
+    this.mouseLocation = this.svgGrid.screenToModelFromXY($event.clientX, $event.clientY);
+    this.snapSuspended = $event.altKey;
+    const start = this.linkCreateStart ?? this.cylinderCreateStart;
+    if (!this.creationMergeTarget && strokeLanding.landsOnItsStart(start, this.creationLanding()))
+      return;
+    const target = strokeLanding.resolveStrokeTarget(
+      $event,
+      this.mechanismSrv.joints,
+      this.mechanismSrv.links,
+      this.creationStart()
+    );
+    if (!target) return;
+    this.setLastLeftClick(target, $event);
+    this.mouseDown($event);
   }
 
   private placeInSlotSource?: RealJoint;
@@ -3931,9 +3898,9 @@ export class NewGridComponent implements OnDestroy {
       return this.notify.refusal('link.already-joined', `${onto.id} is already on this link.`);
     }
     const [start, end] = [this.linkGestureStart(), this.creationLanding()];
-    const joint1 = this.mechanismSrv.createRevJoint(start.x.toString(), start.y.toString());
-    const joint2 =
-      onto ?? this.mechanismSrv.createRevJoint(end.x.toString(), end.y.toString(), joint1.id);
+    const joint1 = this.newEndpoint(start);
+    const createdTip = onto ? undefined : this.newEndpoint(end, joint1.id);
+    const joint2 = onto ?? createdTip!;
     joint1.connectedJoints.push(joint2);
     joint2.connectedJoints.push(joint1);
     const link = this.gridUtils.createRealLink(joint1.id + joint2.id, [joint1, joint2]);
@@ -3944,7 +3911,7 @@ export class NewGridComponent implements OnDestroy {
     this.mechanismSrv.mergeToLinks([link]);
     this.mechanismSrv.finishStructuralEdit(true);
     if (onto) this.popJoint(onto.id);
-    this.endLinkCreation();
+    this.endLinkCreation(createdTip);
   }
 
   /** Ready a panel attach gesture on a link, or say why it is refused. */
@@ -4041,7 +4008,7 @@ export class NewGridComponent implements OnDestroy {
       angleUnit: this.settings.angleUnit.getValue(),
       lengthUnit: this.settings.lengthUnit.getValue(),
       drawingScale: this.settings.drawingScale,
-      zoomOffset: this.svgGrid.scaleWithZoom(18),
+      zoomOffset: this.svgGrid.scaleWithZoom(this.viewport.isTouch() ? 48 : 18),
       nup: this.nup,
     });
   }
@@ -4100,6 +4067,17 @@ export class NewGridComponent implements OnDestroy {
     }
   }
 
+  /** On touch, a press while placing is armed drops a position and its drag aims it (#396). */
+  private placeSynthesisByTouch(event: PointerEvent): boolean {
+    if (!this.showSynthesis() || !this.synthesisBuilder.armed || event.button !== 0) return false;
+    const at = this.svgGrid.screenToModelFromXY(event.clientX, event.clientY);
+    if (event.pointerType === 'mouse' || !this.synthCanvas.placeAndAim(at)) return false;
+    event.stopPropagation();
+    this.synthPressTaken = true;
+    this.holdPointer(event);
+    return true;
+  }
+
   /** Take hold of a position by its body, its turn knob, or a corner grip. */
   startPoseGesture(event: PointerEvent, id: number, mode: 'move' | 'rotate' | 'length'): void {
     // The left button only. A right-press is asking for the menu, and taking
@@ -4154,7 +4132,8 @@ export class NewGridComponent implements OnDestroy {
       };
     }
     const next = this.synthesisBuilder.getFirstUndefinedPose();
-    if (!this.synthesisBuilder.armed || next === undefined) return undefined;
+    // A finger has no hover: the card's prompt says what to do instead (#396).
+    if (!this.synthesisBuilder.armed || next === undefined || this.viewport.isTouch()) return;
     return {
       x: cursor.x,
       y: cursor.y,
@@ -4166,7 +4145,37 @@ export class NewGridComponent implements OnDestroy {
   /** Whether a synthesis handle claimed the press that is in flight. */
   private synthPressTaken = false;
 
+  private creationStart() {
+    return {
+      grid: this.dragState.grid,
+      cylinderCreateAt: this.cylinderCreateAt,
+      linkCreateFrom: this.linkCreateFrom,
+    };
+  }
+
+  private beginTouchCreationEndpoint(event: MouseEvent): boolean {
+    if (!strokeLanding.isTouchEndpointDown(event, this.dragState.isCreatingPart)) return false;
+    this.timeMouseDown = Date.now();
+    this.synthPressTaken = false;
+    this.dragState.press();
+    const { clientX, clientY, pageX, pageY, altKey } = event;
+    [this.startX, this.startY, this.snapSuspended] = [pageX, pageY, altKey];
+    this.mouseLocation = this.svgGrid.cursorAt = this.svgGrid.screenToModelFromXY(clientX, clientY);
+    this.syncCreationGuides();
+    const { dragState, lastLeftClick, notify, viewport } = this;
+    strokeLanding.startTouchEndpointStroke(
+      dragState,
+      this.creationStart(),
+      lastLeftClick,
+      notify,
+      viewport
+    );
+    return true;
+  }
+
   mouseDown($event: MouseEvent) {
+    if ($event instanceof PointerEvent && this.placeSynthesisByTouch($event)) return;
+    if (this.beginTouchCreationEndpoint($event)) return;
     // A press that *finishes* a creation gesture -- the second click of a link
     // or a cylinder -- makes a part whose geometry is read off the pose it was
     // drawn at. That is capturing, in the plan's §6.2 terms, so it is staged
@@ -4182,12 +4191,14 @@ export class NewGridComponent implements OnDestroy {
       // makes is half one and half the other, exactly what the merge and
       // slot-cut refusals exist to prevent. Refused the same way, and offered
       // again at the start pose where both halves mean the same thing.
-      if (this.creationWouldCrossMachines()) {
+      if (
+        strokeLanding.creationCrossesMachines(this.creationAnchorPart(), this.lastLeftClick, (p) =>
+          this.mechanismSrv.indexOfMechanismContaining(p)
+        )
+      ) {
         this.notify.refusal('merge.crosses-machines', MERGE_REFUSAL_MESSAGES['crosses-machines']);
         this.dragState.cancel();
-        this.linkCreateStart = undefined;
-        this.linkCreateFrom = undefined;
-        this.panelArmedTool = undefined;
+        this.linkCreateStart = this.linkCreateFrom = this.panelArmedTool = undefined;
         this.axisSnapGuides = [];
         return;
       }
@@ -4197,57 +4208,28 @@ export class NewGridComponent implements OnDestroy {
     this.mouseDownNow($event);
   }
 
-  /**
-   * Whether the part this creation gesture started from and the one it is about
-   * to land on belong to two different machines.
-   *
-   * The staged machine is whichever end the canvas has selected; the other end
-   * is not staged, so it would be restored to its own start by the same rebuild
-   * that keeps the first at the reader's pose.
-   */
-  private creationWouldCrossMachines(): boolean {
-    const from = this.creationAnchorPart();
-    const onto = this.lastLeftClick;
-    if (!from || typeof onto === 'string' || onto instanceof SynthesisPose) return false;
-    if (!(onto instanceof Joint || onto instanceof Link)) return false;
-    const a = this.mechanismSrv.indexOfMechanismContaining(from);
-    const b = this.mechanismSrv.indexOfMechanismContaining(onto);
-    return a !== -1 && b !== -1 && a !== b;
-  }
-
   /** Reject an invalid landing before the canvas wires up either end. */
   private refusesCreationHere(): boolean {
     const cylinder = this.dragState.grid === gridStates.createCylinder;
     if (!this.dragState.isCreatingLink && !cylinder) return false;
-    const landed =
-      this.lastLeftClickType === 'Joint' && this.lastLeftClick instanceof Joint
-        ? this.lastLeftClick
-        : undefined;
-    const from = cylinder ? (this.cylinderCreateAt ?? this.cylinderCreateOn) : this.linkCreateFrom;
-    const guide = this.tutorial.editorGuide();
-    const placement =
-      guide &&
-      tutorialPlacement(guide, {
-        kind: cylinder ? 'cylinder' : 'bar',
-        source: from,
-        target: landed ?? this.creationMergeTarget,
-        grid: this.lastLeftClickType === 'Grid',
-        start: cylinder ? this.cylinderCreateStart : this.linkCreateStart,
-        end: this.creationLanding(),
-      });
-    if (placement === 'retry') {
-      this.dragState.keepCreatingThroughRelease();
-      this.notify.refusal(
-        'tutorial.place-free-end',
-        'Place the new end on an open spot on the grid, away from the existing joints and links.'
-      );
-      return true;
+    const verdict = strokeLanding.creationLandingRefusal({
+      cylinder,
+      landed: this.lastLeftClick instanceof Joint ? this.lastLeftClick : undefined,
+      from: cylinder ? (this.cylinderCreateAt ?? this.cylinderCreateOn) : this.linkCreateFrom,
+      mergeTarget: this.creationMergeTarget,
+      onGrid: this.lastLeftClickType === 'Grid',
+      start: cylinder ? this.cylinderCreateStart : this.linkCreateStart,
+      end: this.creationLanding(),
+      guide: this.tutorial.editorGuide(),
+      attachRefusal: (part) => this.mechanismSrv.attachRefusal(part),
+      dragState: this.dragState,
+      notify: this.notify,
+    });
+    if (verdict === 'allow') return false;
+    if (verdict === 'cancel') {
+      this.abandonGesture();
+      this.cylinderCreateOn = this.cylinderCreateAt = undefined;
     }
-    const closed = this.mechanismSrv.attachRefusal(landed) ?? this.mechanismSrv.attachRefusal(from);
-    if (!closed && placement !== 'cancel') return false;
-    if (closed) this.notify.refusal(closed.code, closed.long);
-    this.abandonGesture();
-    this.cylinderCreateOn = this.cylinderCreateAt = undefined;
     return true;
   }
 
@@ -4288,8 +4270,6 @@ export class NewGridComponent implements OnDestroy {
     // Log the time that the mouse was clicked
     this.timeMouseDown = new Date().getTime();
     this.synthPressTaken = false;
-    // A new press: whatever the last one turned into is behind us.
-    this.pressBecameMenu = false;
     this.dragState.press();
     this.startX = $event.pageX;
     this.startY = $event.pageY;
@@ -4359,6 +4339,7 @@ export class NewGridComponent implements OnDestroy {
                 this.dragState.beginCreatingCylinder();
               },
               keepCreatingThroughRelease: () => this.dragState.keepCreatingThroughRelease(),
+              beginStroke: () => this.dragState.stroke.begin(),
               commitSlotPlacement: (source, slot) => {
                 const id = source.id;
                 this.placeInSlotSource = undefined;
@@ -4395,6 +4376,14 @@ export class NewGridComponent implements OnDestroy {
             this.lastLeftClickType === 'Joint' && this.lastLeftClick instanceof RealJoint
               ? this.lastLeftClick
               : undefined;
+          // Except the joint it starts from, which would make a ram of no
+          // length: the press is a drag's start or a miss, as for a link.
+          if (onto && onto === this.cylinderCreateAt) {
+            this.dragState.pressOnStart(
+              strokeLanding.missedOwnJoint('cylinder', this.notify, this.viewport)
+            );
+            break;
+          }
           this.commitCylinderCreation(
             onto ? new Coord(onto.x, onto.y) : this.creationLanding(),
             onto
@@ -4419,15 +4408,8 @@ export class NewGridComponent implements OnDestroy {
             switch (this.dragState.grid) {
               case gridStates.createJointFromGrid:
                 //Here's where you actaully make the link
-                joint1 = this.mechanismSrv.createRevJoint(
-                  this.linkGestureStart().x.toString(),
-                  this.linkGestureStart().y.toString()
-                );
-                joint2 = this.mechanismSrv.createRevJoint(
-                  this.creationLanding().x.toString(),
-                  this.creationLanding().y.toString(),
-                  joint1.id
-                );
+                joint1 = this.newEndpoint(this.linkGestureStart());
+                joint2 = this.newEndpoint(this.creationLanding(), joint1.id);
                 joint1.connectedJoints.push(joint2);
                 joint2.connectedJoints.push(joint1);
 
@@ -4437,17 +4419,14 @@ export class NewGridComponent implements OnDestroy {
                 this.mechanismSrv.mergeToJoints([joint1, joint2]);
                 this.mechanismSrv.mergeToLinks([link]);
                 this.mechanismSrv.finishStructuralEdit(true);
-                this.endLinkCreation();
+                this.endLinkCreation(joint2);
                 break;
               case gridStates.createJointFromJoint: {
                 const startJoint =
                   this.linkCreateFrom instanceof RealJoint
                     ? this.linkCreateFrom
                     : this.activeObjService.prevSelectedJoint;
-                joint2 = this.mechanismSrv.createRevJoint(
-                  this.creationLanding().x.toString(),
-                  this.creationLanding().y.toString()
-                );
+                joint2 = this.newEndpoint(this.creationLanding());
                 startJoint.connectedJoints.push(joint2);
                 joint2.connectedJoints.push(startJoint);
 
@@ -4460,7 +4439,7 @@ export class NewGridComponent implements OnDestroy {
                 this.mechanismSrv.mergeToJoints([joint2]);
                 this.mechanismSrv.mergeToLinks([link]);
                 this.mechanismSrv.finishStructuralEdit(true);
-                this.endLinkCreation();
+                this.endLinkCreation(joint2);
                 break;
               }
               case gridStates.createJointFromLink: {
@@ -4478,10 +4457,7 @@ export class NewGridComponent implements OnDestroy {
               case gridStates.waiting:
                 break;
               case gridStates.createJointFromGrid:
-                joint1 = this.mechanismSrv.createRevJoint(
-                  this.linkGestureStart().x.toString(),
-                  this.linkGestureStart().y.toString()
-                );
+                joint1 = this.newEndpoint(this.linkGestureStart());
                 joint2 = this.activeObjService.selectedJoint;
                 // joint2 = this.createRevJoint(
                 //   this.jointTempHolderSVG.children[0].getAttribute('x2')!,
@@ -4512,11 +4488,13 @@ export class NewGridComponent implements OnDestroy {
                 // asks for is the one that finishes the link. Checked before
                 // the shared-link test, which a joint with no links never
                 // reaches.
+                // A press there may also be the start of a drag to the far end,
+                // which is how a finger draws from Attach > Link (#396): the
+                // stroke holds the canvas still, its release is the second
+                // click, and the notice waits for a release that did not travel.
                 if (from.id === joint2.id) {
-                  this.dragState.keepCreatingThroughRelease();
-                  this.notify.refusal(
-                    'link.already-joined',
-                    'A link needs two distinct joints. Click another point or joint to finish it.'
+                  this.dragState.pressOnStart(
+                    strokeLanding.missedOwnJoint('link', this.notify, this.viewport)
                   );
                   return;
                 }
@@ -4654,6 +4632,7 @@ export class NewGridComponent implements OnDestroy {
   }
 
   handleTap() {
+    if (this.dragState.isPlacingTool) return;
     if (this.lastLeftClick == 'grid') {
       console.log('tap on grid');
       this.activeObjService.updateSelectedObj(undefined);
@@ -5529,12 +5508,29 @@ export class NewGridComponent implements OnDestroy {
    * its name.
    */
   private linkTagKey(): string {
-    return canvasLinkTagKey(
-      this.mechanismSrv,
-      this.settings,
-      this.dragState.isPointerDown,
-      (link) => this.showsCoM(link) || this.lengthChipShown(link)
-    );
+    const mechanism = this.mechanismSrv;
+    const settings = this.settings;
+    const bodies = mechanism
+      .getLinks()
+      .map(
+        (link) =>
+          `${link.id}:${this.linkDisplayName(link)}:${mechanism.isPartInert(link) ? 1 : 0}` +
+          `${this.showsCoM(link) || this.lengthChipShown(link) ? 1 : 0}`
+      )
+      .join('|');
+    return [
+      mechanism.poseRevision,
+      mechanism.solveRevision,
+      mechanism.drawingRevision,
+      settings.forceScale,
+      settings.drawingScale,
+      settings.drawingZoom,
+      settings.drawingStyle.value,
+      settings.isShowCOM.value,
+      settings.isShowID.value,
+      `${this.dragState.isPointerDown}:${this.canvasLabels.focusKey()}`,
+      bodies,
+    ].join('/');
   }
 
   /** The area the line-gap mask covers (`labelGapRegion`). */

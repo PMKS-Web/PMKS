@@ -44,14 +44,32 @@ export class ViewportService {
    */
   readonly isTouch = signal(false);
 
+  /** True when vertical viewport room is tight (e.g. Safari iPad landscape with tab bar). */
+  readonly isShort = signal(false);
+
   constructor() {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const narrow = window.matchMedia(`(max-width: ${PHONE_MAX_WIDTH}px)`);
     this.isPhone.set(narrow.matches);
     narrow.addEventListener('change', (event) => this.isPhone.set(event.matches));
 
+    const short = window.matchMedia('(max-height: 700px)');
+    this.isShort.set(short.matches);
+    short.addEventListener('change', (event) => this.isShort.set(event.matches));
+
     const coarse = window.matchMedia('(pointer: coarse)');
-    this.isTouch.set(coarse.matches);
-    coarse.addEventListener('change', (event) => this.isTouch.set(event.matches));
+    const syncTouch = () => {
+      // Key off the primary pointer rather than `any-pointer: coarse` or
+      // `maxTouchPoints`: a touchscreen laptop has a fine mouse/trackpad as
+      // its primary pointer and must keep desktop chrome (status strip,
+      // keyboard shortcuts, hover tips, synthesis ghost).
+      const touch = coarse.matches;
+      this.isTouch.set(touch);
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.toggle('touch-device', touch);
+      }
+    };
+    syncTouch();
+    coarse.addEventListener('change', syncTouch);
   }
 }

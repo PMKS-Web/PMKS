@@ -10,7 +10,7 @@
   [cdkContextMenuTriggerFor]="context_menu"
   (contextmenu)="onContextMenu($event)"
   appLongPress
-  (longPress)="onLongPress($event)"
+  [holdOpensMenu]="false"
   (pinched)="onPinch()"
   (pointermove)="mouseMove($event)"
   (pointerup)="mouseUp($event)"
@@ -799,6 +799,7 @@
                  marker: the block is the handle, the mark is the joint. -->
               <g
                 class="slider-block"
+                [attr.data-placement-joint]="item.mark.joint.id"
                 [class.driven]="item.mark.driven"
                 [class.link-inert]="mechanismSrv.isPartInert(item.mark.joint)"
                 cursor="move"
@@ -1124,6 +1125,7 @@
              it: a hit area is a handle, not a joint. -->
         <path
           class="cylinder-seal-hit"
+          [attr.data-placement-joint]="cyl.seal.id"
           [attr.cursor]="mechanismSrv.isJointLockedVisual(cyl.seal) ? 'not-allowed' : 'move'"
           (pointerover)="cyl.seal.showHighlight = true"
           (pointerout)="cyl.seal.showHighlight = false"
@@ -1593,6 +1595,7 @@
            cross on the square. -->
       @if (!isCylinderInner(joint)) {
         <svg
+          [attr.data-placement-joint]="joint.id"
           [attr.x]="joint.x"
           [attr.y]="joint.y"
           (pointerover)="joint.showHighlight = true"
@@ -2068,7 +2071,7 @@
       }
 
       <!-- The bar about to be dropped, following the pointer. -->
-      @if (showSynthesis() && synthCanvas.ghostBar(); as ghost) {
+      @if (showSynthesis() && !viewport.isTouch() && synthCanvas.ghostBar(); as ghost) {
         <g class="synthGhost" pointer-events="none">
           <path
             class="synthBar"
@@ -2154,13 +2157,15 @@
           @for (chip of synthCanvas.poseChips(); track chip.id) {
             <!-- Placed in model coordinates, then flipped back so the words read
                  the right way up inside the grid's own y-flip. -->
+            @let compact = viewport.isPhone() && chip.reached && !chip.selected;
             <g
               canvasPill
               class="synthChip"
-              align="start"
+              align="center"
               [upright]="chip"
-              [label]="chip.text"
-              [badge]="chip.badge"
+              [attr.aria-label]="'Position ' + chip.id + ' ' + chip.text"
+              [label]="compact ? chip.id.toString() : chip.text"
+              [badge]="compact ? undefined : chip.badge"
               [tone]="chip.selected ? 'selected' : 'readout'"
             ></g>
           }
@@ -2358,6 +2363,7 @@
          modes have no panel for one and cannot move it, so it is drawn and
          nothing more. It also goes gray with the body it acts on, which is what
          the rest of an unanalysable machine does. -->
+    @let fHit = forceHit(force, settings.forceScale, svgGrid.getZoom(), viewport.isTouch());
     <g
       id="forcesHolder"
       [attr.cursor]="force.locked && mechanismSrv.lockVisualsOn() ? 'not-allowed' : 'move'"
@@ -2380,7 +2386,8 @@
         <path
           [attr.d]="force.forceLineLong"
           stroke="transparent"
-          [attr.stroke-width]="force.visualWidth * settings.forceScale + svgGrid.scaleWithZoom(10)"
+          stroke-linecap="round"
+          [attr.stroke-width]="fHit.shaftWidth"
         ></path>
         <path
           [attr.d]="force.createForceArrow(force.startCoord, force.endCoord, settings.forceScale)"
@@ -2427,27 +2434,24 @@
         <ng-container>
           <!-- Through its own handler: in an analysis mode a base standing on a
                joint is that joint, and the press has to be filed as one. -->
-          <svg
+          <g
             id="startForceEndpoint"
-            [attr.x]="force.startCoord.x"
-            [attr.y]="force.startCoord.y"
+            [attr.transform]="'translate(' + force.startCoord.x + ',' + force.startCoord.y + ')'"
             [attr.stroke-width]="0.03 * settings.forceScale"
             (pointerdown)="pressForceBase(force, $event)"
-            height="10"
-            width="10"
             cursor="move"
-            style="overflow: visible"
           >
             <circle
-              [attr.r]="Math.max(0.09 * settings.forceScale, svgGrid.scaleWithZoom(10))"
+              cx="0"
+              cy="0"
+              [attr.r]="fHit.startRadius"
               fill="transparent"
               stroke="none"
             ></circle>
-          </svg>
-          <svg
+          </g>
+          <g
             id="endForceEndpoint"
-            [attr.x]="force.endCoord.x"
-            [attr.y]="force.endCoord.y"
+            [attr.transform]="'translate(' + force.endCoord.x + ',' + force.endCoord.y + ')'"
             [attr.stroke-width]="0.03 * settings.forceScale"
             (pointerdown)="
               setLastLeftClick(force);
@@ -2455,28 +2459,22 @@
               mouseDown($event);
               $event.stopPropagation()
             "
-            height="10"
-            width="10"
             cursor="move"
-            style="overflow: visible"
           >
             <!-- A target wider than the square, in every style. -->
-            <circle
-              [attr.r]="Math.max(0.12 * settings.forceScale, svgGrid.scaleWithZoom(10))"
-              fill="transparent"
-            />
+            <circle cx="0" cy="0" [attr.r]="fHit.endRadius" fill="transparent" />
             <rect
-              [attr.x]="-0.05 * settings.forceScale"
-              [attr.y]="-0.05 * settings.forceScale"
-              [attr.width]="0.1 * settings.forceScale"
-              [attr.height]="0.1 * settings.forceScale"
-              [attr.rx]="0.025 * settings.forceScale"
-              [attr.ry]="0.025 * settings.forceScale"
+              [attr.x]="-fHit.handleSize / 2"
+              [attr.y]="-fHit.handleSize / 2"
+              [attr.width]="fHit.handleSize"
+              [attr.height]="fHit.handleSize"
+              [attr.rx]="fHit.handleSize * 0.25"
+              [attr.ry]="fHit.handleSize * 0.25"
               [attr.transform]="'rotate(' + force.angleRad * 57.29577951308232 + ')'"
-              [attr.stroke-width]="0.026 * settings.forceScale"
+              [attr.stroke-width]="fHit.handleSize * 0.26"
               class="forceEndpointHandle"
             />
-          </svg>
+          </g>
         </ng-container>
       }
     </g>
@@ -2573,7 +2571,8 @@
           ((this.activeObjService.selectedJoint == joint &&
             this.activeObjService.objType == 'Joint') ||
             (objectDisplay.labelInViewport(anchor.x, anchor.y) &&
-              (settings.isShowID.value || joint.showHighlight)))
+              (settings.isShowID.value || joint.showHighlight) &&
+              canvasLabels.isJointLabelClear(joint, activeObjService.selectedJoint?.id ?? '')))
         ) {
           <!-- A slider wears its own letter. It was the one joint with none,
                because the coincident pin beside it carried the name a reader
@@ -2931,14 +2930,20 @@
         canvasPill
         class="endpointPill anchor"
         label="Fixed"
-        [upright]="{ x: ends.anchor.x, y: ends.anchor.y - ends.pillOffset * 1.15 }"
+        [upright]="{
+          x: ends.anchor.x,
+          y: ends.anchor.y + (ends.anchorPillAbove ? 1 : -1) * ends.pillOffset * 1.65,
+        }"
       ></g>
       <g
         canvasPill
         class="endpointPill moving"
         label="Moves"
         tone="consequence"
-        [upright]="{ x: ends.moving.x, y: ends.moving.y - ends.pillOffset * 1.15 }"
+        [upright]="{
+          x: ends.moving.x,
+          y: ends.moving.y + (ends.movingPillAbove ? 1 : -1) * ends.pillOffset * 1.5,
+        }"
       ></g>
     </g>
   }

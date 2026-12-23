@@ -18,6 +18,7 @@ import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.direct
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SelectedTabService, TabID } from '../../selected-tab.service';
+import { ViewportService } from '../../services/viewport.service';
 
 /**
  * The glyph that says which of the four this is before the sentence is read.
@@ -68,6 +69,7 @@ const ICONS: Record<NotificationKind, string> = {
 export class NotificationComponent implements AfterViewInit, DoCheck {
   notifications = inject(NotificationService);
   private readonly tabs = inject(SelectedTabService);
+  private readonly viewport = inject(ViewportService);
 
   /**
    * Synthesis has no transport, so there is nothing for the stack to stand on
@@ -81,7 +83,9 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
   private readonly stack = viewChild.required<ElementRef<HTMLElement>>('stack');
   /** The newest message the stack was raised for. */
   private raisedFor?: number;
-  private readonly maxVisible = 2;
+  protected get maxVisible(): number {
+    return this.viewport.isPhone() || this.viewport.isShort() ? 1 : 2;
+  }
   expanded = false;
 
   constructor() {
@@ -141,14 +145,31 @@ export class NotificationComponent implements AfterViewInit, DoCheck {
    * Mechanism form refused, failed and offered Try again entirely behind its
    * own dialog. The stack is a popover too, and the top layer is ordered by
    * who was shown last, so it is shown again whenever a message arrives or a
-   * dialog opens. Skipped where there is no popover API (the
-   * unit tests' DOM), which leaves it an ordinary fixed element.
+   * dialog opens, and only while it has a message to show (`cardDone`).
+   * Skipped where there is no popover API (the unit tests' DOM), which leaves
+   * it an ordinary fixed element.
    */
   private raise(): void {
     const stack = this.stack().nativeElement;
-    if (typeof stack.showPopover !== 'function') return;
+    if (typeof stack.showPopover !== 'function' || this.notifications.live.length === 0) return;
     if (stack.matches(':popover-open')) stack.hidePopover();
     stack.showPopover();
+  }
+
+  /**
+   * The last message has finished leaving: the stack leaves the top layer
+   * with it. An open popover is there whether or not it holds anything: an
+   * empty one, opened at boot and never closed, is a layer over the whole page
+   * for the whole session, and iOS 26 Safari reads the open top layer when it
+   * decides what to paint behind its bars (#396, read on the hardware). Shut,
+   * it is `display: none`.
+   */
+  protected cardDone(toState: string): void {
+    if (toState !== 'void' || this.notifications.live.length > 0) return;
+    const stack = this.stack().nativeElement;
+    if (typeof stack.hidePopover === 'function' && stack.matches(':popover-open')) {
+      stack.hidePopover();
+    }
   }
 
   iconFor(one: LiveNotification): string {

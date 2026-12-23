@@ -11,6 +11,7 @@ import { AriaDescriber } from '@angular/cdk/a11y';
 import { ConnectedPosition, Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { ShortcutId, KeyboardShortcutsService } from '../../../services/keyboard-shortcuts.service';
+import { ViewportService } from '../../../services/viewport.service';
 import { ShortcutTipComponent } from './shortcut-tip.component';
 
 /** How long a pointer rests before the tip appears, matching Material's own. */
@@ -69,6 +70,7 @@ export class ShortcutTipDirective implements OnDestroy {
   private overlay = inject(Overlay);
   private shortcuts = inject(KeyboardShortcutsService);
   private describer = inject(AriaDescriber);
+  private viewport = inject(ViewportService);
   private open?: OverlayRef;
   private waiting?: ReturnType<typeof setTimeout>;
   /** The sentence currently attached to the host's `aria-describedby`, if any. */
@@ -85,7 +87,15 @@ export class ShortcutTipDirective implements OnDestroy {
   @HostListener('mouseenter')
   @HostListener('focusin')
   show(): void {
-    if (this.shortcutTipDisabled() || !this.appShortcutTip() || this.open || this.waiting) return;
+    if (
+      this.viewport.isTouch() ||
+      this.shortcutTipDisabled() ||
+      !this.appShortcutTip() ||
+      this.open ||
+      this.waiting
+    ) {
+      return;
+    }
     this.waiting = setTimeout(() => {
       this.waiting = undefined;
       this.paint();
