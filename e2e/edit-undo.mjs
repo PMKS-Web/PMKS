@@ -158,6 +158,101 @@ if (cells.length > 1) {
   record('one undo puts the table edit back', (await pose()) === beforeTable, {});
 }
 
+// --- a .pmks file opened from the project menu ------------------------------
+// Opening a file is one undo entry, and the state a refresh comes back to. A
+// file that will not open -- corrupt, or never a mechanism -- changes nothing:
+// not the drawing, not the history, not what a refresh restores.
+const jointIds = () =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[id^="joint_"]')]
+      .map((node) => node.id)
+      .sort()
+      .join(',')
+  );
+const redoEnabled = () =>
+  page.evaluate(() => {
+    const button = [...document.querySelectorAll('button')].find((n) => /Redo/.test(n.textContent));
+    return button ? !button.disabled : null;
+  });
+const toastSays = (text) => page.evaluate((want) => document.body.innerText.includes(want), text);
+const openFile = async (name, contents) => {
+  await page.locator('[aria-label="Project menu"]').click();
+  await page
+    .locator('#projectMenu input[type=file]')
+    .setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(contents) });
+  await waitForReady(page);
+  await page.waitForTimeout(600);
+};
+
+await load('4-Bar');
+const fourBar = await jointIds();
+await openFile('watt.pmks', payloads['Watt_I']);
+const watt = await jointIds();
+record('opening a file replaces the drawing', watt !== fourBar && watt.split(',').length > 4, {
+  fourBar,
+  watt,
+});
+record('and says it loaded', await toastSays('Mechanism loaded.'), {});
+record('and enables Undo', (await undoEnabled()) === true, {});
+await clickUndo();
+record('one undo brings the previous drawing back', (await jointIds()) === fourBar, {
+  now: await jointIds(),
+});
+await page.click('text=Redo');
+await waitForReady(page);
+record('and redo brings the file back', (await jointIds()) === watt, { now: await jointIds() });
+
+await page.click('[id^="joint_"]');
+await page.waitForTimeout(700);
+const opened = await pose();
+const typedAfterOpen = await typeInPanel('X', '1.5');
+record('the first edit after opening moves a joint', typedAfterOpen && (await pose()) !== opened, {
+  typedAfterOpen,
+});
+await clickUndo();
+record('and one undo returns to the opened file, not before it', (await pose()) === opened, {});
+
+for (const [name, contents, what] of [
+  ['broken.pmks', 'this is not a mechanism', 'a corrupt file'],
+  ['tracking.pmks', 'utm_source=mail&utm_medium=link', 'a file that was never a mechanism'],
+  ['partial.pmks', payloads['Cylinder_Boom'], 'a failure after the builder installed the joints'],
+]) {
+  if (name === 'partial.pmks') {
+    await page.evaluate(() => {
+      const service = ng.getComponent(document.querySelector('app-new-grid')).mechanismSrv;
+      const original = service.replaceTraceSwitches;
+      service.replaceTraceSwitches = function () {
+        service.replaceTraceSwitches = original;
+        throw new Error('Simulated failure restoring traces');
+      };
+    });
+  }
+  await openFile(name, contents);
+  record(
+    `${what} leaves the drawing alone`,
+    (await jointIds()) === watt && (await pose()) === opened,
+    {
+      now: await jointIds(),
+    }
+  );
+  record(
+    `${what} says it did not open, not that it loaded`,
+    !(await toastSays('Mechanism loaded.')) && (await toastSays('That file could not be opened')),
+    {}
+  );
+  record(
+    `${what} leaves the history alone`,
+    (await undoEnabled()) === true && (await redoEnabled()) === true,
+    { undo: await undoEnabled(), redo: await redoEnabled() }
+  );
+}
+
+await page.reload({ waitUntil: 'domcontentloaded' });
+await waitForReady(page);
+record('a refresh comes back to the opened file', (await jointIds()) === watt, {
+  now: await jointIds(),
+});
+
 record('nothing threw', errors.length === 0, errors.slice(0, 2));
 await ctx.close();
 process.exit(results.every(([, ok]) => ok) ? 0 : 1);

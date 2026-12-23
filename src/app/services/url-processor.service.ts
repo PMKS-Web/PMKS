@@ -1,6 +1,7 @@
 import { Subject } from 'rxjs';
 import { Injectable, Injector, inject } from '@angular/core';
 import { MechanismService } from './mechanism.service';
+import { UrlGenerationService } from './url-generation.service';
 import { recallDrawing } from './last-drawing';
 import { readViewTraces } from './transcoding/view-traces';
 import { StringTranscoder } from './transcoding/string-transcoder';
@@ -229,6 +230,48 @@ export class UrlProcessorService {
    */
   restoredOnReturn = false;
 
+  /** Validate the file before disturbing the selection, playback or history. */
+  openFile(contents: string): void {
+    const decoder = new StringTranscoder();
+    decoder.decodeURL(contents.trim());
+
+    // The builder installs the joints before it restores holds, mode, and
+    // framing. If any step fails, put the old drawing, selection, tab, and
+    // playback pose back without recording an edit.
+    const mechanismSrv = this.injector.get(MechanismService);
+    const tabs = this.injector.get(SelectedTabService);
+    const previous = this.injector.get(UrlGenerationService).generateUrlQuery();
+    const prevPartSelection = this.activeObj.snapshotPartSelection();
+    const prevForceId =
+      this.activeObj.objType === 'Force' ? this.activeObj.selectedForce?.id : undefined;
+    const prevPose = mechanismSrv.capturePausedPose();
+    const prevSynced = mechanismSrv.syncMechanisms;
+    const prevTab = tabs.getCurrentTab();
+    try {
+      this.applyDocument(decoder, 'fit', true, true, false);
+    } catch (error) {
+      // The failed import may have changed units, but has not reframed the drawing.
+      this.applyDocument(previous, 'preserve', true, false, true);
+      if (prevPartSelection.refs.length) {
+        this.activeObj.restorePartSelection(
+          prevPartSelection,
+          mechanismSrv.joints,
+          mechanismSrv.links,
+          mechanismSrv.forces
+        );
+      } else if (prevForceId) {
+        const restored = mechanismSrv.forces.find((force) => force.id === prevForceId);
+        if (restored) this.activeObj.updateSelectedObj(restored);
+      }
+      if (tabs.getCurrentTab() !== prevTab) tabs.setTab(prevTab);
+      mechanismSrv.syncMechanisms = prevSynced;
+      if (prevPose.mechanisms.some((one) => one.fraction > 0)) {
+        mechanismSrv.restorePausedPose(prevPose);
+      }
+      throw error;
+    }
+  }
+
   // Decode the url and update mechanism
   updateFromURL(
     url: string | null,
@@ -242,13 +285,29 @@ export class UrlProcessorService {
      */
     continuingHistory: boolean = false
   ) {
+    this.applyDocument(
+      url,
+      resetSvgScale ? 'fit' : 'compensate',
+      updateSettings,
+      save,
+      continuingHistory
+    );
+  }
+
+  private applyDocument(
+    source: string | StringTranscoder | null,
+    view: 'fit' | 'compensate' | 'preserve',
+    updateSettings: boolean,
+    save: boolean,
+    continuingHistory: boolean
+  ): void {
     // A different drawing arriving is not the reader building one, so a
     // template that runs is not reported as a mechanism they made run.
     const mechanismSrv = this.injector.get(MechanismService);
     mechanismSrv.arriving = !continuingHistory;
     let replaced = false;
     try {
-      replaced = this.decode(url, resetSvgScale, updateSettings, save, continuingHistory);
+      replaced = this.decode(source, view, updateSettings, save, continuingHistory);
     } finally {
       // An undo or redo is not the reader building either: what runs after
       // one is the new starting point, or the next edit would be credited
@@ -260,21 +319,14 @@ export class UrlProcessorService {
   }
 
   private decode(
-    url: string | null,
-    resetSvgScale: boolean,
+    url: string | StringTranscoder | null,
+    view: 'fit' | 'compensate' | 'preserve',
     updateSettings: boolean,
     save: boolean,
     continuingHistory: boolean
   ): boolean {
     let replaced = false;
     const mechanismSrv = this.injector.get(MechanismService);
-    // A different mechanism reuses the same joint letters and means something
-    // different by them, so nothing remembered per joint may carry across.
-    // Drawing Style is a local view preference and survives document changes.
-    if (!continuingHistory) {
-      mechanismSrv.forgetSessionPreferences();
-    }
-
     // Rewind before the incoming mechanism takes the joints array over.
     //
     // `updateMechanism` puts the editable joints back on sample 0 before it
@@ -317,15 +369,12 @@ export class UrlProcessorService {
     // through a viewport still zoomed for the new one.
     const unitBefore = this.settingsSrv.lengthUnit.value;
 
-    // the transcoder is responsible for decoding the url into a mechanism
-    const decoder = new StringTranscoder();
-
     // if the url exists, decode it and build the mechanism. Otherwise, skip to updating mechanism directly
     if (url !== null) {
       this.decoded = 'opened';
       try {
-        console.log('decoded url: ' + url);
-        decoder.decodeURL(url);
+        const decoder = typeof url === 'string' ? new StringTranscoder() : url;
+        if (typeof url === 'string') decoder.decodeURL(url);
         const builder = new MechanismBuilder(
           mechanismSrv,
           decoder,
@@ -340,7 +389,6 @@ export class UrlProcessorService {
         // permission model believed the transport. Pose is not part of
         // history (plan §6.4); neither is the number that names one.
         builder.build(updateSettings, false);
-        replaced = true;
         // After the mechanism, because a design is about a machine that is not
         // on the grid yet and so has nothing in the build to wait for -- but
         // before the rebuild below, so the panel and the canvas come up
@@ -385,7 +433,12 @@ export class UrlProcessorService {
         // services this one reaches: asking for it at construction would build
         // MechanismService before this service is finished being built.
         this.injector.get(SynthesisSolutionService).invalidate();
+        // A new drawing can reuse the same letters for different joints.
+        if (!continuingHistory) mechanismSrv.forgetSessionPreferences();
+        replaced = true;
       } catch (error) {
+        // File failures go back to the importer for rollback and a file-specific message.
+        if (typeof url !== 'string') throw error;
         // A query that was never a mechanism is not a broken one. A link
         // decorated by a mailer or a social share arrives as
         // `?utm_source=twitter`, and saying "that shared link could not be
@@ -407,8 +460,10 @@ export class UrlProcessorService {
         this.decoded = 'refused';
         this.reportInvalidURL(error);
       } finally {
-        // Invalid data must not remain in the address bar or be retried on refresh.
-        window.history.replaceState({}, document.title, window.location.pathname);
+        // A file has no address to strip.
+        if (typeof url === 'string') {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
       }
     }
 
@@ -450,7 +505,7 @@ export class UrlProcessorService {
     // `finishStructuralEdit` threw away the ones it had just taken, and every
     // freshly opened mechanism had no anchor at all until its first edit.
     mechanismSrv.forgetAnchors();
-    mechanismSrv.finishStructuralEdit(save);
+    mechanismSrv.finishStructuralEdit(false);
 
     // Undo rewinds. A saved URL stores the drawing at its start pose, so this
     // used to note which sample was showing, rebuild, and jump forward to that
@@ -500,14 +555,17 @@ export class UrlProcessorService {
       }
     }
 
-    if (resetSvgScale) {
+    if (view === 'fit') {
       // Frame it as soon as it has been drawn, and without the glide: a
       // mechanism that arrives should already be in view, not zoom itself in
       // once a second has passed. `scaleToFitLinkage` waits for the render.
       this.svgGrid.scaleToFitLinkage(false);
-    } else {
+    } else if (view === 'compensate') {
       this.svgGrid.compensateForUnitChange(unitBefore, this.settingsSrv.lengthUnit.value);
     }
+    // Commit history and recovery storage only once every rebuild, mode, and
+    // framing step has succeeded, so a late throw cannot pollute either.
+    if (save) mechanismSrv.save();
     return replaced;
   }
 }
