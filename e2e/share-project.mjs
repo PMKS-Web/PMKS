@@ -90,7 +90,9 @@ const fingerprint = (page) =>
 
 const shareProject = async (page) => {
   await page.locator('.topStrip .iconButton').first().click();
-  await page.locator('.projectMenu .menuItem', { hasText: 'Share Project' }).click();
+  const menu = page.locator('.projectMenu');
+  await menu.locator('.menuItem', { hasText: 'Share Project' }).click();
+  await menu.waitFor({ state: 'detached' });
 };
 
 const linkCopied = (page) =>
@@ -113,23 +115,29 @@ const isLink = (text) =>
   const { context, page } = await arrive();
   const expected = await fingerprint(page);
   await shareProject(page);
-  await page.locator('.notification', { hasText: 'Link copied' }).waitFor();
-  const text = await page.locator('.notification', { hasText: 'Link copied' }).innerText();
+  const firstToast = page.locator('.notification', { hasText: 'Link copied' });
+  await firstToast.waitFor();
+  const firstToastEl = await firstToast.elementHandle();
+  const text = await firstToast.innerText();
   check(
     'allowed: the message says the link is a snapshot',
     /later changes won.t update it/i.test(text),
     text
   );
   check('allowed: no fallback dialog', (await page.locator('app-project-link').count()) === 0);
+
+  // Sharing twice in a row (well inside the 800 ms cooldown) replaces the first
+  // toast and still confirms the copy. Wait for the replaced toast to detach
+  // after its exit animation before asserting a single toast remains.
+  await shareProject(page);
+  await page.waitForFunction((el) => !el.isConnected, firstToastEl, { timeout: 3000 });
+  await page.locator('.notification', { hasText: 'Link copied' }).waitFor();
+  check('allowed: sharing twice quickly still shows "Link copied"', (await linkCopied(page)) === 1);
+
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   check('allowed: the clipboard holds a project link', isLink(copied), copied.slice(0, 80));
   const reopened = await opensTheDrawing(context, copied, expected);
   check('allowed: the copied link opens the same drawing', reopened.same, reopened.seen);
-
-  // Sharing twice within the notification cooldown still confirms the copy.
-  await shareProject(page);
-  await page.locator('.notification', { hasText: 'Link copied' }).waitFor();
-  check('allowed: sharing twice quickly still shows "Link copied"', (await linkCopied(page)) === 1);
   await page.screenshot({ path: `${OUT}/1-copied.png` });
   await context.close();
 }
