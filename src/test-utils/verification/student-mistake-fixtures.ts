@@ -426,6 +426,46 @@ export function ridersWeldedAtPrismaticWithChainFixture(): MechanismFixture {
   return fixture;
 }
 
+/**
+ * A slider-crank whose connecting rod is a triangle -- BC and CK welded at the
+ * Prismatic slider C, braced by a separate bar BK -- so the slot holds the
+ * whole rod square and nothing moves. Pin-in-slot at C takes the weld apart and
+ * the brace keeps the three bars a rigid rod that turns as it slides. The brace
+ * shares two pins with the compound, so the count has to assign the bodies
+ * again after the split rather than give up on a compound that is not a body
+ * of its own.
+ */
+export function bracedConnectingRodFixture(): MechanismFixture {
+  return {
+    joints: [
+      { id: 'A', x: 0, y: 0, ground: true, input: true },
+      { id: 'B', x: 0.6, y: 0.8 },
+      { id: 'C', x: 3, y: 0 },
+      { id: 'K', x: 1.8, y: 1.2 },
+    ],
+    links: [
+      { joints: 'AB' },
+      { joints: 'BCK', subset: [{ joints: 'BC' }, { joints: 'CK' }] },
+      { joints: 'BK' },
+    ],
+    sliders: [{ at: 'C', angleRad: 0 }],
+    welds: ['C'],
+    inputAngVel: 1,
+  };
+}
+
+/**
+ * The plate grounded at all three joints, with a second plate BCF overlapping
+ * it at B and C and grounded at F. Let go of B and C, and the two plates are
+ * one body still pinned at F: the input turns only once F is let go as well.
+ */
+export function overlappingGroundedPlatesFixture(): MechanismFixture {
+  const fixture = inputPlateGroundedThriceFixture();
+  fixture.joints.push({ id: 'F', x: 1, y: 0.2, ground: true });
+  fixture.links.push({ joints: 'BCF' });
+  return fixture;
+}
+
 const entry = (
   name: string,
   purpose: string,
@@ -589,5 +629,15 @@ export const STUDENT_MISTAKE_GALLERY = [
     'Riders welded at a Prismatic slider, with a chain hung off D',
     'Does not run on purpose: Pin-in-slot at C frees the input, then the chain needs a ground',
     ridersWeldedAtPrismaticWithChainFixture()
+  ),
+  entry(
+    'Connecting rod braced by a bar, welded at a Prismatic slider',
+    'Does not run on purpose: Pin-in-slot at C, and the brace keeps the rod rigid',
+    bracedConnectingRodFixture()
+  ),
+  entry(
+    'Crank plate overlapped by a second grounded plate',
+    'Does not run on purpose: B, C and F must all stop being grounded',
+    overlappingGroundedPlatesFixture()
   ),
 ];

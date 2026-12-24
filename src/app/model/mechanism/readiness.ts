@@ -429,42 +429,54 @@ function inputOnFrameIssue(joint: RealJoint, partition: MechanismPartition): Set
 }
 
 /**
- * One fix for each link on the input: every other pin that grounds it, let go
- * together — provided releasing those pins leaves exactly one non-frame link on
- * the input and actually frees its rigid body from the world. A plate grounded
- * at the input and at two more joints is still frame with only one of them
- * ungrounded, and overlapping grounded plates sharing a released pin leave two
- * moving links on the input (still refused).
+ * One fix for each link on the input: every other pin that grounds the body it
+ * belongs to, let go together. A plate grounded at the input and at two more
+ * joints is still frame with only one of them ungrounded; a second plate it
+ * shares two of those pins with is the same body once they are let go, and
+ * still pins it down wherever that plate is grounded. Offered only where the
+ * input is left one moving link, on a body grounded nowhere else -- two
+ * plates that both meet the input are two links there, and the input refuses
+ * them however they are grounded.
  */
 function frameFreeings(joint: RealJoint, partition: MechanismPartition): PartRef[][] {
   const seen = new Set<string>();
-  const freesInput = (link: Link, pins: RealJoint[]): boolean => {
-    const released = new Set(pins.map((pin) => pin.id));
-    const groundedAt = (one: RealJoint) => one.ground && !released.has(one.id);
-    const isFrameAfter = (candidate: Link) =>
-      candidate.joints.length > 0 &&
-      candidate.joints.every(
-        (other) => other instanceof RealJoint && groundedAt(other) && !(other instanceof PrisJoint)
-      );
-    const nonFrameHere = joint.links.filter((candidate) => !isFrameAfter(candidate));
-    if (nonFrameHere.length !== 1 || nonFrameHere[0] !== link) return false;
-    const { bodyOf } = assignBodies(partition.joints, partition.links, groundedAt);
-    return bodyOf(link) !== WORLD;
+  const release = (link: Link): RealJoint[] | undefined => {
+    const pins = new Set(groundPinsElsewhere(link, joint));
+    for (;;) {
+      const groundedAt = (one: RealJoint) => one.ground && !pins.has(one);
+      const isFrameAfter = (candidate: Link) =>
+        candidate.joints.length > 0 &&
+        candidate.joints.every(
+          (other) =>
+            other instanceof RealJoint && groundedAt(other) && !(other instanceof PrisJoint)
+        );
+      const nonFrameHere = joint.links.filter((candidate) => !isFrameAfter(candidate));
+      if (nonFrameHere.length !== 1 || nonFrameHere[0] !== link) return undefined;
+      const { bodyOf } = assignBodies(partition.joints, partition.links, groundedAt);
+      const body = bodyOf(link);
+      if (body === WORLD) return undefined;
+      const more = partition.links
+        .filter((other) => bodyOf(other) === body)
+        .flatMap((other) => groundPinsElsewhere(other, joint))
+        .filter((pin) => !pins.has(pin));
+      if (more.length === 0) return [...pins];
+      more.forEach((pin) => pins.add(pin));
+    }
   };
   return joint.links
-    .map((link) => ({ link, pins: groundPinsElsewhere(link, joint) }))
-    .filter(({ link, pins }) => {
-      if (pins.length === 0) return false;
+    .map((link) => (groundPinsElsewhere(link, joint).length ? release(link) : undefined))
+    .filter((pins): pins is RealJoint[] => {
+      if (!pins) return false;
       const key = pins
         .map((pin) => pin.id)
         .sort()
         .join();
-      if (seen.has(key) || !freesInput(link, pins)) return false;
+      if (seen.has(key)) return false;
       seen.add(key);
       return true;
     })
     .slice(0, MOST_FIXES)
-    .map(({ pins }) => pins.map(jointRef));
+    .map((pins) => [...pins].sort((a, b) => a.id.localeCompare(b.id)).map(jointRef));
 }
 
 /** Name every pin. Long summary lists end in "and N more", which leaves a fix incomplete. */

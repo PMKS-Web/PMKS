@@ -10,6 +10,7 @@ import { partitionMechanisms } from '../../app/model/mechanism/mechanism-partiti
 import { unassignedIssues } from '../../app/model/mechanism/unassigned-issues';
 import {
   braceAtInputFixture,
+  bracedConnectingRodFixture,
   bracedScotchYokeFixture,
   couplerInputAndHangingLinkFixture,
   crankLockedAtASlotPinFixture,
@@ -33,6 +34,7 @@ import {
   plateHeldByAGroundedLinkFixture,
   plateWithTwoHangingLinksFixture,
   inputPlateGroundedThriceFixture,
+  overlappingGroundedPlatesFixture,
   ridersWeldedAtPrismaticFixture,
   ridersWeldedAtPrismaticWithChainFixture,
   twoInputsFixture,
@@ -408,6 +410,23 @@ describe('what the drawer says about a mistake it has learned to name', () => {
     expect(issue.fixes).not.toContain('Turn off Grounded for joint B and joint C');
     expect(issue.fixes).not.toContain('Turn off Grounded for joint B and joint F');
     expect(issue.fixes.length).toBeGreaterThan(0);
+  });
+
+  it('offers Pin-in-slot for a connecting rod a separate bar braces', () => {
+    // The brace BK shares B and K with the welded rod BCK, so the two are one
+    // body as drawn. Taken apart at C, the three bars are a rigid triangle.
+    const [issue] = said(bracedConnectingRodFixture()).issues;
+    expect(issue.title).toBe("Over-constrained, can't move");
+    expect(issue.fixes).toEqual(['Set joint C to Pin-in-slot']);
+  });
+
+  it('names the ground of an overlapping plate the input is rigid with, in the same fix', () => {
+    // Without F, the plates ABC and BCF are one body still pinned at F.
+    const [issue] = said(overlappingGroundedPlatesFixture()).issues;
+    expect(issue.title).toBe("Input at joint A can't turn");
+    expect(issue.fixes).toEqual([
+      'Turn off Grounded for joint B and joint C, then turn off Grounded for joint F',
+    ]);
   });
 
   it('runs once the drawer is done with it, every one', () => {

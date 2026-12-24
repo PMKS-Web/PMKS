@@ -221,6 +221,7 @@ export function aloneWith(
     bodyOf: assignment.bodyOf,
     movingBodies: new Set([...assignment.movingBodies].filter((body) => keep.has(body))),
     bodiesAt: (joint) => new Set([...assignment.bodiesAt(joint)].filter(inside)),
+    carrierOf: assignment.carrierOf,
   };
   // A slot cut into a body outside the group holds nothing inside it, but the
   // joint is still a pin between the links that ride it: a crank and a link

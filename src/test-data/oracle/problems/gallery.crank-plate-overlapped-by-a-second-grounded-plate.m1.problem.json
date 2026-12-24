@@ -1,0 +1,190 @@
+{
+ "schema": "pmks-oracle-problem/1",
+ "id": "gallery.crank-plate-overlapped-by-a-second-grounded-plate.m1",
+ "title": "Crank plate overlapped by a second grounded plate, M1",
+ "source": {
+  "kind": "published",
+  "case": "gallery.crank-plate-overlapped-by-a-second-grounded-plate",
+  "machine": "M1"
+ },
+ "gravity": 9.80665,
+ "bodies": [
+  {
+   "id": "CD",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.015,
+    0.013999999999999999
+   ]
+  },
+  {
+   "id": "DE",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.027999999999999997,
+    0.01
+   ]
+  },
+  {
+   "id": "ABC",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.0033333333333333327,
+    0.0020000000000000005
+   ]
+  },
+  {
+   "id": "BCF",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.006666666666666665,
+    0.0026666666666666666
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "id": "C",
+   "kind": "pin",
+   "at": [
+    0.004,
+    0.008
+   ],
+   "bodies": [
+    "ABC",
+    "CD",
+    "BCF"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "D",
+   "kind": "pin",
+   "at": [
+    0.026000000000000002,
+    0.02
+   ],
+   "bodies": [
+    "CD",
+    "DE"
+   ],
+   "grounded": false,
+   "welded": false
+  },
+  {
+   "id": "E",
+   "kind": "pin",
+   "at": [
+    0.03,
+    0
+   ],
+   "bodies": [
+    "DE"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "A",
+   "kind": "pin",
+   "at": [
+    0,
+    0
+   ],
+   "bodies": [
+    "ABC"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "B",
+   "kind": "pin",
+   "at": [
+    0.006,
+    -0.002
+   ],
+   "bodies": [
+    "ABC",
+    "BCF"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "F",
+   "kind": "pin",
+   "at": [
+    0.01,
+    0.002
+   ],
+   "bodies": [
+    "BCF"
+   ],
+   "grounded": true,
+   "welded": false
+  }
+ ],
+ "driver": null,
+ "loads": [],
+ "points": [
+  {
+   "id": "C",
+   "body": "ground",
+   "at": [
+    0.004,
+    0.008
+   ]
+  },
+  {
+   "id": "D",
+   "body": "CD",
+   "at": [
+    0.026000000000000002,
+    0.02
+   ]
+  },
+  {
+   "id": "E",
+   "body": "ground",
+   "at": [
+    0.03,
+    0
+   ]
+  },
+  {
+   "id": "A",
+   "body": "ground",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "B",
+   "body": "ground",
+   "at": [
+    0.006,
+    -0.002
+   ]
+  },
+  {
+   "id": "F",
+   "body": "ground",
+   "at": [
+    0.01,
+    0.002
+   ]
+  }
+ ],
+ "sweep": {
+  "step": 0.017453292519943295,
+  "maxSamples": 2000
+ },
+ "unsupported": []
+}

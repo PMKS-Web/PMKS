@@ -121,7 +121,7 @@ export function rigidFixes(
     if (tried >= MAX_CANDIDATES) break;
     if (!(joint instanceof RealJoint) || joint instanceof PrisJoint || !joint.isWelded) continue;
     if (!own.has(joint.id) || hidden.has(joint.id)) continue;
-    const edit = unweldedAt(joints, links, assignment, joint, trial.driven);
+    const edit = unweldedAt(joints, links, joint, trial.driven);
     if (edit && counts(edit)) fixes.push({ kind: 'unweld', joint });
   }
 
@@ -472,7 +472,7 @@ export function typeFixes(
  */
 export function unweldingDrives(partition: MechanismPartition, driven: RealJoint): boolean {
   const { joints, links } = partition;
-  const edit = unweldedAt(joints, links, assignBodies(joints, links), driven);
+  const edit = unweldedAt(joints, links, driven);
   if (!edit) return false;
   const hold = (system: ConstraintSystem) => {
     const bodies = [...edit.assignment.bodiesAt(driven)];

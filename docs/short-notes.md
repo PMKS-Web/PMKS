@@ -2942,9 +2942,23 @@ the drawing over-constrained. `prismaticAt` fuses the riders' bodies as well.
 The reverse change is the reverse trap. Two riders on a Prismatic joint are one compound link, and
 Pin-in-slot takes that compound apart (`unweldTopology`) before the riders may turn. Counted with
 only `rotates` overridden, the riders stayed one body, and the advice held back a Pin-in-slot that
-would have run (Steam_Locomotive with L grounded; #337). `pinInSlotAt` assigns the
-bodies again with the override (`assignBodies`' `rotates`) and splits the compound as `unweldedAt`
-does; the mobility sweep and `followAdvice` apply the change the same way.
+would have run (Steam_Locomotive with L grounded; #337). `pinInSlotAt` and `unweldedAt` split the
+compound on paper and run `assignBodies` again over the members (`BodyChange.splits`), rather than
+patching the old assignment; the mobility sweep and `followAdvice` apply the change the same way.
+
+Patching was wrong twice over. A brace pinned to the compound at two joints is one body with it as
+drawn, so the patch refused the split and dropped the only working fix (a connecting rod BCK
+braced by BK). And a slot cut into the compound vanished with it, so the count came out one high
+(the Reciprocating Saw's carriage at C). Assigned again, the brace falls into its own body and the
+slot goes to the piece holding both of its ends (`BodyAssignment.carrierOf`), as `reconcileSlots`
+hands it on. `structure-change-counts.spec.ts` counts every such change in the gallery both ways.
+
+### Freeing an input plate means freeing the whole body it is in
+
+`frameFreeings` once let go of the plate's own ground pins and stopped. A second plate sharing two
+of those pins (ABC and BCF) is one body with it once they are let go, and that body is still
+pinned wherever the second plate is grounded, so the fix left the input stuck. The fix now names
+every ground pin of the body the input's link ends up in.
 
 ### A slot let go of still leaves its riders pinned together
 

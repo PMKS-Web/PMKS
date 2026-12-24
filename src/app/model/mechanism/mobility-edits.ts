@@ -151,9 +151,7 @@ function someInputHolds(system: ConstraintSystem, joints: Joint[], edit: Edit): 
     if (!(joint instanceof PrisJoint)) {
       return holdTurn(system.bodyAt(bodies[0]), system.bodyAt(bodies[1]));
     }
-    const carrier = edit.groundedAt(joint)
-      ? WORLD
-      : joint.carrier && edit.assignment.bodyOf(joint.carrier);
+    const carrier = edit.groundedAt(joint) ? WORLD : edit.assignment.carrierOf(joint);
     const rider = bodies.find((body) => body !== carrier);
     if (!carrier || rider === undefined) return undefined;
     const at = { x: joint.x, y: joint.y };
@@ -250,11 +248,7 @@ export function holdFor(
     return holdTurn(bodyOf(actuator.drivenBody), bodyOf(actuator.referenceBody));
   }
   if (!(driven instanceof PrisJoint)) return undefined;
-  const carrier = driven.ground
-    ? WORLD
-    : driven.carrier
-      ? assignment.bodyOf(driven.carrier)
-      : undefined;
+  const carrier = assignment.carrierOf(driven);
   if (carrier === undefined) return undefined;
   const rider = [...assignment.bodiesAt(driven)].find((body) => body !== carrier);
   if (rider === undefined) return undefined;
@@ -360,45 +354,34 @@ export function hiddenJoints(joints: Joint[]): Set<string> {
   return hidden;
 }
 
-type UnweldOutcome = { kind: 'split'; edit: Edit } | { kind: 'whole' } | { kind: 'refused' };
-
-function inspectUnweldAt(
+/**
+ * The compound welded at `joint`, taken apart there on paper: its members,
+ * grouped by the welds left holding them, as `splitCompoundAtRemainingWelds`
+ * groups them. The piece `drivenAt` is on comes first, so an input set on the
+ * compound still names the piece it turns (`BodyChange.splits`).
+ *
+ * `'whole'` where the weld at `joint` holds nothing apart -- there is no
+ * compound there, or its members stay welded together at other joints -- and
+ * `undefined` where the split is not one a count can say in advance.
+ */
+function splitAt(
   joints: Joint[],
   links: Link[],
-  assignment: BodyAssignment,
   joint: RealJoint,
-  drivenAt?: Joint
-): UnweldOutcome {
+  drivenAt: Joint | undefined
+): { compound: RealLink; pieces: Link[][] } | 'whole' | undefined {
   const compound = joint.links.find(
     (link): link is RealLink => link instanceof RealLink && link.subset.length > 1
   );
-  if (!compound || !links.includes(compound)) return { kind: 'refused' };
-  const body = assignment.bodyOf(compound);
-  if (
-    body === WORLD ||
-    links.some((link) => link !== compound && assignment.bodyOf(link) === body)
-  ) {
-    return { kind: 'refused' };
-  }
+  if (!compound) return 'whole';
   const leaves = leavesOf(compound);
-  // A bracket welded to a cylinder's barrel or rod is a mount (decision S16),
-  // and unwelding it re-lays the whole part: more than one weld's worth of
-  // change, and not something a count of this drawing can say in advance.
-  if (
-    cylindersIn(joints).some((cylinder) =>
-      leaves.some((leaf) => leaf.id === cylinder.barrel.id || leaf.id === cylinder.rod.id)
-    )
-  ) {
-    return { kind: 'refused' };
-  }
   // By letter rather than by object: a member can still hold the joint a
   // slider replaced, and it is the same joint as far as the drawing goes.
   const holds = (leaf: Link, at: Joint | undefined) =>
     at !== undefined && leaf.joints.some((one) => one.id === at.id);
-  // Members stay together where they meet at another welded joint.
-  const parent = new Map(leaves.map((leaf) => [leaf.id, leaf.id]));
-  const find = (id: string): string => {
-    let root = id;
+  const parent = new Map(leaves.map((leaf) => [leaf, leaf]));
+  const find = (leaf: Link): Link => {
+    let root = leaf;
     while (parent.get(root) !== root) root = parent.get(root)!;
     return root;
   };
@@ -409,52 +392,61 @@ function inspectUnweldAt(
         a.joints.some(
           (one) => one.id !== joint.id && one instanceof RealJoint && one.isWelded && holds(b, one)
         );
-      if (weldedTogether) parent.set(find(a.id), find(b.id));
+      if (weldedTogether) parent.set(find(a), find(b));
     }
   }
-  const bodyOfLeaf = (leaf: Link) => `${body}/${find(leaf.id)}`;
-  const pieces = new Set(leaves.map(bodyOfLeaf));
-  if (pieces.size < 2) return { kind: 'whole' };
-  const movingBodies = new Set(assignment.movingBodies);
-  movingBodies.delete(body);
-  pieces.forEach((piece) => movingBodies.add(piece));
+  const byRoot = new Map<Link, Link[]>();
+  leaves.forEach((leaf) => byRoot.set(find(leaf), [...(byRoot.get(find(leaf)) ?? []), leaf]));
+  const pieces = [...byRoot.values()];
+  if (pieces.length < 2) return 'whole';
+  if (!links.includes(compound)) return undefined;
+  // A bracket welded to a cylinder's barrel or rod is a mount (decision S16),
+  // and unwelding it re-lays the whole part: more than one weld's worth of
+  // change, and not something a count of this drawing can say in advance.
+  if (
+    cylindersIn(joints).some((cylinder) =>
+      leaves.some((leaf) => leaf.id === cylinder.barrel.id || leaf.id === cylinder.rod.id)
+    )
+  ) {
+    return undefined;
+  }
+  const driven = pieces.findIndex((piece) => piece.some((leaf) => holds(leaf, drivenAt)));
+  if (driven > 0) pieces.unshift(...pieces.splice(driven, 1));
+  return { compound, pieces };
+}
+
+/**
+ * The drawing as a change of structure leaves it, counted: the compound taken
+ * apart, if the change takes one apart, and the bodies assigned again over
+ * what is left. Assigned rather than patched, so a member the change frees
+ * falls into a body with whatever else holds it -- a brace pinned at two of
+ * its joints, a slot cut into it, a Prismatic joint it rides.
+ */
+function restructured(
+  joints: Joint[],
+  links: Link[],
+  split: { compound: RealLink; pieces: Link[][] } | undefined,
+  rotates?: (joint: PrisJoint) => boolean
+): Edit {
+  const groundedAt = (one: RealJoint) => one.ground;
+  const splits = split && new Map([[split.compound as Link, split.pieces]]);
   return {
-    kind: 'split',
-    edit: {
-      groundedAt: (one) => one.ground,
-      links: links.filter((link) => link !== compound).concat(leaves),
-      assignment: {
-        bodyOf: (link) =>
-          leaves.includes(link)
-            ? bodyOfLeaf(link)
-            : link === compound
-              ? bodyOfLeaf(leaves.find((leaf) => holds(leaf, drivenAt)) ?? leaves[0])
-              : assignment.bodyOf(link),
-        movingBodies,
-        bodiesAt: (at) => {
-          const bodies = assignment.bodiesAt(at);
-          if (!bodies.delete(body)) return bodies;
-          leaves.filter((leaf) => holds(leaf, at)).forEach((leaf) => bodies.add(bodyOfLeaf(leaf)));
-          return bodies;
-        },
-      },
-    },
+    groundedAt,
+    assignment: assignBodies(joints, links, groundedAt, { rotates, splits }),
+    links: split && links.filter((link) => link !== split.compound).concat(split.pieces.flat()),
+    rotates,
   };
 }
 
 /**
  * The drawing with a weld taken out at `joint`, as Unweld leaves it: the
  * compound goes back to the members it was welded from, grouped by the welds
- * that are left.
- *
- * Only a compound that is a body of its own is split here. One that is itself
- * rigid with something else -- welded into a cylinder's barrel, say -- is a
- * bigger question than one weld, and is not offered.
+ * that are left. `undefined` where that takes nothing apart, or takes apart a
+ * cylinder's mount, which re-lays the whole part.
  */
 export function unweldedAt(
   joints: Joint[],
   links: Link[],
-  assignment: BodyAssignment,
   joint: RealJoint,
   /**
    * The driven joint, where the input turns the compound: asked about the
@@ -462,8 +454,8 @@ export function unweldedAt(
    */
   drivenAt?: Joint
 ): Edit | undefined {
-  const outcome = inspectUnweldAt(joints, links, assignment, joint, drivenAt);
-  return outcome.kind === 'split' ? outcome.edit : undefined;
+  const split = splitAt(joints, links, joint, drivenAt);
+  return split === undefined || split === 'whole' ? undefined : restructured(joints, links, split);
 }
 
 /** The members a compound was welded from, however deeply. */
@@ -597,8 +589,8 @@ export function prismaticAt(assignment: BodyAssignment, joint: PrisJoint): Edit 
  * them goes back to its members (`unweldTopology`). Counting the turn alone,
  * on the bodies as drawn, counted riders that the change splits as one.
  *
- * `undefined` where the compound cannot be taken apart on paper -- one that is
- * rigid with something else -- for the reason `unweldedAt` gives.
+ * `undefined` where the compound is a cylinder's mount, for the reason
+ * `unweldedAt` gives.
  */
 export function pinInSlotAt(
   joints: Joint[],
@@ -607,22 +599,9 @@ export function pinInSlotAt(
   drivenAt?: Joint
 ): Edit | undefined {
   const rotates = (one: PrisJoint) => one === joint || one.rotates;
-  const groundedAt = (one: RealJoint) => one.ground;
-  const assignment = assignBodies(joints, links, groundedAt, rotates);
-  // Only split a compound when two or more of its members actually meet at
-  // this slider; a compound welded at a different joint stays whole and simply
-  // gains rotation at the slot.
-  const fusedHere = joint.links.some(
-    (link) =>
-      link instanceof RealLink &&
-      link.subset.length > 1 &&
-      leavesOf(link).filter((leaf) => leaf.joints.some((one) => one.id === joint.id)).length >= 2
-  );
-  if (!fusedHere) return { groundedAt, assignment, rotates };
-  const outcome = inspectUnweldAt(joints, links, assignment, joint, drivenAt);
-  if (outcome.kind === 'split') return { ...outcome.edit, rotates };
-  if (outcome.kind === 'whole') return { groundedAt, assignment, rotates };
-  return undefined;
+  const split = splitAt(joints, links, joint, drivenAt);
+  if (split === undefined) return undefined;
+  return restructured(joints, links, split === 'whole' ? undefined : split, rotates);
 }
 
 /** These moving bodies as one. */
@@ -633,5 +612,9 @@ function fusing(assignment: BodyAssignment, fused: string[]): BodyAssignment {
     bodyOf: (link) => merged(assignment.bodyOf(link)),
     movingBodies: new Set([...assignment.movingBodies].map(merged)),
     bodiesAt: (at) => new Set([...assignment.bodiesAt(at)].map(merged)),
+    carrierOf: (slider) => {
+      const carrier = assignment.carrierOf(slider);
+      return carrier === undefined ? undefined : merged(carrier);
+    },
   };
 }

@@ -1,0 +1,155 @@
+{
+ "schema": "pmks-oracle-problem/1",
+ "id": "gallery.connecting-rod-braced-by-a-bar-welded-at-a-prismatic-slider.m1",
+ "title": "Connecting rod braced by a bar, welded at a Prismatic slider, M1",
+ "source": {
+  "kind": "published",
+  "case": "gallery.connecting-rod-braced-by-a-bar-welded-at-a-prismatic-slider",
+  "machine": "M1"
+ },
+ "gravity": 9.80665,
+ "bodies": [
+  {
+   "id": "AB",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.003,
+    0.004
+   ]
+  },
+  {
+   "id": "BCK",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.018000000000000002,
+    0.006666666666666665
+   ]
+  },
+  {
+   "id": "BK",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.012,
+    0.01
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "id": "A",
+   "kind": "pin",
+   "at": [
+    0,
+    0
+   ],
+   "bodies": [
+    "AB"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "B",
+   "kind": "pin",
+   "at": [
+    0.006,
+    0.008
+   ],
+   "bodies": [
+    "AB",
+    "BCK",
+    "BK"
+   ],
+   "grounded": false,
+   "welded": false
+  },
+  {
+   "id": "C",
+   "kind": "slider",
+   "at": [
+    0.03,
+    0
+   ],
+   "guide": "ground",
+   "linePoint": [
+    0.03,
+    0
+   ],
+   "axis": [
+    1,
+    0
+   ],
+   "riders": [
+    "BCK"
+   ],
+   "rotates": false,
+   "blockMass": 0
+  },
+  {
+   "id": "K",
+   "kind": "pin",
+   "at": [
+    0.018000000000000002,
+    0.012
+   ],
+   "bodies": [
+    "BCK",
+    "BK"
+   ],
+   "grounded": false,
+   "welded": false
+  }
+ ],
+ "driver": {
+  "joint": "A",
+  "kind": "rotation",
+  "speed": -0.5235987755982988,
+  "bodies": [
+   "ground",
+   "AB"
+  ]
+ },
+ "loads": [],
+ "points": [
+  {
+   "id": "A",
+   "body": "ground",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "B",
+   "body": "AB",
+   "at": [
+    0.006,
+    0.008
+   ]
+  },
+  {
+   "id": "C",
+   "body": "BCK",
+   "at": [
+    0.03,
+    0
+   ]
+  },
+  {
+   "id": "K",
+   "body": "BCK",
+   "at": [
+    0.018000000000000002,
+    0.012
+   ]
+  }
+ ],
+ "sweep": {
+  "step": 0.017453292519943295,
+  "maxSamples": 2000
+ },
+ "unsupported": []
+}

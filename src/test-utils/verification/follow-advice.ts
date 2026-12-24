@@ -414,6 +414,36 @@ export function applied(fixture: MechanismFixture, action: Action): MechanismFix
                 }
           );
           next.links = next.links.filter((link) => link !== compound).concat(rebuilt);
+          // A load on the compound goes to the piece nearest its point, as
+          // `splitCompoundAtRemainingWelds` hands it on.
+          const position = new Map(next.joints.map((one) => [one.id, one]));
+          const reach = (piece: { joints: string }, at: [number, number]) =>
+            Math.min(
+              ...[...piece.joints].map((id) => {
+                const one = position.get(id)!;
+                return Math.hypot(one.x - at[0], one.y - at[1]);
+              })
+            );
+          const nearest = (at: [number, number]) =>
+            [...rebuilt].sort((a, b) => reach(a, at) - reach(b, at))[0].joints;
+          [next.load, ...(next.loads ?? [])].forEach((load) => {
+            if (load?.onLink === compound.joints) load.onLink = nearest(load.at);
+          });
+          // A slot cut into the compound goes to the piece that still holds
+          // both of its ends, and to nothing where none does (`reconcileSlots`).
+          next.sliders?.forEach((slider) => {
+            if (slider.on?.carrier !== compound.joints) return;
+            const { a, b } = slider.on;
+            const hosts = rebuilt.filter(
+              (piece) => piece.joints.includes(a) && piece.joints.includes(b)
+            );
+            if (hosts.length === 1) {
+              slider.on = { ...slider.on, carrier: hosts[0].joints };
+              return;
+            }
+            delete slider.on;
+            next.detach = [...(next.detach ?? []), slider.at];
+          });
         }
       }
       return next;
