@@ -79,6 +79,8 @@ try {
     g.mechanismSrv.updateMechanism(true);
     return [f.startCoord.x, f.startCoord.y, f.endCoord.x, f.endCoord.y];
   });
+  // The new force is selected, so the body is picked again for the tracer.
+  await page.mouse.click(target.x, target.y);
   await page.getByRole('button', { name: 'Add Tracer Point', exact: true }).click();
   const topology = () =>
     grid((g) => {

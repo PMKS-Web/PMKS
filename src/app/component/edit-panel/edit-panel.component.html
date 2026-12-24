@@ -367,6 +367,14 @@
                 (pressed)="toggleAttachCylinder()"
                 >Cylinder</button-block
               >
+              <button-block
+                customIcon="add_force"
+                ariaLabel="Add Force"
+                [disabled]="!!jointForceRefusal()"
+                [tooltip]="jointForceRefusal() ?? 'Attach an external force at this joint.'"
+                (pressed)="addForceAtJoint()"
+                >Force</button-block
+              >
             </div>
           </div>
         </div>
@@ -809,6 +817,7 @@
               label1="M"
               label2="∠"
               formControl1="magnitude"
+              dataField1="force-magnitude"
               [emphasis1]="tutorial.forceMagnitudeCue()"
               formControl2="angle"
               [formGroup]="forceForm"

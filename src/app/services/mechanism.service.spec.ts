@@ -958,6 +958,30 @@ describe('MechanismService keeping forces off joints that refuse them', () => {
     expect(said(harness.service)).toEqual([]);
   });
 
+  it('attaches on a tracer point close beside a grounded pin, and keeps it there', () => {
+    const harness = createChain(3);
+    const [a, b] = harness.joints;
+    a.ground = true;
+    const link = harness.links[0];
+    const tracer = new RevJoint('T', a.x + 0.05, a.y);
+    // Inside the grounded pin's own radius, so only its being a joint keeps the force on it.
+    expect(0.05).toBeLessThan(0.075 * harness.settings.objectScale);
+    tracer.links.push(link);
+    [a, b].forEach((joint) => {
+      joint.connectedJoints.push(tracer);
+      tracer.connectedJoints.push(joint);
+    });
+    link.joints.push(tracer);
+    harness.service.joints.push(tracer);
+
+    const force = harness.service.createForceAt(tracer, link)!;
+    harness.service.updateMechanism();
+
+    expect(force.startCoord.x).toBeCloseTo(tracer.x, 12);
+    expect(force.startCoord.y).toBeCloseTo(tracer.y, 12);
+    expect(said(harness.service)).toEqual([]);
+  });
+
   it('leaves a force on a tracer point where it is', () => {
     const harness = createChain(2);
     const [, b] = harness.joints;

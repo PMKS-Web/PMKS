@@ -1488,6 +1488,34 @@
       }
     </g>
   }
+  <!-- What a press on a force lands on. The arrow itself is painted over
+       everything, but its target lies under the joints: wide enough to hit along
+       a bar, it would otherwise take the pin the arrow stands on or crosses. -->
+  @for (force of mechanismSrv.getForces(); track force) {
+    <g
+      class="forceHit"
+      [attr.data-force]="force.id"
+      modelFrame
+      [attr.cursor]="force.locked && mechanismSrv.lockVisualsOn() ? 'not-allowed' : 'move'"
+      (contextmenu)="setLastRightClick(force)"
+      (pointerdown)="beginDraggingForceBody(force, $event); setLastLeftClick(force, $event)"
+      (pointerover)="force.showHighlight = true"
+      (pointerout)="force.showHighlight = false"
+    >
+      <path
+        [attr.d]="force.createForceLine(force.startCoord, force.endCoord, settings.forceScale)"
+        pointer-events="stroke"
+        [attr.stroke-width]="force.visualWidth * settings.forceScale + svgGrid.scaleWithZoom(18)"
+      ></path>
+      <!-- The head is wider than the shaft, so its inside counts as well. -->
+      <path
+        [attr.d]="force.createForceArrow(force.startCoord, force.endCoord, settings.forceScale)"
+        pointer-events="all"
+        [attr.stroke-width]="svgGrid.scaleWithZoom(12)"
+      ></path>
+    </g>
+  }
+
   <g id="jointHolder" modelFrame>
     @for (joint of mechanismSrv.getJoints(); track joint) {
       <ng-container>
@@ -2360,33 +2388,19 @@
          the rest of an unanalysable machine does. -->
     <g
       id="forcesHolder"
-      [attr.cursor]="force.locked && mechanismSrv.lockVisualsOn() ? 'not-allowed' : 'move'"
       [class.force-inert]="mechanismSrv.isPartInert(force.link)"
       [class.force-locked]="force.locked && mechanismSrv.lockVisualsOn()"
       modelFrame
       (contextmenu)="setLastRightClick(force)"
-      (pointerdown)="beginDraggingForceBody(force, $event); setLastLeftClick(force, $event)"
       (pointerover)="force.showHighlight = true"
       (pointerout)="force.showHighlight = false"
     >
-      <g [attr.id]="force.id">
-        <!-- Transpent thicker force to increase hitbox for the group for highliting-->
-        <path
-          [attr.d]="force.createForceLine(force.startCoord, force.endCoord, settings.forceScale)"
-          class="forceLine"
-          [style.stroke]="forceInkOf(force)"
-          [attr.stroke-width]="force.visualWidth * settings.forceScale"
-        ></path>
-        <path
-          [attr.d]="force.forceLineLong"
-          stroke="transparent"
-          [attr.stroke-width]="force.visualWidth * settings.forceScale + svgGrid.scaleWithZoom(10)"
-        ></path>
-        <path
-          [attr.d]="force.createForceArrow(force.startCoord, force.endCoord, settings.forceScale)"
-          class="forceArrow"
-          [style.fill]="forceInkOf(force)"
-        ></path>
+      <!-- Drawn only: presses land on the force's .forceHit, under the joints. -->
+      <g [attr.id]="force.id" pointer-events="none">
+        <ng-container
+          [ngTemplateOutlet]="forceArrow"
+          [ngTemplateOutletContext]="{ $implicit: force, ink: forceInkOf(force) }"
+        />
         <g
           appForceMark
           [force]="force"
@@ -2796,24 +2810,41 @@
       }
     }
   </g>
+  <!-- A force's shaft and head, over a light edge that keeps a dark arrow
+       legible where it lies along a dark link. -->
+  <ng-template #forceArrow let-force let-ink="ink">
+    <svg:g class="forceHalo">
+      <svg:path
+        [attr.d]="force.createForceLine(force.startCoord, force.endCoord, settings.forceScale)"
+        [attr.stroke-width]="(force.visualWidth + 2 * forceHaloWidth) * settings.forceScale"
+      ></svg:path>
+      <svg:path
+        [attr.d]="force.createForceArrow(force.startCoord, force.endCoord, settings.forceScale)"
+        [attr.stroke-width]="2 * forceHaloWidth * settings.forceScale"
+      ></svg:path>
+    </svg:g>
+    <svg:path
+      [attr.d]="force.createForceLine(force.startCoord, force.endCoord, settings.forceScale)"
+      class="forceLine"
+      [style.stroke]="ink"
+      [attr.stroke-width]="force.visualWidth * settings.forceScale"
+    ></svg:path>
+    <svg:path
+      [attr.d]="force.createForceArrow(force.startCoord, force.endCoord, settings.forceScale)"
+      class="forceArrow"
+      [style.fill]="ink"
+    ></svg:path>
+  </ng-template>
   <!-- The force being drawn. Same two paths the finished arrow is made of, so
        what is previewed is exactly what the next click will create. -->
   @if (forceGhost; as ghost) {
     <g id="forceTempHolder" opacity="0.5" modelFrame style="pointer-events: none">
-      <!-- Inked the way a placed force is, through `forceInkOf`, so the
-           preview is the color the click will leave behind rather than the
-           model's default black. -->
-      <path
-        [attr.d]="ghost.createForceLine(ghost.startCoord, ghost.endCoord, settings.forceScale)"
-        class="forceLine"
-        [attr.stroke-width]="ghost.visualWidth * settings.forceScale"
-        [style.stroke]="ghost.color || null"
-      ></path>
-      <path
-        [attr.d]="ghost.createForceArrow(ghost.startCoord, ghost.endCoord, settings.forceScale)"
-        class="forceArrow"
-        [style.fill]="ghost.color || null"
-      ></path>
+      <!-- Inked the way a placed force is, so the preview is the color the
+           click will leave behind rather than the model's default black. -->
+      <ng-container
+        [ngTemplateOutlet]="forceArrow"
+        [ngTemplateOutletContext]="{ $implicit: ghost, ink: ghost.color || null }"
+      />
       <g appForceMark [force]="ghost" [ink]="forceInkOf(ghost)" pointer-events="none" />
     </g>
   }

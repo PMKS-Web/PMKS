@@ -1,3 +1,4 @@
+import { NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { wireGraph } from '../../../test-utils/mechanism-harness';
@@ -15,6 +16,7 @@ import {
 } from '../../services/context-menu-builder.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { MechanismService } from '../../services/mechanism.service';
+import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { EditPanelComponent } from './edit-panel.component';
 
 /**
@@ -122,6 +124,10 @@ describe('the Edit panel and the context menu agree', () => {
     fixture = TestBed.createComponent(EditPanelComponent);
   });
 
+  // Selecting a joint queues the panel's field locks for the next task, which has
+  // to run while the injector it reads is still there.
+  afterEach(() => new Promise((done) => setTimeout(done, 5)));
+
   for (const [name, state] of Object.entries(STATES)) {
     describe(name, () => {
       beforeEach(() => {
@@ -163,6 +169,23 @@ describe('the Edit panel and the context menu agree', () => {
         expect(menuRow(menu, 'Force').disabled).toBe(!state.atStart);
       });
 
+      it('agrees about attaching a force to a joint, in the same words', () => {
+        // T is on the coupler alone, A joins two links, and O is grounded.
+        for (const [joint, refused] of [
+          [parts.t, false],
+          [parts.a, true],
+          [parts.o, true],
+        ] as const) {
+          const row = menuRow(select(joint), 'Force');
+          const button = panelButton('Add Force');
+          expect(button.disabled, joint.id).toBe(row.disabled);
+          expect(row.disabled, joint.id).toBe(refused || !state.atStart);
+          if (row.disabled) {
+            expect(button.getAttribute('aria-description')).toBe(row.refusal!.long);
+          }
+        }
+      });
+
       it('agrees about attaching a link to a welded compound link', () => {
         parts.coupler.subset = [parts.crank, parts.rocker];
         parts.coupler.lastSelectedSublink = null;
@@ -188,6 +211,42 @@ describe('the Edit panel and the context menu agree', () => {
       });
     });
   }
+
+  it('attaches the same force from either door, selected with its magnitude in focus', () => {
+    const mechanism = TestBed.inject(MechanismService);
+    document.body.append(fixture.nativeElement); // only an attached field can take focus
+    const attached = (press: () => void) => {
+      const saves = vi.spyOn(mechanism, 'updateMechanism');
+      press();
+      fixture.detectChanges();
+      // In the zone, as the app's own passes are: taking focus fires listeners.
+      TestBed.inject(NgZone).run(() => TestBed.tick());
+      const force = mechanism.forces.at(-1)!;
+      expect(mechanism.forces.length).toBe(2);
+      expect(saves.mock.calls.filter(([save]) => save)).toHaveLength(1);
+      expect([force.startCoord.x, force.startCoord.y]).toEqual([parts.t.x, parts.t.y]);
+      expect(force.link).toBe(parts.coupler);
+      expect(active.objType).toBe('Force');
+      expect(active.selectedForce).toBe(force);
+      const field = document.activeElement as HTMLInputElement;
+      expect(field.getAttribute('data-field')).toBe('force-magnitude');
+      expect(field.value.slice(field.selectionStart!, field.selectionEnd!)).toBe(field.value);
+      saves.mockRestore();
+      mechanism.deleteForce(force);
+    };
+    select(parts.t);
+    attached(() => panelButton('Add Force').click());
+    const menu = select(parts.t);
+    attached(() => menuRow(menu, 'Force').action());
+  });
+
+  it('leaves the graphed part selected when a force is added in an analysis mode', () => {
+    TestBed.inject(SelectedTabService).setTab(TabID.ANALYZE);
+    active.updateSelectedObj(parts.t);
+    menuRow(builder.build(parts.t, noHandlers), 'Force').action();
+    expect(TestBed.inject(MechanismService).forces.length).toBe(2);
+    expect(active.objType).toBe('Joint');
+  });
 
   it('agrees about attaching a link while playing', () => {
     vi.spyOn(TestBed.inject(EditPermissionService), 'state').mockReturnValue({

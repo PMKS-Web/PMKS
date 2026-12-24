@@ -11,6 +11,7 @@ import {
 } from '../../model/label-placement';
 import { PlacementTargetService } from '../../services/placement-target.service';
 import { ForceAimService } from '../../services/force-aim.service';
+import { ForceAttachService } from '../../services/force-attach.service';
 import { LinkTraceService } from '../../services/link-trace.service';
 import { VectorTraceService } from '../../services/vector-trace.service';
 import { SvgGridService } from '../../services/svg-grid.service';
@@ -283,6 +284,9 @@ export class NewGridComponent implements OnDestroy {
   private colorService = inject(ColorService);
   nup = inject(NumberUnitParserService);
   protected readonly forceAim = inject(ForceAimService);
+  /** The light edge around a force's arrow, each side, in force scales. */
+  protected readonly forceHaloWidth = 0.02;
+  private readonly forceAttach = inject(ForceAttachService);
   dragState = inject(DragStateService);
   viewport = inject(ViewportService);
   sliderMarks = inject(SliderMarkService);
@@ -1778,10 +1782,8 @@ export class NewGridComponent implements OnDestroy {
   /**
    * Begin the force gesture on a named link.
    *
-   * Named rather than inferred, because the row that starts this is on the
-   * joint's menu as well as the link's: a load at a joint belongs to the one
-   * link that meets there, and the joint is not itself a body that can carry
-   * one. Where several links meet, the menu grays the row instead of guessing.
+   * The link menu's Force row starts this. A joint's row has no gesture: the
+   * joint is the application point (`ForceAttachService.atJoint`).
    */
   createForce(onLink: RealLink) {
     this.forceCreateOn = onLink;
@@ -4408,7 +4410,8 @@ export class NewGridComponent implements OnDestroy {
           // cursor's bearing, squared when nearly level or plumb, or a
           // fifteen-degree step while Option is held.
           const end = this.forceAim.landing(start, mousePosInSvg, $event.altKey);
-          this.mechanismSrv.createForce(start, end, this.forceCreateOn);
+          const made = this.mechanismSrv.createForce(start, end, this.forceCreateOn);
+          this.forceAttach.present(made, 'on release');
           this.dragState.finishCreating();
           this.forceGhost = undefined;
           this.forceCreateOn = undefined;

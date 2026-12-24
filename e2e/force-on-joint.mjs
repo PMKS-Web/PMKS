@@ -70,6 +70,8 @@ const state = () =>
         id: force.id,
         x: force.startCoord.x,
         y: force.startCoord.y,
+        endX: force.endCoord.x,
+        endY: force.endCoord.y,
         link: force.link.id,
       }))[0],
       said: grid.notify.live.map((one) => one.text),
@@ -96,6 +98,14 @@ const crane = await state();
 const foot = crane.joints.find((joint) => joint.id === 'O');
 record('the boom’s foot O is grounded on one link', foot.ground && foot.links === 1, foot);
 const grab = await toScreen(crane.force.x, crane.force.y);
+// The load stands on the hook T, and a press there takes the joint. Selected by
+// its arrow, the force shows a base to take hold of instead.
+const shaft = await toScreen(
+  (crane.force.x + crane.force.endX) / 2,
+  (crane.force.y + crane.force.endY) / 2
+);
+await page.mouse.click(shaft.x, shaft.y);
+await page.waitForTimeout(300);
 const ontoFoot = await toScreen(foot.x, foot.y);
 const film = filmstrip(page, `${OUT}/drag-to-foot`);
 await page.mouse.move(grab.x, grab.y);

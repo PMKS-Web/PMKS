@@ -582,8 +582,8 @@ await page.waitForTimeout(300);
   });
   await page.waitForTimeout(700);
 
-  await page.click('#F1');
-  await clickWith('#F2', 'Control');
+  await page.click('.forceHit[data-force="F1"]');
+  await clickWith('.forceHit[data-force="F2"]', 'Control');
   await page.waitForTimeout(250);
   const marked = await page.evaluate(() =>
     ['F1', 'F2'].map(

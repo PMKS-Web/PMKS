@@ -32,6 +32,7 @@ import { MultiEditService } from './multi-edit.service';
 import { JointTypeService } from './joint-type.service';
 import { SplitJointService } from './split-joint.service';
 import type { TutorialEditorGuide } from '../model/tutorial-editor-guide';
+import { ForceAttachService } from './force-attach.service';
 import { SelectionBatchService } from './selection-batch.service';
 
 /**
@@ -91,6 +92,7 @@ function createBuilderHarness() {
       { provide: MultiEditService, deps: [] },
       { provide: JointTypeService, deps: [] },
       { provide: SplitJointService, deps: [] },
+      { provide: ForceAttachService, deps: [] },
     ],
   });
   return {

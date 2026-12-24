@@ -1,5 +1,6 @@
 import { RealLink } from '../model/link';
 import { Joint, RealJoint } from '../model/joint';
+import { refuseForceAttachment } from '../model/force-on-joint';
 import { compoundAttachmentRefusal } from '../model/link-attachment';
 import { Injectable, inject } from '@angular/core';
 import {
@@ -113,6 +114,14 @@ export class EditPermissionService {
   ): { short: string; long: string } | undefined {
     const member = (bar: RealLink) => !!this.mechanism.cylinderAt(bar);
     return compoundAttachmentRefusal(link, member) ?? this.menuRefusal(policy) ?? undefined;
+  }
+
+  /** Why Attach Force is grayed on this joint, for the panel, the menu and the edit itself. */
+  forceAtJointRefusal(joint: Joint): { short: string; long: string } | undefined {
+    const cylinders = this.mechanism.sealedStructures();
+    return (
+      refuseForceAttachment(joint, { cylinders }) ?? this.menuRefusal('annotation') ?? undefined
+    );
   }
 
   /**

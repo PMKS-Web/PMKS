@@ -401,6 +401,9 @@ Not suites — import them from one.
 
 - `force-edit.mjs` — picking a force up by its arrow, where its anchor may land and snap, and
   drawing a new one.
+- `attach-force.mjs` — Attach → Force from a joint (issues #444, #449): the panel button and the menu
+  row land the same load, gray in the same words, and leave its magnitude ready to type; the arrow's
+  light edge in all three drawing styles; and its wide target, which never takes the joint under it.
 - `force-on-joint.mjs` — a force kept off a joint where a second body meets its link (issue
   #138): held short of a grounded pin under a drag, moved off one when a drawing opens with it
   there, and moved off a tracer point another link's end is merged onto, each said out loud.
