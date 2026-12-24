@@ -38,6 +38,7 @@ import { DrawingExportComponent } from '../MODALS/drawing-export/drawing-export.
 import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.directive';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
 import { EditPermissionService } from '../../services/edit-permission.service';
+import { readStored, writeStored } from '../../model/stored-value';
 
 /** A mode's chip: whether that analysis can be entered, and what is missing. */
 interface TabStatus {
@@ -62,23 +63,6 @@ const ANALYSIS_INVITE_KEY = 'analysisInviteSeen';
 
 /** The invitation card's width, as the design gives it. */
 const INVITE_WIDTH = 320;
-
-/** A mark in local storage, read safely: a private window may refuse the store. */
-function readFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) !== null;
-  } catch {
-    return false;
-  }
-}
-
-function writeFlag(key: string): void {
-  try {
-    localStorage.setItem(key, 'true');
-  } catch {
-    // Without storage the invitation simply comes back next time.
-  }
-}
 
 /**
  * The strip across the top: what may be done to the mechanism, and whether it
@@ -280,7 +264,7 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   }
 
   private readonly kinematicTab = viewChild<ElementRef<HTMLElement>>('kinematicTab');
-  private inviteDone = readFlag(ANALYSIS_INVITE_KEY);
+  private inviteDone = readStored(ANALYSIS_INVITE_KEY) !== null;
   private wasPlaying = false;
 
   /**
@@ -348,7 +332,8 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
   private finishInvite(): void {
     this.inviteDone = true;
     this.inviteOpen = false;
-    writeFlag(ANALYSIS_INVITE_KEY);
+    // Without storage the invitation simply comes back next visit.
+    writeStored(ANALYSIS_INVITE_KEY, 'true');
   }
 
   /**

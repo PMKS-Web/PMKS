@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import type { Lesson, LessonId } from '../model/tutorials/lesson';
 import { LESSONS } from '../model/tutorials/lessons';
-import { local_storage_available } from '../model/utils';
+import { readStored } from '../model/stored-value';
 import { writeStoredFlag } from './settings.service';
 
 const COMPLETION_PREFIX = 'tutorialCompleted:';
@@ -12,11 +12,7 @@ export class TutorialLessonsService {
   private readonly showing = signal(false);
   private readonly completions = signal<ReadonlySet<LessonId>>(
     new Set(
-      local_storage_available()
-        ? LESSONS.filter(({ id }) => localStorage.getItem(COMPLETION_PREFIX + id) === 'true').map(
-            ({ id }) => id
-          )
-        : []
+      LESSONS.filter(({ id }) => readStored(COMPLETION_PREFIX + id) === 'true').map(({ id }) => id)
     )
   );
 

@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 // eslint-disable-next-line no-restricted-imports -- MatDialog.open needs the dialog's class
 import { WhatsNewComponent } from '../component/MODALS/whats-new/whats-new.component';
-import { local_storage_available } from '../model/utils';
+import { readStored, writeStored } from '../model/stored-value';
 import { WHATS_NEW_VERSION } from '../model/whats-new';
 
 const SEEN_KEY = 'whatsNewSeen';
@@ -51,15 +51,13 @@ export class WhatsNewService {
 
   /** Whether these notes are still worth showing on this machine. */
   get unread(): boolean {
-    if (!local_storage_available()) return false;
-    if (localStorage.getItem(SEEN_KEY) === WHATS_NEW_VERSION) return false;
+    if (readStored(SEEN_KEY) === WHATS_NEW_VERSION) return false;
     return this.hasBeenHereBefore();
   }
 
   /** Whether anything at all says this reader has opened PMKS before. */
   hasBeenHereBefore(): boolean {
-    if (!local_storage_available()) return false;
-    return TRACES_OF_A_PREVIOUS_VISIT.some((key) => localStorage.getItem(key) !== null);
+    return TRACES_OF_A_PREVIOUS_VISIT.some((key) => readStored(key) !== null);
   }
 
   /**
@@ -69,7 +67,7 @@ export class WhatsNewService {
    * the close button on.
    */
   markRead(): void {
-    if (local_storage_available()) localStorage.setItem(SEEN_KEY, WHATS_NEW_VERSION);
+    writeStored(SEEN_KEY, WHATS_NEW_VERSION);
   }
 
   /**

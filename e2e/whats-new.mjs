@@ -197,6 +197,85 @@ const seen = (page, selector) =>
   await context.close();
 }
 
+// A browser can refuse site data outright -- the `localStorage` getter throws
+// a SecurityError -- or let it be read and refuse every write. Neither may stop
+// the app from starting, opening a shared link, editing or remembering a choice
+// for the rest of the visit.
+const refusingStorage = async (refuse) => {
+  const context = await browser.newContext({ viewport: { width: 1500, height: 950 } });
+  await context.addInitScript((how) => {
+    const deny = () => {
+      throw new DOMException('Storage is disabled', 'SecurityError');
+    };
+    if (how === 'getter') {
+      for (const name of ['localStorage', 'sessionStorage']) {
+        Object.defineProperty(window, name, { configurable: true, get: deny });
+      }
+    } else {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('Storage is full', 'QuotaExceededError');
+      };
+    }
+  }, refuse);
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  const consoleErrors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+  return { context, page, errors, consoleErrors };
+};
+
+const snapPressed = (page) =>
+  page.locator('app-view-controls button[aria-label="Snap to Grid"]').getAttribute('aria-pressed');
+
+{
+  const { context, page, errors } = await refusingStorage('getter');
+  await page.goto(`${BASE}?${FOUR_BAR}`, { waitUntil: 'domcontentloaded' });
+  await waitForReady(page);
+  await page.locator('#bootSplash').waitFor({ state: 'detached' });
+  check(
+    'Storage denied: the boot splash is removed',
+    (await page.locator('#bootSplash').count()) === 0
+  );
+  const joints = await page.locator('[id^="joint_"]').count();
+  check('Storage denied: the shared link draws its mechanism', joints === 4, `${joints} joints`);
+  const before = await snapPressed(page);
+  await page.locator('app-view-controls button[aria-label="Snap to Grid"]').click();
+  const after = await snapPressed(page);
+  check('Storage denied: a setting still changes', before !== after, `${before} -> ${after}`);
+  await page.screenshot({ path: `${OUT}/storage-denied.png` });
+  check('Storage denied: no uncaught errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+}
+
+{
+  const { context, page, errors, consoleErrors } = await refusingStorage('writes');
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await waitForReady(page);
+  await page.locator('#bootSplash').waitFor({ state: 'detached' });
+  check(
+    'Writes refused: the boot splash is removed',
+    (await page.locator('#bootSplash').count()) === 0
+  );
+  const before = await snapPressed(page);
+  await page.locator('app-view-controls button[aria-label="Snap to Grid"]').click();
+  check('Writes refused: a setting holds for the visit', (await snapPressed(page)) !== before);
+  await page.getByRole('button', { name: 'Start Tutorial', exact: true }).click();
+  await page.locator('.tutorialCard').waitFor({ state: 'visible' });
+  check('Writes refused: the tutorial opens', await seen(page, '.tutorialCard'));
+  check('Writes refused: no uncaught errors', errors.length === 0, errors.join(' | '));
+  const quotaErrors = consoleErrors.filter((text) => text.includes('QuotaExceededError'));
+  check(
+    'Writes refused: no QuotaExceededError console errors',
+    quotaErrors.length === 0,
+    quotaErrors.join(' | ')
+  );
+  await context.close();
+}
+
 // Opening a template puts the cover up before it takes the thread.
 {
   const { context, page } = await arrive(QUIET_START);
