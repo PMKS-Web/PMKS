@@ -21,6 +21,47 @@ import { beforeEach, vi } from 'vitest';
 import { SettingsService } from './app/services/settings.service';
 import { MODEL_SCALE } from './app/model/render-scale';
 
+// Specs that do not opt into jsdom run in Node. A few root services pull in
+// `svg-pan-zoom` (which probes `window.addEventListener` and
+// `document.createElement` at module load) or touch `window.location` /
+// `window.history.replaceState` during URL decode. Supply the bare minimum so
+// non-DOM specs avoid jsdom startup overhead without mocking out services.
+if (typeof globalThis.window === 'undefined') {
+  const noop = () => undefined;
+  const el = () => ({
+    style: {},
+    setAttribute: noop,
+    addEventListener: noop,
+    removeEventListener: noop,
+  });
+  Object.assign(globalThis, {
+    window: {
+      addEventListener: noop,
+      removeEventListener: noop,
+      location: {
+        protocol: 'http:',
+        hostname: 'localhost',
+        port: '',
+        origin: 'http://localhost',
+        href: 'http://localhost/',
+        pathname: '/',
+        search: '',
+        hash: '',
+      },
+      history: { replaceState: noop, pushState: noop },
+    },
+    document: {
+      createElement: el,
+      documentElement: el(),
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: noop,
+      removeEventListener: noop,
+    },
+  });
+}
+
 /**
  * Long enough for the specs that solve a mechanism per assertion.
  *

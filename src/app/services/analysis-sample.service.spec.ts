@@ -68,6 +68,16 @@ const LOADED_FOUR_BAR = fixturePayload(teachingLabFourBarFixture(), undefined, {
   rpm: LOADED_FOUR_BAR_RPM,
 });
 
+const solvedCache = new Map<string, MechanismFixture>();
+const cachedFixture = (payload: string): MechanismFixture => {
+  let found = solvedCache.get(payload);
+  if (!found) {
+    found = buildMechanismFixture(payload);
+    solvedCache.set(payload, found);
+  }
+  return found;
+};
+
 /**
  * The numbers here are the ones the graphs plotted before this arithmetic moved
  * out of the graph component, so they pin the extraction. Where a value can be
@@ -109,8 +119,10 @@ describe('AnalysisSampleService', () => {
     readAt(exactForce(index, mode, prop, part, link));
 
   describe('a four-bar driven at its crank', () => {
+    beforeAll(() => {
+      fixture = cachedFixture(FOUR_BAR);
+    });
     beforeEach(() => {
-      fixture = buildMechanismFixture(FOUR_BAR);
       service = withTestInjector(
         [{ provide: SettingsService, useValue: fixture.settings }],
         () => new AnalysisSampleService()
@@ -208,8 +220,16 @@ describe('AnalysisSampleService', () => {
    * massless drawing cannot satisfy, which is the point of moving these here.
    */
   describe('a four-bar whose links have mass', () => {
+    let defaultLengthUnit: LengthUnit;
+    let defaultForceUnit: ForceUnit;
+    beforeAll(() => {
+      fixture = cachedFixture(LOADED_FOUR_BAR);
+      defaultLengthUnit = fixture.settings.lengthUnit.value;
+      defaultForceUnit = fixture.settings.forceUnit.value;
+    });
     beforeEach(() => {
-      fixture = buildMechanismFixture(LOADED_FOUR_BAR);
+      fixture.settings.lengthUnit.next(defaultLengthUnit);
+      fixture.settings.forceUnit.next(defaultForceUnit);
       service = withTestInjector(
         [{ provide: SettingsService, useValue: fixture.settings }],
         () => new AnalysisSampleService()
@@ -499,7 +519,7 @@ describe('AnalysisSampleService rates worked out in idle slices', () => {
     'Jansen_Leg',
   ] as const) {
     it(`leaves the same numbers as a synchronous read on ${name}`, async () => {
-      const fixture = buildMechanismFixture(TEMPLATE_LINKAGES[name]);
+      const fixture = cachedFixture(TEMPLATE_LINKAGES[name]);
       const providers = [{ provide: SettingsService, useValue: fixture.settings }];
       const direct = withTestInjector(providers, () => new AnalysisSampleService());
       KinematicsSolver.resetVariables();
@@ -519,8 +539,8 @@ describe('AnalysisSampleService rates worked out in idle slices', () => {
   // statics: another machine's panel, a force solve. The warm has to pick up
   // its own state afterwards, not carry on with the other mechanism's maps.
   it('leaves the same numbers when another solve lands between its slices', async () => {
-    const horse = buildMechanismFixture(TEMPLATE_LINKAGES['Running_Horse']);
-    const train = buildMechanismFixture(TEMPLATE_LINKAGES['Steam_Locomotive']);
+    const horse = cachedFixture(TEMPLATE_LINKAGES['Running_Horse']);
+    const train = cachedFixture(TEMPLATE_LINKAGES['Steam_Locomotive']);
     const providers = [{ provide: SettingsService, useValue: horse.settings }];
     const direct = withTestInjector(providers, () => new AnalysisSampleService());
     const expected = read(direct, horse);
@@ -540,7 +560,7 @@ describe('AnalysisSampleService rates worked out in idle slices', () => {
   });
 
   it('drops the work when the mechanism is no longer wanted', async () => {
-    const fixture = buildMechanismFixture(TEMPLATE_LINKAGES['Running_Horse']);
+    const fixture = cachedFixture(TEMPLATE_LINKAGES['Running_Horse']);
     const service = withTestInjector(
       [{ provide: SettingsService, useValue: fixture.settings }],
       () => new AnalysisSampleService()
@@ -587,7 +607,7 @@ describe('vector arrows read off the positions during a drag preview', () => {
     ['Jansen_Leg', 'F'],
   ] as const) {
     it(`points the way the solved rates do on ${name}`, () => {
-      const fixture = buildMechanismFixture(TEMPLATE_LINKAGES[name]);
+      const fixture = cachedFixture(TEMPLATE_LINKAGES[name]);
       KinematicsSolver.resetVariables();
       expect(worst(fixture, joint, 'velocity')).toBeLessThan(0.02);
       expect(worst(fixture, joint, 'acceleration')).toBeLessThan(0.05);

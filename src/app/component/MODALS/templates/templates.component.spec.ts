@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { existsSync } from 'node:fs';
 import { isDevMode } from '@angular/core';
 import { TestBed } from '@angular/core/testing';

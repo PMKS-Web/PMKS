@@ -1,7 +1,7 @@
 import DxfParser from 'dxf-parser';
 import { IEntity } from 'dxf-parser';
 import { LengthUnit } from '../../../model/unit-enums';
-import { buildMechanism } from '../../../../test-utils/verification/fixture';
+import { buildDrawing } from '../../../../test-utils/verification/fixture';
 import { FIXTURE_GALLERY } from '../../../../test-utils/verification/fixture-gallery';
 import { DxfExportChoices, DXF_PRESETS, NEUTRAL_DXF_OPTIONS } from './dxf-options';
 import { buildSemanticDxf } from './semantic-dxf';
@@ -44,7 +44,7 @@ describe('every published mechanism, exported and parsed back', () => {
   FIXTURE_GALLERY.forEach((entry) => {
     PRESETS.forEach((preset) => {
       it(`${entry.name} survives a round trip as a ${preset.name}`, () => {
-        const built = buildMechanism(entry.fixture);
+        const built = buildDrawing(entry.fixture);
         const text = writeDxf(
           buildSemanticDxf({
             joints: built.joints,
@@ -98,7 +98,7 @@ describe('every published mechanism, exported and parsed back', () => {
     // The point of the build preset, asserted once across the whole gallery
     // rather than per mechanism: a closed outline on a layer per link.
     const withBodies = FIXTURE_GALLERY.map((entry) => {
-      const built = buildMechanism(entry.fixture);
+      const built = buildDrawing(entry.fixture);
       const document = buildSemanticDxf({
         joints: built.joints,
         links: built.links,

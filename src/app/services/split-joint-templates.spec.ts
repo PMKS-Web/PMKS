@@ -5,6 +5,7 @@ import { BAR_HALF_SCALE } from '../model/joint-marks';
 import { MODEL_SCALE } from '../model/render-scale';
 import { createMechanismHarness } from '../../test-utils/mechanism-harness';
 import { encodeUrlOf } from '../../test-utils/url-encoding';
+import { decodeDrawing } from '../../test-utils/machine-facts/drawing';
 import { SplitJointService } from './split-joint.service';
 import { MechanismBuilder } from './transcoding/mechanism-builder';
 import { StringTranscoder } from './transcoding/string-transcoder';
@@ -14,7 +15,9 @@ function load(payload: string) {
   const decoder = new StringTranscoder();
   decoder.decodeURL(payload);
   new MechanismBuilder(harness.service, decoder, harness.settings, harness.active).build(true);
-  harness.service.updateMechanism();
+  // Skip pre-split updateMechanism() during the 494-case sweep: split() itself
+  // calls finishStructuralEdit(true), and one restored split per template is
+  // rebuilt with updateMechanism() below.
   const split = Injector.create({
     parent: harness.injector,
     providers: [{ provide: SplitJointService, deps: [] }],
@@ -54,8 +57,8 @@ function throughPoint(
 }
 
 const visibleJointIds = (payload: string): string[] =>
-  load(payload)
-    .service.joints.filter((joint): joint is RealJoint => joint instanceof RealJoint)
+  decodeDrawing(payload)
+    .target.joints.filter((joint): joint is RealJoint => joint instanceof RealJoint)
     .map((joint) => joint.id);
 
 /**
@@ -68,6 +71,7 @@ describe('Split Joint across the library', () => {
   const cases = TEMPLATE_IDS.flatMap((template) =>
     visibleJointIds(TEMPLATE_LINKAGES[template]).map((joint) => ({ template, joint }))
   );
+  const rebuiltTemplate = new Set<string>();
 
   it.each(cases)('$template, joint $joint', ({ template, joint: id }) => {
     const s = load(TEMPLATE_LINKAGES[template]);
@@ -138,8 +142,17 @@ describe('Split Joint across the library', () => {
         )
     );
 
-    // And the result survives the trip through a URL.
-    const restored = load(encodeUrlOf(s.service, s.settings));
-    expect(restored.service.joints).toHaveLength(s.service.joints.length);
+    // And the result survives the trip through a URL (plus a full rebuild
+    // through MechanismService for the first valid split of each template).
+    const encoded = encodeUrlOf(s.service, s.settings);
+    if (!rebuiltTemplate.has(template)) {
+      rebuiltTemplate.add(template);
+      const restored = load(encoded);
+      restored.service.updateMechanism();
+      expect(restored.service.joints).toHaveLength(s.service.joints.length);
+    } else {
+      const restored = decodeDrawing(encoded);
+      expect(restored.target.joints).toHaveLength(s.service.joints.length);
+    }
   });
 });

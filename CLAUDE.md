@@ -43,7 +43,7 @@ loads `.agents/skills/` instead; each skill there is a pointer to its `.claude` 
 
 - `npm start` — dev server at http://localhost:4200 (live reload). Use `localhost`, never `127.0.0.1`: the server binds IPv6 loopback only, so the IPv4 address refuses the connection. A worktree running its own server picks another free port (`ng serve --port <n>`).
 - `npm run build` — production build to `dist/pmksweb`
-- `npm test -- --watch=false` — Vitest suite (jsdom) via `@angular/build:unit-test`; drop the flag for watch mode
+- `npm test -- --watch=false` — Vitest suite via `@angular/build:unit-test` (defaults to Node via `vitest-base.config.ts`; DOM/component specs opt in with `// @vitest-environment jsdom` on line 1); drop the flag for watch mode
 
 `.nvmrc` pins Node 24; run `nvm use` first, because a login shell may otherwise hand you an unsupported Node 20.
 

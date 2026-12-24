@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { ContextMenuComponent } from './context-menu.component';
 import { MenuChoice, MenuRefusal } from './menu-model';

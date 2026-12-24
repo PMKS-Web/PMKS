@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { By } from '@angular/platform-browser';
 import { DrawingSwitchesComponent } from '../drawing-switches/drawing-switches.component';
 import { MechanismPanelComponent } from '../mechanism-panel/mechanism-panel.component';

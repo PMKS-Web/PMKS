@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { BottombarComponent } from './bottombar.component';
 import { ActiveObjService } from '../../services/active-obj.service';
