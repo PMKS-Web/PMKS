@@ -9,7 +9,9 @@ import {
   sliderCrankTracerFixture,
   teachingLabSliderCrankFixture,
 } from '../../../test-utils/verification/fixtures';
+import { forceIssues, forceRefusal } from './force-issues';
 import { ForceAnalysisFrame, ForceSolver } from './force-solver';
+import { isPart, textOf } from '../prose';
 import { MODEL_SCALE } from '../render-scale';
 import { Mechanism } from './mechanism';
 
@@ -255,6 +257,86 @@ describe('ForceSolver physical model', () => {
     expect(
       ForceSolver.analyzeFrame(missing.joints, missing.links, 'dynamic', false, 'm').status
     ).toBe('missing-kinematics');
+  });
+
+  it('hands the setup issue the solver’s own fact and remedy', () => {
+    const refusal = (model: SingleBodyModel, drawing = model) => {
+      const frame = ForceSolver.analyzeFrame(model.joints, model.links, 'static', false, 'm');
+      const [issue] = forceIssues({
+        runs: true,
+        refused: forceRefusal(
+          { frames: [frame], diagnostic: frame.message },
+          drawing.links,
+          drawing.joints
+        ),
+        sharedSupport: false,
+        massless: [],
+        cylinders: [],
+        forces: 1,
+        gravityOn: true,
+        weighted: true,
+      });
+      return {
+        summary: textOf(issue.summary),
+        part: issue.summary.find(isPart)?.part,
+        fixes: issue.fixes.map(textOf),
+      };
+    };
+
+    // An anchor that overflowed on import cannot be edited in the Force panel
+    // (which only edits magnitude and angle), so its fix is to delete and
+    // re-attach it. Renaming the editable link updates the displayed label.
+    const badPos = singleBody('m');
+    badPos.force.startCoord.x = Number.POSITIVE_INFINITY;
+    const editable = singleBody('m');
+    editable.links[0].name = 'Crank';
+    const pos = refusal(badPos, editable);
+    expect(pos.part).toBe(editable.links[0]);
+    expect(pos.summary).toContain('The force on link Crank');
+    expect(pos.fixes).toEqual(['Delete the force and attach it again']);
+
+    // An import-style endpoint overflow also yields a NaN angle; the position
+    // diagnosis still takes precedence so the user gets the actionable remedy.
+    const overflowPos = singleBody('m');
+    const overflowForce = new Force(
+      'F1',
+      overflowPos.links[0],
+      new Coord(Number.POSITIVE_INFINITY, 0),
+      new Coord(Number.POSITIVE_INFINITY, 0),
+      false,
+      true,
+      10
+    );
+    overflowPos.links[0].forces = [overflowForce];
+    expect(Number.isNaN(overflowForce.angleRad)).toBe(true);
+    const overflowResult = refusal(overflowPos);
+    expect(overflowResult.summary).toContain('has an invalid position.');
+    expect(overflowResult.fixes).toEqual(['Delete the force and attach it again']);
+
+    const badMag = singleBody('m');
+    Object.defineProperty(badMag.force, 'mag', { value: Number.NaN, configurable: true });
+    expect(refusal(badMag).fixes).toEqual(['Select the force and re-enter its values']);
+
+    const badMass = singleBody('m');
+    badMass.links[0].mass = -1;
+    expect(refusal(badMass).fixes).toEqual(['Re-enter it in the Masses table']);
+
+    // A driven crank pinned to a second grounded bar is a truss: more
+    // reactions than equations, which the solver names as redundant support.
+    const redundant = singleBody('m');
+    const [a, b] = redundant.joints;
+    const c = new RevJoint('C', 4 * MODEL_SCALE, 0, false, true);
+    const bc = new RealLink('BC', [b, c], 1, 0.1, new Coord(3 * MODEL_SCALE, 0));
+    b.links.push(bc);
+    c.links = [bc];
+    b.connectedJoints.push(c);
+    c.connectedJoints = [b];
+    const truss = refusal({ ...redundant, joints: [a, b, c], links: [...redundant.links, bc] });
+    expect(truss.summary).toContain('A redundant support, link, or weld');
+    expect(truss.fixes).toEqual([
+      'Turn off Grounded for an extra support',
+      'Delete a redundant link',
+    ]);
   });
 
   it('keeps slider-crank production frames finite with gravity', () => {

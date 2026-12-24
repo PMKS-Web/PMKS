@@ -2,7 +2,7 @@ import { Joint, PrisJoint, RealJoint } from '../joint';
 import { Link, RealLink } from '../link';
 import { Cylinder, cylindersIn } from '../cylinder';
 import { BodyOfLink, frozenCylinderAtSeal } from '../cylinder-frozen';
-import { visibleBodyName } from '../body-label';
+import { jointRef, linkRef, opening, Prose, prose, sliderRef, textOf } from '../prose';
 import { slideAssemblies } from '../slide-assembly';
 import { GROUND_BODY, resolveActuator } from '../actuator';
 import { assignBodies } from './bodies';
@@ -23,6 +23,12 @@ export interface ForceAnalysisEffort {
   kind: 'torque' | 'force';
   /** N*m for torque and N for force. */
   valueSI: number;
+}
+
+/** The setup drawer shows the reason and the action separately. */
+export interface ForceDiagnostic {
+  summary: Prose;
+  fix?: string | readonly string[];
 }
 
 export interface ForceAnalysisFrame {
@@ -50,6 +56,7 @@ export interface ForceAnalysisFrame {
    * in `analyzeFrame`.
    */
   sharedSupport?: boolean;
+  diagnostic?: ForceDiagnostic;
   message?: string;
 }
 
@@ -399,9 +406,21 @@ export class ForceSolver {
       message,
     });
 
+    const refuse = (
+      status: 'invalid-properties' | 'unsupported-topology',
+      diagnostic: ForceDiagnostic,
+      counts = ''
+    ): ForceAnalysisFrame => {
+      const { summary, fix } = diagnostic;
+      const fixList = Array.isArray(fix) ? fix : fix ? [fix] : [];
+      const message = textOf(summary) + (fixList.length ? ` ${fixList.join('. ')}${counts}.` : '');
+      return { ...empty(status, message), diagnostic };
+    };
+
     if (bodies.length === 0) return empty('unsupported-topology');
-    const badProperty = this.invalidProperty(bodies, units, cylindersIn(joints));
-    if (badProperty) return empty('invalid-properties', badProperty);
+    const cylinders = cylindersIn(joints);
+    const badProperty = this.invalidProperty(bodies, units, cylinders);
+    if (badProperty) return refuse('invalid-properties', badProperty);
     if (mode === 'dynamic' && !this.kinematicsAreComplete(bodies, kinematics)) {
       return empty('missing-kinematics');
     }
@@ -454,11 +473,12 @@ export class ForceSolver {
         rider === carrier ||
         (carrier !== undefined && !(carrier instanceof RealLink))
       ) {
-        return empty(
-          'unsupported-topology',
-          `Joint ${assembly.slider.id} holds ${assembly.riders[0]?.id ?? 'a link'} rigidly ` +
-            'against its slot, and that shape has no force model.'
-        );
+        const held = assembly.riders[0];
+        return refuse('unsupported-topology', {
+          summary: opening(
+            prose`${jointRef(assembly.slider)} holds ${held ? linkRef(held, cylinders) : 'a link'} rigidly against its slot, which force analysis can't model.`
+          ),
+        });
       }
       couples.push({
         slider: assembly.slider,
@@ -510,12 +530,18 @@ export class ForceSolver {
       // Cause first, arithmetic second: "10 equations, 9 unknowns" is the
       // solver talking to itself. What a reader can act on is which way the
       // count is off — too many supports, or a body with none.
-      const counts = `(${rowCount} equilibrium equations, ${unknownCount} unknowns)`;
-      return empty(
+      return refuse(
         'unsupported-topology',
         unknownCount > rowCount
-          ? `This mechanism is statically indeterminate—a redundant support, link, or weld leaves the load distribution ambiguous. Remove one ${counts}.`
-          : `A body here has nothing to react against, so its equilibrium cannot be written. Check for a part carrying load with no support ${counts}.`
+          ? {
+              summary: prose`A redundant support, link, or weld makes the load distribution statically indeterminate.`,
+              fix: ['Turn off Grounded for an extra support', 'Delete a redundant link'],
+            }
+          : {
+              summary: prose`A link here has nothing to react against, so its equilibrium can't be written.`,
+              fix: 'Check for a loaded part with no support',
+            },
+        ` (${rowCount} equilibrium equations, ${unknownCount} unknowns)`
       );
     }
 
@@ -1009,31 +1035,45 @@ export class ForceSolver {
     bodies: Link[],
     units: UnitFactors,
     cylinders: readonly Cylinder[] = []
-  ): string | undefined {
+  ): ForceDiagnostic | undefined {
     if (!Object.values(units).every(Number.isFinite)) {
-      return "The units don't convert. Choose them again in the Settings panel.";
+      return {
+        summary: prose`The units don't convert.`,
+        fix: 'Choose them again in the Settings panel',
+      };
     }
-    // The name the canvas tags the body with. It was the body's own, which is
-    // its id -- and a barrel's id holds the buried inner end (D14, S11), so a
-    // sentence telling the reader which part to go and fix named a joint they
-    // have never been shown. A point body has no name of its own at all.
-    const nameOf = (body: Link): string => visibleBodyName(body, cylinders);
+    const editMass = 'Re-enter it in the Masses table';
     for (const body of bodies) {
       if (!Number.isFinite(body.mass) || body.mass < 0) {
-        return `Link ${nameOf(body)} has a mass that isn’t a valid number. Re-enter it in the Masses table.`;
+        // The solver represents a slider with a one-joint point body.
+        const part =
+          body instanceof RealLink ? linkRef(body, cylinders) : sliderRef(body.joints[0]);
+        return { summary: opening(prose`${part} has an invalid mass.`), fix: editMass };
       }
       if (body instanceof RealLink) {
         if (!Number.isFinite(body.massMoI) || body.massMoI < 0) {
-          return `Link ${nameOf(body)} has a mass moment of inertia that isn’t a valid number. Re-enter it in the Masses table.`;
+          return {
+            summary: opening(
+              prose`${linkRef(body, cylinders)} has an invalid mass moment of inertia.`
+            ),
+            fix: editMass,
+          };
         }
         for (const force of body.forces) {
-          if (
-            !Number.isFinite(force.mag) ||
-            !Number.isFinite(force.angleRad) ||
-            !Number.isFinite(force.startCoord.x) ||
-            !Number.isFinite(force.startCoord.y)
-          ) {
-            return `The force on link ${nameOf(body)} has a magnitude or position that isn’t a valid number. Select it and re-enter its values.`;
+          // Check position before magnitude/angle: an anchor that overflowed on
+          // import can also produce a NaN angle, and the Force panel cannot
+          // repair an invalid position.
+          if (!Number.isFinite(force.startCoord.x) || !Number.isFinite(force.startCoord.y)) {
+            return {
+              summary: prose`The force on ${linkRef(body, cylinders)} has an invalid position.`,
+              fix: 'Delete the force and attach it again',
+            };
+          }
+          if (!Number.isFinite(force.mag) || !Number.isFinite(force.angleRad)) {
+            return {
+              summary: prose`The force on ${linkRef(body, cylinders)} has an invalid magnitude or angle.`,
+              fix: 'Select the force and re-enter its values',
+            };
           }
         }
       }
