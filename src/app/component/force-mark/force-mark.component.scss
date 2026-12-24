@@ -19,11 +19,9 @@
   stroke: var(--accent);
 }
 .forceAngleGuide {
-  fill: none;
-  stroke: var(--accent);
-  text {
-    fill: var(--text-strong);
-    stroke: var(--canvas-halo);
-    paint-order: stroke;
+  .hairline {
+    opacity: 0.42;
+    fill: none;
+    stroke: var(--canvas-black);
   }
 }
