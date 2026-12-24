@@ -68,6 +68,16 @@ const LOADED_FOUR_BAR = fixturePayload(teachingLabFourBarFixture(), undefined, {
   rpm: LOADED_FOUR_BAR_RPM,
 });
 
+const solvedCache = new Map<string, MechanismFixture>();
+const cachedFixture = (payload: string): MechanismFixture => {
+  let found = solvedCache.get(payload);
+  if (!found) {
+    found = buildMechanismFixture(payload);
+    solvedCache.set(payload, found);
+  }
+  return found;
+};
+
 /**
  * The numbers here are the ones the graphs plotted before this arithmetic moved
  * out of the graph component, so they pin the extraction. Where a value can be
@@ -82,16 +92,6 @@ const LOADED_FOUR_BAR = fixturePayload(teachingLabFourBarFixture(), undefined, {
  * the third are what stopped a small force from climbing the graph in stairs,
  * and there is a test at the foot of this file that they are still there.
  */
-const solvedCache = new Map<string, MechanismFixture>();
-const cachedFixture = (payload: string): MechanismFixture => {
-  let found = solvedCache.get(payload);
-  if (!found) {
-    found = buildMechanismFixture(payload);
-    solvedCache.set(payload, found);
-  }
-  return found;
-};
-
 const readAt = (values: number[], places = 3) =>
   values.map((value) => (Number.isFinite(value) ? Number(value.toFixed(places)) + 0 : value));
 describe('AnalysisSampleService', () => {

@@ -198,12 +198,13 @@ until curl -sf -o /dev/null http://localhost:4200/; do sleep 2; done
 npm test -- --watch=false      # drop the flag for watch mode
 ```
 
-Vitest with jsdom, driven by `@angular/build:unit-test`, but the specs are written in Jasmine style
-with globals from `vitest/globals`.
+Vitest driven by `@angular/build:unit-test`, written in Jasmine style with globals from
+`vitest/globals`. Non-DOM specs run in Node by default (`vitest-base.config.ts` + a minimal
+`src/test-setup.ts` shim); add `// @vitest-environment jsdom` on line 1 of any component,
+directive, or DOM-dependent spec.
 
-**Run them through `npm test`, not through `vitest` directly.** `npx vitest run some.spec.ts` dies
-with `window is not defined` from inside `svg-pan-zoom`: the Angular builder supplies the jsdom
-environment and the setup files, and a bare Vitest invocation has neither.
+**Run them through `npm test`, not through `vitest` directly.** `npx vitest run some.spec.ts` skips
+Angular's builder setup files and path resolution.
 
 **`console.log` in a spec goes nowhere.** The harness swallows it. To see a value, fail on it:
 

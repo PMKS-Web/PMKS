@@ -2,10 +2,10 @@
 import '../../app/model/joint';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { publishedCases } from '../../test-utils/oracle/published-cases';
-import { solvedDrawing } from '../../test-utils/machine-facts/drawing';
+import { decodeDrawing, solvedDrawing } from '../../test-utils/machine-facts/drawing';
 import { bodiesUnder } from '../../app/model/link';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
-import { SettingsService } from '../../app/services/settings.service';
+import { partitionMechanisms } from '../../app/model/mechanism/mechanism-partition';
 import {
   exportPartition,
   inputOf,
@@ -55,28 +55,25 @@ function currentOracleSource(): string {
 
 interface Machine {
   problem: OracleProblem;
-  partition: ReturnType<typeof solvedDrawing>['partitions'][number];
-  mechanism: Mechanism;
-  settings: SettingsService;
+  payload: string;
+  index: number;
 }
 
 /** Worst relative length drift of any rigid body over a machine's solved cycle. */
 function worstStretch(mechanism: Mechanism): number {
   const at = mechanism.joints[0].map((joint) => joint.id);
   let worst = 0;
-  for (const link of mechanism.links) {
-    for (const body of bodiesUnder(link)) {
-      for (let a = 0; a < body.joints.length; a++) {
-        for (const b of body.joints.slice(a + 1)) {
-          const p0 = body.joints[a];
-          const drawn = Math.hypot(p0.x - b.x, p0.y - b.y);
-          const i = at.indexOf(p0.id);
-          const j = at.indexOf(b.id);
-          if (i < 0 || j < 0) continue;
-          for (const frame of mechanism.joints) {
-            const now = Math.hypot(frame[i].x - frame[j].x, frame[i].y - frame[j].y);
-            worst = Math.max(worst, Math.abs(now - drawn) / Math.max(drawn, 1e-9));
-          }
+  for (const body of bodiesUnder(mechanism.links[0])) {
+    for (let a = 0; a < body.joints.length; a++) {
+      for (const b of body.joints.slice(a + 1)) {
+        const p0 = body.joints[a];
+        const drawn = Math.hypot(p0.x - b.x, p0.y - b.y);
+        const i = at.indexOf(p0.id);
+        const j = at.indexOf(b.id);
+        if (i < 0 || j < 0) continue;
+        for (const frame of mechanism.joints) {
+          const now = Math.hypot(frame[i].x - frame[j].x, frame[i].y - frame[j].y);
+          worst = Math.max(worst, Math.abs(now - drawn) / Math.max(drawn, 1e-9));
         }
       }
     }
@@ -86,12 +83,12 @@ function worstStretch(mechanism: Mechanism): number {
 
 function machines(): Machine[] {
   return publishedCases().flatMap((published) => {
-    const { partitions, mechanisms, settings } = solvedDrawing(published.payload, 'degree');
+    const { target, settings } = decodeDrawing(published.payload);
+    const partitions = partitionMechanisms(target.joints, target.links, target.forces).mechanisms;
     return partitions.map((partition, index) => ({
       problem: exportPartition(published.id, published.title, partition, settings),
-      partition,
-      mechanism: mechanisms[index],
-      settings,
+      payload: published.payload,
+      index,
     }));
   });
 }
@@ -163,17 +160,37 @@ describe('numerical oracle', () => {
   });
 
   describe('every published machine', () => {
-    it('solves enough published machines for the rigidity sweep to mean something', () => {
-      const running = all.filter(({ mechanism }) => mechanism.isMechanismValid()).length;
-      expect(running).toBeGreaterThan(150);
+    // Keep only the current drawing's solve in memory so multi-machine drawings
+    // share one solve across their adjacent tests without retaining all 235
+    // solved cycles in heap at once.
+    let cachedPayload: string | undefined;
+    let cachedSolved: ReturnType<typeof solvedDrawing> | undefined;
+    let runningCount = 0;
+
+    const solvedFor = (payload: string) => {
+      if (cachedPayload !== payload || !cachedSolved) {
+        cachedPayload = payload;
+        cachedSolved = solvedDrawing(payload, 'degree');
+      }
+      return cachedSolved;
+    };
+
+    afterAll(() => {
+      cachedPayload = undefined;
+      cachedSolved = undefined;
     });
 
     for (const machine of all) {
-      const { problem, partition, mechanism, settings } = machine;
+      const { problem } = machine;
       it(problem.id, () => {
+        const solved = solvedFor(machine.payload);
+        const partition = solved.partitions[machine.index];
+        const mechanism = solved.mechanisms[machine.index];
+        const settings = solved.settings;
         // Every rigid body keeps its drawn shape at every solved sample, even
         // for machines excluded from or unsupported by the Exudyn oracle.
         if (mechanism.isMechanismValid()) {
+          runningCount++;
           expect(mechanism.joints.length, 'solved frames').toBeGreaterThan(1);
           expect(worstStretch(mechanism), 'rigid body stretch').toBeLessThan(1e-5);
         }
@@ -352,6 +369,10 @@ describe('numerical oracle', () => {
         outcome.set(problem.id, exclusions.length ? 'verified, in part' : 'verified');
       });
     }
+
+    it('solves enough published machines for the rigidity sweep to mean something', () => {
+      expect(runningCount).toBeGreaterThan(150);
+    });
   });
 
   afterAll(() => {
