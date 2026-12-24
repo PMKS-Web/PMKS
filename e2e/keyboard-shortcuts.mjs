@@ -64,6 +64,7 @@ const state = () =>
       ids: c.settings.isShowID.value,
       com: c.settings.isShowCOM.value,
       paths: c.settings.isShowTraces.value,
+      snap: c.settings.isSnapToGrid.value,
       selected: c.activeObjService.objType,
       joints: c.mechanismSrv.joints.length,
       lockedJoints: c.mechanismSrv.joints.filter((j) => j.locked).length,
@@ -138,6 +139,21 @@ await press('l');
 const paths = (await state()).paths;
 await press('p');
 record('P leaves traced paths alone while no joint traces one', (await state()).paths === paths);
+
+const snap = (await state()).snap;
+await press('g');
+record('G toggles Snap to Grid', (await state()).snap === !snap);
+const snapPressed = () =>
+  page.getByRole('button', { name: 'Snap to Grid', exact: true }).getAttribute('aria-pressed');
+record('and its button follows', (await snapPressed()) === String(!snap));
+await page.getByRole('button', { name: 'Snap to Grid', exact: true }).hover();
+await page.waitForTimeout(900);
+const snapTip = await page.evaluate(() =>
+  [...document.querySelectorAll('.cdk-overlay-container')].map((one) => one.innerText).join(' ')
+);
+record('and its tooltip draws the key', /Snap to Grid\.\s*G\b/.test(snapTip), snapTip);
+await press('g');
+record('and back', (await state()).snap === snap);
 
 // --- Editing ----------------------------------------------------------------
 await press('2'); // back to Edit, where there is something to select
@@ -326,10 +342,18 @@ const modifiers = await page.evaluate(() => {
 });
 record(
   'and the keys held during a gesture under Modifier Keys',
-  modifiers.length === 5 &&
-    modifiers.some((keys) => /^(Option|Alt) \+ drag$/.test(keys)) &&
-    modifiers.includes('Shift + drag'),
+  modifiers.length === 4 && modifiers.some((keys) => /^(Option|Alt) \+ drag$/.test(keys)),
   modifiers
+);
+const fieldGestures = await page.evaluate(() => {
+  const headings = [...document.querySelectorAll('app-help-panel .keyHeading')];
+  const group = headings.find((one) => one.textContent.trim() === 'Number Fields')?.parentElement;
+  return group ? [...group.querySelectorAll('.keyCap')].map((cap) => cap.textContent.trim()) : [];
+});
+record(
+  'and what a number field does beyond typing under Number Fields',
+  ['Drag label', 'Shift + drag', '2 cm, 0.5 in'].every((keys) => fieldGestures.includes(keys)),
+  fieldGestures
 );
 
 // ---- R stops, and stopping means back to the start ----------------------

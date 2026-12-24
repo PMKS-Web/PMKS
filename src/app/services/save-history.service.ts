@@ -64,6 +64,7 @@ export class SaveHistoryService {
     this.remember();
 
     console.log('save', state);
+    this.saved.next();
   }
 
   /** Keep the state the reader is standing on, for the next page load. */
@@ -111,6 +112,8 @@ export class SaveHistoryService {
     this[action]();
   }
 
+  /** Fires after an edit has been added to the history. */
+  readonly saved = new Subject<void>();
   /** Fires after an undo or redo has put a different state on the grid. */
   readonly restored = new Subject<void>();
   /** Fires after an Undo the reader asked for, once the earlier drawing is back. */

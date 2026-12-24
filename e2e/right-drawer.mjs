@@ -230,8 +230,6 @@ await openTab(7);
     drawn.length > 3 && drawn.every((height) => height === 0),
     glossary
   );
-  await page.locator('.panel-header__toggle', { hasText: 'Send Feedback' }).click();
-  await page.waitForTimeout(400);
   await page.locator('.panel-header__toggle', { hasText: 'Privacy' }).click({ noWaitAfter: true });
   const privacy = await sampleFrames(
     250,
@@ -253,6 +251,38 @@ await openTab(7);
         (one) => one.lines === opening.at(-1).lines && one.left === opening.at(-1).left
       ),
     opening
+  );
+}
+
+// --- What Help opens takes its place, never stands over it (#454, #407) --------
+{
+  await load(950);
+  const helpUp = () => page.locator('app-help-panel').isVisible();
+  await openTab(3);
+  record(
+    'Help opens on Quick Start, with Send Feedback folded',
+    await page.evaluate(() => {
+      const open = (title) =>
+        [...document.querySelectorAll('app-help-panel .panel-header__toggle')]
+          .find((one) => one.textContent.includes(title))
+          ?.getAttribute('aria-expanded');
+      return open('Quick Start') === 'true' && open('Send Feedback') === 'false';
+    })
+  );
+  const help = page.locator('app-help-panel');
+  await help.getByRole('button', { name: 'Tutorials', exact: true }).click();
+  await page.waitForTimeout(900);
+  record(
+    'Tutorials takes the drawer from Help',
+    !(await helpUp()) && (await page.locator('app-tutorial-lessons').isVisible())
+  );
+  await load(950);
+  await openTab(3);
+  await help.getByRole('button', { name: 'Mechanism Library', exact: true }).click();
+  await page.waitForTimeout(900);
+  record(
+    'the Mechanism Library opens with Help shut behind it',
+    !(await helpUp()) && (await page.locator('.libraryDialog').isVisible())
   );
 }
 

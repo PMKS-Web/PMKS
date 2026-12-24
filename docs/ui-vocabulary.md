@@ -53,6 +53,10 @@ the screen; pressing Undo moves the mechanism. `Deleted Selected Object.` and
 done on purpose. The snackbar is the one channel for saying something they
 *could not* see, so spending it on confirmations is expensive.
 
+One exception: **Delete Entire Mechanism** says `Deleted Mechanism 2 and its 4 joints.` with an
+`Undo` chip. Its row sits one line under `Delete Joint`, so it is pressed by mistake, and a new
+reader does not know it can be taken back. The message is there for the chip.
+
 **Two sentences and 140 characters is a tooltip's ceiling.** It is read
 one-handed with the pointer held still, and 140 characters is three lines at the
 tooltip's width. If more is needed, the control needs a better label or the

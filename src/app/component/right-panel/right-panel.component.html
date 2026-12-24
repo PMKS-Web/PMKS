@@ -62,7 +62,7 @@
           <app-equation-panel></app-equation-panel>
         }
         @if (getOpenTab() === 3) {
-          <app-help-panel></app-help-panel>
+          <app-help-panel (leaving)="close()"></app-help-panel>
         }
         @if (getOpenTab() === 4) {
           <div id="debugWrapper">
