@@ -1991,10 +1991,15 @@ reading built on it. A *layout* has already put the barrel above its floor and w
 arithmetic; a *reader* (the panel, the solver) wants the verdict. When they are both usable the two
 agree to the last bit.
 
-The guard now tolerates `1e-5 * R` of rounding error (#333), covering floating-point subtraction
-and 6-decimal joint rounding, and cylinder creation places interior joints to six decimals like
-edits do. Barrel and rod edits clamp at the nominal floor (`cylinderBarrelFloor(r) - 1e-9 * r`)
-so rounding the moved joints stays inside that tolerance. The stroke formula is unchanged.
+The guard now lets a barrel measure a hair under the floor stroke and still count as having travel
+(#333). The allowance has two terms because the two errors scale differently: `1e-5 * R` for the
+floating-point difference, which grows with the part, and a fixed `2e-6` for the six-decimal
+rounding of placed joints, which does not. That second term is the one that matters on a small
+part: at `R = 0.03` rounding both ends of the barrel can cost up to about `1.4e-6`, several times
+the proportional term, and a tolerance that only scaled with `R` read the shortest cylinder as
+having no travel. Cylinder creation places interior joints to six decimals like edits do, and
+barrel and rod edits clamp at the nominal floor (`cylinderBarrelFloor(r) - 1e-9 * r`). The stroke
+formula is unchanged.
 
 ### The rod's path covers the cylinder's black square exactly, so the square takes no clicks
 

@@ -164,11 +164,22 @@ export function cylinderLock(stroke: number, r: number): number {
  */
 export const MIN_STROKE_R = 2 * CYLINDER.headAlongHalfMin - HEAD_CLEARANCE_R;
 
-// Subtraction and reading the barrel back from 6-decimal rounded joint
-// coordinates (creation and edits) can put an exact minimum stroke just below
-// the limit. Scale the tolerance with the cylinder while staying tight enough
-// that typed-floor clamps still land on the floor.
+// How far under the floor stroke a barrel may measure and still count as
+// having travel. Two errors put an exact minimum barrel there, and they scale
+// differently, so the allowance is one term for each (#333):
+//
+// - Floating point: the floor is a product of a sum and the stroke a
+//   difference, an error proportional to R.
+// - Placement: creation and edits round every joint coordinate to six
+//   decimals, half a millionth per coordinate whatever R is. Both ends of the
+//   barrel move by at most that on each axis, so its length by at most
+//   2 * sqrt(2) * 5e-7, about 1.42e-6. At R = 0.03 that is several times the
+//   proportional term, which is why the proportional term alone was not enough.
+//
+// Both stay far below anything a reader could see, so a barrel genuinely short
+// of the floor is still refused.
 const FLOOR_TOLERANCE_R = 1e-5;
+const COORDINATE_ROUNDING_SLACK = 2e-6;
 
 /**
  * The two members' own lengths: |AN| and |SB| (decision S3).
@@ -559,7 +570,8 @@ export function cylinderStrokeAlong(
   r: number = 0.15 * SettingsService.cylinderObjectScale
 ): { min: number; max: number; usable: boolean } {
   const { min, max } = cylinderHeadTravel(barrelLength, r);
-  if (!(max - min >= (MIN_STROKE_R - FLOOR_TOLERANCE_R) * r)) {
+  const slack = FLOOR_TOLERANCE_R * r + COORDINATE_ROUNDING_SLACK;
+  if (!(max - min >= MIN_STROKE_R * r - slack)) {
     const collapsed = barrelLength / 2 + cylinderHeadHalf(barrelLength, r);
     return { min: collapsed, max: collapsed, usable: false };
   }
@@ -577,7 +589,7 @@ export function cylinderStrokeAlong(
  * floor it was just set to. It does land under it: `cylinderBarrelFloor` is a
  * product of a sum and the stroke is a difference, so the barrel at the floor
  * measures a stroke an ulp short of the floor stroke. The guard now tolerates
- * that (`FLOOR_TOLERANCE_R`), but a search still has no business depending on
+ * that (and the rounding of placed joints), but a search still has no business depending on
  * which side of a tolerance its starting point lands.
  */
 export function cylinderHeadTravel(barrelLength: number, r: number): { min: number; max: number } {
