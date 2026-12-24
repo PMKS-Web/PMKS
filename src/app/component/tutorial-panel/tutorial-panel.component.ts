@@ -194,7 +194,7 @@ export class TutorialPanelComponent implements DoCheck {
 
   protected openLibrary(): void {
     this.close(false);
-    void openTemplatesDialog(this.dialog);
+    void openTemplatesDialog(this.dialog, this.notify);
   }
 
   protected close(say = true): void {

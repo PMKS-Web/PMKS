@@ -1,5 +1,6 @@
 import type { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { BackgroundImageService } from '../../../services/background-image.service';
+import type { NotificationService } from '../../../services/notification.service';
 import type { TemplatesComponent } from './templates.component';
 
 /**
@@ -10,10 +11,20 @@ import type { TemplatesComponent } from './templates.component';
  * dynamic import rather than bundling them into the initial load.
  */
 export async function openTemplatesDialog(
-  dialog: MatDialog
-): Promise<MatDialogRef<TemplatesComponent>> {
-  const { TemplatesComponent } = await import('./templates.component');
-  return TemplatesComponent.openIn(dialog);
+  dialog: MatDialog,
+  notify?: NotificationService
+): Promise<MatDialogRef<TemplatesComponent> | undefined> {
+  try {
+    const { TemplatesComponent } = await import('./templates.component');
+    return TemplatesComponent.openIn(dialog);
+  } catch (err) {
+    console.error('Failed to load Mechanism Library chunk:', err);
+    notify?.refusal(
+      'library.load-failed',
+      'Could not load the Mechanism Library. Check your connection and try again.'
+    );
+    return undefined;
+  }
 }
 
 /**

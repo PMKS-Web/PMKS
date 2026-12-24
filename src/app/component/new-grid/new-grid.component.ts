@@ -466,7 +466,7 @@ export class NewGridComponent implements OnDestroy {
     // tutorial from the empty Edit panel; returning readers may see release notes.
     if (this.urlParser.wantsLibrary) {
       this.whatsNew.greet({ quietly: true });
-      void openTemplatesDialog(this.dialog);
+      void openTemplatesDialog(this.dialog, this.notify);
     } else {
       this.whatsNew.greet();
     }

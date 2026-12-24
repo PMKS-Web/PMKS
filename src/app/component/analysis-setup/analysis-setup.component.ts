@@ -158,7 +158,7 @@ export class AnalysisSetupComponent {
   }
 
   openLibrary(): void {
-    if (this.dialog) void openTemplatesDialog(this.dialog);
+    if (this.dialog) void openTemplatesDialog(this.dialog, this.notify);
   }
 
   /** The mode this drawer is about — not the one the reader is standing in. */

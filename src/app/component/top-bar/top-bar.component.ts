@@ -903,14 +903,22 @@ export class TopBarComponent implements AfterViewInit, AfterViewChecked, OnDestr
     // An unfinished build stays open if the student only browses. Loading a
     // mechanism closes it through the drawing-replaced event.
     if (this.tutorial.done) this.tutorial.finish();
-    void openTemplatesDialog(this.dialog);
+    void openTemplatesDialog(this.dialog, this.notify);
   }
 
   async exportDrawing(): Promise<void> {
     this.closeMenu();
-    const { DrawingExportComponent } =
-      await import('../MODALS/drawing-export/drawing-export.component');
-    DrawingExportComponent.openIn(this.dialog);
+    try {
+      const { DrawingExportComponent } =
+        await import('../MODALS/drawing-export/drawing-export.component');
+      DrawingExportComponent.openIn(this.dialog);
+    } catch (err) {
+      console.error('Failed to load CAD Export chunk:', err);
+      this.notify.refusal(
+        'export.load-failed',
+        'Could not load CAD Export. Check your connection and try again.'
+      );
+    }
   }
 
   openSettings(): void {

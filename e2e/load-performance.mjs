@@ -248,7 +248,13 @@ async function verifyLazyFlows(browser, baseUrl) {
   await page.locator('app-analysis-panel').waitFor({ state: 'visible' });
   await page.locator('#joint_C, [id^="joint_"]').first().click({ force: true });
   await page.locator('app-analysis-panel .graphHeader').first().waitFor({ state: 'visible' });
-  check('lazy Kinematic Analysis panel renders', true);
+  await page.locator('app-analysis-panel .apexcharts-svg').first().waitFor({ state: 'visible' });
+  const chartRenderErrors = await page.locator('app-analysis-panel .chart-render-error').count();
+  check(
+    'lazy Kinematic Analysis panel renders on-demand chart without errors',
+    chartRenderErrors === 0,
+    chartRenderErrors === 0 ? undefined : `found ${chartRenderErrors} .chart-render-error`
+  );
 
   // Export data drawer (@defer ExportPanelComponent)
   await page
