@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
 import { BottombarComponent } from '../../component/bottombar/bottombar.component';
 import { Coord } from '../../model/coord';
