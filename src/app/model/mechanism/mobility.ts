@@ -57,6 +57,11 @@ export interface ConstraintSystem {
   readonly width: number;
   /** How far the drawing reaches, so every tolerance means the same at any scale. */
   readonly reach: number;
+  /**
+   * For each moving body, in column order, the length its turn is read
+   * across, so a turn and a slide can be compared as distances.
+   */
+  readonly levers: readonly number[];
   /** What every joint forbids, as the drawing stands. */
   readonly constraints: Constraint[];
   /** Where a body's coordinates sit in the vector; the world has none. */
@@ -88,7 +93,9 @@ export function constraintSystemOf(
 
   const constraints = constraintsOf(joints, assignment, bodyAt, rotates);
   if (constraints.length === 0) return undefined;
-  return { width: bodies.length * 3, reach: reachOf(links), constraints, bodyAt };
+  const reach = reachOf(links);
+  const levers = bodies.map((body) => frame.get(body)?.length || reach);
+  return { width: bodies.length * 3, reach, levers, constraints, bodyAt };
 }
 
 /**
@@ -104,7 +111,7 @@ export function freedomsOf(
 ): number {
   const { width, reach } = system;
   const rows = constraints.flatMap((one) => rowsFor(one, width, reach));
-  const free = nullSpace(rows, width);
+  const free = freeBasis(rows, system);
   if (free.length === 0) return 0;
 
   const oneByOne = free.filter((direction) =>
@@ -114,7 +121,10 @@ export function freedomsOf(
   // what the one-at-a-time question answers where it answers at all; the
   // subspace question is what finds a motion the elimination happened to
   // hand back mixed with a tangency.
-  return Math.max(oneByOne, survivingSubspace(free, constraints, rows, reach, width));
+  return Math.max(
+    oneByOne,
+    survivingSubspace(free, constraints, rows, reach, width, system.levers)
+  );
 }
 
 /**
@@ -127,10 +137,52 @@ export function freeDirectionsOf(
 ): { direction: number[]; survives: boolean }[] {
   const { width, reach } = system;
   const rows = constraints.flatMap((one) => rowsFor(one, width, reach));
-  return nullSpace(rows, width).map((direction) => ({
+  return freeBasis(rows, system).map((direction) => ({
     direction,
     survives: survivesSecondOrder(direction, constraints, rows, reach, width),
   }));
+}
+
+/**
+ * The freedoms the rows leave, as directions square to each other once a turn
+ * is read as the distance it carries the body.
+ *
+ * Elimination hands back *a* basis, and which one depends on the order the
+ * bodies happened to be listed in. Some orders give two vectors that are
+ * nearly the same large motion, one of them carrying a sliver of a freedom
+ * that dies at second order: the sliver's gap is far under a thousandth of the
+ * motion's, so that vector passed the one-at-a-time test and a gripper whose
+ * jaws only tilt at first order counted two freedoms in one link order and one
+ * in every other. Directions square to each other cannot both be nearly one
+ * motion, so the count no longer depends on the order.
+ */
+function freeBasis(rows: number[][], system: ConstraintSystem): number[][] {
+  const weight = (k: number): number => (k % 3 === 2 ? system.levers[Math.floor(k / 3)] : 1);
+  const kept: number[][] = [];
+  for (const direction of nullSpace(rows, system.width)) {
+    const weighted = direction.map((value, k) => value * weight(k));
+    const raw = Math.hypot(...weighted);
+    removeAlong(weighted, kept);
+    const length = Math.hypot(...weighted);
+    // Elimination's vectors are independent, so this skips only rounding dust.
+    if (length <= raw * 1e-9) continue;
+    kept.push(weighted.map((value) => value / length));
+  }
+  return kept.map((unit) => unit.map((value, k) => value / weight(k)));
+}
+
+/**
+ * Takes out of `vector`, in place, its part along each of the orthonormal
+ * `basis`. Twice over: one pass leaves behind a part of a nearly parallel
+ * vector, which is exactly the case the callers are here to catch.
+ */
+function removeAlong(vector: number[], basis: number[][]): void {
+  for (let pass = 0; pass < 2; pass++) {
+    for (const unit of basis) {
+      const along = unit.reduce((total, value, index) => total + value * vector[index], 0);
+      for (let index = 0; index < vector.length; index++) vector[index] -= along * unit[index];
+    }
+  }
 }
 
 /** How fast a body's copy of a point moves along a free direction, to first order. */
@@ -186,7 +238,8 @@ function survivingSubspace(
   constraints: Constraint[],
   rows: number[][],
   reach: number,
-  width: number
+  width: number,
+  levers: readonly number[]
 ): number {
   const steps = free.map((direction) => scaledStep(direction, constraints, reach));
   if (steps.some((step) => step === undefined)) return 0;
@@ -230,13 +283,17 @@ function survivingSubspace(
   // Whether a direction, taken as the displacement it is, actually goes: the
   // one-at-a-time rule applied to it directly, rather than to the polarized
   // form, whose rounding a near-root can hide under.
-  const goes = (c: number[]): boolean => {
+  const displacement = (c: number[]): number[] => {
     const d = new Array<number>(width).fill(0);
     for (let i = 0; i < count; i++) {
       if (c[i] === 0) continue;
       const step = steps[i]!;
       for (let k = 0; k < width; k++) d[k] += c[i] * step[k];
     }
+    return d;
+  };
+  const goes = (c: number[]): boolean => {
+    const d = displacement(c);
     const size = norm(gapOf(d));
     if (size <= reach * 1e-12) return true;
     return norm(leftOver(d)) <= size * 1e-3;
@@ -244,22 +301,28 @@ function survivingSubspace(
 
   // Directions q vanishes on: basis vectors on their own, and roots in each
   // pair's plane, found by scanning the half-turn and refining the best.
-  // Keep only linearly independent directions: when two surviving freedoms
-  // commute, their plane vanishes everywhere and a root in it is a linear
-  // combination of those two, which would inflate the radical's nullity.
+  //
+  // Only directions that add something are kept. Where two surviving freedoms
+  // go together, q vanishes on their whole plane and the scan's root there is
+  // just a mix of the two; kept, it raised the radical's dimension by one, and
+  // three bars spinning on one pivot counted four. Whether a direction adds
+  // something is asked of the motion it is, with a turn read as the distance
+  // it carries its body -- not of its coefficients, which mean different
+  // amounts of motion for each basis vector.
   const found: number[][] = [];
-  const ortho: number[][] = [];
+  const spanned: number[][] = [];
+  const weight = (k: number): number => (k % 3 === 2 ? levers[Math.floor(k / 3)] : 1);
   const addDirection = (c: number[]): void => {
-    const residualVec = [...c];
-    for (const u of ortho) {
-      const dot = residualVec.reduce((total, value, idx) => total + value * u[idx], 0);
-      for (let idx = 0; idx < residualVec.length; idx++) residualVec[idx] -= dot * u[idx];
-    }
-    const len = norm(residualVec);
-    // Golden-section roots on a nearly flat minimum carry ~1e-9..1e-5 error;
-    // keep only directions genuinely independent of those already recorded.
-    if (len <= 1e-3) return;
-    ortho.push(residualVec.map((value) => value / len));
+    const motion = displacement(c).map((value, k) => value * weight(k));
+    const size = norm(motion);
+    if (size === 0) return;
+    const rest = motion.map((value) => value / size);
+    removeAlong(rest, spanned);
+    const left = norm(rest);
+    // A root refined on a nearly flat minimum lands within a thousandth of
+    // the motions already found, not on them.
+    if (left <= 1e-3) return;
+    spanned.push(rest.map((value) => value / left));
     found.push(c);
   };
   const unit = (i: number): number[] => {
@@ -366,10 +429,11 @@ function scaledStep(
  * times a lever arm.
  *
  * The arm is the farthest point the constraints put on the body, because that
- * is where a turn shows. A body whose every constrained point sits at its pivot
- * has no such point -- a bar pinned to ground at its exact middle -- and there
- * the turn is measured across the body's own length instead. Measured at the
- * pin alone it moved nothing, and a bar that spins freely counted as rigid.
+ * is where a turn shows. A body whose every constrained point sits at or next
+ * to its pivot -- a bar pinned to ground at its middle -- has no such point, so
+ * the arm is never taken as less than a thousandth of the body's own length.
+ * Measured at the pin alone the turn moved nothing, and a bar that spins
+ * freely counted as rigid.
  */
 function largestMotion(direction: number[], constraints: Constraint[]): number {
   const arms = new Map<number, { body: Body; arm: number }>();
@@ -385,7 +449,9 @@ function largestMotion(direction: number[], constraints: Constraint[]): number {
   }
   let worst = 0;
   for (const [at, { body, arm }] of arms) {
-    const lever = arm > body.length * 1e-9 ? arm : body.length;
+    // Floored rather than switched: a pin a hair off the middle must not turn
+    // a step of a thousandth of the drawing into thousands of radians.
+    const lever = Math.max(arm, body.length * 1e-3);
     const spin = Math.abs(direction[at + 2]) * lever;
     worst = Math.max(worst, Math.hypot(direction[at], direction[at + 1]) + spin);
   }
