@@ -1,6 +1,12 @@
 import '../../app/model/joint';
-import { buildMechanism } from '../../test-utils/verification/fixture';
+import {
+  buildDrawing,
+  buildMechanism,
+  MechanismFixture,
+} from '../../test-utils/verification/fixture';
 import { KinematicsSolver } from '../../app/model/mechanism/kinematic-solver';
+import { assignBodies } from '../../app/model/mechanism/bodies';
+import { mobilityFromGeometry } from '../../app/model/mechanism/mobility';
 import {
   redundantParallelCrankFixture,
   teachingLabFourBarFixture,
@@ -113,6 +119,88 @@ describe('a mechanism Gruebler counts as rigid', () => {
     const welded = { ...teachingLabSliderCrankFixture(), welds: ['C'] };
 
     expect(buildMechanism(welded).mechanism.dof).toBe(0);
+  });
+
+  it('finds the turn of a bar pinned to ground at its exact middle (#332)', () => {
+    // The bar turns about its own pivot, so the turn moves the one point a
+    // constraint is written at by nothing; measured only there, the freedom
+    // looked like no motion at all and the bar counted as rigid.
+    const geometry = (fixture: MechanismFixture) => {
+      const { joints, links } = buildDrawing(fixture);
+      return mobilityFromGeometry(joints, links, assignBodies(joints, links));
+    };
+    // Pinned at B, with C either opposite A across the pin or farther out.
+    const bar = (c: number, [a, b, cId] = 'ABC', y = 0): MechanismFixture => ({
+      joints: [
+        { id: a, x: -1, y },
+        { id: b, x: 0, y, ground: true },
+        { id: cId, x: c, y },
+      ],
+      links: [{ joints: a + b + cId }],
+      inputAngVel: 1,
+    });
+    expect(geometry(bar(1))).toBe(1);
+    expect(geometry(bar(2))).toBe(1);
+
+    // Beside a four-bar, it is one freedom more, not one lost in the mix.
+    const fourBar = teachingLabFourBarFixture();
+    const rotor = bar(1, 'XYZ', -20);
+    expect(
+      geometry({
+        ...fourBar,
+        joints: [...fourBar.joints, ...rotor.joints],
+        links: [...fourBar.links, ...rotor.links],
+      })
+    ).toBe(2);
+
+    // Two center-pinned bars sharing the grounded pivot of a tangent welded
+    // slider-crank form one mechanism with 2 true freedoms (not 3): linear
+    // combinations of the two surviving rotations must not count as a third.
+    const welded = { ...teachingLabSliderCrankFixture(), welds: ['C'] };
+    const pivot = welded.joints.find((j) => j.id === 'A')!;
+    expect(
+      geometry({
+        ...welded,
+        joints: [
+          ...welded.joints,
+          { id: 'X', x: pivot.x - 1, y: pivot.y },
+          { id: 'Y', x: pivot.x + 1, y: pivot.y },
+          { id: 'U', x: pivot.x, y: pivot.y - 1 },
+          { id: 'V', x: pivot.x, y: pivot.y + 1 },
+        ],
+        links: [...welded.links, { joints: 'XAY' }, { joints: 'UAV' }],
+      })
+    ).toBe(2);
+
+    // Collinear linkages whose surviving directions are combinations of basis
+    // vectors (found by golden-section search) must not double-count near-
+    // dependent roots as extra freedoms.
+    expect(
+      geometry({
+        joints: [
+          { id: 'A', x: 8, y: 0, ground: true },
+          { id: 'B', x: 11, y: 0 },
+          { id: 'C', x: 5, y: 0 },
+          { id: 'X', x: 7, y: 0 },
+          { id: 'Y', x: 9, y: 0 },
+        ],
+        links: [{ joints: 'AC' }, { joints: 'AB' }, { joints: 'BC' }, { joints: 'XAY' }],
+        inputAngVel: 1,
+      })
+    ).toBe(2);
+
+    expect(
+      geometry({
+        joints: [
+          { id: 'A', x: 4, y: 0, ground: true },
+          { id: 'B', x: 1, y: 0 },
+          { id: 'C', x: 5, y: 0, ground: true },
+          { id: 'D', x: 6, y: 0 },
+        ],
+        links: [{ joints: 'AD' }, { joints: 'CD' }, { joints: 'AB' }],
+        inputAngVel: 1,
+      })
+    ).toBe(1);
   });
 
   it('leaves an ordinary four-bar exactly where it found it', () => {

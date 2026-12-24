@@ -636,6 +636,23 @@ the MotionGen gripper (`motiongen-gripper.spec.ts`) now counts at one as its own
 said it should, and is still refused, by the position solver, which cannot yet walk a redundant
 constraint set from that pose -- that spec says which limitation is left.
 
+### `freeBasis` squares the freedoms first, or the link order decides the count
+
+Which basis `nullSpace` hands back depends on the order the bodies are listed in, and some orders
+give two vectors that are nearly the same large motion -- entries in the thousands, opposite
+signs -- one of them carrying a sliver of a freedom that dies at second order. The sliver's gap is
+far under a thousandth of the motion's, so the one-at-a-time test passed both: the MotionGen
+gripper counted two with its links listed in reverse and one in every other order, on staging and
+in the published gallery alike. `freeBasis` now orthonormalizes the null space before anything is
+tested, with each body's turn weighted by its length (`ConstraintSystem.levers`) so a turn and a
+slide compare as distances; two square directions cannot both be nearly one motion.
+`survivingSubspace` dedupes its roots the same way, in that weighted displacement space rather than
+in coefficients, which mean a different amount of motion for each basis vector. And a body whose
+constrained points all sit at or by its pivot -- a bar pinned at its middle -- has its turn measured
+across at least a thousandth of its own length (`largestMotion`), floored rather than switched,
+so a pin a hair off the middle does not turn a step into thousands of radians.
+`mobility-conditioning.spec.ts` re-lists every published machine five ways and asks for one count.
+
 ### A grounded slider is refined like a rocker, and a piston carries its crank through
 
 Two things about a drawing driven by a slider on a ground rail. Its samples were a fixed tenth of a
