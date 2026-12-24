@@ -177,12 +177,12 @@ describe('top bar modes', () => {
     expect(buttons.every((one: HTMLElement) => one.getAttribute('tabindex') === null)).toBe(true);
   });
 
-  it('opens a separate semantic drawing export flow from the project menu', () => {
+  it('opens a separate semantic drawing export flow from the project menu', async () => {
     const dialog = TestBed.inject(MatDialog);
     const open = vi.spyOn(dialog, 'open').mockReturnValue({} as never);
     bar.menuOpen = true;
 
-    bar.exportDrawing();
+    await bar.exportDrawing();
 
     expect(bar.menuOpen).toBe(false);
     expect(open).toHaveBeenCalledWith(

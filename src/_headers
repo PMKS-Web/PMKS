@@ -8,3 +8,20 @@
 # about.
 /manifest.webmanifest
   Content-Type: application/manifest+json; charset=utf-8
+
+# The build names every script, stylesheet and font after a hash of its
+# contents, so a file at one of these names never changes: a browser may keep
+# it for a year and never ask again. Without this Netlify sends `max-age=0`,
+# and a returning student waited one round trip per file to hear "unchanged".
+# index.html and vendor/apexcharts.min.js keep the default: their names stay
+# the same when they change.
+/main-*
+  Cache-Control: public, max-age=31536000, immutable
+/chunk-*
+  Cache-Control: public, max-age=31536000, immutable
+/polyfills-*
+  Cache-Control: public, max-age=31536000, immutable
+/styles-*
+  Cache-Control: public, max-age=31536000, immutable
+/media/*
+  Cache-Control: public, max-age=31536000, immutable

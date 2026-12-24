@@ -107,8 +107,10 @@ import { DeleteWaysOut, sayWhyNotDeleted } from './delete-refusal';
 import { BackgroundImageService, MIN_WIDTH } from '../../services/background-image.service';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { MatDialog } from '@angular/material/dialog';
-import { TemplatesComponent } from '../MODALS/templates/templates.component';
-import { backdropOfCard, placeTemplateBackdrop } from '../MODALS/templates/template-catalog';
+import {
+  openTemplatesDialog,
+  placeTemplateBackdropIfRequested,
+} from '../MODALS/templates/open-templates';
 import { Line } from '../../model/line';
 import { SaveHistoryService } from 'src/app/services/save-history.service';
 import { SynthesisBuilderService } from 'src/app/services/synthesis/synthesis-builder.service';
@@ -465,7 +467,7 @@ export class NewGridComponent implements OnDestroy {
     // tutorial from the empty Edit panel; returning readers may see release notes.
     if (this.urlParser.wantsLibrary) {
       this.whatsNew.greet({ quietly: true });
-      TemplatesComponent.openIn(this.dialog);
+      void openTemplatesDialog(this.dialog, this.notify);
     } else {
       this.whatsNew.greet();
     }
@@ -475,8 +477,7 @@ export class NewGridComponent implements OnDestroy {
     // picture never travels: what arrives is a card's name, and the asset is one
     // this build already ships. The name is read by the URL processor, which
     // sees the address before the decode strips it.
-    const wantsBackdrop = backdropOfCard(this.urlParser.wantsBackdropFor);
-    if (wantsBackdrop) void placeTemplateBackdrop(this.bgImage, wantsBackdrop);
+    void placeTemplateBackdropIfRequested(this.urlParser.wantsBackdropFor, this.bgImage);
 
     // A half-drawn bar belongs to the mode it was started in. Left armed across
     // a mode switch, the ghost went on tracking the cursor over the Synthesis

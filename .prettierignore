@@ -35,3 +35,7 @@
 # brand/.gitignore keeps both out of git.
 /brand/.venv
 /brand/.work
+
+# The icon-font subsetter's Python environment (npm run icon-font);
+# webfonts/.gitignore keeps it out of git.
+/webfonts/.venv

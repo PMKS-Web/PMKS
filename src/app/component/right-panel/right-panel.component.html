@@ -27,9 +27,13 @@
            frame and only has to stay in the document long enough to do it. -->
       <div class="tutorialSlot" [@drawerCard]="getIsOpen() ? 'held' : 'sole'">
         @if (lessons.visible()) {
-          <app-tutorial-lessons></app-tutorial-lessons>
+          @defer (on immediate) {
+            <app-tutorial-lessons></app-tutorial-lessons>
+          }
         } @else {
-          <app-tutorial-panel></app-tutorial-panel>
+          @defer (on immediate) {
+            <app-tutorial-panel></app-tutorial-panel>
+          }
         }
       </div>
     }
@@ -44,72 +48,85 @@
         [class.page4]="getOpenTab() === 4"
       >
         @if (getOpenTab() === 5) {
-          <app-analysis-setup mode="kinematic"></app-analysis-setup>
+          @defer (on immediate) {
+            <app-analysis-setup mode="kinematic"></app-analysis-setup>
+          }
         }
         @if (getOpenTab() === 6) {
-          <app-analysis-setup
-            mode="force"
-            [startWithIssues]="tutorialShowing()"
-          ></app-analysis-setup>
+          @defer (on immediate) {
+            <app-analysis-setup
+              mode="force"
+              [startWithIssues]="tutorialShowing()"
+            ></app-analysis-setup>
+          }
         }
         @if (getOpenTab() === 7) {
-          <app-export-panel></app-export-panel>
+          @defer (on immediate) {
+            <app-export-panel></app-export-panel>
+          }
         }
         @if (getOpenTab() === 1) {
           <app-settings-panel></app-settings-panel>
         }
         @if (getOpenTab() === 2) {
-          <app-equation-panel></app-equation-panel>
+          @defer (on immediate) {
+            <app-equation-panel></app-equation-panel>
+          }
         }
         @if (getOpenTab() === 3) {
-          <app-help-panel></app-help-panel>
+          @defer (on immediate) {
+            <app-help-panel></app-help-panel>
+          }
         }
         @if (getOpenTab() === 4) {
-          <div id="debugWrapper">
-            <panel-section>
-              <button-block icon="terminal" [click]="printActiveObject.bind(this)"
-                >Console Log Active Object</button-block
-              >
-              <button-block icon="terminal" [click]="printMechanism.bind(this)"
-                >Console Log Mechanism</button-block
-              >
-              <button-block icon="draw" [click]="redrawAllLinks.bind(this)">Redraw</button-block>
-              <button-block icon="quiz" [click]="runGeometryUnitTests.bind(this)"
-                >Run Intersection Unit Tests
-              </button-block>
-              <button-block icon="report" [click]="turnOnDebugger.bind(this)"
-                >Turn on Grid Debug Information</button-block
-              >
-              <app-linkage-table></app-linkage-table>
-              <li>GridState: {{ debugGetGridState() }}</li>
-              <li>LinkState: {{ debugGetLinkState() }}</li>
-              <li>JointState: {{ debugGetJointState() }}</li>
-              <li>ForceState: {{ debugGetForceState() }}</li>
-              <li>
-                AOS.objType: <b>{{ activeObjService.objType }}</b>
-              </li>
-              <li>
-                AOS.selectedJoint.id: <b>{{ activeObjService.selectedJoint?.id }}</b>
-              </li>
-              <li>
-                AOS.selectedLink.id: <b>{{ activeObjService.selectedLink?.id }}</b>
-              </li>
-              <li>
-                AOS.selectedForce.id: <b>{{ activeObjService.selectedForce?.id }}</b>
-              </li>
-              <li>
-                AOS.prevSelectedJoint.id: <b>{{ activeObjService.prevSelectedJoint?.id }}</b>
-              </li>
-              <li>
-                AOS.selectedForce.isStartSelected:
-                {{ activeObjService.selectedForce?.isStartSelected }}
-              </li>
-              <li>
-                AOS.selectedForce.isEndSelected: {{ activeObjService.selectedForce?.isEndSelected }}
-              </li>
-              <div style="height: 50px"></div>
-            </panel-section>
-          </div>
+          @defer (on immediate) {
+            <div id="debugWrapper">
+              <panel-section>
+                <button-block icon="terminal" [click]="printActiveObject.bind(this)"
+                  >Console Log Active Object</button-block
+                >
+                <button-block icon="terminal" [click]="printMechanism.bind(this)"
+                  >Console Log Mechanism</button-block
+                >
+                <button-block icon="draw" [click]="redrawAllLinks.bind(this)">Redraw</button-block>
+                <button-block icon="quiz" [click]="runGeometryUnitTests.bind(this)"
+                  >Run Intersection Unit Tests
+                </button-block>
+                <button-block icon="report" [click]="turnOnDebugger.bind(this)"
+                  >Turn on Grid Debug Information</button-block
+                >
+                <app-linkage-table></app-linkage-table>
+                <li>GridState: {{ debugGetGridState() }}</li>
+                <li>LinkState: {{ debugGetLinkState() }}</li>
+                <li>JointState: {{ debugGetJointState() }}</li>
+                <li>ForceState: {{ debugGetForceState() }}</li>
+                <li>
+                  AOS.objType: <b>{{ activeObjService.objType }}</b>
+                </li>
+                <li>
+                  AOS.selectedJoint.id: <b>{{ activeObjService.selectedJoint?.id }}</b>
+                </li>
+                <li>
+                  AOS.selectedLink.id: <b>{{ activeObjService.selectedLink?.id }}</b>
+                </li>
+                <li>
+                  AOS.selectedForce.id: <b>{{ activeObjService.selectedForce?.id }}</b>
+                </li>
+                <li>
+                  AOS.prevSelectedJoint.id: <b>{{ activeObjService.prevSelectedJoint?.id }}</b>
+                </li>
+                <li>
+                  AOS.selectedForce.isStartSelected:
+                  {{ activeObjService.selectedForce?.isStartSelected }}
+                </li>
+                <li>
+                  AOS.selectedForce.isEndSelected:
+                  {{ activeObjService.selectedForce?.isEndSelected }}
+                </li>
+                <div style="height: 50px"></div>
+              </panel-section>
+            </div>
+          }
         }
 
         <!-- Every drawer closes the same way, from the same corner. Last in the

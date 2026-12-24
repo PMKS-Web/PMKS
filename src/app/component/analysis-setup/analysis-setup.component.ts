@@ -18,7 +18,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { ScrollShadowDirective } from '../../scroll-shadow.directive';
 import { NotificationService } from '../../services/notification.service';
 import { DragStateService } from '../../services/drag-state.service';
-import { TemplatesComponent } from '../MODALS/templates/templates.component';
+import { openTemplatesDialog } from '../MODALS/templates/open-templates';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { InputComponent } from '../BLOCKS/input/input.component';
 import { ChipComponent } from '../BLOCKS/chip/chip.component';
@@ -158,7 +158,7 @@ export class AnalysisSetupComponent {
   }
 
   openLibrary(): void {
-    if (this.dialog) TemplatesComponent.openIn(this.dialog);
+    if (this.dialog) void openTemplatesDialog(this.dialog, this.notify);
   }
 
   /** The mode this drawer is about — not the one the reader is standing in. */

@@ -26,7 +26,7 @@ import { ButtonComponent } from '../BLOCKS/button/button.component';
 import { CloseButtonComponent } from '../BLOCKS/close-button/close-button.component';
 import { PanelNoticeComponent } from '../BLOCKS/panel-notice/panel-notice.component';
 import { ToggleComponent } from '../BLOCKS/toggle/toggle.component';
-import { TemplatesComponent } from '../MODALS/templates/templates.component';
+import { openTemplatesDialog } from '../MODALS/templates/open-templates';
 import { RightPanelComponent } from '../right-panel/right-panel.component';
 import { TutorialPreviewComponent } from '../tutorial-preview/tutorial-preview.component';
 
@@ -194,7 +194,7 @@ export class TutorialPanelComponent implements DoCheck {
 
   protected openLibrary(): void {
     this.close(false);
-    TemplatesComponent.openIn(this.dialog);
+    void openTemplatesDialog(this.dialog, this.notify);
   }
 
   protected close(say = true): void {

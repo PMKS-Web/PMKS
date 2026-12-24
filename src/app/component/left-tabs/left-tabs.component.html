@@ -16,9 +16,11 @@
   [class.guidedEdit]="guidedPanel && !drawerOpen"
 >
   @if (this.tabs.getCurrentTab() === TabID.SYNTHESIZE) {
-    <div class="page1">
-      <app-synthesis-panel></app-synthesis-panel>
-    </div>
+    @defer (on immediate) {
+      <div class="page1">
+        <app-synthesis-panel></app-synthesis-panel>
+      </div>
+    }
   }
   @if (this.tabs.getCurrentTab() === TabID.EDIT) {
     <div class="page2">
@@ -26,9 +28,11 @@
     </div>
   }
   @if (this.tabs.isAnalysisMode()) {
-    <div class="page3">
-      <app-analysis-panel [tutorialReading]="tutorial.readingAsked()"></app-analysis-panel>
-    </div>
+    @defer (on immediate) {
+      <div class="page3">
+        <app-analysis-panel [tutorialReading]="tutorial.readingAsked()"></app-analysis-panel>
+      </div>
+    }
   }
   @if (viewport.isPhone() && sheetExpanded()) {
     <div class="sheetScrollFade" aria-hidden="true"></div>

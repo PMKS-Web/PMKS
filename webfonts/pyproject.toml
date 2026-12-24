@@ -1,0 +1,9 @@
+[project]
+name = "pmks-webfonts"
+version = "0.1.0"
+description = "Cuts the Material Icons font down to the icons PMKS draws"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fonttools==4.68.0",
+    "brotli==1.1.0",
+]

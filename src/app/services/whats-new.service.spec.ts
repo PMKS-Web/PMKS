@@ -53,17 +53,18 @@ describe('WhatsNewService', () => {
     expect(service().unread).toBe(true);
   });
 
-  it('shows once and then never again', () => {
+  it('shows once and then never again', async () => {
     localStorage.setItem('tutorialSeen', 'true');
-    service().show();
+    await service().show();
     expect(opened).toBe(1);
     expect(localStorage.getItem('whatsNewSeen')).toBe(WHATS_NEW_VERSION);
     expect(service().unread).toBe(false);
   });
 
-  it('greets a returning reader with the notes', () => {
+  it('greets a returning reader with the notes', async () => {
     localStorage.setItem('tutorialSeen', 'true');
     expect(service().greet()).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(opened).toBe(1);
   });
 
