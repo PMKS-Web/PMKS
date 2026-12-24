@@ -1060,16 +1060,19 @@ export class ForceSolver {
           };
         }
         for (const force of body.forces) {
-          if (!Number.isFinite(force.mag) || !Number.isFinite(force.angleRad)) {
-            return {
-              summary: prose`The force on ${linkRef(body, cylinders)} has an invalid magnitude or angle.`,
-              fix: 'Select the force and re-enter its values',
-            };
-          }
+          // Check position before magnitude/angle: an anchor that overflowed on
+          // import can also produce a NaN angle, and the Force panel cannot
+          // repair an invalid position.
           if (!Number.isFinite(force.startCoord.x) || !Number.isFinite(force.startCoord.y)) {
             return {
               summary: prose`The force on ${linkRef(body, cylinders)} has an invalid position.`,
               fix: 'Delete the force and attach it again',
+            };
+          }
+          if (!Number.isFinite(force.mag) || !Number.isFinite(force.angleRad)) {
+            return {
+              summary: prose`The force on ${linkRef(body, cylinders)} has an invalid magnitude or angle.`,
+              fix: 'Select the force and re-enter its values',
             };
           }
         }

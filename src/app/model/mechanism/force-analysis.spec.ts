@@ -295,6 +295,24 @@ describe('ForceSolver physical model', () => {
     expect(pos.summary).toContain('The force on link Crank');
     expect(pos.fixes).toEqual(['Delete the force and attach it again']);
 
+    // An import-style endpoint overflow also yields a NaN angle; the position
+    // diagnosis still takes precedence so the user gets the actionable remedy.
+    const overflowPos = singleBody('m');
+    const overflowForce = new Force(
+      'F1',
+      overflowPos.links[0],
+      new Coord(Number.POSITIVE_INFINITY, 0),
+      new Coord(Number.POSITIVE_INFINITY, 0),
+      false,
+      true,
+      10
+    );
+    overflowPos.links[0].forces = [overflowForce];
+    expect(Number.isNaN(overflowForce.angleRad)).toBe(true);
+    const overflowResult = refusal(overflowPos);
+    expect(overflowResult.summary).toContain('has an invalid position.');
+    expect(overflowResult.fixes).toEqual(['Delete the force and attach it again']);
+
     const badMag = singleBody('m');
     Object.defineProperty(badMag.force, 'mag', { value: Number.NaN, configurable: true });
     expect(refusal(badMag).fixes).toEqual(['Select the force and re-enter its values']);
