@@ -14,6 +14,7 @@ import {
 import { readinessOf } from '../../app/model/mechanism/readiness';
 import { MODEL_SCALE } from '../../app/model/render-scale';
 import { read } from '../../test-utils/verification/issue-text';
+import { IssueKind } from '../../app/model/mechanism/setup-issue';
 import { ActiveObjService } from '../../app/services/active-obj.service';
 import { MechanismService } from '../../app/services/mechanism.service';
 import { SettingsService } from '../../app/services/settings.service';
@@ -346,6 +347,16 @@ describe('readiness across every library drawing, broken one way at a time', () 
     return partition.links.filter((link) => bodyOf(link) !== WORLD).map((link) => link.id);
   };
 
+  /** The issues a mobility diagnosis stands behind, whose fixes are counted. */
+  const MOBILITY_KINDS: IssueKind[] = [
+    'wrong-freedom',
+    'over-constrained',
+    'moves-on-its-own',
+    'input-cannot-move',
+    'input-cannot-turn',
+    'starts-at-limit',
+  ];
+
   const problems: string[] = [];
   let drawings = 0;
   let fixesChecked = 0;
@@ -380,7 +391,7 @@ describe('readiness across every library drawing, broken one way at a time', () 
           for (const check of readiness.checks) {
             const issue = read(check);
             const said = [issue.title, issue.summary, issue.explain, ...issue.fixes].join(' ');
-            if (check.title === 'No input is set') {
+            if (check.kind === 'no-input') {
               const orphan = partition.joints.find(
                 (joint) => joint instanceof RealJoint && joint.input && !owned.has(joint.id)
               );
@@ -406,15 +417,7 @@ describe('readiness across every library drawing, broken one way at a time', () 
               problems.push(`${where}: an issue with nothing to say: ${JSON.stringify(said)}`);
             }
           }
-          if (
-            !readiness.checks.some((check) =>
-              /degrees of freedom|Over-constrained|on (its|their) own|moves freely|can't (turn|slide)|Starts at a limit/.test(
-                check.title
-              )
-            )
-          ) {
-            continue;
-          }
+          if (!readiness.checks.some((check) => MOBILITY_KINDS.includes(check.kind))) continue;
           const before = new Set(movingLinks(partition));
           const movingBefore = new Set(movingJoints(partition));
           const diagnosis = diagnoseMobility(partition, drawing);
@@ -482,7 +485,7 @@ describe('readiness across every library drawing, broken one way at a time', () 
     // The Scotch yoke driven from its yoke, drawn at the end of the stroke:
     // a dead center, and dragging the crank pin takes it off one.
     const yoke = drivenFrom('Scotch_Yoke', 'C');
-    expect(yoke.map((check) => check.title)).toEqual(['Starts at a limit']);
+    expect(yoke.map((check) => check.kind)).toEqual(['starts-at-limit']);
     expect(read(yoke[0]).fixes).toEqual(['Drag joint B slightly off the limit']);
     // A smaller initial step now starts this narrow drive. Its former first-
     // step refusal must not survive as a stale readiness diagnostic.

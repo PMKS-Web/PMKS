@@ -115,6 +115,7 @@ function unexplainedIssue(partition: MechanismPartition, mechanism: Mechanism): 
   const driven = drivenOwnJoint(partition);
   const count = `${dof} ${Math.abs(dof) === 1 ? 'degree' : 'degrees'} of freedom`;
   return {
+    kind: 'unsolvable',
     severity: 'blocker',
     title: "The mechanism couldn't be solved",
     summary: !Number.isFinite(dof)
@@ -139,6 +140,7 @@ function danglingIssue(partition: MechanismPartition): SetupIssue {
   const refs = dangling.map(sliderRef);
   const one = refs.length === 1;
   return {
+    kind: 'slider-without-slot',
     severity: 'blocker',
     title: one
       ? `Slider ${nameOf(dangling[0])} has no slot`
@@ -172,6 +174,7 @@ function inputCandidate(partition: MechanismPartition): RealJoint | undefined {
 function noInputIssue(partition: MechanismPartition): SetupIssue {
   const candidate = inputCandidate(partition);
   return {
+    kind: 'no-input',
     severity: 'blocker',
     title: NO_INPUT_SET,
     summary: prose`Nothing drives the motion yet.`,
@@ -223,6 +226,7 @@ function issueForFailure(
       if (Number.isNaN(dof)) {
         const slides = partition.joints.some((joint) => joint instanceof PrisJoint);
         return {
+          kind: 'nothing-grounded',
           severity: 'blocker',
           title: 'Nothing is grounded',
           summary: prose`No joint is grounded, so the whole mechanism can drift.`,
@@ -255,6 +259,7 @@ function issueForFailure(
       if (!cylinder) return unexplainedIssue(partition, mechanism);
       const name = cylinderRef(cylinder);
       return {
+        kind: 'cylinder-without-travel',
         severity: 'blocker',
         title: `${capitalized(name.label)} has no travel`,
         summary: prose`The barrel of ${name} is too short for the rod to slide.`,
@@ -279,6 +284,7 @@ function issueForFailure(
         // solver's. Said so, rather than sending anyone to drag off a limit
         // that is not there.
         return {
+          kind: 'no-first-step',
           severity: 'blocker',
           title: "The mechanism can't take a first step",
           summary: prose`The drawing can move and ${jointRef(driven)} drives it, but no first step works.`,
@@ -289,6 +295,7 @@ function issueForFailure(
       }
       const mover = driven && diagnosis.inputStart === 'limit' ? diagnosis.mover : undefined;
       return {
+        kind: 'starts-at-limit',
         severity: 'blocker',
         title: 'Starts at a limit',
         summary: driven
@@ -317,6 +324,7 @@ function issueForFailure(
       const known = gap !== undefined && Number.isFinite(gap);
       const near = known && gap < 0.5;
       return {
+        kind: 'never-repeats',
         severity: 'blocker',
         title: 'The motion never repeats',
         summary: !known
@@ -338,6 +346,7 @@ function issueForFailure(
       );
       const refs = unreachable.map(jointRef);
       return {
+        kind: 'unreachable-joints',
         severity: 'blocker',
         title:
           refs.length === 1
@@ -375,6 +384,7 @@ function issueForFailure(
 
     case 'too-many-machines':
       return {
+        kind: 'too-many-machines',
         severity: 'blocker',
         title: `Only ${MOST_MACHINES} mechanisms run at once`,
         summary: prose`Mechanism ${partition.id.replace(/^M/, '')} is beyond the ${MOST_MACHINES}-mechanism limit, so it isn’t solved.`,
@@ -406,6 +416,7 @@ function inputOnFrameIssue(joint: RealJoint, partition: MechanismPartition): Set
   );
   const links = joint.links.map((link) => linkRef(link, cylinders));
   return {
+    kind: 'input-cannot-turn',
     severity: 'blocker',
     title: `Input at joint ${nameOf(joint)} can't turn`,
     summary:
@@ -434,6 +445,7 @@ function refusedInputIssue(
   const twoMeet =
     'An input turns one link against another link or the ground. It has to sit where exactly two of them meet.';
   const base = {
+    kind: 'input-misplaced' as const,
     severity: 'blocker' as const,
     title: `Joint ${nameOf(driven)} can't be the input`,
   };
@@ -514,6 +526,7 @@ function tangledInputIssue(
   const onPivot = driven.links.filter((link) => !isFrameBar(link));
   const refs = onPivot.map((link) => linkRef(link, cylinders));
   return {
+    kind: 'input-turns-several-links',
     severity: 'blocker',
     title: `Joint ${nameOf(driven)} has ${onPivot.length} links to turn`,
     summary: prose`The input can't tell whether to turn ${orList(refs)}.`,
@@ -652,6 +665,7 @@ export function readinessOf(
   if (inputs.length > 1) {
     const [used, ...ignored] = inputs;
     add({
+      kind: 'several-inputs',
       severity: 'warning',
       title:
         inputs.length === 2
@@ -668,6 +682,7 @@ export function readinessOf(
   if (stroke) {
     const name = cylinderRef(stroke.cylinder);
     add({
+      kind: 'stroke-use',
       severity: 'warning',
       title: `${capitalized(name.label)} uses ${stroke.percent}% of its stroke`,
       summary: prose`The mechanism locks up before ${name} reaches the end of its travel.`,
@@ -685,6 +700,7 @@ export function readinessOf(
   // moved further than a mechanism should move in one frame.
   if (mechanism.hasAddedSamples) {
     add({
+      kind: 'rapid-motion',
       severity: 'warning',
       title: 'Rapid motion in cycle',
       summary: prose`At some positions, a small input move causes a large output move.`,
@@ -712,6 +728,7 @@ function frozenCylinderIssue(cylinder: Cylinder): SetupIssue {
   const name = cylinderRef(cylinder);
   const welded = cylinder.barrelRoot.id === cylinder.rodRoot.id;
   return {
+    kind: 'cylinder-cannot-extend',
     severity: 'warning',
     title: `${capitalized(name.label)} can't extend`,
     summary: prose`Both end joints of ${name} are on one rigid piece.`,

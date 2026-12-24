@@ -3,11 +3,18 @@
 import '../../app/model/joint';
 import { buildMechanism, MechanismFixture } from '../../test-utils/verification/fixture';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
-import { followAdvice, readDrawing } from '../../test-utils/verification/follow-advice';
-import { read } from '../../test-utils/verification/issue-text';
+import {
+  Action,
+  actionOfFix,
+  followAdvice,
+  readDrawing,
+} from '../../test-utils/verification/follow-advice';
 import { plateGroundedEverywhereFixture } from '../../test-utils/verification/mobility-fixtures';
 import { partitionMechanisms } from '../../app/model/mechanism/mechanism-partition';
 import { unassignedIssues } from '../../app/model/mechanism/unassigned-issues';
+import { IssueKind, IssueSeverity, SetupIssue } from '../../app/model/mechanism/setup-issue';
+import { isPart, textOf } from '../../app/model/prose';
+import { read } from '../../test-utils/verification/issue-text';
 import {
   braceAtInputFixture,
   bracedScotchYokeFixture,
@@ -39,57 +46,327 @@ import {
 } from '../../test-utils/verification/student-mistake-fixtures';
 
 /**
- * What the setup drawer says about each mistake the student-mistakes sweep
- * taught it to name, word for word, and that doing what it says makes the
- * drawing run. The sweep measures the advice over hundreds of drawings; this
- * pins the words, one drawing each, where a reviewer can read them.
+ * What the setup drawer decides about each mistake the student-mistakes sweep
+ * taught it to name -- which issue, which edits in which order, whether the
+ * drawing still runs -- and that doing what it says makes the drawing run. The
+ * sweep measures the advice over hundreds of drawings; this pins the decision,
+ * one drawing each, where a reviewer can read it.
  */
-describe('what the drawer says about a mistake it has learned to name', () => {
-  /** What is said about the frame and the loose geometry, which belongs to no machine. */
-  function unassignedOf(fixture: MechanismFixture) {
-    const { drawing } = readDrawing(fixture);
-    const { unassigned } = partitionMechanisms(drawing.joints, drawing.links, []);
-    return unassignedIssues(unassigned, drawing.joints).map(read);
-  }
 
-  /** Every issue of every machine, as read, then what is in no machine at all. */
-  function said(fixture: MechanismFixture) {
-    const { machines, stray } = readDrawing(fixture);
-    return {
-      issues: machines.flatMap(({ readiness }) => readiness.checks.map(read)),
-      ready: machines.map(({ readiness }) => readiness.ready),
-      stray: stray.map(read),
-    };
-  }
+/**
+ * An issue as its kind and the edits its fixes make. A fix no edit parses
+ * ("Remove Input from joint D") is read as the parts it links to.
+ */
+interface Said {
+  kind: IssueKind;
+  fixes: (Action | string[])[];
+  severity?: IssueSeverity;
+}
 
-  it('offers to unweld a pin welded by mistake', () => {
-    const [issue] = said(weldedCouplerPinFixture()).issues;
-    expect(issue.title).toBe("Over-constrained, can't move");
-    expect(issue.summary).toBe('The count comes to 0 degrees of freedom, so nothing can move.');
-    expect(issue.fixes).toEqual(['Set joint C to Revolute']);
-    expect(issue.parts).toEqual(['C']);
-  });
+function asSaid(issue: SetupIssue): Said {
+  return {
+    kind: issue.kind,
+    fixes: issue.fixes.map(
+      (fix) => actionOfFix(fix) ?? fix.filter(isPart).map((piece) => piece.part.id)
+    ),
+    ...(issue.severity === 'blocker' ? {} : { severity: issue.severity }),
+  };
+}
 
-  it('names two joints dropped beside each other, in both machines they made', () => {
-    const { issues } = said(rockerBesideCouplerFixture());
-    expect(issues.map((issue) => issue.title)).toEqual([
-      "Joint E isn't joined to joint C",
-      "Joint E isn't joined to joint C",
-    ]);
-    expect(issues[0].summary).toBe(
-      "Joint E sits almost on top of joint C, but they're two joints."
-    );
-    expect(issues[0].fixes).toEqual(['Drag joint E onto joint C']);
-  });
+/** Every issue of every machine, whether each runs, and the frame and loose geometry. */
+function said(fixture: MechanismFixture) {
+  const { machines, drawing } = readDrawing(fixture);
+  const { unassigned } = partitionMechanisms(drawing.joints, drawing.links, []);
+  return {
+    issues: machines.flatMap(({ readiness }) => readiness.checks.map(asSaid)),
+    ready: machines.map(({ readiness }) => readiness.ready),
+    unassigned: unassignedIssues(unassigned, drawing.joints).map(asSaid),
+  };
+}
 
-  it('counts a link hanging from a pivot as part of the linkage on that pivot', () => {
+const issue = (kind: IssueKind, ...fixes: Said['fixes']): Said => ({ kind, fixes });
+const onJoint =
+  (kind: Extract<Action, { joint: string; onto?: never }>['kind']) => (joint: string) =>
+    ({ kind, joint }) as Action;
+const [unweld, weld, ground, unground, prismatic, pinInSlot, input, attach] = (
+  ['unweld', 'weld', 'ground', 'unground', 'prismatic', 'pin-in-slot', 'move-input'] as const
+)
+  .map(onJoint)
+  .concat((joint: string): Action => ({ kind: 'attach', joint }));
+const deleteLink = (link: string): Action => ({ kind: 'delete-link', link });
+const addLink = (joints: string): Action => ({ kind: 'add-link', joints });
+const merge = (joint: string, onto: string): Action => ({ kind: 'merge', joint, onto });
+const then = (first: Action, second: Action): Action => ({ kind: 'then', first, second });
+
+interface Case {
+  name: string;
+  fixture: () => MechanismFixture;
+  issues: Said[];
+  ready?: boolean[];
+  unassigned?: Said[];
+}
+
+const CASES: Case[] = [
+  {
+    name: 'offers to unweld a pin welded by mistake',
+    fixture: weldedCouplerPinFixture,
+    issues: [issue('over-constrained', unweld('C'))],
+  },
+  {
+    name: 'names two joints dropped beside each other, in both machines they made',
+    fixture: rockerBesideCouplerFixture,
+    issues: [
+      issue('joints-beside-each-other', merge('E', 'C')),
+      issue('joints-beside-each-other', merge('E', 'C')),
+    ],
+  },
+  {
     // One machine, not a four-bar and a link beside it: a reader who hangs a
     // link off a pivot the linkage uses has drawn one thing, and it does not run.
-    const { issues, ready } = said(linkHangingFromPivotFixture());
-    expect(ready).toEqual([false]);
-    expect(issues[0].title).toBe('2 degrees of freedom, needs 1');
-    expect(issues[0].summary).toBe('With the input held still, link DE can still move.');
-    expect(issues[0].fixes).toEqual(['Delete link DE', 'Set joint D to Welded', 'Ground joint E']);
+    name: 'counts a link hanging from a pivot as part of the linkage on that pivot',
+    fixture: linkHangingFromPivotFixture,
+    ready: [false],
+    issues: [issue('wrong-freedom', deleteLink('DE'), weld('D'), ground('E'))],
+  },
+  {
+    name: 'names the links on an input pivot, and the one to take off it',
+    fixture: braceAtInputFixture,
+    issues: [issue('input-turns-several-links', deleteLink('AC'))],
+  },
+  {
+    name: 'warns that a second input is ignored, and runs from the first',
+    fixture: twoInputsFixture,
+    ready: [true],
+    issues: [{ ...issue('several-inputs', ['D']), severity: 'warning' }],
+  },
+  {
+    name: 'names a stray link, and runs the mechanism beside it',
+    fixture: strayLinkFixture,
+    ready: [true],
+    issues: [],
+    unassigned: [
+      {
+        ...issue('link-attached-to-nothing', ground('E'), deleteLink('EF')),
+        severity: 'unassigned',
+      },
+    ],
+  },
+  {
+    // The halves share the grounded joint, so they are one machine and hear
+    // one issue, not the same issue twice.
+    name: 'ungrounds the joint that split a six-bar in two',
+    fixture: groundedWattJointFixture,
+    issues: [issue('over-constrained', unground('E'))],
+  },
+  {
+    // Joining C to the pivot left behind first: it is the drawing that was
+    // there. Deleting BC is listed too, and welding it to the crank as an arm;
+    // a new pivot is not, with an old one standing right there to join.
+    name: 'joins a free end to the pivot its deleted link left behind',
+    fixture: deletedRockerFixture,
+    issues: [issue('wrong-freedom', addLink('CD'), deleteLink('BC'), weld('B'))],
+  },
+  {
+    name: 'runs with the frame drawn as a bar between its pivots',
+    fixture: frameBarFixture,
+    ready: [true],
+    issues: [],
+  },
+  {
+    name: 'says which joint can take an input set on a coupler point',
+    fixture: inputOnCouplerPointFixture,
+    issues: [issue('input-misplaced', input('A'))],
+  },
+  {
+    // Welding B or E counts too, and so does grounding E, but each changes a
+    // link the reader drew to turn about a pivot: they are listed after C, and
+    // the list stops at three.
+    name: 'welds a bent coupler at its knee, before anything that changes another link',
+    fixture: unweldedKneeFixture,
+    issues: [issue('wrong-freedom', weld('C'), weld('E'), ground('E'))],
+  },
+  {
+    // B Prismatic counts as well, but B rides a slot in the moving yoke, and
+    // the solver refuses a Prismatic joint on a moving carrier; it is not offered.
+    name: "makes a Scotch yoke's guide Prismatic, so the yoke slides without turning",
+    fixture: yokeOnPinInSlotFixture,
+    issues: [issue('wrong-freedom', prismatic('C'))],
+  },
+  {
+    // The solver stops at the count, and used to say only that; the input was
+    // asked for once the count was fixed. With no input to hold, a fix has to
+    // leave a freedom some joint could drive: grounding B, or welding it,
+    // leaves one -- the hanging link's.
+    name: 'says a count that is wrong and an input that is missing together',
+    fixture: hangingLinkNoInputFixture,
+    issues: [issue('wrong-freedom', deleteLink('CE'), attach('E')), issue('no-input', input('A'))],
+  },
+  {
+    name: 'says an input that cannot be one beside the count, which is not its doing',
+    fixture: couplerInputAndHangingLinkFixture,
+    issues: [
+      issue('input-misplaced', input('A')),
+      issue('wrong-freedom', deleteLink('CF'), attach('F')),
+    ],
+  },
+  {
+    // Every way out for each, the two for one link together: deleting it, or
+    // holding its free end to ground.
+    name: 'says what each loose link needs, where no single edit is enough',
+    fixture: plateWithTwoHangingLinksFixture,
+    issues: [issue('wrong-freedom', deleteLink('AB'), attach('A'), deleteLink('FG'), attach('G'))],
+  },
+  {
+    // Neither leaves exactly one freedom, because AB still hangs loose -- the
+    // next issue, once the input can turn.
+    name: 'names what frees a stuck input, though a loose link will still need its own fix',
+    fixture: plateHeldByAGroundedLinkFixture,
+    issues: [issue('input-cannot-move', unground('G'), deleteLink('FG'))],
+  },
+  {
+    name: 'says a crank locked by a grounded link at a slot pin cannot turn, not that it is at a limit',
+    fixture: crankLockedAtASlotPinFixture,
+    issues: [issue('input-cannot-move', unground('J'), deleteLink('IJ'))],
+  },
+  {
+    // H sits a hair from F, but joining them braces the six-bar rigid: the
+    // merge is counted on the whole machine, and it is not offered.
+    name: 'counts a link hung beside a joint with the linkage, and does not brace it there',
+    fixture: sixBarLinkHungBesideAJointFixture,
+    ready: [false],
+    issues: [issue('wrong-freedom', deleteLink('DH'), weld('D'), ground('H'))],
+  },
+  {
+    name: 'joins a rod dropped short of the crank pin, rather than giving it a slider of its own',
+    fixture: rodShortOfTheCrankPinFixture,
+    ready: [true, false],
+    issues: [issue('joints-beside-each-other', merge('D', 'B'))],
+  },
+  {
+    name: 'draws the missing coupler first, and only then offers the rocker its own input',
+    fixture: missingCouplerFixture,
+    issues: [issue('not-joined', addLink('CB'), input('D'))],
+  },
+  {
+    name: 'names two joints drawn exactly on top of each other',
+    fixture: rockerOnTheCouplerPinFixture,
+    issues: [
+      issue('joints-beside-each-other', merge('E', 'C')),
+      issue('joints-beside-each-other', merge('E', 'C')),
+    ],
+  },
+  {
+    name: 'drags the joint that is not locked onto the one that is',
+    fixture: lockedRockerBesideCouplerFixture,
+    issues: [
+      issue('joints-beside-each-other', merge('C', 'E')),
+      issue('joints-beside-each-other', merge('C', 'E')),
+    ],
+  },
+  {
+    // Pin-in-slot at C counts one too, but the yoke then starts at a limit: it
+    // is listed after the edit that leaves the drawing ready to play.
+    name: 'deletes a brace across a Scotch yoke before freeing a guide that starts at a limit',
+    fixture: bracedScotchYokeFixture,
+    issues: [issue('over-constrained', deleteLink('BD'), pinInSlot('C'))],
+  },
+  {
+    name: 'moves an input off a welded knee, and does not unweld a knee that counts two',
+    fixture: inputOnTheWeldedKneeFixture,
+    issues: [issue('input-misplaced', input('A'))],
+  },
+  {
+    name: 'names both edits where a knee was grounded and its weld left off',
+    fixture: groundedKneeLeftUnweldedFixture,
+    issues: [
+      issue(
+        'over-constrained',
+        then(unground('C'), weld('C')),
+        then(unground('C'), weld('B')),
+        then(unground('C'), weld('E'))
+      ),
+    ],
+  },
+  {
+    name: 'lets a plate grounded at every joint turn by leaving it one support',
+    fixture: plateGroundedEverywhereFixture,
+    issues: [],
+    unassigned: [
+      {
+        ...issue('link-grounded-throughout', then(unground('A'), unground('B'))),
+        severity: 'unassigned',
+      },
+    ],
+  },
+];
+
+describe('what the drawer decides about a mistake it has learned to name', () => {
+  for (const { name, fixture, issues, ready, unassigned } of CASES) {
+    it(name, () => {
+      const seen = said(fixture());
+      expect(seen.issues).toEqual(issues);
+      if (ready) expect(seen.ready).toEqual(ready);
+      if (unassigned) expect(seen.unassigned).toEqual(unassigned);
+    });
+  }
+
+  it('names each fix by the control it uses, in the Edit panel and menu words', () => {
+    const cases: [() => MechanismFixture, string][] = [
+      [weldedCouplerPinFixture, 'Set joint C to Revolute'],
+      [groundedWattJointFixture, 'Turn off Grounded for joint E'],
+      [inputOnCouplerPointFixture, 'Add Input to joint A'],
+      [twoInputsFixture, 'Remove Input from joint D'],
+    ];
+    for (const [fixture, fix] of cases) {
+      const { machines } = readDrawing(fixture());
+      expect(machines[0].readiness.checks[0].fixes.map(textOf)).toContain(fix);
+    }
+  });
+
+  it('keeps distinct summaries where one IssueKind covers different causes', () => {
+    const cases: [string, () => MechanismFixture, string, string | undefined][] = [
+      [
+        'near-coincident joints (almost on top)',
+        rockerBesideCouplerFixture,
+        "Joint E sits almost on top of joint C, but they're two joints.",
+        undefined,
+      ],
+      [
+        'rod dropped short (does not quite touch)',
+        rodShortOfTheCrankPinFixture,
+        'Joint D doesn’t quite touch joint B, so they’re separate joints.',
+        undefined,
+      ],
+      [
+        'input on coupler point (only one link)',
+        inputOnCouplerPointFixture,
+        'Only one link meets at joint E, so it has nothing to turn against.',
+        undefined,
+      ],
+      [
+        'plate held by a grounded link (stuck input)',
+        plateHeldByAGroundedLinkFixture,
+        'Link BDF and link FG are locked in place by the ground.',
+        "Input at joint D can't turn",
+      ],
+      [
+        'crank locked at a slot pin (stuck input)',
+        crankLockedAtASlotPinFixture,
+        'Link HI and link IJ are locked in place by the ground.',
+        "Input at joint H can't turn",
+      ],
+      [
+        'missing coupler (two mechanisms)',
+        missingCouplerFixture,
+        "Nothing joins link CD to link AB, so they're two mechanisms.",
+        undefined,
+      ],
+    ];
+    for (const [label, fixture, summary, title] of cases) {
+      const checks = readDrawing(fixture()).machines.flatMap((m) => m.readiness.checks);
+      expect(read(checks[0]).summary, label).toBe(summary);
+      if (title !== undefined) expect(checks[0].title, label).toBe(title);
+    }
   });
 
   it('does not run a drawing whose input pivot joins three bodies', () => {
@@ -97,230 +374,12 @@ describe('what the drawer says about a mistake it has learned to name', () => {
     // the input could not be one.
     const { machines } = readDrawing(secondCrankOnTheInputFixture());
     expect(machines.map(({ readiness }) => readiness.ready)).toEqual([false]);
-    expect(machines[0].readiness.checks.map(read)[0].title).toBe("Joint A can't be the input");
+    expect(machines[0].readiness.checks[0].kind).toBe('input-misplaced');
     const built = buildMechanism(secondCrankOnTheInputFixture());
     const { mechanisms } = partitionMechanisms(built.joints, built.links, []);
     const solved = new Mechanism(mechanisms[0].joints, mechanisms[0].links, [], [], false, 'cm', 1);
     expect(solved.isMechanismValid()).toBe(false);
     expect(solved.failure).toBe('input-refused');
-  });
-
-  it('names the links on an input pivot, and the one to take off it', () => {
-    const [issue] = said(braceAtInputFixture()).issues;
-    expect(issue.title).toBe('Joint A has 2 links to turn');
-    expect(issue.summary).toBe("The input can't tell whether to turn link AB or link AC.");
-    expect(issue.fixes).toEqual(['Delete link AC']);
-  });
-
-  it('warns that a second input is ignored, and runs from the first', () => {
-    const { issues, ready } = said(twoInputsFixture());
-    expect(ready).toEqual([true]);
-    expect(issues.map((issue) => [issue.severity, issue.title])).toEqual([
-      ['warning', 'Two joints are set as the input'],
-    ]);
-    expect(issues[0].summary).toBe('The mechanism runs from joint A and ignores joint D.');
-    expect(issues[0].fixes).toEqual(['Remove Input from joint D']);
-  });
-
-  it('names a stray link, and runs the mechanism beside it', () => {
-    const { ready, stray } = said(strayLinkFixture());
-    expect(ready).toEqual([true]);
-    expect(stray.map((issue) => [issue.severity, issue.title])).toEqual([
-      ['unassigned', 'Link EF is attached to nothing'],
-    ]);
-    expect(stray[0].fixes).toEqual(['Ground joint E', 'Delete link EF']);
-  });
-
-  it('ungrounds the joint that split a six-bar in two', () => {
-    // The halves share the grounded joint, so they are one machine and hear
-    // one sentence, not the same sentence twice.
-    const { issues } = said(groundedWattJointFixture());
-    expect(issues.map((issue) => [issue.title, issue.fixes])).toEqual([
-      ["Over-constrained, can't move", ['Turn off Grounded for joint E']],
-    ]);
-  });
-
-  it('joins a free end to the pivot its deleted link left behind', () => {
-    const [issue] = said(deletedRockerFixture()).issues;
-    expect(issue.title).toBe('2 degrees of freedom, needs 1');
-    expect(issue.summary).toBe('With the input held still, link BC can still move.');
-    // Joining C to the pivot left behind first: it is the drawing that was
-    // there. Deleting BC is listed too, and welding it to the crank as an arm;
-    // a new pivot is not, with an old one standing right there to join.
-    expect(issue.fixes).toEqual([
-      'Attach Link from joint C to joint D',
-      'Delete link BC',
-      'Set joint B to Welded',
-    ]);
-  });
-
-  it('runs with the frame drawn as a bar between its pivots', () => {
-    const { issues, ready } = said(frameBarFixture());
-    expect(ready).toEqual([true]);
-    expect(issues).toEqual([]);
-  });
-
-  it('says which joint can take an input set on a coupler point', () => {
-    const [issue] = said(inputOnCouplerPointFixture()).issues;
-    expect(issue.title).toBe("Joint E can't be the input");
-    expect(issue.summary).toBe(
-      'Only one link meets at joint E, so it has nothing to turn against.'
-    );
-    expect(issue.fixes).toEqual(['Add Input to joint A']);
-  });
-
-  it('welds a bent coupler at its knee, before anything that changes another link', () => {
-    const [issue] = said(unweldedKneeFixture()).issues;
-    expect(issue.title).toBe('2 degrees of freedom, needs 1');
-    // Welding B or E counts too, and so does grounding E, but each changes a
-    // link the reader drew to turn about a pivot: they are listed after C, and
-    // the list stops at three.
-    expect(issue.fixes).toEqual([
-      'Set joint C to Welded',
-      'Set joint E to Welded',
-      'Ground joint E',
-    ]);
-  });
-
-  it("makes a Scotch yoke's guide Prismatic, so the yoke slides without turning", () => {
-    const [issue] = said(yokeOnPinInSlotFixture()).issues;
-    expect(issue.summary).toBe('With the input held still, link CD can still move.');
-    // B Prismatic counts as well, but B rides a slot in the moving yoke, and
-    // the solver refuses a Prismatic joint on a moving carrier; it is not
-    // offered.
-    expect(issue.fixes).toEqual(['Set joint C to Prismatic']);
-  });
-
-  it('says a count that is wrong and an input that is missing together', () => {
-    // The solver stops at the count, and used to say only that; the input was
-    // asked for once the count was fixed.
-    const { issues } = said(hangingLinkNoInputFixture());
-    expect(issues.map((issue) => issue.title)).toEqual([
-      '2 degrees of freedom, needs 1',
-      'No input is set',
-    ]);
-    // With no input to hold, a fix has to leave a freedom some joint could
-    // drive: grounding B, or welding it, leaves one -- the hanging link's.
-    expect(issues[0].fixes).toEqual([
-      'Delete link CE',
-      'Attach Link at joint E, then ground its far end',
-    ]);
-    expect(issues[1].fixes).toEqual(['Add Input to joint A']);
-  });
-
-  it('says an input that cannot be one beside the count, which is not its doing', () => {
-    const { issues } = said(couplerInputAndHangingLinkFixture());
-    expect(issues.map((issue) => issue.title)).toEqual([
-      "Joint E can't be the input",
-      '2 degrees of freedom, needs 1',
-    ]);
-    // Not "with the input held still": this one cannot be held.
-    expect(issues[1].summary).toBe('The mechanism can move in 2 independent ways.');
-    expect(issues[1].fixes).toEqual([
-      'Delete link CF',
-      'Attach Link at joint F, then ground its far end',
-    ]);
-  });
-
-  it('says what each loose link needs, where no single edit is enough', () => {
-    const [issue] = said(plateWithTwoHangingLinksFixture()).issues;
-    expect(issue.title).toBe('3 degrees of freedom, needs 1');
-    expect(issue.summary).toBe('With the input held still, link AB and link FG can still move.');
-    expect(issue.explain).toContain('make one, and this list updates');
-    // Every way out for each, the two for one link together: deleting it, or
-    // holding its free end to ground.
-    expect(issue.fixes).toEqual([
-      'Delete link AB',
-      'Attach Link at joint A, then ground its far end',
-      'Delete link FG',
-      'Attach Link at joint G, then ground its far end',
-    ]);
-  });
-
-  it('names what frees a stuck input, though a loose link will still need its own fix', () => {
-    const [issue] = said(plateHeldByAGroundedLinkFixture()).issues;
-    expect(issue.title).toBe("Input at joint D can't turn");
-    expect(issue.summary).toBe('Link BDF and link FG are locked in place by the ground.');
-    // Neither leaves exactly one freedom, because AB still hangs loose -- the
-    // next issue, once the input can turn. The parts are named, not described.
-    expect(issue.fixes).toEqual(['Turn off Grounded for joint G', 'Delete link FG']);
-  });
-
-  it('says a crank locked by a grounded link at a slot pin cannot turn, not that it is at a limit', () => {
-    const [issue] = said(crankLockedAtASlotPinFixture()).issues;
-    expect(issue.title).toBe("Input at joint H can't turn");
-    expect(issue.summary).toBe('Link HI and link IJ are locked in place by the ground.');
-    expect(issue.fixes).toEqual(['Turn off Grounded for joint J', 'Delete link IJ']);
-  });
-
-  it('counts a link hung beside a joint with the linkage, and does not brace it there', () => {
-    // H sits a hair from F, but joining them braces the six-bar rigid: the
-    // merge is counted on the whole machine, and it is not offered.
-    const { issues, ready } = said(sixBarLinkHungBesideAJointFixture());
-    expect(ready).toEqual([false]);
-    expect(issues[0].summary).toBe('With the input held still, link DH can still move.');
-    expect(issues[0].fixes).toEqual(['Delete link DH', 'Set joint D to Welded', 'Ground joint H']);
-  });
-
-  it('joins a rod dropped short of the crank pin, rather than giving it a slider of its own', () => {
-    const { issues, ready } = said(rodShortOfTheCrankPinFixture());
-    expect(ready).toEqual([true, false]);
-    expect(issues).toHaveLength(1);
-    expect(issues[0].title).toBe("Joint D isn't joined to joint B");
-    expect(issues[0].summary).toBe(
-      'Joint D doesn’t quite touch joint B, so they’re separate joints.'
-    );
-    expect(issues[0].fixes).toEqual(['Drag joint D onto joint B']);
-  });
-
-  it('draws the missing coupler first, and only then offers the rocker its own input', () => {
-    const { issues } = said(missingCouplerFixture());
-    expect(issues.map((issue) => issue.title)).toEqual(["Link CD isn't joined to link AB"]);
-    expect(issues[0].summary).toBe("Nothing joins link CD to link AB, so they're two mechanisms.");
-    expect(issues[0].fixes).toEqual([
-      'Attach Link from joint C to joint B',
-      'Add Input to joint D',
-    ]);
-  });
-
-  it('names two joints drawn exactly on top of each other', () => {
-    const { issues } = said(rockerOnTheCouplerPinFixture());
-    expect(issues.map((issue) => issue.fixes)).toEqual([
-      ['Drag joint E onto joint C'],
-      ['Drag joint E onto joint C'],
-    ]);
-  });
-
-  it('drags the joint that is not locked onto the one that is', () => {
-    const { issues } = said(lockedRockerBesideCouplerFixture());
-    expect(issues[0].title).toBe("Joint C isn't joined to joint E");
-    expect(issues[0].fixes).toEqual(['Drag joint C onto joint E']);
-  });
-
-  it('deletes a brace across a Scotch yoke before freeing a guide that starts at a limit', () => {
-    // Pin-in-slot at C counts one too, but the yoke then starts at a limit: it
-    // is listed after the edit that leaves the drawing ready to play.
-    const [issue] = said(bracedScotchYokeFixture()).issues;
-    expect(issue.title).toBe("Over-constrained, can't move");
-    expect(issue.fixes).toEqual(['Delete link BD', 'Set joint C to Pin-in-slot']);
-  });
-
-  it('moves an input off a welded knee, and does not unweld a knee that counts two', () => {
-    const [issue] = said(inputOnTheWeldedKneeFixture()).issues;
-    expect(issue.title).toBe("Joint C can't be the input");
-    expect(issue.fixes).toEqual(['Add Input to joint A']);
-  });
-
-  it('names both edits where a knee was grounded and its weld left off', () => {
-    const [issue] = said(groundedKneeLeftUnweldedFixture()).issues;
-    expect(issue.title).toBe("Over-constrained, can't move");
-    expect(issue.fixes[0]).toBe('Turn off Grounded for joint C, then set joint C to Welded');
-  });
-
-  it('lets a plate grounded at every joint turn by leaving it one support', () => {
-    const [issue] = unassignedOf(plateGroundedEverywhereFixture());
-    expect(issue.title).toBe('Link ABC is grounded at every joint');
-    expect(issue.fixes).toEqual(['Turn off Grounded for joint A and joint B']);
   });
 
   it('runs once the drawer is done with it, every one', () => {

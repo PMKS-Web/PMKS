@@ -52,6 +52,7 @@ export type Prose = ReadonlyArray<string | PartRef>;
 export type IssueSeverity = 'blocker' | 'warning' | 'unassigned';
 
 export interface SetupIssue {
+  kind: IssueKind;        // stable machine-readable id, independent of English wording
   severity: IssueSeverity;
   title: string;          // plain text
   summary: Prose;
