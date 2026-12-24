@@ -4,6 +4,8 @@
  *
  *   - a joint on one link offers Force, in the Edit panel and on its menu, and
  *     the load lands on the joint in one undo step;
+ *   - its base then drags off the joint, and Undo and Redo restore the point
+ *     and the link it acts on;
  *   - a joint two links share, or a grounded one, grays both, in the same words;
  *   - in an analysis mode the menu row works at the start pose and nowhere else;
  *   - a new force is selected with its magnitude ready to type, however it was
@@ -88,6 +90,7 @@ const menuForce = (page) =>
     has: page.locator('.cm-row__label', { hasText: /^Force$/ }),
   });
 const undoKey = process.platform === 'darwin' ? 'Meta+z' : 'Control+z';
+const redoKey = process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+y';
 const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
 
 try {
@@ -153,14 +156,20 @@ try {
     const drawn = await page.evaluate(() => {
       const halo = document.querySelector('.forceHalo path');
       const line = document.querySelector('.forceLine');
+      // The token as this page resolves it, spelled the way a stroke is.
+      const swatch = halo.parentNode.appendChild(halo.cloneNode());
+      swatch.style.stroke = 'var(--canvas-halo)';
+      const token = getComputedStyle(swatch).stroke;
+      swatch.remove();
       return {
+        token,
         halo: getComputedStyle(halo).stroke,
         wider: halo.getAttribute('stroke-width') / line.getAttribute('stroke-width'),
       };
     });
     check(
       `${style}: a light edge shows around the shaft`,
-      drawn.halo === 'rgb(255, 255, 255)' && drawn.wider > 1.2,
+      drawn.token !== 'none' && drawn.halo === drawn.token && drawn.wider > 1.2,
       drawn
     );
   }
@@ -190,6 +199,36 @@ try {
   await page.waitForTimeout(500);
   now = await state(page);
   check('the menu row does the same as the button', near(now.at ?? [], hook) && isReady(now), now);
+
+  // --- its base dragged off T, then undone and redone ----------------------
+  const attached = now;
+  const base = await toScreen(page, hook);
+  const inward = await toScreen(page, [(hook[0] + foot[0]) / 2, (hook[1] + foot[1]) / 2]);
+  // A quarter of the way down the boom, clear of T and of C.
+  const drop = { x: (base.x + inward.x) / 2, y: (base.y + inward.y) / 2 };
+  await page.mouse.move(base.x, base.y);
+  await page.mouse.down();
+  await page.mouse.move(drop.x, drop.y, { steps: 10 });
+  await page.screenshot({ path: `${OUT}/5-base-dragged.png` });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const dragged = await state(page);
+  const landed = await toScreen(page, dragged.at);
+  check(
+    'the base of the selected force drags off T, along the boom',
+    Math.hypot(landed.x - drop.x, landed.y - drop.y) < 6 &&
+      dragged.link === attached.link &&
+      near(await jointAt(page, 'T'), hook),
+    { dragged, landed, drop }
+  );
+  await page.keyboard.press(undoKey);
+  await page.waitForTimeout(500);
+  now = await state(page);
+  check('Undo puts it back on T, on the same link', sameForce(now, attached), { now, attached });
+  await page.keyboard.press(redoKey);
+  await page.waitForTimeout(500);
+  now = await state(page);
+  check('Redo puts it back where it was dropped', sameForce(now, dragged), { now, dragged });
   await onGrid(page, (g) => g.mechanismSrv.deleteForce(g.mechanismSrv.forces[0]));
 
   // --- refused, in the same words -----------------------------------------
@@ -212,7 +251,7 @@ try {
       (await row.getAttribute('aria-disabled')) === 'true' || (await row.isDisabled()),
       said
     );
-    await page.screenshot({ path: `${OUT}/5-refused-${id}.png` });
+    await page.screenshot({ path: `${OUT}/6-refused-${id}.png` });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
   }
@@ -234,7 +273,7 @@ try {
     now.forces === 1 && isReady(now),
     now
   );
-  await page.screenshot({ path: `${OUT}/6-aimed.png` });
+  await page.screenshot({ path: `${OUT}/7-aimed.png` });
   await onGrid(page, (g) => g.mechanismSrv.deleteForce(g.mechanismSrv.forces[0]));
 
   // --- an analysis mode ----------------------------------------------------
@@ -273,7 +312,7 @@ try {
     g.tabService.sheetExpanded.set(true);
   });
   await phone.waitForTimeout(600);
-  await phone.screenshot({ path: `${OUT}/7-phone-joint.png` });
+  await phone.screenshot({ path: `${OUT}/8-phone-joint.png` });
   await panelForce(phone).tap();
   await phone.waitForTimeout(600);
   now = await state(phone);
@@ -282,7 +321,7 @@ try {
     now.forces === 1 && now.type === 'Force' && now.focused === null,
     now
   );
-  await phone.screenshot({ path: `${OUT}/8-phone-force.png` });
+  await phone.screenshot({ path: `${OUT}/9-phone-force.png` });
 
   check('nothing threw', errors.length === 0, errors.slice(0, 2));
 } finally {
@@ -297,5 +336,14 @@ function isReady(now) {
     now.focused === 'force-magnitude' &&
     !!now.value &&
     now.picked === now.value
+  );
+}
+
+/** One force, at the same point and pointing the same way, on the same link. */
+function sameForce(now, then) {
+  // An undo entry is a URL, which rounds: a thousandth is far below a pixel.
+  const close = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3;
+  return (
+    now.forces === 1 && now.link === then.link && close(now.at, then.at) && close(now.end, then.end)
   );
 }

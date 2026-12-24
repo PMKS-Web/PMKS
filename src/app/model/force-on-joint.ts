@@ -107,6 +107,9 @@ export function refuseForceAttachment(
  * The refused joint of `link` that `point` is on, if any: within `within` of
  * its center. The nearest one, should two be that close.
  *
+ * A point nearer a joint that does take a force is on that joint instead: a
+ * tracer point placed close beside a grounded pin keeps the load put on it.
+ *
  * `within` is a size on the drawing, the pin's own radius, and a short link
  * can be smaller than that; so it is capped at a quarter of the way to the
  * pin's furthest neighbor on its piece, which leaves most of a short bar free
@@ -129,7 +132,13 @@ export function refusedJointAt(
       nearestGap = gap;
     }
   }
-  return nearest;
+  const onPermitted = link.joints.some(
+    (joint) =>
+      joint instanceof RealJoint &&
+      !refuseForceOnJoint(joint) &&
+      Math.hypot(joint.x - point.x, joint.y - point.y) < nearestGap - 1e-9
+  );
+  return onPermitted ? undefined : nearest;
 }
 
 /**

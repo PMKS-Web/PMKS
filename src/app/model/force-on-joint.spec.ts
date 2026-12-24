@@ -114,6 +114,18 @@ describe('moving a force off a joint that refuses it', () => {
     expect(refusedJointAt(boom, { x: 2, y: 0 }, 0.1)).toBeUndefined();
   });
 
+  // Within the pin's reach, and still a joint of its own the reader picked.
+  it('leaves a load on a tracer point that is close beside a refused pin', () => {
+    const o = new RevJoint('O', 0, 0, false, true);
+    const p = new RevJoint('P', 0.05, 0);
+    const boom = wire('OPT', [o, p, new RevJoint('T', 4, 0)]);
+    expect(forceOffRefusedJoint(boom, p, 0.1, 0.5)).toBeUndefined();
+    expect(refusedJointAt(boom, { x: 0.01, y: 0 }, 0.1)).toBe(o);
+    // Exactly on both, the load is still ambiguous.
+    p.x = 0;
+    expect(refusedJointAt(boom, o, 0.1)).toBe(o);
+  });
+
   it('moves the force along its bar, toward the other end, by the margin', () => {
     const { o, boom } = crane();
     const off = forceOffRefusedJoint(boom, { x: 0, y: 0 }, 0.1, 0.5);
