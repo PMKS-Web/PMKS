@@ -55,34 +55,37 @@
 </svg:g>
 @if (picked && guide.force() === f) {
   @let shape = angleGuide(f, scale);
-  <svg:g class="forceAngleGuide" [attr.stroke-width]="grid.scaleWithZoom(1.5)">
-    <svg:path
-      [attr.d]="
-        'M ' +
-        shape.axis.x +
-        ' ' +
-        shape.axis.y +
-        ' L ' +
-        shape.at.x +
-        ' ' +
-        shape.at.y +
-        ' L ' +
-        shape.along.x +
-        ' ' +
-        shape.along.y
-      "
-      [attr.stroke-dasharray]="grid.scaleWithZoom(5) + ' ' + grid.scaleWithZoom(4)"
-    />
-    <svg:path [attr.d]="shape.arc" />
-    <svg:g [upright]="shape.labelAt">
-      <svg:text
-        text-anchor="middle"
-        dominant-baseline="central"
-        [attr.font-size]="grid.scaleWithZoom(12)"
-        [attr.stroke-width]="grid.scaleWithZoom(4)"
-      >
-        {{ angleLabel(shape.angle) }}
-      </svg:text>
+  <svg:g class="forceAngleGuide hoverDimension" style="pointer-events: none">
+    <svg:g class="hairline">
+      <svg:path
+        [attr.d]="
+          'M ' +
+          shape.axis.x +
+          ' ' +
+          shape.axis.y +
+          ' L ' +
+          shape.at.x +
+          ' ' +
+          shape.at.y +
+          ' L ' +
+          shape.along.x +
+          ' ' +
+          shape.along.y
+        "
+        [attr.stroke-width]="grid.scaleWithZoom(1)"
+      />
+      <svg:path
+        [attr.d]="shape.arc"
+        [attr.stroke-width]="grid.scaleWithZoom(1)"
+        fill="none"
+        marker-end="url(#hairlineArrow)"
+      />
     </svg:g>
+    <svg:g
+      canvasPill
+      class="dimensionPill"
+      [upright]="shape.labelAt"
+      [label]="angleLabel(shape.angle)"
+    ></svg:g>
   </svg:g>
 }
