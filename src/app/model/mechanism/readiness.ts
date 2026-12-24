@@ -359,8 +359,9 @@ function issueForFailure(
     }
 
     case 'solver-error':
-      // The solve threw, so there is no finding to report -- only what the
-      // drawing itself says, which is exactly what the fallback is made of.
+      // The solve threw or its post-solve rigidity guard rejected a non-rigid
+      // cycle that the coupled solver could not repair; fall back to the
+      // generic unexplained issue.
       return unexplainedIssue(partition, mechanism);
 
     case 'input-refused': {

@@ -10,6 +10,7 @@ import {
   PositionSolverDriveState,
   PRISMATIC_INPUT_STEP,
   SAMPLES_PER_STROKE,
+  URL_COORDINATE_GRAIN,
 } from './position-solver';
 import { InstantCenter } from '../instant-center';
 import { Loop, LoopSolver } from './loop-solver';
@@ -34,7 +35,10 @@ export type MechanismFailure =
   | 'hidden-freedom'
   | 'cycle-never-closes'
   | 'cylinder-has-no-travel'
-  /** The solve threw. Nothing is known but that, and readiness says so. */
+  /**
+   * The solve threw, or the post-solve geometric invariant guard rejected a
+   * non-rigid cycle that the coupled solver could not repair.
+   */
   | 'solver-error'
   /** Past the most machines one drawing runs (`MOST_MACHINES`), so not solved at all. */
   | 'too-many-machines'
@@ -514,8 +518,17 @@ export class Mechanism {
   private wholeAttempted = false;
 
   /**
+   * Maximum relative rigid-body stretch or slider-slot / grounded-pin drift
+   * allowed before a walked cycle is rejected as non-rigid and handed to the
+   * coupled solver. Healthy cycles stay well under 1e-5; 1e-3 leaves a wide
+   * safety margin while catching any visible stretching or off-slot drift.
+   */
+  private static readonly MAX_CONSTRAINT_VIOLATION = 1e-3;
+
+  /**
    * Solve the drawing as one system when the joint-by-joint walk cannot take a
-   * first step from where it was drawn.
+   * first step from where it was drawn, or when the post-solve constraint guard
+   * rejects a non-rigid walk.
    *
    * The walk places joints outward from the input one at a time, and some
    * drawings cannot be put in that order from where their input is: set the
@@ -527,14 +540,6 @@ export class Mechanism {
    * a dead position. Returns whether it was asked, since its answer then
    * stands, valid or not.
    */
-  /**
-   * Maximum relative rigid-body stretch or slider-slot drift allowed before a
-   * walked cycle is rejected as non-rigid and handed to the coupled solver.
-   * Healthy cycles stay well under 1e-5; 1e-3 leaves a wide safety margin while
-   * catching any visible stretching or off-slot drift.
-   */
-  private static readonly MAX_CONSTRAINT_VIOLATION = 1e-3;
-
   private solveWholeInstead(
     inputAngVel: number,
     revoluteStep: number,
@@ -1246,20 +1251,28 @@ export class Mechanism {
     }
 
     // Post-solve geometric invariant guard: verify every rigid body kept its
-    // drawn shape and handedness, and every slider stayed on its slot or rail.
-    // If the closed-form walk stretched a bar or dropped a rider off its slot,
-    // retry once through the coupled simultaneous solver; if that also fails,
-    // refuse the cycle rather than animating non-rigid geometry.
+    // drawn shape and handedness, every grounded pin stayed fixed, and every
+    // slider stayed on its slot or rail (with the same 4 * URL_COORDINATE_GRAIN
+    // floor PositionSolver uses for legacy 3-decimal links). If the closed-form
+    // walk violates these, retry once through the coupled simultaneous solver;
+    // if that also fails, refuse the cycle rather than animating non-rigid
+    // geometry.
     if (this.mechanismValid && this._joints.length > 1) {
       const violation = measureConstraintViolations(this._joints, this._links[0]);
+      const positionLimit = Math.max(
+        Mechanism.MAX_CONSTRAINT_VIOLATION * violation.drawingScale,
+        4 * URL_COORDINATE_GRAIN
+      );
       if (
         violation.reflected ||
         violation.rigidStretch > Mechanism.MAX_CONSTRAINT_VIOLATION ||
-        violation.slotDrift > Mechanism.MAX_CONSTRAINT_VIOLATION
+        violation.slotDrift > positionLimit ||
+        violation.groundDrift > positionLimit
       ) {
         if (this.solveWholeInstead(requestedAngVel, revoluteStep, prismaticStep, false)) {
           return;
         }
+        console.warn('Refused non-rigid solved cycle:', violation);
         this.setMechanismInvalid('solver-error');
       }
     }

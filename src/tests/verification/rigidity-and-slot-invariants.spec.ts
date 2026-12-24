@@ -5,7 +5,7 @@ import { Force } from '../../app/model/force';
 import { Mechanism } from '../../app/model/mechanism/mechanism';
 import { partitionMechanisms } from '../../app/model/mechanism/mechanism-partition';
 import { measureConstraintViolations } from '../../app/model/mechanism/constraint-residuals';
-import { PositionSolver } from '../../app/model/mechanism/position-solver';
+import { PositionSolver, URL_COORDINATE_GRAIN } from '../../app/model/mechanism/position-solver';
 import { MODEL_SCALE } from '../../app/model/render-scale';
 import { LengthUnit } from '../../app/model/unit-enums';
 import { decodeDrawing, solvedDrawing } from '../../test-utils/machine-facts/drawing';
@@ -33,7 +33,11 @@ function shuffled<T>(items: readonly T[], rand: () => number): T[] {
   return copy;
 }
 
-function solvePermuted(payload: string, order: 'reverse' | number): Mechanism[] {
+function solvePermuted(
+  payload: string,
+  order: 'reverse' | number,
+  sampling: 'adaptive' | 'degree' = 'degree'
+): Mechanism[] {
   const { target, settings } = decodeDrawing(payload);
   const rand = typeof order === 'number' ? mulberry32(order) : undefined;
   const permute = <T>(arr: readonly T[]): T[] =>
@@ -71,7 +75,7 @@ function solvePermuted(payload: string, order: 'reverse' | number): Mechanism[] 
       settings.isGravity.value,
       lengthUnit,
       speed,
-      'degree',
+      sampling,
       new Set(partition.ownJoints.map((j) => j.id))
     );
   });
@@ -81,33 +85,74 @@ describe('runtime rigidity guard and geometric-invariant sweep', () => {
   const cases = publishedCases();
 
   describe('Layer 1: runtime post-solve constraint guard', () => {
-    it('heals or refuses reordered Toggle Press rather than animating stretched links', () => {
+    it('heals reordered Toggle Press via the coupled solver rather than animating stretched links', () => {
       const togglePress = cases.find((c) => c.title === 'Toggle press');
       expect(togglePress).toBeDefined();
 
-      let validCount = 0;
+      let sawCoupledRecovery = false;
       for (const order of ['reverse' as const, 1, 2, 3, 4, 5]) {
         const machines = solvePermuted(togglePress!.payload, order);
         expect(machines.length).toBeGreaterThan(0);
         for (const mechanism of machines) {
-          if (mechanism.isMechanismValid()) {
-            validCount++;
-            const v = measureConstraintViolations(mechanism.joints, mechanism.links[0]);
-            expect(v.reflected).toBe(false);
-            expect(v.rigidStretch).toBeLessThan(1e-3);
-            expect(v.slotDrift).toBeLessThan(1e-3);
-          } else {
-            expect(mechanism.failure).toBe('solver-error');
-          }
+          expect(mechanism.isMechanismValid()).toBe(true);
+          if (PositionSolver.coupledRoute) sawCoupledRecovery = true;
+          const v = measureConstraintViolations(mechanism.joints, mechanism.links[0]);
+          const posLimit = Math.max(1e-3 * v.drawingScale, 4 * URL_COORDINATE_GRAIN);
+          expect(v.reflected).toBe(false);
+          expect(v.rigidStretch).toBeLessThan(1e-3);
+          expect(v.slotDrift).toBeLessThan(posLimit);
+          expect(v.groundDrift).toBeLessThan(posLimit);
         }
       }
-      // The coupled-solver fallback should keep Toggle press runnable and rigid.
-      expect(validCount).toBeGreaterThan(0);
+      expect(sawCoupledRecovery).toBe(true);
     });
 
-    it('refuses a cycle with solver-error if even the coupled route violates rigidity', () => {
+    it('keeps small 3-decimal legacy rocking floating-slot drawings valid', () => {
+      // Take the real Scotch Yoke template (which rocks a floating slider on a
+      // slotted bar), scale it down to small spans (0.2 and 0.8 user units),
+      // and round all coordinates to 0.001 user units as pre-#62 links did.
+      const scotch = cases.find((c) => c.id === 'template.scotch-yoke');
+      expect(scotch).toBeDefined();
+      const round3 = (u: number) => Math.round(u * 1000) / 1000;
+      for (const targetSpan of [0.2, 0.8]) {
+        const { target, settings } = decodeDrawing(scotch!.payload);
+        const xs = target.joints.map((j) => j.x);
+        const ys = target.joints.map((j) => j.y);
+        const currentSpan = Math.max(
+          Math.max(...xs) - Math.min(...xs),
+          Math.max(...ys) - Math.min(...ys)
+        );
+        const factor = (targetSpan * MODEL_SCALE) / currentSpan;
+        for (const joint of target.joints) {
+          joint.x = round3((joint.x * factor) / MODEL_SCALE) * MODEL_SCALE;
+          joint.y = round3((joint.y * factor) / MODEL_SCALE) * MODEL_SCALE;
+        }
+        const partitions = partitionMechanisms(
+          target.joints,
+          target.links,
+          target.forces
+        ).mechanisms;
+        expect(partitions.length).toBe(1);
+        const p = partitions[0];
+        const mechanism = new Mechanism(
+          p.joints,
+          p.links,
+          p.forces,
+          [],
+          settings.isGravity.value,
+          'm',
+          (settings.inputSpeed.value * 2 * Math.PI) / 60,
+          'adaptive',
+          new Set(p.ownJoints.map((j) => j.id))
+        );
+        expect(mechanism.isMechanismValid()).toBe(true);
+      }
+    });
+
+    it('refuses a cycle with solver-error if both the walk and coupled route violate rigidity', () => {
       const origStep = PositionSolver.determinePositionAnalysis.bind(PositionSolver);
       let stepInPass = 0;
+      const routesSeen = new Set<boolean>();
       const origReset = PositionSolver.resetStaticVariables.bind(PositionSolver);
       const resetSpy = vi.spyOn(PositionSolver, 'resetStaticVariables').mockImplementation(() => {
         stepInPass = 0;
@@ -118,6 +163,7 @@ describe('runtime rigidity guard and geometric-invariant sweep', () => {
         .mockImplementation((...args) => {
           const result = origStep(...args);
           stepInPass++;
+          routesSeen.add(PositionSolver.coupledRoute);
           // Shift joint C on one interior frame by ~2% of the drawing span:
           // small enough not to trigger the 5% fold-jump subdivision, yet well
           // above the 0.1% runtime rigidity guard on both solver routes.
@@ -127,11 +173,15 @@ describe('runtime rigidity guard and geometric-invariant sweep', () => {
           }
           return result;
         });
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         const { mechanism } = buildMechanism(teachingLabFourBarFixture());
         expect(mechanism.isMechanismValid()).toBe(false);
         expect(mechanism.failure).toBe('solver-error');
+        expect(routesSeen.has(false)).toBe(true);
+        expect(routesSeen.has(true)).toBe(true);
       } finally {
+        warnSpy.mockRestore();
         spy.mockRestore();
         resetSpy.mockRestore();
       }
@@ -143,43 +193,74 @@ describe('runtime rigidity guard and geometric-invariant sweep', () => {
       expect(cases.length).toBeGreaterThan(150);
     });
 
-    it('preserves rigid-body lengths, handedness, and slider slots in published order', () => {
+    it('preserves rigid-body lengths, handedness, grounded pins, and slots in published order (degree & adaptive)', () => {
       const failures: string[] = [];
       let checked = 0;
-      for (const published of cases) {
-        const { mechanisms } = solvedDrawing(published.payload, 'degree');
-        mechanisms.forEach((mechanism, index) => {
-          if (!mechanism.isMechanismValid()) return;
-          checked++;
-          const v = measureConstraintViolations(mechanism.joints, mechanism.links[0]);
-          // Rigid-body stretch stays under 1e-5; slot drift allows up to 2e-4
-          // for legacy 3-decimal cylinder URLs (e.g. Aircraft Landing Gear's
-          // barrel tip rounding of 1.1e-4 relative to its 40 cm span).
-          if (v.reflected || v.rigidStretch >= 1e-5 || v.slotDrift >= 2e-4) {
-            failures.push(
-              `${published.title} (M${index + 1}): stretch=${v.rigidStretch.toExponential(2)}, slot=${v.slotDrift.toExponential(2)}, reflected=${v.reflected}`
-            );
-          }
-        });
-      }
-      expect(checked).toBeGreaterThan(150);
-      expect(failures).toEqual([]);
-    });
-
-    it('preserves rigid-body lengths, handedness, and slider slots under reversed and seeded-shuffled creation order', () => {
-      const failures: string[] = [];
-      const orders: ('reverse' | number)[] = ['reverse', 17, 42];
-      let checked = 0;
-      for (const published of cases) {
-        for (const order of orders) {
-          const mechanisms = solvePermuted(published.payload, order);
+      for (const sampling of ['degree', 'adaptive'] as const) {
+        for (const published of cases) {
+          const { mechanisms } = solvedDrawing(published.payload, sampling);
           mechanisms.forEach((mechanism, index) => {
             if (!mechanism.isMechanismValid()) return;
             checked++;
             const v = measureConstraintViolations(mechanism.joints, mechanism.links[0]);
-            if (v.reflected || v.rigidStretch >= 1e-4 || v.slotDrift >= 2e-4) {
+            // Rigid stretch stays under 1e-5; position offsets use the same
+            // 4 * URL_COORDINATE_GRAIN floor as PositionSolver (covering legacy
+            // 3-decimal links such as Aircraft Landing Gear, whose rider starts
+            // 0.0445 model units off its barrel line at frame 0 / closing frame
+            // while interior frames sit on the slot).
+            const posLimit = Math.max(1e-5 * v.drawingScale, 4 * URL_COORDINATE_GRAIN);
+            if (
+              v.reflected ||
+              v.rigidStretch >= 1e-5 ||
+              v.slotDrift >= posLimit ||
+              v.groundDrift >= posLimit
+            ) {
               failures.push(
-                `${published.title} (M${index + 1}, order=${order}): stretch=${v.rigidStretch.toExponential(2)}, slot=${v.slotDrift.toExponential(2)}, reflected=${v.reflected}`
+                `${published.title} (M${index + 1}, ${sampling}): stretch=${v.rigidStretch.toExponential(2)}, slot=${v.slotDrift.toExponential(2)}, ground=${v.groundDrift.toExponential(2)}, reflected=${v.reflected}`
+              );
+            }
+          });
+        }
+      }
+      expect(checked).toBeGreaterThan(300);
+      expect(failures).toEqual([]);
+    });
+
+    it('preserves validity and geometric invariants under reversed and seeded-shuffled creation order', () => {
+      const failures: string[] = [];
+      const orders: ('reverse' | number)[] = ['reverse', 17, 42];
+      let checked = 0;
+      for (const published of cases) {
+        const baseline = solvedDrawing(published.payload, 'degree').mechanisms.map((m) =>
+          m.isMechanismValid()
+        );
+        const baselineValidCount = baseline.filter(Boolean).length;
+        for (const order of orders) {
+          const mechanisms = solvePermuted(published.payload, order, 'degree');
+          const validCount = mechanisms.filter((m) => m.isMechanismValid()).length;
+          if (validCount !== baselineValidCount) {
+            const refusedByGuard = mechanisms.filter(
+              (m) => !m.isMechanismValid() && m.failure === 'solver-error'
+            );
+            if (refusedByGuard.length > 0) {
+              failures.push(
+                `${published.title} (order=${order}): guard refused ${refusedByGuard.length} machine(s) (valid ${baselineValidCount} -> ${validCount})`
+              );
+            }
+          }
+          mechanisms.forEach((mechanism, index) => {
+            if (!mechanism.isMechanismValid()) return;
+            checked++;
+            const v = measureConstraintViolations(mechanism.joints, mechanism.links[0]);
+            const posLimit = Math.max(1e-4 * v.drawingScale, 4 * URL_COORDINATE_GRAIN);
+            if (
+              v.reflected ||
+              v.rigidStretch >= 1e-4 ||
+              v.slotDrift >= posLimit ||
+              v.groundDrift >= posLimit
+            ) {
+              failures.push(
+                `${published.title} (M${index + 1}, order=${order}): stretch=${v.rigidStretch.toExponential(2)}, slot=${v.slotDrift.toExponential(2)}, ground=${v.groundDrift.toExponential(2)}, reflected=${v.reflected}`
               );
             }
           });

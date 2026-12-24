@@ -1,4 +1,4 @@
-import { Joint, PrisJoint } from '../joint';
+import { Joint, PrisJoint, RealJoint } from '../joint';
 import { bodiesUnder, Link } from '../link';
 
 /**
@@ -10,16 +10,20 @@ import { bodiesUnder, Link } from '../link';
  * than only that it matches a number someone wrote down.
  *
  * They also back the post-solve rigidity guard in `Mechanism`: after a cycle is
- * walked, every rigid body and slider slot is checked against frame 0 so a
- * closed-form ordering bug can never silently animate stretching bars or
- * off-slot riders.
+ * walked, every rigid body, grounded pin, and slider slot/rail is checked
+ * against the drawn geometry so a closed-form ordering bug can never silently
+ * animate stretching bars or off-slot riders.
  */
 
 export interface ConstraintViolations {
   /** Worst relative distance change across every pair of joints in a rigid body. */
   rigidStretch: number;
-  /** Worst perpendicular drift of any slider from its slot or rail, relative to drawing span. */
+  /** Worst perpendicular distance of any slider from its slot or rail, in model units. */
   slotDrift: number;
+  /** Worst displacement of any grounded pin from its frame-0 position, in model units. */
+  groundDrift: number;
+  /** Frame-0 bounding-box span in model units (floor 1e-9). */
+  drawingScale: number;
   /** True if any non-collinear rigid body flipped handedness (reflected) relative to frame 0. */
   reflected: boolean;
 }
@@ -60,8 +64,8 @@ export function slotResidual(
 }
 
 /**
- * Measure the worst rigid-body stretch, slider slot/rail drift, and rigid-body
- * reflection across every frame of a solved cycle relative to frame 0.
+ * Measure the worst rigid-body stretch, slider slot/rail offset, grounded-pin
+ * displacement, and rigid-body reflection across every solved frame.
  */
 export function measureConstraintViolations(
   frames: readonly (readonly Joint[])[],
@@ -69,7 +73,7 @@ export function measureConstraintViolations(
 ): ConstraintViolations {
   const start = frames[0];
   if (frames.length <= 1 || !start || start.length === 0) {
-    return { rigidStretch: 0, slotDrift: 0, reflected: false };
+    return { rigidStretch: 0, slotDrift: 0, groundDrift: 0, drawingScale: 1, reflected: false };
   }
 
   let minX = Infinity;
@@ -139,28 +143,33 @@ export function measureConstraintViolations(
 
   const floatingSlots: { k: number; ia: number; ib: number }[] = [];
   const groundedRails: { k: number; ax: number; ay: number; bx: number; by: number }[] = [];
+  const groundedPins: { k: number; x0: number; y0: number }[] = [];
   for (let k = 0; k < start.length; k++) {
     const joint = start[k];
-    if (!(joint instanceof PrisJoint)) continue;
-    if (joint.carrier && joint.slotJointA && joint.slotJointB) {
-      const ia = indexById.get(joint.slotJointA.id);
-      const ib = indexById.get(joint.slotJointB.id);
-      if (ia !== undefined && ib !== undefined) {
-        floatingSlots.push({ k, ia, ib });
+    if (joint instanceof PrisJoint) {
+      if (joint.carrier && joint.slotJointA && joint.slotJointB) {
+        const ia = indexById.get(joint.slotJointA.id);
+        const ib = indexById.get(joint.slotJointB.id);
+        if (ia !== undefined && ib !== undefined) {
+          floatingSlots.push({ k, ia, ib });
+        }
+      } else if (joint.ground) {
+        groundedRails.push({
+          k,
+          ax: joint.x,
+          ay: joint.y,
+          bx: joint.x + Math.cos(joint.angle_rad),
+          by: joint.y + Math.sin(joint.angle_rad),
+        });
       }
-    } else if (joint.ground) {
-      groundedRails.push({
-        k,
-        ax: joint.x,
-        ay: joint.y,
-        bx: joint.x + Math.cos(joint.angle_rad),
-        by: joint.y + Math.sin(joint.angle_rad),
-      });
+    } else if (joint instanceof RealJoint && joint.ground) {
+      groundedPins.push({ k, x0: joint.x, y0: joint.y });
     }
   }
 
   let rigidStretch = 0;
   let slotDrift = 0;
+  let groundDrift = 0;
   let reflected = false;
 
   for (let f = 1; f < frames.length; f++) {
@@ -191,8 +200,7 @@ export function measureConstraintViolations(
       const pk = frame[k];
       const pa = frame[ia];
       const pb = frame[ib];
-      const s = slotResidual(pk.x, pk.y, pa.x, pa.y, pb.x, pb.y);
-      const drift = Math.abs(s) / drawingScale;
+      const drift = Math.abs(slotResidual(pk.x, pk.y, pa.x, pa.y, pb.x, pb.y));
       if (!Number.isFinite(drift)) {
         slotDrift = Infinity;
       } else if (drift > slotDrift) {
@@ -201,15 +209,23 @@ export function measureConstraintViolations(
     }
     for (const { k, ax, ay, bx, by } of groundedRails) {
       const pk = frame[k];
-      const s = slotResidual(pk.x, pk.y, ax, ay, bx, by);
-      const drift = Math.abs(s) / drawingScale;
+      const drift = Math.abs(slotResidual(pk.x, pk.y, ax, ay, bx, by));
       if (!Number.isFinite(drift)) {
         slotDrift = Infinity;
       } else if (drift > slotDrift) {
         slotDrift = drift;
       }
     }
+    for (const { k, x0, y0 } of groundedPins) {
+      const pk = frame[k];
+      const drift = Math.hypot(pk.x - x0, pk.y - y0);
+      if (!Number.isFinite(drift)) {
+        groundDrift = Infinity;
+      } else if (drift > groundDrift) {
+        groundDrift = drift;
+      }
+    }
   }
 
-  return { rigidStretch, slotDrift, reflected };
+  return { rigidStretch, slotDrift, groundDrift, drawingScale, reflected };
 }
