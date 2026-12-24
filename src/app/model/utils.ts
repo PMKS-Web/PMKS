@@ -948,11 +948,6 @@ export function circleLineIntersection(
   );
 }
 
-// Whether HTML5's local storage is available
-export function local_storage_available() {
-  return typeof Storage !== 'undefined';
-}
-
 // Vector projection algorithm
 // Given (x, y), find the closest point on the line SEGMENT between (x1, y1) and (x2, y2)
 export function point_on_line_segment_closest_to_point(

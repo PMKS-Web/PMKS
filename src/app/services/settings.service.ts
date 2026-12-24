@@ -12,7 +12,7 @@ import type { ForceAnalysisMode } from '../model/mechanism/force-solver';
 import { MODEL_SCALE } from '../model/render-scale';
 import { OBJECT_SCALE } from '../model/object-scale';
 import { DrawingStyle, drawingScale, readDrawingStyle } from '../model/drawing-style';
-import { local_storage_available } from '../model/utils';
+import { readStored, writeStored } from '../model/stored-value';
 
 /**
  * A preference remembered on this machine.
@@ -21,13 +21,12 @@ import { local_storage_available } from '../model/utils';
  * and a setting that cannot be remembered is not worth failing over.
  */
 function readStoredFlag(key: string, fallback: boolean): boolean {
-  if (!local_storage_available()) return fallback;
-  const stored = localStorage.getItem(key);
+  const stored = readStored(key);
   return stored === null ? fallback : stored === 'true';
 }
 
 export function writeStoredFlag(key: string, value: boolean): void {
-  if (local_storage_available()) localStorage.setItem(key, String(value));
+  writeStored(key, String(value));
 }
 
 @Injectable({

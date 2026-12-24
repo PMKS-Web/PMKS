@@ -11,7 +11,7 @@ import { DragStateService } from './drag-state.service';
 import { PanelFoldStateService } from './panel-fold-state.service';
 import { KeyboardShortcutsService } from './keyboard-shortcuts.service';
 import { ViewportService } from './viewport.service';
-import { local_storage_available } from '../model/utils';
+import { readStored } from '../model/stored-value';
 import { SettingsService, writeStoredFlag } from './settings.service';
 import { SelectedTabService, TabID } from '../selected-tab.service';
 import { SaveHistoryService } from './save-history.service';
@@ -99,9 +99,7 @@ export class TutorialService {
   /** The furthest step the learner has opened, so a step they went back to can be told apart. */
   private furthestViewed = 1;
 
-  private readonly autoAdvancePreference = signal(
-    !local_storage_available() || localStorage.getItem(AUTO_ADVANCE_KEY) !== 'false'
-  );
+  private readonly autoAdvancePreference = signal(readStored(AUTO_ADVANCE_KEY) !== 'false');
   /** Whether a finished step moves on by itself after a short pause. */
   readonly autoAdvance = this.autoAdvancePreference.asReadonly();
 
@@ -109,7 +107,8 @@ export class TutorialService {
   private readonly moments = new Set<string>();
   private designDrag?: { before: number; after: number };
 
-  private seen = local_storage_available() && localStorage.getItem(SEEN_KEY) === 'true';
+  /** Set once the student has finished or walked out, and never unset. */
+  private seen = readStored(SEEN_KEY) === 'true';
 
   /** The history entry the tutorial's drawing began at. Undo before it is somebody else's. */
   private baseline: number | undefined;
