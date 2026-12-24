@@ -78,14 +78,30 @@ async function arrive({ copy = 'allow', origin = BASE } = {}) {
   return { context, page };
 }
 
-/** Joint letters and positions: what a link has to carry to be the same drawing. */
+/** Joints, links (with masses), and forces: what a link has to carry to be the same drawing. */
 const fingerprint = (page) =>
   page.evaluate(() => {
     const grid = window.ng.getComponent(document.querySelector('app-new-grid'));
-    return grid.mechanismSrv.joints
+    const srv = grid.mechanismSrv;
+    const joints = srv.joints
       .map((joint) => `${joint.id}:${joint.x.toFixed(3)},${joint.y.toFixed(3)}`)
       .sort()
       .join(' ');
+    const links = srv.links
+      .map(
+        (link) =>
+          `${link.id}(${link.joints.map((j) => j.id).join(',')}):m=${Number(link.mass ?? 0).toFixed(3)}`
+      )
+      .sort()
+      .join(' ');
+    const forces = srv.forces
+      .map(
+        (f) =>
+          `${f.id}@${f.link?.id ?? ''}:${Number(f.mag ?? 0).toFixed(3)}:${f.startCoord.x.toFixed(3)},${f.startCoord.y.toFixed(3)}->${f.endCoord.x.toFixed(3)},${f.endCoord.y.toFixed(3)}`
+      )
+      .sort()
+      .join(' ');
+    return `${joints} | ${links} | ${forces}`;
   });
 
 const shareProject = async (page) => {
@@ -126,6 +142,17 @@ const isLink = (text) =>
   );
   check('allowed: no fallback dialog', (await page.locator('app-project-link').count()) === 0);
 
+  // Verify the first share actually populated the clipboard before the second
+  // share overwrites it.
+  const firstCopied = await page.evaluate(() => navigator.clipboard.readText());
+  check(
+    'allowed: the clipboard holds a project link',
+    isLink(firstCopied),
+    firstCopied.slice(0, 80)
+  );
+  const reopened = await opensTheDrawing(context, firstCopied, expected);
+  check('allowed: the copied link opens the same drawing', reopened.same, reopened.seen);
+
   // Sharing twice in a row (well inside the 800 ms cooldown) replaces the first
   // toast and still confirms the copy. Wait for the replaced toast to detach
   // after its exit animation before asserting a single toast remains.
@@ -133,11 +160,12 @@ const isLink = (text) =>
   await page.waitForFunction((el) => !el.isConnected, firstToastEl, { timeout: 3000 });
   await page.locator('.notification', { hasText: 'Link copied' }).waitFor();
   check('allowed: sharing twice quickly still shows "Link copied"', (await linkCopied(page)) === 1);
-
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  check('allowed: the clipboard holds a project link', isLink(copied), copied.slice(0, 80));
-  const reopened = await opensTheDrawing(context, copied, expected);
-  check('allowed: the copied link opens the same drawing', reopened.same, reopened.seen);
+  const secondCopied = await page.evaluate(() => navigator.clipboard.readText());
+  check(
+    'allowed: second share still writes a project link',
+    isLink(secondCopied),
+    secondCopied.slice(0, 80)
+  );
   await page.screenshot({ path: `${OUT}/1-copied.png` });
   await context.close();
 }
