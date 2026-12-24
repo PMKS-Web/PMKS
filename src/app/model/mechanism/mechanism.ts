@@ -16,6 +16,7 @@ import { Loop, LoopSolver } from './loop-solver';
 import { Coord } from '../coord';
 import { KinematicsSolver } from './kinematic-solver';
 import { ForceAnalysisMode, ForceAnalysisSeries, ForceSolver } from './force-solver';
+import { measureConstraintViolations } from './constraint-residuals';
 import { roundNumber } from '../utils';
 import { LBF_IN_PER_NEWTON_METER, LBF_PER_NEWTON } from '../unit-conversions';
 import { MODEL_SCALE } from '../render-scale';
@@ -526,10 +527,19 @@ export class Mechanism {
    * a dead position. Returns whether it was asked, since its answer then
    * stands, valid or not.
    */
+  /**
+   * Maximum relative rigid-body stretch or slider-slot drift allowed before a
+   * walked cycle is rejected as non-rigid and handed to the coupled solver.
+   * Healthy cycles stay well under 1e-5; 1e-3 leaves a wide safety margin while
+   * catching any visible stretching or off-slot drift.
+   */
+  private static readonly MAX_CONSTRAINT_VIOLATION = 1e-3;
+
   private solveWholeInstead(
     inputAngVel: number,
     revoluteStep: number,
-    prismaticStep: number | undefined
+    prismaticStep: number | undefined,
+    fallbackToWalkOnFailure = true
   ): boolean {
     if (this.wholeAttempted || PositionSolver.coupledRoute) return false;
     this.wholeAttempted = true;
@@ -566,12 +576,18 @@ export class Mechanism {
       PositionSolver.forceCoupledRoute = forced;
     }
     if (!this.mechanismValid) {
-      // As the refinement does when its fine pass fails: walk it again, so the
-      // failure reported, and the solver's statics everything after a build
-      // reads -- what the walk could not place, among them -- are the walk's
-      // own rather than a route this drawing was only tried on.
-      rewind();
-      this.findFullMovementPos(inputAngVel, revoluteStep, prismaticStep);
+      if (fallbackToWalkOnFailure) {
+        // As the refinement does when its fine pass fails: walk it again, so the
+        // failure reported, and the solver's statics everything after a build
+        // reads -- what the walk could not place, among them -- are the walk's
+        // own rather than a route this drawing was only tried on.
+        rewind();
+        this.findFullMovementPos(inputAngVel, revoluteStep, prismaticStep);
+      } else {
+        // Called because the closed-form walk itself broke rigid-body or slot
+        // constraints; never fall back to animating stretched bars.
+        this.setMechanismInvalid('solver-error');
+      }
     }
     return true;
   }
@@ -1226,6 +1242,25 @@ export class Mechanism {
         console.warn(
           `Cycle did not close: after ${revolutionsToClose} input revolution(s) the drawing is off by ${seam}`
         );
+      }
+    }
+
+    // Post-solve geometric invariant guard: verify every rigid body kept its
+    // drawn shape and handedness, and every slider stayed on its slot or rail.
+    // If the closed-form walk stretched a bar or dropped a rider off its slot,
+    // retry once through the coupled simultaneous solver; if that also fails,
+    // refuse the cycle rather than animating non-rigid geometry.
+    if (this.mechanismValid && this._joints.length > 1) {
+      const violation = measureConstraintViolations(this._joints, this._links[0]);
+      if (
+        violation.reflected ||
+        violation.rigidStretch > Mechanism.MAX_CONSTRAINT_VIOLATION ||
+        violation.slotDrift > Mechanism.MAX_CONSTRAINT_VIOLATION
+      ) {
+        if (this.solveWholeInstead(requestedAngVel, revoluteStep, prismaticStep, false)) {
+          return;
+        }
+        this.setMechanismInvalid('solver-error');
       }
     }
   }
