@@ -59,3 +59,25 @@ describe('notification reading time', () => {
     expect(notify.live).toHaveLength(1);
   });
 });
+
+describe('pressing what a message offers', () => {
+  it('runs once, takes the message away, and does nothing once it has gone', () => {
+    TestBed.configureTestingModule({});
+    const notify = TestBed.inject(NotificationService);
+    notify.dismissAll();
+    const run = vi.fn();
+    notify.news('offer', 'Something happened.', { actions: [{ label: 'Undo', run }] });
+    const [first] = notify.live;
+    notify.act(first, first.actions[0]);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(notify.live).toHaveLength(0);
+    notify.act(first, first.actions[0]);
+    expect(run).toHaveBeenCalledTimes(1);
+
+    notify.news('dismissed', 'Something else.', { actions: [{ label: 'Undo', run }] });
+    const [second] = notify.live;
+    notify.dismiss(second.key);
+    notify.act(second, second.actions[0]);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});

@@ -34,7 +34,21 @@ export class MechanismDeletionService {
     const name = mechanismLabel(partition, index);
     const joints = this.mechanism.visibleJoints(partition.ownJoints).length;
 
+    const before = this.history.currentEntry();
     this.mechanism.deleteMechanism(index);
+    const after = this.history.currentEntry();
+    const edit = before !== undefined && after !== undefined ? { before, after } : undefined;
+
+    // Undo takes back the newest edit, so the offer stands only while this
+    // delete is that edit. Another edit, or an Undo made elsewhere, ends it for
+    // good: redoing the delete does not bring the offer back.
+    let standing = true;
+    merge(this.history.saved, this.history.restored)
+      .pipe(take(1))
+      .subscribe(() => {
+        standing = false;
+        this.notify.dismissId(MESSAGE_ID);
+      });
 
     this.notify.news(
       MESSAGE_ID,
@@ -43,22 +57,19 @@ export class MechanismDeletionService {
         // A second mechanism deleted straight after the first says so too.
         cooldownMs: 0,
         durationMs: OFFER_MS,
-        actions: [{ label: 'Undo', shortcut: 'history.undo', run: () => this.undo() }],
+        actions: [
+          { label: 'Undo', shortcut: 'history.undo', run: () => standing && this.undo(edit) },
+        ],
       }
     );
-    // Undo takes back the newest edit, so the offer stands only while this
-    // delete is that edit. Another edit, or an Undo made elsewhere, ends it.
-    merge(this.history.saved, this.history.restored)
-      .pipe(take(1))
-      .subscribe(() => this.notify.dismissId(MESSAGE_ID));
   }
 
-  private undo(): void {
+  private undo(edit?: { before: number; after: number }): void {
     const refusal = this.permission.refusal('history');
     if (refusal) {
       this.notify.refusal('mechanism.undo-refused', refusal.long);
       return;
     }
-    this.history.undo();
+    this.history.replayEdit('undo', edit);
   }
 }

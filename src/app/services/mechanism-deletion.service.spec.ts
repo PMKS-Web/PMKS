@@ -79,6 +79,55 @@ describe('MechanismDeletionService', () => {
     expect(offers()).toHaveLength(0);
   });
 
+  /** A press already under way when the offer is withdrawn still holds its callback. */
+  describe('a callback kept from an offer that is over', () => {
+    function deleteAndKeep() {
+      const setup = load(TEMPLATE_LINKAGES['Straight_Line_Pair']);
+      setup.deletion.delete(0);
+      const [offer] = setup.offers();
+      const [action] = offer.actions;
+      /** Both ways in: through the message, and the bare callback. */
+      const pressLate = () => {
+        const entry = setup.history.currentEntry();
+        const drawn = setup.ids();
+        setup.notifications.act(offer, action);
+        action.run();
+        expect(setup.history.currentEntry()).toBe(entry);
+        expect(setup.ids()).toEqual(drawn);
+      };
+      return { ...setup, pressLate };
+    }
+
+    it('does not take back a newer edit', () => {
+      const { mechanism, ids, pressLate } = deleteAndKeep();
+      const deleted = ids();
+      mechanism.joints.push(mechanism.createRevJoint('50', '50'));
+      mechanism.save();
+      expect(ids()).not.toEqual(deleted);
+      pressLate();
+    });
+
+    it('does nothing after the delete is undone, or undone and redone', () => {
+      const { history, ids, pressLate } = deleteAndKeep();
+      const deleted = ids();
+      history.undo();
+      expect(ids()).not.toEqual(deleted);
+      pressLate();
+      history.redo();
+      expect(ids()).toEqual(deleted);
+      pressLate();
+    });
+
+    it('does not take back a second mechanism deleted after it', () => {
+      const { mechanism, deletion, offers, pressLate } = deleteAndKeep();
+      deletion.delete(0);
+      expect(mechanism.joints).toHaveLength(0);
+      pressLate();
+      // The second delete's own offer is untouched by the late press.
+      expect(offers()).toHaveLength(1);
+    });
+  });
+
   it('refuses while something plays, as every other Undo does', () => {
     const { mechanism, notifications, offers, deletion, ids } = load(
       TEMPLATE_LINKAGES['Straight_Line_Pair']

@@ -160,8 +160,14 @@ export class NotificationService {
     [...this.live].forEach((one) => this.dismiss(one.key));
   }
 
-  /** Do what the message offers, and take the message away. */
+  /**
+   * Do what the message offers, and take the message away.
+   *
+   * Only while the message is up: a press landing as it is withdrawn would
+   * carry out an offer that no longer holds.
+   */
   act(one: LiveNotification, action: NotificationAction): void {
+    if (!this.live.some((live) => live.key === one.key)) return;
     action.run();
     this.dismiss(one.key);
   }

@@ -82,7 +82,12 @@ function createBuilderHarness() {
       { provide: AnalyticsService, deps: [] },
       {
         provide: SaveHistoryService,
-        useValue: { save: () => {}, saved: new Subject<void>(), restored: new Subject<void>() },
+        useValue: {
+          save: () => {},
+          currentEntry: () => undefined,
+          saved: new Subject<void>(),
+          restored: new Subject<void>(),
+        },
       },
       { provide: SynthesisBuilderService, deps: [] },
       { provide: SvgGridService, deps: [] },

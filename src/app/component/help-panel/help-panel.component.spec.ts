@@ -154,6 +154,8 @@ describe('HelpPanelComponent, in the drawer', () => {
     expect(
       [...quickStart.querySelectorAll('button')].map((one) => one.textContent?.trim())
     ).toEqual([expect.stringContaining('Tutorials'), expect.stringContaining('Mechanism Library')]);
+    // Buttons only: the written steps were tried, and taken out again.
+    expect(quickStart.querySelector('ol, ul, li')).toBeNull();
   });
 
   it('gives the drawer over to the tutorials', () => {
