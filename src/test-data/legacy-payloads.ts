@@ -1,8 +1,7 @@
 /**
  * The seventeen library payloads as the last release before Stage 1 emitted them.
  *
- * These are the only checked-in bytes anyone's browser has actually been handed:
- * every one of them spells a slider the old way -- a prismatic joint, a
+ * Every one of them spells a slider the old way -- a prismatic joint, a
  * coincident pin, and a zero-length piston record joining them -- and a URL is a
  * compatibility surface, so they have to go on opening as the mechanism they
  * were.
@@ -10,8 +9,7 @@
  * Kept as strings rather than rebuilt from fixtures on purpose.
  * `transcoding/url-slider-fold.spec.ts` builds its legacy trio and encodes it,
  * which is the right way to test the fold in the abstract and cannot catch a
- * byte the old *writer* produced that the new reader mis-parses. Nothing else
- * in the suite decodes a payload a shipped release emitted.
+ * byte the old writer produced that the new reader mis-parses.
  *
  * Copied out of `template-linkages.ts` at commit `af69ff98^`, the commit before
  * the regeneration. They are frozen: regenerating the templates must never
@@ -54,3 +52,15 @@ export const LEGACY_TEMPLATE_PAYLOADS: Readonly<Record<string, string>> = {
   Whitworth_Quick_Return:
     '2v.Ay,1E8.A,0.1011.6A,A,0,0,0.0B,B,0,ku,0.4C,C,Fe,0,0.0D,D,095,1A7,0.1P,P,0,ku,0,CD,C,D..YRAB,AB,0,0,0,NS,303e9f,A,B,,.YRCD,CD,0,0,3H,b4,0d125a,C,D,,.YPBP,BP,0,0,0,0,,B,P,,...N_r*4EPIoh',
 };
+
+/**
+ * Captured from a local build of PMKS 2.0.3 (23f90017). Keep the original bytes
+ * to exercise the old writer's settings, piston, weld and load records.
+ * - Save on Slider Crank produced the .pmks file in inches with a 15 lbf load.
+ * - Copy URL on a welded four-bar produced the link in meters with a 42 N
+ *   local load. Only the localhost origin was replaced.
+ */
+export const MAIN_RELEASE_PAYLOADS = {
+  file: '2O.Be.b,0.0100.MA,A,0Iz,0F,0.GB,B,0Dk,Ei,0.GC,C,Hd,75,0.LD,D,Hd,75,0..YRAB,AB,2,5M,0GM,7F,c5cae9,A,B,,.YRBC,BC,d4,Bk,1y,Au,303e9f,B,C,,.YPCD,CD,JY,0,0,0,,C,D,,..2F1,BC,F1,1y,Av,1y,04l,3gO..LBC6',
+  url: 'https://app.pmksplus.com/?2P.J.C,0.2012.MA,A,0,0,0.GB,B,0,38,0.GC,C,8c,72,0.KD,D,9O,0,0.OE,E,4i,8c,0.GF,F,7q,Bk,0..YRAB,AB,5U,0,0,1a,c5cae9,A,B,,.YRCD,CD,1,0,8-,3X,0d125a,C,D,,.YRBCEF,BCEF,CW,4,6G,AA,303e9f,B,C,E,F,,BCE,FE.NRBCE,BC,1,0,4J,55,303e9f,B,C,E,,.NRFE,FE,Fe,Fe,6G,AA,0d125a,F,E,,..3F1,BCEF,F1,7q,Bk,7q,DI,AGG..JCm',
+} as const;
