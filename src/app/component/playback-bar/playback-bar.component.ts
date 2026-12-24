@@ -45,7 +45,7 @@ import { ShortcutTipDirective } from '../BLOCKS/shortcut-tip/shortcut-tip.direct
 import { RightPanelComponent } from '../right-panel/right-panel.component';
 import { SaveHistoryService } from '../../services/save-history.service';
 import { PrisJoint, RealJoint } from '../../model/joint';
-import { inputSetFor, NO_INPUT_SET } from '../../model/mechanism/readiness';
+import { inputSetFor } from '../../model/mechanism/readiness';
 import { StartMoveRefusal } from '../../model/start-move-refusal';
 import { snapsToStart } from '../../model/scrub-snap';
 import { cachedPlaybackPointsOf, PlaybackPoint } from '../../model/playback-points';
@@ -828,7 +828,7 @@ export class PlaybackBarComponent implements OnInit, AfterViewInit, AfterViewChe
       const partition = this.mechanism.partitions[index];
       const setupNeeded =
         (!partition || !inputSetFor(partition)) &&
-        blockers.every((check) => check.title === NO_INPUT_SET);
+        blockers.every((check) => check.kind === 'no-input');
       const hasGround = Boolean(
         partition?.ownJoints.some((joint) => joint instanceof RealJoint && joint.ground)
       );

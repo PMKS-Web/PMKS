@@ -176,7 +176,9 @@ describe('why a mechanism will not run', () => {
 
     expect(readiness.ready).toBe(false);
     expect(readiness.checks[0].severity).toBe('blocker');
-    expect(['input-cannot-turn', 'input-turns-several-links']).toContain(readiness.checks[0].kind);
+    expect(readiness.checks[0].kind).toBe('input-turns-several-links');
+    expect(readiness.checks[0].title).toContain('Joint A');
+    expect(read(readiness.checks[0]).parts).toEqual(expect.arrayContaining(['AB', 'AC']));
   });
 
   it('treats a cylinder that cannot use its whole stroke as a warning, not a blocker', () => {
@@ -195,6 +197,7 @@ describe('why a mechanism will not run', () => {
     expect(readiness.checks.map((check) => [check.kind, check.severity])).toEqual([
       ['stroke-use', 'warning'],
     ]);
+    expect(readiness.checks[0].title).toContain('uses 40% of its stroke');
   });
 
   it('tells a floating chain what it is missing, and a lone joint what it is', () => {

@@ -15,7 +15,6 @@ import { readinessOf } from '../../app/model/mechanism/readiness';
 import { MODEL_SCALE } from '../../app/model/render-scale';
 import { read } from '../../test-utils/verification/issue-text';
 import { IssueKind } from '../../app/model/mechanism/setup-issue';
-import { isPart } from '../../app/model/prose';
 import { ActiveObjService } from '../../app/services/active-obj.service';
 import { MechanismService } from '../../app/services/mechanism.service';
 import { SettingsService } from '../../app/services/settings.service';
@@ -487,12 +486,7 @@ describe('readiness across every library drawing, broken one way at a time', () 
     // a dead center, and dragging the crank pin takes it off one.
     const yoke = drivenFrom('Scotch_Yoke', 'C');
     expect(yoke.map((check) => check.kind)).toEqual(['starts-at-limit']);
-    expect(
-      yoke[0].fixes
-        .flat()
-        .filter(isPart)
-        .map((piece) => piece.part.id)
-    ).toEqual(['B']);
+    expect(read(yoke[0]).fixes).toEqual(['Drag joint B slightly off the limit']);
     // A smaller initial step now starts this narrow drive. Its former first-
     // step refusal must not survive as a stale readiness diagnostic.
     const gear = drivenFrom('Aircraft_Landing_Gear', 'A');

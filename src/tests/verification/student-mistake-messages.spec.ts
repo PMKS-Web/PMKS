@@ -14,6 +14,7 @@ import { partitionMechanisms } from '../../app/model/mechanism/mechanism-partiti
 import { unassignedIssues } from '../../app/model/mechanism/unassigned-issues';
 import { IssueKind, IssueSeverity, SetupIssue } from '../../app/model/mechanism/setup-issue';
 import { isPart, textOf } from '../../app/model/prose';
+import { read } from '../../test-utils/verification/issue-text';
 import {
   braceAtInputFixture,
   bracedScotchYokeFixture,
@@ -314,10 +315,57 @@ describe('what the drawer decides about a mistake it has learned to name', () =>
       [weldedCouplerPinFixture, 'Set joint C to Revolute'],
       [groundedWattJointFixture, 'Turn off Grounded for joint E'],
       [inputOnCouplerPointFixture, 'Add Input to joint A'],
+      [twoInputsFixture, 'Remove Input from joint D'],
     ];
     for (const [fixture, fix] of cases) {
       const { machines } = readDrawing(fixture());
       expect(machines[0].readiness.checks[0].fixes.map(textOf)).toContain(fix);
+    }
+  });
+
+  it('keeps distinct summaries where one IssueKind covers different causes', () => {
+    const cases: [string, () => MechanismFixture, string, string | undefined][] = [
+      [
+        'near-coincident joints (almost on top)',
+        rockerBesideCouplerFixture,
+        "Joint E sits almost on top of joint C, but they're two joints.",
+        undefined,
+      ],
+      [
+        'rod dropped short (does not quite touch)',
+        rodShortOfTheCrankPinFixture,
+        'Joint D doesn’t quite touch joint B, so they’re separate joints.',
+        undefined,
+      ],
+      [
+        'input on coupler point (only one link)',
+        inputOnCouplerPointFixture,
+        'Only one link meets at joint E, so it has nothing to turn against.',
+        undefined,
+      ],
+      [
+        'plate held by a grounded link (stuck input)',
+        plateHeldByAGroundedLinkFixture,
+        'Link BDF and link FG are locked in place by the ground.',
+        "Input at joint D can't turn",
+      ],
+      [
+        'crank locked at a slot pin (stuck input)',
+        crankLockedAtASlotPinFixture,
+        'Link HI and link IJ are locked in place by the ground.',
+        "Input at joint H can't turn",
+      ],
+      [
+        'missing coupler (two mechanisms)',
+        missingCouplerFixture,
+        "Nothing joins link CD to link AB, so they're two mechanisms.",
+        undefined,
+      ],
+    ];
+    for (const [label, fixture, summary, title] of cases) {
+      const checks = readDrawing(fixture()).machines.flatMap((m) => m.readiness.checks);
+      expect(read(checks[0]).summary, label).toBe(summary);
+      if (title !== undefined) expect(checks[0].title, label).toBe(title);
     }
   });
 

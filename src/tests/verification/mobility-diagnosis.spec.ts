@@ -181,7 +181,7 @@ describe('which part is loose, and what would fix it', () => {
       const drawing = buildMechanism(inputOnTheFrameFixture());
       const a = drawing.joints.find((joint) => joint.id === 'A') as RealJoint;
       expect(actuatorOrRefusal(a)).toBe('frame');
-      expect(describeActuatorRefusal(a)).toBeDefined();
+      expect(describeActuatorRefusal(a)?.short).toBe('link is grounded');
     });
   });
 
@@ -198,7 +198,11 @@ describe('which part is loose, and what would fix it', () => {
       expect(diagnosis.stuck?.fixes.map(describeFix)).toEqual(['delete-link CE']);
 
       const check = checkFor(stuckInputFixture());
+      const shown = read(check);
       expect(check.kind).toBe('input-cannot-move');
+      expect(shown.title).toBe("Input at joint A can't turn");
+      expect(shown.summary).toBe('Link ACD, link CE and 2 more are locked in place by the ground.');
+      expect(shown.explain).toContain('If the count still says 1');
       expect(actions(check)).toEqual([{ kind: 'delete-link', link: 'CE' }]);
     });
 

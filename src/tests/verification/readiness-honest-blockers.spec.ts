@@ -133,14 +133,18 @@ describe('readiness never says a driven mechanism is not driven', () => {
 
   it('mentions the joint that is driven when the solver says none is', () => {
     const readiness = readinessOf(drivenPartition(), failing('not-driven'), helpers);
+    const blocker = read(readiness.checks[0]);
     expect(readiness.checks[0].kind).toBe('unsolvable');
-    expect(read(readiness.checks[0]).parts).toContain('E');
+    expect(blocker.summary).toBe('The input is joint E and the count is 1, but nothing moved.');
+    expect(blocker.parts).toContain('E');
   });
 
   it('still says it for a machine that really has no input joint', () => {
     const readiness = readinessOf(undrivenPartition(), failing('not-driven'), helpers);
     expect(readiness.checks[0].kind).toBe('no-input');
-    expect(readiness.checks[0].fixes.length).toBeGreaterThan(0);
+    expect(read(readiness.checks[0]).fixes[0]).toMatch(
+      /^(Add Input to joint [A-Z]|Ground a joint, then Add Input to it)$/
+    );
   });
 });
 
@@ -151,6 +155,9 @@ describe('a drive that cannot be driven is the cause, not a symptom', () => {
     // sends the reader to check connections that are perfectly sound.
     const readiness = readinessOf(refusedPartition(), failing('nothing-can-move'), helpers);
     expect(readiness.checks.map((check) => check.kind)).toEqual(['input-misplaced']);
+    expect(read(readiness.checks[0]).summary).toBe(
+      'Only one link meets at joint D, so it has nothing to turn against.'
+    );
     expect(read(readiness.checks[0]).parts).toContain('D');
     expect(readiness.ready).toBe(false);
   });
@@ -171,8 +178,24 @@ describe('the fallback when nothing here has a sentence', () => {
     expect(readiness.checks.map((check) => [check.kind, check.severity])).toEqual([
       ['unsolvable', 'blocker'],
     ]);
-    expect(readiness.checks[0].fixes).toHaveLength(2);
+    expect(read(readiness.checks[0])).toEqual(
+      expect.objectContaining({
+        summary: 'The input is joint E and the count is 1, but nothing moved.',
+        fixes: [
+          'Drag a joint to change the starting pose',
+          'Undo the last change and make it in smaller steps',
+        ],
+      })
+    );
     expect(read(readiness.checks[0]).parts).toContain('E');
+  });
+
+  it('says what it knows when there is no ground and no drive either', () => {
+    const readiness = readinessOf(undrivenPartition(), failing(undefined, NaN), helpers);
+    expect(readiness.checks[0].kind).toBe('unsolvable');
+    expect(read(readiness.checks[0]).summary).toBe(
+      'Nothing is grounded, and nothing moved from the drawn pose.'
+    );
   });
 
   it('uses no internal word for what went wrong', () => {
@@ -216,6 +239,7 @@ describe('a solve that throws', () => {
     const readiness = readinessOf(partition, mechanism, helpers);
     expect(readiness.ready).toBe(false);
     expect(readiness.checks[0].kind).toBe('unsolvable');
+    expect(read(readiness.checks[0]).summary).toContain('The input is joint E');
     expect(read(readiness.checks[0]).parts).toContain('E');
   });
 });

@@ -8,7 +8,7 @@ import {
   partitionMechanisms,
 } from '../../app/model/mechanism/mechanism-partition';
 import { readinessOf } from '../../app/model/mechanism/readiness';
-import { SetupIssue } from '../../app/model/mechanism/setup-issue';
+import { IssueKind, SetupIssue } from '../../app/model/mechanism/setup-issue';
 import { unassignedIssues } from '../../app/model/mechanism/unassigned-issues';
 import { isPart, Prose, textOf } from '../../app/model/prose';
 import { MODEL_SCALE } from '../../app/model/render-scale';
@@ -125,7 +125,7 @@ export function readDrawing(fixture: MechanismFixture) {
   });
   // A frame bar is information, not a blocker: the machines beside it run.
   const stray = unassignedIssues(unassigned, built.joints).filter(
-    (report) => !/ is grounded at (both ends|every joint)$/.test(report.title)
+    (report) => report.kind !== 'link-grounded-throughout'
   );
   return { machines, stray, drawing: { joints: built.joints, links: built.links } };
 }
@@ -234,6 +234,15 @@ function undoes(action: Action, undos: Undo[]): boolean {
  * undoes the mistake where it is there -- a reader who knows what they meant
  * picks that one -- and the first they can act on otherwise.
  */
+const MOBILITY_OFFERED_KINDS = new Set<IssueKind>([
+  'wrong-freedom',
+  'over-constrained',
+  'moves-on-its-own',
+  'input-cannot-move',
+  'input-cannot-turn',
+]);
+const UNTANGLE_KINDS = new Set<IssueKind>(['input-misplaced', 'input-turns-several-links']);
+
 function actionFor(
   check: SetupIssue,
   partition: MechanismPartition | undefined,
@@ -246,22 +255,19 @@ function actionFor(
     .map(actionOfFix)
     .filter((action): action is Action => action !== undefined)
     .map((action): Action =>
-      action.kind === 'move-input' && check.title === 'No input is set'
+      action.kind === 'move-input' && check.kind === 'no-input'
         ? { kind: 'set-input', joint: action.joint }
         : action
     );
   const action = actions.find((one) => undoes(one, undos)) ?? actions[0];
   // What the diagnosis counted, for the table of how the ways out rank.
   const offered =
-    partition &&
-    /degrees of freedom|can't move|moves on its own|move freely|can't (turn|slide)/.test(
-      check.title
-    )
+    partition && MOBILITY_OFFERED_KINDS.has(check.kind)
       ? (() => {
           const diagnosis = diagnoseMobility(partition, drawing);
           return diagnosis.stuck?.fixes ?? diagnosis.fixes;
         })()
-      : partition && /can't be the input|links to turn$/.test(check.title)
+      : partition && UNTANGLE_KINDS.has(check.kind)
         ? (diagnoseMobility(partition, drawing).untangle ?? [])
         : [];
   return { action, offered };
