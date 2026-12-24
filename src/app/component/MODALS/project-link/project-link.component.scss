@@ -1,0 +1,35 @@
+.lead {
+  margin: 0 0 12px;
+}
+
+.linkField {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border-control);
+  border-radius: 6px;
+  background: var(--surface-sunken);
+  color: var(--text-strong);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  // A link is one unbroken word; without this it runs off the field's edge.
+  word-break: break-all;
+  resize: none;
+
+  &:focus {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+.note {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+}
+
+.status {
+  margin: 4px 0 0;
+  color: var(--text-strong);
+}

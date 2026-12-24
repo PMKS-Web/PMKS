@@ -505,6 +505,9 @@ Not suites — import them from one.
   link drawn with taps.
 - `menu-focus.mjs` — the project menu's focus ring appears for the keyboard and not for a click,
   including on the first open after a page load.
+- `share-project.mjs` — Share Project says "Link copied" only when the clipboard took the link;
+  a refused copy shows the link selected to copy by hand, and every link it hands out is reopened
+  to prove it is the same drawing.
 - `focus-rings.mjs` — tabs through Edit and Kinematic Analysis: no stop wears the browser's own
   ring, every stop shows something, and a mouse click on a fresh page leaves no ring.
 - `notifications.mjs` — a second, different refusal within a second is shown, and a quiet period

@@ -16,7 +16,7 @@
  * it. A range the reader *chose* — a drag across part of the value — is left
  * alone, because a drag ends in a range and a plain click ends in a caret.
  */
-export function selectAll(field: HTMLInputElement | null | undefined): void {
+export function selectAll(field: HTMLInputElement | HTMLTextAreaElement | null | undefined): void {
   if (!field) return;
   const was = field.value;
   field.select();

@@ -2093,6 +2093,13 @@ comment on `arrowTail` says which fact it is standing for. It is a pin rather th
 neither number is the cause of the other, and writing `arrowTail: MARK.slideAlongHalf` would claim
 a driven *pin's* arrows are about a mark pins do not wear.
 
+### Share Project needs a confirmed copy
+
+`services/copy-text.ts` tries the clipboard API and falls back to `execCommand('copy')`.
+The latter can return false without throwing. On failure, show the selected link in
+`ProjectLinkComponent`. The legacy path in `e2e/share-project.mjs` checks the selection
+in the browser's `copy` event.
+
 ### `app-notification` is not a selector, so a suite counting notifications counted nothing
 
 The stack's host element is `app-notification-stack`; there is no `app-notification`. A suite
