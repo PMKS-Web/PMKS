@@ -5,6 +5,7 @@ import { BAR_HALF_SCALE } from '../model/joint-marks';
 import { MODEL_SCALE } from '../model/render-scale';
 import { createMechanismHarness } from '../../test-utils/mechanism-harness';
 import { encodeUrlOf } from '../../test-utils/url-encoding';
+import { decodeDrawing } from '../../test-utils/machine-facts/drawing';
 import { SplitJointService } from './split-joint.service';
 import { MechanismBuilder } from './transcoding/mechanism-builder';
 import { StringTranscoder } from './transcoding/string-transcoder';
@@ -14,7 +15,8 @@ function load(payload: string) {
   const decoder = new StringTranscoder();
   decoder.decodeURL(payload);
   new MechanismBuilder(harness.service, decoder, harness.settings, harness.active).build(true);
-  harness.service.updateMechanism();
+  // Skip pre-split updateMechanism(): splitting at timestep 0 reads only the
+  // editable drawing, and split() itself runs finishStructuralEdit(true).
   const split = Injector.create({
     parent: harness.injector,
     providers: [{ provide: SplitJointService, deps: [] }],
@@ -54,8 +56,8 @@ function throughPoint(
 }
 
 const visibleJointIds = (payload: string): string[] =>
-  load(payload)
-    .service.joints.filter((joint): joint is RealJoint => joint instanceof RealJoint)
+  decodeDrawing(payload)
+    .target.joints.filter((joint): joint is RealJoint => joint instanceof RealJoint)
     .map((joint) => joint.id);
 
 /**
@@ -139,7 +141,7 @@ describe('Split Joint across the library', () => {
     );
 
     // And the result survives the trip through a URL.
-    const restored = load(encodeUrlOf(s.service, s.settings));
-    expect(restored.service.joints).toHaveLength(s.service.joints.length);
+    const restored = decodeDrawing(encodeUrlOf(s.service, s.settings));
+    expect(restored.target.joints).toHaveLength(s.service.joints.length);
   });
 });
