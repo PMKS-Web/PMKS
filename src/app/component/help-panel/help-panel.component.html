@@ -7,14 +7,6 @@
     <collapsible-subsection titleLabel="Quick Start" [expanded]="true">
       <button-block icon="school" (pressed)="openTutorials()">Tutorials</button-block>
       <button-block icon="apps" (pressed)="openLibrary()">Mechanism Library</button-block>
-      <ol class="quickSteps">
-        @for (step of quickStart; track step.name) {
-          <li>
-            <span class="quickName">{{ step.name }}</span>
-            {{ step.how }}
-          </li>
-        }
-      </ol>
     </collapsible-subsection>
 
     <collapsible-subsection titleLabel="Glossary" [expanded]="false">

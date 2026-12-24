@@ -111,28 +111,6 @@
       min-height: 76px;
     }
 
-    // Four steps read in order, numbered by the list itself.
-    .quickSteps {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin: 2px 0 0;
-      padding-left: 20px;
-      @include mat.m2-typography-level($typography-config, 'body-2');
-      color: var(--text-secondary);
-
-      li::marker {
-        font-weight: 600;
-        color: var(--brand);
-      }
-    }
-
-    .quickName {
-      display: block;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
     // The list of keys: a name on the left, the key on the right, and the
     // groups apart far enough that a heading belongs to what is under it.
     .keyGroup + .keyGroup {

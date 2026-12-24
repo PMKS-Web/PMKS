@@ -150,12 +150,10 @@ describe('HelpPanelComponent, in the drawer', () => {
       ['Privacy', 'false'],
       ['Donate', 'false'],
     ]);
-    expect([...page.querySelectorAll('.quickName')].map((one) => one.textContent)).toEqual([
-      'Draw Links',
-      'Ground and Add Input',
-      'Attach Force',
-      'Analyze',
-    ]);
+    const quickStart = page.querySelector('app-help-panel collapsible-subsection .panel-content')!;
+    expect(
+      [...quickStart.querySelectorAll('button')].map((one) => one.textContent?.trim())
+    ).toEqual([expect.stringContaining('Tutorials'), expect.stringContaining('Mechanism Library')]);
   });
 
   it('gives the drawer over to the tutorials', () => {

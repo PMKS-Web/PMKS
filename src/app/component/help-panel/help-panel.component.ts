@@ -22,7 +22,6 @@ import { TitleBlock } from '../BLOCKS/title/title.component';
 import { KeyboardShortcutsService } from '../../services/keyboard-shortcuts.service';
 import { TutorialEntryService } from '../../services/tutorial-entry.service';
 import { TutorialService } from '../../services/tutorial.service';
-import { ViewportService } from '../../services/viewport.service';
 import { TemplatesComponent } from '../MODALS/templates/templates.component';
 
 /** Error when invalid control is dirty, touched, or submitted. */
@@ -69,7 +68,6 @@ export class HelpPanelComponent {
   private urlGenerationService = inject(UrlGenerationService);
   private mail = inject(MailService);
 
-  private viewport = inject(ViewportService);
   private tutorial = inject(TutorialService);
   private tutorialEntry = inject(TutorialEntryService);
   private dialog = inject(MatDialog);
@@ -83,23 +81,6 @@ export class HelpPanelComponent {
   readonly leaving = output<void>();
 
   sendingEmail = false;
-
-  /** The whole workflow in four steps, in the words of the controls that do each. */
-  protected get quickStart(): { name: string; how: string }[] {
-    const press = this.viewport.isTouch() ? 'Press and hold on' : 'Right-click';
-    return [
-      { name: 'Draw Links', how: `${press} the grid and choose Link.` },
-      {
-        name: 'Ground and Add Input',
-        how: 'Select a joint, then turn on Grounded or press Add Input.',
-      },
-      {
-        name: 'Attach Force',
-        how: `${press} a link and choose Force. Only Force Analysis needs one.`,
-      },
-      { name: 'Analyze', how: 'Press Play, then open Kinematic or Force Analysis.' },
-    ];
-  }
 
   /** The catalog opens in this same drawer, so Help makes room for it first (#407). */
   protected openTutorials(): void {
