@@ -279,7 +279,7 @@ async function verifyLazyFlows(browser, baseUrl) {
 
   await openMenuItem('Settings');
   await page.locator('app-settings-panel').waitFor({ state: 'visible' });
-  check('lazy Settings drawer renders', true);
+  check('Settings drawer renders', true);
   await page.keyboard.press('Escape');
 
   await openMenuItem('Help');

@@ -66,9 +66,7 @@
           }
         }
         @if (getOpenTab() === 1) {
-          @defer (on immediate) {
-            <app-settings-panel></app-settings-panel>
-          }
+          <app-settings-panel></app-settings-panel>
         }
         @if (getOpenTab() === 2) {
           @defer (on immediate) {
