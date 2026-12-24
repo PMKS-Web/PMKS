@@ -211,7 +211,12 @@ describe('readiness across every library drawing, broken one way at a time', () 
     const joint = byId(fix.joint.id);
     if (fix.kind === 'ground') joint.ground = true;
     if (fix.kind === 'unground') joint.ground = false;
-    if (fix.kind === 'pin-in-slot') (joint as PrisJoint).rotates = true;
+    // As the app makes it (`unweldTopology`): the compound a Prismatic weld
+    // built from its riders goes back to its members, then they may turn.
+    if (fix.kind === 'pin-in-slot') {
+      unweld(drawing, joint, byId);
+      (joint as PrisJoint).rotates = true;
+    }
     if (fix.kind === 'prismatic') (joint as PrisJoint).rotates = false;
     if (fix.kind === 'weld') weld(drawing, joint);
     if (fix.kind === 'unweld') unweld(drawing, joint, byId);
@@ -256,6 +261,16 @@ describe('readiness across every library drawing, broken one way at a time', () 
       return new RealLink(id, joints, 0, 0, undefined, piece);
     });
     drawing.links.splice(drawing.links.indexOf(compound), 1, ...replacements);
+    // A slot cut into the compound goes to the piece that still holds both of
+    // its ends, and to nothing where none does, as `reconcileSlots` hands it on.
+    for (const slider of drawing.joints) {
+      if (!(slider instanceof PrisJoint) || slider.carrier !== compound) continue;
+      const [a, b] = [slider.slotJointA!, slider.slotJointB!];
+      const holds = (piece: RealLink, end: Joint) => piece.joints.some((one) => one.id === end.id);
+      const hosts = replacements.filter((piece) => holds(piece, a) && holds(piece, b));
+      if (hosts.length === 1) slider.slideOn(hosts[0], a, b);
+      else slider.detach();
+    }
     for (const one of compound.joints) {
       if (!(one instanceof RealJoint)) continue;
       one.links = one.links.flatMap((link) =>

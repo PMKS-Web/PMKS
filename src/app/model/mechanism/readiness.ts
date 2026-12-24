@@ -1,4 +1,5 @@
 import { Joint, PrisJoint, RealJoint } from '../joint';
+import { Link } from '../link';
 import { Cylinder, cylindersIn } from '../cylinder';
 import { frozenCylinderAtSeal, isFrozenCylinder } from '../cylinder-frozen';
 import {
@@ -23,7 +24,7 @@ import {
 } from '../prose';
 import { Mechanism, MechanismFailure } from './mechanism';
 import { MechanismPartition, MOST_MACHINES } from './mechanism-partition';
-import { assignBodies } from './bodies';
+import { assignBodies, WORLD } from './bodies';
 import { diagnoseMobility, Drawing } from './free-motion';
 import { inputOnTheFrame } from './readiness-situations';
 import { joinAcross } from './join-machines';
@@ -38,7 +39,7 @@ import {
   stuckIssue,
   tooFree,
 } from './mobility-sentences';
-import { SetupIssue } from './setup-issue';
+import { MOST_FIXES, SetupIssue } from './setup-issue';
 
 /** A named number about a mechanism, for the overview grid. */
 export interface MechanismFact {
@@ -405,6 +406,11 @@ function inputOnFrameIssue(joint: RealJoint, partition: MechanismPartition): Set
     jointRef
   );
   const links = joint.links.map((link) => linkRef(link, cylinders));
+  const freeings = frameFreeings(joint, partition).map(releasePins);
+  const moveInput = partition.joints
+    .filter((candidate) => candidate.id !== joint.id && canDrive(candidate))
+    .slice(0, 1)
+    .map((candidate) => prose`Add Input to ${jointRef(candidate)}`);
   return {
     severity: 'blocker',
     title: `Input at joint ${nameOf(joint)} can't turn`,
@@ -414,8 +420,72 @@ function inputOnFrameIssue(joint: RealJoint, partition: MechanismPartition): Set
         : prose`Every link on ${jointRef(joint)} is also grounded at ${listOf(pins)}.`,
     explain:
       "A link grounded at two joints is part of the frame. It can't move, so an input on it has nothing to turn.",
-    fixes: pins.slice(0, 3).map((pin) => prose`Turn off Grounded for ${pin}`),
+    fixes: freeings.length
+      ? freeings
+      : moveInput.length
+        ? moveInput
+        : [prose`Delete one of the links on ${jointRef(joint)}`],
   };
+}
+
+/**
+ * One fix for each link on the input: every other pin that grounds the body it
+ * belongs to, let go together. A plate grounded at the input and at two more
+ * joints is still frame with only one of them ungrounded; a second plate it
+ * shares two of those pins with is the same body once they are let go, and
+ * still pins it down wherever that plate is grounded. Offered only where the
+ * input is left one moving link, on a body grounded nowhere else -- two
+ * plates that both meet the input are two links there, and the input refuses
+ * them however they are grounded.
+ */
+function frameFreeings(joint: RealJoint, partition: MechanismPartition): PartRef[][] {
+  const seen = new Set<string>();
+  const release = (link: Link): RealJoint[] | undefined => {
+    const pins = new Set(groundPinsElsewhere(link, joint));
+    for (;;) {
+      const groundedAt = (one: RealJoint) => one.ground && !pins.has(one);
+      const isFrameAfter = (candidate: Link) =>
+        candidate.joints.length > 0 &&
+        candidate.joints.every(
+          (other) =>
+            other instanceof RealJoint && groundedAt(other) && !(other instanceof PrisJoint)
+        );
+      const nonFrameHere = joint.links.filter((candidate) => !isFrameAfter(candidate));
+      if (nonFrameHere.length !== 1 || nonFrameHere[0] !== link) return undefined;
+      const { bodyOf } = assignBodies(partition.joints, partition.links, groundedAt);
+      const body = bodyOf(link);
+      if (body === WORLD) return undefined;
+      const more = partition.links
+        .filter((other) => bodyOf(other) === body)
+        .flatMap((other) => groundPinsElsewhere(other, joint))
+        .filter((pin) => !pins.has(pin));
+      if (more.length === 0) return [...pins];
+      more.forEach((pin) => pins.add(pin));
+    }
+  };
+  return joint.links
+    .map((link) => (groundPinsElsewhere(link, joint).length ? release(link) : undefined))
+    .filter((pins): pins is RealJoint[] => {
+      if (!pins) return false;
+      const key = pins
+        .map((pin) => pin.id)
+        .sort()
+        .join();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, MOST_FIXES)
+    .map((pins) => [...pins].sort((a, b) => a.id.localeCompare(b.id)).map(jointRef));
+}
+
+/** Name every pin. Long summary lists end in "and N more", which leaves a fix incomplete. */
+function releasePins(pins: PartRef[]): Prose {
+  let fix = prose`Turn off Grounded for ${listOf(pins.slice(0, 2))}`;
+  for (let i = 2; i < pins.length; i += 2) {
+    fix = prose`${fix}, then turn off Grounded for ${listOf(pins.slice(i, i + 2))}`;
+  }
+  return fix;
 }
 
 /**

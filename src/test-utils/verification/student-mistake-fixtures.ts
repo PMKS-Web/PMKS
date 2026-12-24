@@ -368,6 +368,104 @@ export function groundedKneeLeftUnweldedFixture(): MechanismFixture {
   };
 }
 
+/**
+ * A crank plate ABC driving a four-bar, with the input at A and the plate
+ * grounded at B and C as well: frame, so the input has nothing to turn. Only
+ * turning off Grounded at both B and C frees it -- either alone leaves the
+ * plate pinned at two joints (#342).
+ */
+export function inputPlateGroundedThriceFixture(): MechanismFixture {
+  return {
+    joints: [
+      { id: 'A', x: 0, y: 0, ground: true, input: true },
+      { id: 'B', x: 0.6, y: -0.2, ground: true },
+      { id: 'C', x: 0.4, y: 0.8, ground: true },
+      { id: 'D', x: 2.6, y: 2 },
+      { id: 'E', x: 3, y: 0, ground: true },
+    ],
+    links: [{ joints: 'ABC' }, { joints: 'CD' }, { joints: 'DE' }],
+    inputAngVel: 1,
+  };
+}
+
+/**
+ * A slider-crank whose rod is welded at its Prismatic slider C to a rocker
+ * link: the slot holds rod and rocker rigid with each other, and nothing
+ * moves. Pin-in-slot at C takes the weld apart, so the two turn apart and the
+ * drawing runs -- counted on the riders as one, it read as still rigid (#337).
+ */
+export function ridersWeldedAtPrismaticFixture(): MechanismFixture {
+  return {
+    joints: [
+      { id: 'A', x: 0, y: 0, ground: true, input: true },
+      { id: 'B', x: 0.6, y: 0.8 },
+      { id: 'C', x: 3, y: 0 },
+      { id: 'D', x: 4, y: 1.5 },
+      { id: 'E', x: 5, y: 0, ground: true },
+    ],
+    links: [
+      { joints: 'AB' },
+      { joints: 'BCD', subset: [{ joints: 'BC' }, { joints: 'CD' }] },
+      { joints: 'DE' },
+    ],
+    sliders: [{ at: 'C', angleRad: 0 }],
+    welds: ['C'],
+    inputAngVel: 1,
+  };
+}
+
+/**
+ * The same drawing with a two-link chain hung off D: it counts one freedom,
+ * the chain's, while the input stays stuck. Pin-in-slot at C frees the input's
+ * part, and the chain is the next issue.
+ */
+export function ridersWeldedAtPrismaticWithChainFixture(): MechanismFixture {
+  const fixture = ridersWeldedAtPrismaticFixture();
+  fixture.joints.push({ id: 'F', x: 6, y: 1 }, { id: 'G', x: 7, y: 0.5 });
+  fixture.links.push({ joints: 'DF' }, { joints: 'FG' });
+  return fixture;
+}
+
+/**
+ * A slider-crank whose connecting rod is a triangle -- BC and CK welded at the
+ * Prismatic slider C, braced by a separate bar BK -- so the slot holds the
+ * whole rod square and nothing moves. Pin-in-slot at C takes the weld apart and
+ * the brace keeps the three bars a rigid rod that turns as it slides. The brace
+ * shares two pins with the compound, so the count has to assign the bodies
+ * again after the split rather than give up on a compound that is not a body
+ * of its own.
+ */
+export function bracedConnectingRodFixture(): MechanismFixture {
+  return {
+    joints: [
+      { id: 'A', x: 0, y: 0, ground: true, input: true },
+      { id: 'B', x: 0.6, y: 0.8 },
+      { id: 'C', x: 3, y: 0 },
+      { id: 'K', x: 1.8, y: 1.2 },
+    ],
+    links: [
+      { joints: 'AB' },
+      { joints: 'BCK', subset: [{ joints: 'BC' }, { joints: 'CK' }] },
+      { joints: 'BK' },
+    ],
+    sliders: [{ at: 'C', angleRad: 0 }],
+    welds: ['C'],
+    inputAngVel: 1,
+  };
+}
+
+/**
+ * The plate grounded at all three joints, with a second plate BCF overlapping
+ * it at B and C and grounded at F. Let go of B and C, and the two plates are
+ * one body still pinned at F: the input turns only once F is let go as well.
+ */
+export function overlappingGroundedPlatesFixture(): MechanismFixture {
+  const fixture = inputPlateGroundedThriceFixture();
+  fixture.joints.push({ id: 'F', x: 1, y: 0.2, ground: true });
+  fixture.links.push({ joints: 'BCF' });
+  return fixture;
+}
+
 const entry = (
   name: string,
   purpose: string,
@@ -516,5 +614,30 @@ export const STUDENT_MISTAKE_GALLERY = [
     'Bent four-bar with its knee grounded and unwelded',
     'Does not run on purpose: two edits at C, ungrounding it and welding it',
     groundedKneeLeftUnweldedFixture()
+  ),
+  entry(
+    'Crank plate grounded at all three joints',
+    'Does not run on purpose: B and C must both stop being grounded',
+    inputPlateGroundedThriceFixture()
+  ),
+  entry(
+    'Slider-crank and rocker welded at a Prismatic slider',
+    'Does not run on purpose: Pin-in-slot at C lets rod and rocker turn apart',
+    ridersWeldedAtPrismaticFixture()
+  ),
+  entry(
+    'Riders welded at a Prismatic slider, with a chain hung off D',
+    'Does not run on purpose: Pin-in-slot at C frees the input, then the chain needs a ground',
+    ridersWeldedAtPrismaticWithChainFixture()
+  ),
+  entry(
+    'Connecting rod braced by a bar, welded at a Prismatic slider',
+    'Does not run on purpose: Pin-in-slot at C, and the brace keeps the rod rigid',
+    bracedConnectingRodFixture()
+  ),
+  entry(
+    'Crank plate overlapped by a second grounded plate',
+    'Does not run on purpose: B, C and F must all stop being grounded',
+    overlappingGroundedPlatesFixture()
   ),
 ];

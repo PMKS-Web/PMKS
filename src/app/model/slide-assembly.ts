@@ -54,8 +54,12 @@ function ridersOf(slider: PrisJoint): RealLink[] {
  * behind. Refusing here would make the reconcile pass read "not a Slide" and
  * destroy a weld the reader made.
  */
-export function slideAssemblyAt(joint: Joint): SlideAssembly | undefined {
-  if (!(joint instanceof PrisJoint) || joint.rotates) {
+export function slideAssemblyAt(
+  joint: Joint,
+  /** Which sliders turn: the drawing's own answer unless a trial is asking about an edit. */
+  rotates: (slider: PrisJoint) => boolean = (slider) => slider.rotates
+): SlideAssembly | undefined {
+  if (!(joint instanceof PrisJoint) || rotates(joint)) {
     return undefined;
   }
   const riders = ridersOf(joint);
@@ -66,9 +70,12 @@ export function slideAssemblyAt(joint: Joint): SlideAssembly | undefined {
 }
 
 /** Every Slide in a mechanism. */
-export function slideAssemblies(joints: Joint[]): SlideAssembly[] {
+export function slideAssemblies(
+  joints: Joint[],
+  rotates?: (slider: PrisJoint) => boolean
+): SlideAssembly[] {
   return joints
-    .map((joint) => slideAssemblyAt(joint))
+    .map((joint) => slideAssemblyAt(joint, rotates))
     .filter((assembly): assembly is SlideAssembly => assembly !== undefined);
 }
 

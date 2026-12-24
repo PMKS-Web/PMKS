@@ -507,11 +507,7 @@ function slidePair(
 ): { rider: Body; carrier: Body; angle: number; alsoHere: string[] } | undefined {
   const meeting = [...assignment.bodiesAt(joint)];
   if (meeting.length < 2) return undefined;
-  const carrierBody = joint.ground
-    ? WORLD
-    : joint.carrier
-      ? assignment.bodyOf(joint.carrier)
-      : undefined;
+  const carrierBody = assignment.carrierOf(joint);
   // A slot cut into a body the caller has let go of holds nothing: whatever
   // rides it is left pinned to each other at the joint, and nothing more.
   if (carrierBody === undefined || !meeting.includes(carrierBody)) return undefined;

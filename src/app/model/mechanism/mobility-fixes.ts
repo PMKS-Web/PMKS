@@ -18,6 +18,7 @@ import {
   Trial,
   unweldedAt,
   prismaticAt,
+  pinInSlotAt,
   startsAtLimit,
   weldedAt,
   withoutBody,
@@ -107,10 +108,10 @@ export function rigidFixes(
     if (tried >= MAX_CANDIDATES) break;
     if (!(joint instanceof PrisJoint) || joint.rotates || joint.isSealed) continue;
     if (!own.has(joint.id) || hidden.has(joint.id)) continue;
-    const rotates = (one: PrisJoint) => one === joint || one.rotates;
-    if (counts({ groundedAt: asDrawn, assignment, rotates })) {
-      fixes.push({ kind: 'pin-in-slot', joint });
-    }
+    // Counted on bodies assigned again, as the change leaves them: riders the
+    // Prismatic held rigid with each other turn apart once it is a Pin-in-slot.
+    const edit = pinInSlotAt(joints, links, joint, trial.driven);
+    if (edit && counts(edit)) fixes.push({ kind: 'pin-in-slot', joint });
   }
 
   // A pin welded that was meant to turn: Welded is one choice away from
@@ -120,7 +121,7 @@ export function rigidFixes(
     if (tried >= MAX_CANDIDATES) break;
     if (!(joint instanceof RealJoint) || joint instanceof PrisJoint || !joint.isWelded) continue;
     if (!own.has(joint.id) || hidden.has(joint.id)) continue;
-    const edit = unweldedAt(joints, links, assignment, joint, trial.driven);
+    const edit = unweldedAt(joints, links, joint, trial.driven);
     if (edit && counts(edit)) fixes.push({ kind: 'unweld', joint });
   }
 
@@ -471,7 +472,7 @@ export function typeFixes(
  */
 export function unweldingDrives(partition: MechanismPartition, driven: RealJoint): boolean {
   const { joints, links } = partition;
-  const edit = unweldedAt(joints, links, assignBodies(joints, links), driven);
+  const edit = unweldedAt(joints, links, driven);
   if (!edit) return false;
   const hold = (system: ConstraintSystem) => {
     const bodies = [...edit.assignment.bodiesAt(driven)];

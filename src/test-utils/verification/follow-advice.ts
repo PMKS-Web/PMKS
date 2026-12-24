@@ -373,8 +373,81 @@ export function applied(fixture: MechanismFixture, action: Action): MechanismFix
       if (joint) joint.ground = false;
       return next;
     case 'pin-in-slot':
+    case 'unweld': {
+      // Split only when two or more members of a compound actually meet at this
+      // joint, and preserve any remaining welds at other joints (matching
+      // `splitCompoundAtRemainingWelds`).
       next.welds = next.welds?.filter((id) => id !== action.joint);
+      const compound = next.links.find((link) => link.subset && link.joints.includes(action.joint));
+      if (compound) {
+        const leaves = compound.subset!;
+        const atJoint = leaves.filter((leaf) => leaf.joints.includes(action.joint));
+        if (atJoint.length >= 2) {
+          const remainingWelds = new Set(next.welds ?? []);
+          const parent = new Map<number, number>(leaves.map((_, i) => [i, i]));
+          const find = (i: number): number => {
+            const p = parent.get(i)!;
+            if (p === i) return i;
+            const root = find(p);
+            parent.set(i, root);
+            return root;
+          };
+          for (let i = 0; i < leaves.length; i++) {
+            for (let j = i + 1; j < leaves.length; j++) {
+              const sharedWeld = [...leaves[i].joints].some(
+                (id) => remainingWelds.has(id) && leaves[j].joints.includes(id)
+              );
+              if (sharedWeld) parent.set(find(i), find(j));
+            }
+          }
+          const groups = new Map<number, typeof leaves>();
+          leaves.forEach((leaf, i) => {
+            const root = find(i);
+            groups.set(root, [...(groups.get(root) ?? []), leaf]);
+          });
+          const rebuilt = [...groups.values()].map((members) =>
+            members.length === 1
+              ? members[0]
+              : {
+                  joints: [...new Set(members.flatMap((m) => [...m.joints]))].sort().join(''),
+                  subset: members,
+                }
+          );
+          next.links = next.links.filter((link) => link !== compound).concat(rebuilt);
+          // A load on the compound goes to the piece nearest its point, as
+          // `splitCompoundAtRemainingWelds` hands it on.
+          const position = new Map(next.joints.map((one) => [one.id, one]));
+          const reach = (piece: { joints: string }, at: [number, number]) =>
+            Math.min(
+              ...[...piece.joints].map((id) => {
+                const one = position.get(id)!;
+                return Math.hypot(one.x - at[0], one.y - at[1]);
+              })
+            );
+          const nearest = (at: [number, number]) =>
+            [...rebuilt].sort((a, b) => reach(a, at) - reach(b, at))[0].joints;
+          [next.load, ...(next.loads ?? [])].forEach((load) => {
+            if (load?.onLink === compound.joints) load.onLink = nearest(load.at);
+          });
+          // A slot cut into the compound goes to the piece that still holds
+          // both of its ends, and to nothing where none does (`reconcileSlots`).
+          next.sliders?.forEach((slider) => {
+            if (slider.on?.carrier !== compound.joints) return;
+            const { a, b } = slider.on;
+            const hosts = rebuilt.filter(
+              (piece) => piece.joints.includes(a) && piece.joints.includes(b)
+            );
+            if (hosts.length === 1) {
+              slider.on = { ...slider.on, carrier: hosts[0].joints };
+              return;
+            }
+            delete slider.on;
+            next.detach = [...(next.detach ?? []), slider.at];
+          });
+        }
+      }
       return next;
+    }
     case 'prismatic':
       // A slider's pin in the welds list is a Slide: Prismatic, in the choice.
       next.welds = [...(next.welds ?? []), action.joint];
@@ -396,15 +469,6 @@ export function applied(fixture: MechanismFixture, action: Action): MechanismFix
           : slider
       );
       next.welds = [...(next.welds ?? []), action.joint];
-      return next;
-    }
-    case 'unweld': {
-      // The compound goes back to the members it was made of.
-      next.welds = next.welds?.filter((id) => id !== action.joint);
-      const compound = next.links.find((link) => link.subset && link.joints.includes(action.joint));
-      if (compound) {
-        next.links = next.links.filter((link) => link !== compound).concat(compound.subset!);
-      }
       return next;
     }
     case 'move-input':

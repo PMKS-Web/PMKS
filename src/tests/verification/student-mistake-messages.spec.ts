@@ -10,6 +10,7 @@ import { partitionMechanisms } from '../../app/model/mechanism/mechanism-partiti
 import { unassignedIssues } from '../../app/model/mechanism/unassigned-issues';
 import {
   braceAtInputFixture,
+  bracedConnectingRodFixture,
   bracedScotchYokeFixture,
   couplerInputAndHangingLinkFixture,
   crankLockedAtASlotPinFixture,
@@ -32,6 +33,10 @@ import {
   strayLinkFixture,
   plateHeldByAGroundedLinkFixture,
   plateWithTwoHangingLinksFixture,
+  inputPlateGroundedThriceFixture,
+  overlappingGroundedPlatesFixture,
+  ridersWeldedAtPrismaticFixture,
+  ridersWeldedAtPrismaticWithChainFixture,
   twoInputsFixture,
   unweldedKneeFixture,
   weldedCouplerPinFixture,
@@ -321,6 +326,107 @@ describe('what the drawer says about a mistake it has learned to name', () => {
     const [issue] = unassignedOf(plateGroundedEverywhereFixture());
     expect(issue.title).toBe('Link ABC is grounded at every joint');
     expect(issue.fixes).toEqual(['Turn off Grounded for joint A and joint B']);
+  });
+
+  it('lets go of every other ground on a plate the input is on, in one fix', () => {
+    // Either of B and C alone leaves the plate pinned at two joints, still frame.
+    const [issue] = said(inputPlateGroundedThriceFixture()).issues;
+    expect(issue.title).toBe("Input at joint A can't turn");
+    expect(issue.fixes).toEqual(['Turn off Grounded for joint B and joint C']);
+
+    // The summary can shorten long lists. The fix has to name every pin.
+    const plate = inputPlateGroundedThriceFixture();
+    plate.joints.push(
+      { id: 'F', x: 0.1, y: 0.3, ground: true },
+      { id: 'G', x: 0.2, y: 0.4, ground: true }
+    );
+    plate.links[0].joints += 'FG';
+    expect(said(plate).issues[0].fixes).toEqual([
+      'Turn off Grounded for joint B and joint C, then turn off Grounded for joint F and joint G',
+    ]);
+  });
+
+  it('counts Pin-in-slot on the riders it splits, not the compound they were', () => {
+    const [issue] = said(ridersWeldedAtPrismaticFixture()).issues;
+    expect(issue.title).toBe("Over-constrained, can't move");
+    expect(issue.fixes).toEqual(['Set joint C to Pin-in-slot']);
+  });
+
+  it('frees a stuck input by splitting the riders of a Prismatic slider', () => {
+    const [issue] = said(ridersWeldedAtPrismaticWithChainFixture()).issues;
+    expect(issue.title).toBe("Input at joint A can't turn");
+    expect(issue.fixes).toEqual(['Set joint C to Pin-in-slot']);
+  });
+
+  it('still offers Pin-in-slot when a slider carries a compound welded at a different joint', () => {
+    // Crank AB + bent connecting rod (BK and CK welded at K) + Prismatic slider C.
+    const bentRod = {
+      joints: [
+        { id: 'A', x: 0, y: 0, ground: true, input: true },
+        { id: 'B', x: 0, y: 1 },
+        { id: 'K', x: 1.5, y: 1.5 },
+        { id: 'C', x: 3, y: 0 },
+      ],
+      links: [{ joints: 'AB' }, { joints: 'BCK', subset: [{ joints: 'BK' }, { joints: 'CK' }] }],
+      sliders: [{ at: 'C', angleRad: 0 }],
+      welds: ['K', 'C'],
+      inputAngVel: 1,
+    };
+    const [issue] = said(bentRod).issues;
+    expect(issue.fixes).toContain('Set joint C to Pin-in-slot');
+  });
+
+  it('still offers Pin-in-slot when two members meet at the slider but stay whole through other welds', () => {
+    // Crank AB + welded triangle rod (BKM, CK, CM welded at K, M, and C) + Prismatic slider C.
+    const weldedLoopRod = {
+      joints: [
+        { id: 'A', x: 0, y: 0, ground: true, input: true },
+        { id: 'B', x: 0, y: 1 },
+        { id: 'K', x: 1.5, y: 1.5 },
+        { id: 'M', x: 1.5, y: -0.5 },
+        { id: 'C', x: 3, y: 0 },
+      ],
+      links: [
+        { joints: 'AB' },
+        {
+          joints: 'BCKM',
+          subset: [{ joints: 'BKM' }, { joints: 'CK' }, { joints: 'CM' }],
+        },
+      ],
+      sliders: [{ at: 'C', angleRad: 0 }],
+      welds: ['K', 'M', 'C'],
+      inputAngVel: 1,
+    };
+    const [issue] = said(weldedLoopRod).issues;
+    expect(issue.fixes).toContain('Set joint C to Pin-in-slot');
+  });
+
+  it('does not offer a pin-release fix that leaves overlapping grounded plates stuck at the input', () => {
+    const overlapping = inputPlateGroundedThriceFixture();
+    overlapping.joints.push({ id: 'F', x: 0.5, y: -1, ground: true });
+    overlapping.links.push({ joints: 'ABF' });
+    const [issue] = said(overlapping).issues;
+    expect(issue.title).toBe("Input at joint A can't turn");
+    expect(issue.fixes).not.toContain('Turn off Grounded for joint B and joint C');
+    expect(issue.fixes).not.toContain('Turn off Grounded for joint B and joint F');
+    expect(issue.fixes.length).toBeGreaterThan(0);
+  });
+
+  it('offers Pin-in-slot for a connecting rod a separate bar braces', () => {
+    // The brace BK shares B and K with the welded rod BCK, so the two are one
+    // body as drawn. Taken apart at C, the three bars are a rigid triangle.
+    const [issue] = said(bracedConnectingRodFixture()).issues;
+    expect(issue.title).toBe("Over-constrained, can't move");
+    expect(issue.fixes).toEqual(['Set joint C to Pin-in-slot']);
+  });
+
+  it('names the ground of an overlapping plate the input is rigid with, in the same fix', () => {
+    // Without F, the plates ABC and BCF are one body still pinned at F.
+    const [issue] = said(overlappingGroundedPlatesFixture()).issues;
+    expect(issue.title).toBe("Input at joint A can't turn");
+    expect(issue.fixes).toEqual([
+      'Turn off Grounded for joint B and joint C, then turn off Grounded for joint F',
+    ]);
   });
 
   it('runs once the drawer is done with it, every one', () => {

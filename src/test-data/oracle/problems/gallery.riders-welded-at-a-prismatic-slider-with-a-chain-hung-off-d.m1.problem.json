@@ -1,0 +1,224 @@
+{
+ "schema": "pmks-oracle-problem/1",
+ "id": "gallery.riders-welded-at-a-prismatic-slider-with-a-chain-hung-off-d.m1",
+ "title": "Riders welded at a Prismatic slider, with a chain hung off D, M1",
+ "source": {
+  "kind": "published",
+  "case": "gallery.riders-welded-at-a-prismatic-slider-with-a-chain-hung-off-d",
+  "machine": "M1"
+ },
+ "gravity": 9.80665,
+ "bodies": [
+  {
+   "id": "AB",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.003,
+    0.004
+   ]
+  },
+  {
+   "id": "BCD",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.025333333333333333,
+    0.007666666666666666
+   ]
+  },
+  {
+   "id": "DE",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.045,
+    0.0075
+   ]
+  },
+  {
+   "id": "DF",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.05,
+    0.0125
+   ]
+  },
+  {
+   "id": "FG",
+   "mass": 0.001,
+   "inertia": 0.0001,
+   "com": [
+    0.065,
+    0.0075
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "id": "A",
+   "kind": "pin",
+   "at": [
+    0,
+    0
+   ],
+   "bodies": [
+    "AB"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "B",
+   "kind": "pin",
+   "at": [
+    0.006,
+    0.008
+   ],
+   "bodies": [
+    "AB",
+    "BCD"
+   ],
+   "grounded": false,
+   "welded": false
+  },
+  {
+   "id": "C",
+   "kind": "slider",
+   "at": [
+    0.03,
+    0
+   ],
+   "guide": "ground",
+   "linePoint": [
+    0.03,
+    0
+   ],
+   "axis": [
+    1,
+    0
+   ],
+   "riders": [
+    "BCD"
+   ],
+   "rotates": false,
+   "blockMass": 0
+  },
+  {
+   "id": "D",
+   "kind": "pin",
+   "at": [
+    0.04,
+    0.015
+   ],
+   "bodies": [
+    "BCD",
+    "DE",
+    "DF"
+   ],
+   "grounded": false,
+   "welded": false
+  },
+  {
+   "id": "E",
+   "kind": "pin",
+   "at": [
+    0.05,
+    0
+   ],
+   "bodies": [
+    "DE"
+   ],
+   "grounded": true,
+   "welded": false
+  },
+  {
+   "id": "F",
+   "kind": "pin",
+   "at": [
+    0.06,
+    0.01
+   ],
+   "bodies": [
+    "DF",
+    "FG"
+   ],
+   "grounded": false,
+   "welded": false
+  }
+ ],
+ "driver": {
+  "joint": "A",
+  "kind": "rotation",
+  "speed": -0.5235987755982988,
+  "bodies": [
+   "ground",
+   "AB"
+  ]
+ },
+ "loads": [],
+ "points": [
+  {
+   "id": "A",
+   "body": "ground",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "B",
+   "body": "AB",
+   "at": [
+    0.006,
+    0.008
+   ]
+  },
+  {
+   "id": "C",
+   "body": "BCD",
+   "at": [
+    0.03,
+    0
+   ]
+  },
+  {
+   "id": "D",
+   "body": "BCD",
+   "at": [
+    0.04,
+    0.015
+   ]
+  },
+  {
+   "id": "E",
+   "body": "ground",
+   "at": [
+    0.05,
+    0
+   ]
+  },
+  {
+   "id": "F",
+   "body": "DF",
+   "at": [
+    0.06,
+    0.01
+   ]
+  },
+  {
+   "id": "G",
+   "body": "FG",
+   "at": [
+    0.07,
+    0.005
+   ]
+  }
+ ],
+ "sweep": {
+  "step": 0.017453292519943295,
+  "maxSamples": 2000
+ },
+ "unsupported": []
+}

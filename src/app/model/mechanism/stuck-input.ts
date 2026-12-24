@@ -18,6 +18,7 @@ import {
   MAX_CANDIDATES,
   MAX_FIXES,
   MobilityFix,
+  pinInSlotAt,
   staysHeld,
   staysOnePiece,
   STILL,
@@ -220,6 +221,7 @@ export function aloneWith(
     bodyOf: assignment.bodyOf,
     movingBodies: new Set([...assignment.movingBodies].filter((body) => keep.has(body))),
     bodiesAt: (joint) => new Set([...assignment.bodiesAt(joint)].filter(inside)),
+    carrierOf: assignment.carrierOf,
   };
   // A slot cut into a body outside the group holds nothing inside it, but the
   // joint is still a pin between the links that ride it: a crank and a link
@@ -303,8 +305,8 @@ function stuckEdits(
     if (tried >= MAX_CANDIDATES) break;
     if (!(joint instanceof PrisJoint) || joint.rotates || joint.isSealed) continue;
     if (!touches.has(joint.id) || !own.has(joint.id) || hidden.has(joint.id)) continue;
-    const rotates = (one: PrisJoint) => one === joint || one.rotates;
-    if (frees({ groundedAt: (one) => one.ground, assignment, rotates })) {
+    const edit = pinInSlotAt(joints, links, joint, driven);
+    if (edit && frees(edit, membersKept(edit, [...around, ...frame], links))) {
       fixes.push({ kind: 'pin-in-slot', joint });
     }
   }
@@ -339,4 +341,15 @@ function stuckEdits(
     }
   }
   return fixes;
+}
+
+/**
+ * The links an edit keeps of `kept`: a compound it takes apart is kept as the
+ * members it goes back to, so the part counted is the part the edit leaves.
+ */
+function membersKept(edit: Edit, kept: Link[], links: Link[]): Link[] {
+  const after = edit.links;
+  if (!after) return kept;
+  const members = after.filter((link) => !links.includes(link));
+  return kept.flatMap((link) => (after.includes(link) ? [link] : members));
 }
