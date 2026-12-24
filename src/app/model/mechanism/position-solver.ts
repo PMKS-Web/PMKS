@@ -107,7 +107,7 @@ const DEGENERATE_SLOT_TOLERANCE = 1e-9;
  * tighter than this, or it is judging the format rather than the mechanism.
  * See `drawnPoseTolerance`.
  */
-const URL_COORDINATE_GRAIN = 1e-3 * MODEL_SCALE;
+export const URL_COORDINATE_GRAIN = 1e-3 * MODEL_SCALE;
 
 /**
  * How far past the end of a slot a block may measure before it counts as out.
