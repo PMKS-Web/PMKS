@@ -10,7 +10,10 @@ import {
   cylinderSpanRange,
   cylinderStroke,
   cylinderStrokeAlong,
+  cylinderBarrelFloor,
+  cylinderCreationLayout,
   layoutCylinder,
+  roundedCylinderInteriors,
 } from './cylinder';
 import { CYLINDER } from './joint-marks';
 
@@ -116,6 +119,70 @@ describe('the stroke interval', () => {
   it('calls a barrel with less than the floor stroke unusable too', () => {
     expect(cylinderStrokeAlong(BORE + MIN_STROKE / 2, R).usable).toBe(false);
     expect(cylinderStrokeAlong(BORE + MIN_STROKE * 1.01, R).usable).toBe(true);
+  });
+
+  it('calls a barrel exactly at the floor usable at every scale, despite rounding (#333)', () => {
+    // At these scales the floor barrel measures a stroke one rounding step
+    // short of the floor stroke, which used to read as no travel at all.
+    for (let step = 1; step <= 400; step++) {
+      const r = step * 0.0075;
+      const floor = cylinderBarrelFloor(r);
+      const travel = cylinderStrokeAlong(floor, r);
+      expect(travel.usable, `r = ${r}`).toBe(true);
+      expect(travel.max - travel.min).toBeCloseTo(MIN_STROKE_R * r, 12);
+      // A barrel genuinely under the floor is still refused.
+      expect(cylinderStrokeAlong(floor * 0.999, r).usable, `r = ${r}`).toBe(false);
+    }
+  });
+
+  it('keeps a minimum-length barrel usable after creation and edit rounding at every angle (#333)', () => {
+    const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits;
+    for (const objectScale of [50, 100, 200]) {
+      const r = 0.15 * objectScale;
+      const floor = cylinderBarrelFloor(r);
+      for (let deg = 0; deg < 360; deg += 5) {
+        const rad = (deg * Math.PI) / 180;
+        const ax = round(12.345, 3);
+        const ay = round(-6.789, 3);
+        const nx = round(ax + floor * Math.cos(rad), 6);
+        const ny = round(ay + floor * Math.sin(rad), 6);
+        const measured = Math.hypot(nx - ax, ny - ay);
+        expect(
+          cylinderStrokeAlong(measured, r).usable,
+          `scale=${objectScale} deg=${deg} measured=${measured} floor=${floor}`
+        ).toBe(true);
+      }
+    }
+  });
+  it('keeps the shortest cylinder drawable usable at small physical scales (#333)', () => {
+    // Six-decimal rounding is an absolute error of up to half a micro-unit per
+    // coordinate, while the floor shrinks with R. At R = 0.03 a relative
+    // tolerance alone is smaller than that error and the barrel read back from
+    // the placed joints came out as no travel. The path below is the one
+    // `MechanismService` takes: mounts to three decimals, interiors to six.
+    const round3 = (v: number) => Math.round(v * 1e3) / 1e3;
+    for (const objectScale of [0.05, 0.2, 0.37, 1]) {
+      const r = 0.15 * objectScale;
+      for (const start of [
+        { x: 0, y: 0 },
+        { x: 12.345, y: -6.789 },
+        { x: -0.0004, y: 3.0006 },
+      ]) {
+        for (let deg = 0; deg < 360; deg += 1) {
+          const rad = (deg * Math.PI) / 180;
+          // Drawn far too short: creation lays the part out at its minimum.
+          const end = { x: start.x + 1e-4 * Math.cos(rad), y: start.y + 1e-4 * Math.sin(rad) };
+          const creation = cylinderCreationLayout(start, end, objectScale);
+          const mountA = { x: round3(creation.mountA.x), y: round3(creation.mountA.y) };
+          const { inner } = roundedCylinderInteriors(creation, mountA);
+          const measured = Math.hypot(inner[0] - mountA.x, inner[1] - mountA.y);
+          expect(
+            cylinderStrokeAlong(measured, r).usable,
+            `scale=${objectScale} start=${start.x},${start.y} deg=${deg} barrel=${measured}`
+          ).toBe(true);
+        }
+      }
+    }
   });
 });
 

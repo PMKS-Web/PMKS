@@ -1981,8 +1981,8 @@ a rounding error has left a hair off it still reads as standing somewhere on it.
 
 `cylinderBarrelFloor(r)` is `(MIN_STROKE_R + HEAD_CLEARANCE_R) * r` -- a product of a sum -- and the
 stroke is `barrel - HEAD_CLEARANCE_R * r`, a difference. In floating point the second comes out
-just under `MIN_STROKE_R * r`, so `cylinderStrokeAlong` calls the barrel it was just handed
-*unusable* and collapses its travel to a single point. Anything that searches a barrel length
+just under `MIN_STROKE_R * r`, so `cylinderStrokeAlong` used to call the barrel it was just handed
+*unusable* and collapse its travel to a single point. Anything that searches a barrel length
 starting at the floor was therefore handed a meaningless lower bound: a `Starts at` on a doubly
 grounded cylinder accepted a barrel below the floor instead of refusing.
 
@@ -1990,6 +1990,16 @@ grounded cylinder accepted a barrel below the floor instead of refusing.
 reading built on it. A *layout* has already put the barrel above its floor and wants the
 arithmetic; a *reader* (the panel, the solver) wants the verdict. When they are both usable the two
 agree to the last bit.
+
+The guard now lets a barrel measure a hair under the floor stroke and still count as having travel
+(#333). The allowance has two terms because the two errors scale differently: `1e-5 * R` for the
+floating-point difference, which grows with the part, and a fixed `2e-6` for the six-decimal
+rounding of placed joints, which does not. That second term is the one that matters on a small
+part: at `R = 0.03` rounding both ends of the barrel can cost up to about `1.4e-6`, several times
+the proportional term, and a tolerance that only scaled with `R` read the shortest cylinder as
+having no travel. Cylinder creation places interior joints to six decimals like edits do, and
+barrel and rod edits clamp at the nominal floor (`cylinderBarrelFloor(r) - 1e-9 * r`). The stroke
+formula is unchanged.
 
 ### The rod's path covers the cylinder's black square exactly, so the square takes no clicks
 
