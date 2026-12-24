@@ -116,6 +116,31 @@ describe('KeyboardShortcutsService', () => {
     expect(nudges[0].label).toBe('Nudge selection');
   });
 
+  it('puts Snap to Grid on G, listed under View with the other switches', () => {
+    const { service, heard } = setup();
+    press('g');
+    expect(heard).toEqual(['view.snapToGrid']);
+    expect(service.keysFor('view.snapToGrid')).toBe('G');
+    const view = service.bySection().find((one) => one.section === 'View')!;
+    expect(view.shortcuts.map((one) => one.label)).toContain('Toggle Snap to Grid');
+  });
+
+  it('gives no two shortcuts the same key, but for the arrows', () => {
+    const { service } = setup();
+    const keys = service.shortcuts
+      .flatMap((one) => one.match.map((key) => `${one.meta ? 'mod+' : ''}${key}`))
+      .filter((key) => !key.startsWith('arrow'));
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('teaches what a number field does beyond typing', () => {
+    expect(setup().service.fieldGestures.map((one) => one.keys)).toEqual([
+      'Drag label',
+      'Shift + drag',
+      '2 cm, 0.5 in',
+    ]);
+  });
+
   describe('the modifier keys', () => {
     const onPlatform = (platform: string) => {
       vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
@@ -125,24 +150,12 @@ describe('KeyboardShortcutsService', () => {
 
     it('names them the way a Mac keyboard does', () => {
       const keys = onPlatform('MacIntel').map((one) => one.keys);
-      expect(keys).toEqual([
-        '⌘ + click',
-        'Option + drag',
-        'Option + click',
-        'Option + arrows',
-        'Shift + drag',
-      ]);
+      expect(keys).toEqual(['⌘ + click', 'Option + drag', 'Option + click', 'Option + arrows']);
     });
 
     it('and the way every other keyboard does', () => {
       const keys = onPlatform('Win32').map((one) => one.keys);
-      expect(keys).toEqual([
-        'Ctrl + click',
-        'Alt + drag',
-        'Alt + click',
-        'Alt + arrows',
-        'Shift + drag',
-      ]);
+      expect(keys).toEqual(['Ctrl + click', 'Alt + drag', 'Alt + click', 'Alt + arrows']);
     });
 
     it('fires nothing: holding one is not a shortcut', () => {

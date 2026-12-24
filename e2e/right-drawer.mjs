@@ -230,8 +230,6 @@ await openTab(7);
     drawn.length > 3 && drawn.every((height) => height === 0),
     glossary
   );
-  await page.locator('.panel-header__toggle', { hasText: 'Send Feedback' }).click();
-  await page.waitForTimeout(400);
   await page.locator('.panel-header__toggle', { hasText: 'Privacy' }).click({ noWaitAfter: true });
   const privacy = await sampleFrames(
     250,
@@ -253,6 +251,78 @@ await openTab(7);
         (one) => one.lines === opening.at(-1).lines && one.left === opening.at(-1).left
       ),
     opening
+  );
+}
+
+// --- What Help opens takes its place, never stands over it (#454, #407) --------
+{
+  await load(950);
+  await openTab(3);
+  record(
+    'Help opens on Quick Start, with Send Feedback folded',
+    await page.evaluate(() => {
+      const open = (title) =>
+        [...document.querySelectorAll('app-help-panel .panel-header__toggle')]
+          .find((one) => one.textContent.includes(title))
+          ?.getAttribute('aria-expanded');
+      return open('Quick Start') === 'true' && open('Send Feedback') === 'false';
+    })
+  );
+}
+
+/** Whether something comes to pass, waited for rather than slept through. */
+const settles = (locator, state) =>
+  locator.waitFor({ state, timeout: 5000 }).then(
+    () => true,
+    () => false
+  );
+
+for (const [size, width, height] of [
+  ['desktop', 1500, 950],
+  ['phone', 390, 844],
+]) {
+  const help = page.locator('app-help-panel');
+  // Through the project menu, the door to Help that both sizes have.
+  const openHelp = async () => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${BASE}/?${payloads['4-Bar']}`, { waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    await page.locator('.topStrip .iconButton').first().click();
+    await page.locator('#helpButton').click();
+    await help.waitFor();
+  };
+
+  await openHelp();
+  await help.getByRole('button', { name: 'Tutorials', exact: true }).click();
+  const lessons = page.locator('app-tutorial-lessons');
+  record(
+    `${size}: Tutorials takes the drawer from Help`,
+    (await settles(help, 'detached')) && (await settles(lessons, 'visible'))
+  );
+  // Usable, not only drawn: a click fails if anything still stands over it.
+  await lessons.locator('action-card[data-lesson="four-bar"] button').click();
+  await page.getByRole('button', { name: 'Clear and Start', exact: true }).click();
+  record(
+    `${size}: and a lesson opens from there`,
+    await settles(page.locator('app-tutorial-panel .tutorialCard'), 'visible')
+  );
+
+  await openHelp();
+  await help.getByRole('button', { name: 'Mechanism Library', exact: true }).click();
+  const library = page.locator('.libraryDialog');
+  record(
+    `${size}: the Mechanism Library opens with Help shut behind it`,
+    (await settles(help, 'detached')) && (await settles(library, 'visible'))
+  );
+  await library.locator('#librarySearch').fill('zzzz');
+  record(
+    `${size}: its search answers`,
+    await settles(library.getByText('Nothing in the library matches'), 'visible')
+  );
+  await library.getByRole('button', { name: 'Close the library' }).first().click();
+  record(
+    `${size}: and closing it leaves the grid, not Help`,
+    (await settles(library, 'detached')) && (await help.count()) === 0
   );
 }
 

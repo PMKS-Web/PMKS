@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { DONATION_URL, HelpPanelComponent, ISSUES_URL } from './help-panel.component';
 import { NotificationService } from '../../services/notification.service';
+import { TutorialLessonsService } from '../../services/tutorial-lessons.service';
+import { TemplatesComponent } from '../MODALS/templates/templates.component';
+import { RightPanelComponent } from '../right-panel/right-panel.component';
 
 /**
  * The feedback form, against a deploy that cannot send.
@@ -102,5 +106,71 @@ describe('HelpPanelComponent, sending feedback', () => {
   it('sends a reader with a bug to the reported issues, not the repository front page', () => {
     expect(opening((panel) => panel.gotoIssues())).toEqual([[ISSUES_URL, '_blank', 'noopener']]);
     expect(ISSUES_URL).toBe('https://github.com/PMKS-Web/PMKS/issues');
+  });
+});
+
+/** Help first, feedback second, and out of the way of what it opens (#454). */
+describe('HelpPanelComponent, in the drawer', () => {
+  function openHelp() {
+    TestBed.configureTestingModule({ imports: [NoopAnimationsModule, RightPanelComponent] });
+    RightPanelComponent.openTab = 3;
+    RightPanelComponent.isOpen = true;
+    const fixture = TestBed.createComponent(RightPanelComponent);
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    const press = (name: string) => {
+      [...page.querySelectorAll<HTMLButtonElement>('app-help-panel button-block button')]
+        .find((one) => one.textContent?.includes(name))!
+        .click();
+      fixture.detectChanges();
+    };
+    return { page, press };
+  }
+
+  afterEach(() => {
+    TestBed.inject(TutorialLessonsService).hide();
+    RightPanelComponent.isOpen = false;
+    RightPanelComponent.openTab = 0;
+    vi.restoreAllMocks();
+  });
+
+  it('opens on Quick Start, with every other section folded', () => {
+    const { page } = openHelp();
+    const sections = [...page.querySelectorAll('app-help-panel .panel-header__toggle')].map(
+      (one) => [
+        one.querySelector('.panel-header__title')?.textContent,
+        one.getAttribute('aria-expanded'),
+      ]
+    );
+    expect(sections).toEqual([
+      ['Quick Start', 'true'],
+      ['Glossary', 'false'],
+      ['Keyboard Shortcuts', 'false'],
+      ['Send Feedback', 'false'],
+      ['Privacy', 'false'],
+      ['Donate', 'false'],
+    ]);
+    const quickStart = page.querySelector('app-help-panel collapsible-subsection .panel-content')!;
+    expect(
+      [...quickStart.querySelectorAll('button')].map((one) => one.textContent?.trim())
+    ).toEqual([expect.stringContaining('Tutorials'), expect.stringContaining('Mechanism Library')]);
+    // Buttons only: the written steps were tried, and taken out again.
+    expect(quickStart.querySelector('ol, ul, li')).toBeNull();
+  });
+
+  it('gives the drawer over to the tutorials', () => {
+    const { page, press } = openHelp();
+    press('Tutorials');
+    expect(RightPanelComponent.isOpen).toBe(false);
+    expect(TestBed.inject(TutorialLessonsService).visible()).toBe(true);
+    expect(page.querySelector('app-tutorial-lessons')).not.toBeNull();
+  });
+
+  it('shuts before the Mechanism Library opens', () => {
+    const { press } = openHelp();
+    const opened = vi.spyOn(TemplatesComponent, 'openIn').mockReturnValue(undefined as never);
+    press('Mechanism Library');
+    expect(RightPanelComponent.isOpen).toBe(false);
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 });

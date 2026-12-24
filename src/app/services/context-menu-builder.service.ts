@@ -25,6 +25,7 @@ import { describeActuatorRefusal } from '../model/actuator';
 import { issueText } from '../model/mechanism/setup-issue';
 import { OperationRefusal, refuseAttach } from '../model/joint-operation-permission';
 import { refusePlaceInSlot } from '../model/drop-target';
+import { MechanismDeletionService } from './mechanism-deletion.service';
 import { MechanismService } from './mechanism.service';
 import { VectorTraceService } from './vector-trace.service';
 import { GridUtilsService } from './grid-utils.service';
@@ -108,6 +109,7 @@ export class ContextMenuBuilderService {
   private permission = inject(EditPermissionService);
   private jointTypes = inject(JointTypeService);
   private splitJoints = inject(SplitJointService);
+  private mechanismDeletion = inject(MechanismDeletionService);
 
   build(target: MenuTarget, handlers: MenuHandlers): ContextMenuModel {
     const model = this.freezeWhileRunning(this.buildFor(target, handlers));
@@ -1532,7 +1534,7 @@ export class ContextMenuBuilderService {
       destructive: true,
       hint: joints > 0 ? `${joints} ${joints === 1 ? 'joint' : 'joints'}` : undefined,
       tip: 'Deletes the entire mechanism this part belongs to—every joint, link, and force in it.',
-      action: () => this.mechanism.deleteMechanism(index),
+      action: () => this.mechanismDeletion.delete(index),
       refusal: partition
         ? undefined
         : {

@@ -83,6 +83,7 @@ export class ViewControlsComponent implements AfterViewInit, OnDestroy {
     'view.centerOfMass': () => !this.noMassiveLink() && this.showCenterOfMass(),
     'view.jointIds': () => !this.noJointExists() && this.onShowIDPressed(),
     'view.paths': () => !this.noTracedJoint() && this.onShowTracesPressed(),
+    'view.snapToGrid': () => this.onToggleSnapToGrid(),
   };
 
   private keySub = this.shortcuts.pressed.subscribe((id) => this.keyed[id]?.());

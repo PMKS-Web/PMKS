@@ -681,6 +681,30 @@ check(
   rowNamed(sliderForce, 'Force Vectors')
 );
 
+// ------------------------------- deleting a whole mechanism, and taking it back
+
+await page.goto('about:blank');
+await openMechanism(page, BASE + FOURBAR);
+const drawn = () =>
+  page.evaluate(() => {
+    const { mechanismSrv } = ng.getComponent(document.querySelector('app-new-grid'));
+    return `${mechanismSrv.joints.map((one) => one.id)} ${mechanismSrv.links.map((one) => one.id)}`;
+  });
+const whole = await drawn();
+await openOn('#joint_A');
+await page.locator('#contextMenu .cm-row', { hasText: 'Delete Entire Mechanism' }).click();
+const offer = page.locator('.notification', { hasText: 'Deleted Mechanism 1 and its 5 joints.' });
+await offer.waitFor({ timeout: 3000 }).catch(() => undefined);
+check('deleting a mechanism says what went', await offer.isVisible(), await drawn());
+check('and it did go', (await drawn()) === ' ', await drawn());
+await offer.getByRole('button', { name: 'Undo', exact: true }).click();
+await page.waitForTimeout(500);
+check('one press of its Undo brings all of it back', (await drawn()) === whole, {
+  whole,
+  now: await drawn(),
+});
+check('and the message goes with it', (await offer.count()) === 0);
+
 check('nothing threw', errors.length === 0, errors.slice(0, 3));
 await browser.close();
 

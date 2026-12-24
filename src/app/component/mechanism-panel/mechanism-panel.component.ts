@@ -7,6 +7,7 @@ import { SelectedTabService, TabID } from '../../selected-tab.service';
 import { ActiveObjService } from '../../services/active-obj.service';
 import { MechanismOverviewService } from '../../services/mechanism-overview.service';
 import { MechanismPanelStateService } from '../../services/mechanism-panel-state.service';
+import { MechanismDeletionService } from '../../services/mechanism-deletion.service';
 import { MechanismService } from '../../services/mechanism.service';
 import { EditPermissionService } from '../../services/edit-permission.service';
 import { ViewportService } from '../../services/viewport.service';
@@ -50,6 +51,7 @@ import { RightPanelComponent } from '../right-panel/right-panel.component';
 export class MechanismPanelComponent {
   protected overview = inject(MechanismOverviewService);
   protected mechanism = inject(MechanismService);
+  private readonly deletion = inject(MechanismDeletionService);
   private permission = inject(EditPermissionService);
   private activeObj = inject(ActiveObjService);
   private tabs = inject(SelectedTabService);
@@ -150,7 +152,7 @@ export class MechanismPanelComponent {
 
   protected readonly rename = (name: string) => this.mechanism.renameMechanism(this.index, name);
 
-  protected readonly deleteMechanism = () => this.mechanism.deleteMechanism(this.index);
+  protected readonly deleteMechanism = () => this.deletion.delete(this.index);
 
   /** "2 things to fix", for the banner over a machine that cannot run. */
   protected get fixesBeforeAnalysis(): string {

@@ -23,6 +23,7 @@ export type ShortcutId =
   | 'view.centerOfMass'
   | 'view.jointIds'
   | 'view.paths'
+  | 'view.snapToGrid'
   | 'edit.lock'
   | 'edit.deselect'
   | 'edit.delete'
@@ -235,6 +236,14 @@ export class KeyboardShortcutsService {
       match: ['l'],
     },
     { id: 'view.paths', section: 'View', label: 'Toggle traced paths', keys: 'P', match: ['p'] },
+    {
+      id: 'view.snapToGrid',
+      section: 'View',
+      label: 'Toggle Snap to Grid',
+      // G for grid: S already cycles the animation speed.
+      keys: 'G',
+      match: ['g'],
+    },
 
     {
       id: 'edit.lock',
@@ -311,9 +320,9 @@ export class KeyboardShortcutsService {
    * The keys that change a gesture while held.
    *
    * Each row is read where the gesture is handled -- `altKey` in the canvas's
-   * pointer handlers, `shiftKey` in `NumberDragDirective`, the platform's
-   * additive key in `isAdditiveSelectionGesture` -- so a change to one of
-   * those is a change to its row here.
+   * pointer handlers, the platform's additive key in
+   * `isAdditiveSelectionGesture` -- so a change to one of those is a change to
+   * its row here.
    */
   readonly modifiers: ModifierKey[] = [
     {
@@ -337,10 +346,30 @@ export class KeyboardShortcutsService {
       label: 'Nudge in larger steps',
       keys: `${this.alt} + arrows`,
     },
+  ];
+
+  /**
+   * What a number field does beyond typing a number into it.
+   *
+   * Nothing on a field shows any of these until it is tried, so the list is
+   * where they are found. The drag and its Shift are `NumberDragDirective`'s;
+   * the units are `NumberUnitParserService`'s.
+   */
+  readonly fieldGestures: ModifierKey[] = [
+    {
+      id: 'field.drag',
+      label: 'Drag a field’s label up or down to change its number',
+      keys: 'Drag label',
+    },
     {
       id: 'field.fine',
-      label: 'Fine-tune a numeric field (10× precision)',
+      label: 'Drag in steps 10× finer',
       keys: 'Shift + drag',
+    },
+    {
+      id: 'field.units',
+      label: 'Type a number with its unit to convert it',
+      keys: '2 cm, 0.5 in',
     },
   ];
 

@@ -1,6 +1,7 @@
 import { AnalysisPanelStateService } from './analysis-panel-state.service';
 import { LinkTraceService } from './link-trace.service';
 import { Injector } from '@angular/core';
+import { Subject } from 'rxjs';
 import { ContextMenuBuilderService, MenuHandlers } from './context-menu-builder.service';
 import { VectorTraceService } from './vector-trace.service';
 import { ContextMenuModel, MenuRow } from '../component/BLOCKS/context-menu/menu-model';
@@ -10,6 +11,7 @@ import { DragStateService } from './drag-state.service';
 import { EditPermissionService } from './edit-permission.service';
 import { GridUtilsService } from './grid-utils.service';
 import { KeyboardShortcutsService } from './keyboard-shortcuts.service';
+import { MechanismDeletionService } from './mechanism-deletion.service';
 import { MechanismService } from './mechanism.service';
 import { NotificationService } from './notification.service';
 import { AnalyticsService } from './analytics.service';
@@ -78,7 +80,15 @@ function createBuilderHarness() {
       { provide: SelectedTabService, deps: [] },
       { provide: NotificationService, useFactory: silentNotifications, deps: [] },
       { provide: AnalyticsService, deps: [] },
-      { provide: SaveHistoryService, useValue: { save: () => {} } },
+      {
+        provide: SaveHistoryService,
+        useValue: {
+          save: () => {},
+          currentEntry: () => undefined,
+          saved: new Subject<void>(),
+          restored: new Subject<void>(),
+        },
+      },
       { provide: SynthesisBuilderService, deps: [] },
       { provide: SvgGridService, deps: [] },
       { provide: GridUtilsService, deps: [] },
@@ -91,6 +101,7 @@ function createBuilderHarness() {
       { provide: MultiEditService, deps: [] },
       { provide: JointTypeService, deps: [] },
       { provide: SplitJointService, deps: [] },
+      { provide: MechanismDeletionService, deps: [] },
     ],
   });
   return {
