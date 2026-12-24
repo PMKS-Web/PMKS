@@ -1,4 +1,4 @@
-import { refuseForceOnJoint } from '../model/force-on-joint';
+import { ForceAttachService } from './force-attach.service';
 import { LinkTraceService } from './link-trace.service';
 import { selectionCount } from '../model/selection-count';
 import { Injectable, inject } from '@angular/core';
@@ -108,6 +108,7 @@ export class ContextMenuBuilderService {
   private permission = inject(EditPermissionService);
   private jointTypes = inject(JointTypeService);
   private splitJoints = inject(SplitJointService);
+  private forceAttach = inject(ForceAttachService);
 
   build(target: MenuTarget, handlers: MenuHandlers): ContextMenuModel {
     const model = this.freezeWhileRunning(this.buildFor(target, handlers));
@@ -579,9 +580,6 @@ export class ContextMenuBuilderService {
     // that already joins two bodies takes no third.
     const refusal = refuseAttach(joint, this.gridUtils.operationContext());
     const crowds = this.quote(refusal);
-    // A load is not a body arriving, so the input's two-body rule leaves it
-    // alone; a cylinder's inner joint refuses it like anything else.
-    const closed = refusal?.code.startsWith('cylinder.') ? crowds : undefined;
     // A Lock is not among the reasons below. It says where this joint is, and a
     // new bar, cylinder or load built onto it moves nothing that is held: the
     // joint keeps its coordinate and the new part is drawn out from it. The
@@ -620,35 +618,19 @@ export class ContextMenuBuilderService {
         })
       );
     }
-    // A load has to say which body carries it. Where a second body meets the
-    // link -- another link, the ground, a slider's slot -- there is no answer,
-    // so the row is grayed here and offered on the bar, where the anchor can be
-    // placed unambiguously. `model/force-on-joint.ts` says which joints.
-    const bars = joint.links.filter((link): link is RealLink => link instanceof RealLink);
-    const forceRefused = refuseForceOnJoint(joint);
     // On every joint, grayed where it cannot land. The joint menu is one menu:
     // a row that is there on one joint and gone on the next is a row a reader
     // cannot learn the place of, so nothing here comes and goes -- it grays,
-    // and says why.
-    const bar = bars[0];
+    // and says why. The joint is the application point, so unlike the link's
+    // row there is nothing left to place: pressing it attaches the force, as
+    // the Edit panel's button does.
     rows.push(
       new MenuRow({
         label: 'Force',
         icon: 'add_force',
         posePolicy: 'annotation',
-        action: () => {
-          if (bar) handlers.attachForce(bar);
-        },
-        refusal:
-          closed ??
-          (!bar
-            ? {
-                short: 'not on a link',
-                long: 'A force must act on a link, and this joint isn’t connected to any. Attach a link here first.',
-              }
-            : forceRefused
-              ? { short: forceRefused.short, long: forceRefused.long }
-              : undefined),
+        action: () => this.forceAttach.atJoint(joint),
+        refusal: this.permission.forceAtJointRefusal(joint),
       })
     );
     return rows;

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { focusForTyping } from '../component/BLOCKS/focus-for-typing';
 import { KeyboardShortcutsService, ShortcutId } from './keyboard-shortcuts.service';
 
 /**
@@ -40,6 +41,22 @@ describe('KeyboardShortcutsService', () => {
     press('ArrowUp');
     press('ArrowDown');
     expect(heard).toEqual(['edit.nudgeLeft', 'edit.nudgeRight', 'edit.nudgeUp', 'edit.nudgeDown']);
+  });
+
+  it('undoes the edit, not the typing, in a field the app focused and nobody has typed in', () => {
+    const { heard } = setup();
+    const field = document.body.appendChild(document.createElement('input'));
+    const undo = () =>
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })
+      );
+    focusForTyping(field);
+    undo();
+    expect(heard).toEqual(['history.undo']);
+    field.dispatchEvent(new Event('input'));
+    undo();
+    expect(heard).toEqual(['history.undo']);
+    field.remove();
   });
 
   it('leaves Up and Down alone when there is nothing to nudge', () => {

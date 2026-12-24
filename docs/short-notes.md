@@ -555,13 +555,31 @@ force at a bar's end, stepped past it -- and `loneForceShift` tries the other di
 selection that is restored after a batch edit needs `mechanism.forces` passed in, or force refs
 are dropped.
 
+### A press on a force lands on `.forceHit`, not on the arrow you see
+
+The drawn arrow (`#F1 .forceLine`, `.forceArrow`, in `#forcesHolder`) takes no pointer events. Its
+target is a wide invisible copy in `.forceHit`, painted after the bodies and *before* `#jointHolder`,
+so a press beside the shaft takes the force and a press on a joint the arrow stands on or crosses
+takes the joint. A selected force's end handles are still on top. In a suite, aim the mouse at the
+middle of `.forceLine`; a Playwright `click()` on it reports that something else takes the pointer.
+
+### A new force takes focus, and three things can take it back
+
+`ForceAttachService.present` selects a force as it lands and the Edit panel focuses its magnitude
+(`focusForTyping`). A force aimed on the canvas is made on *pointerdown*, and the rest of that press
+moves focus to the page and settles the selection, so `present` waits for the release. The Enter that
+pressed the panel's button is released on the new field, which reads it as "done" and blurs, so that
+release is dropped. And Undo in a field belongs to the typing, so a field nobody has typed in yet is
+marked `data-untouched` and passes Undo through to the drawing. No focus on touch: the keyboard would
+cover the sheet. `e2e/attach-force.mjs` guards all of it.
+
 ### A force anchor refuses a shared pin out loud
 
 A force may sit on a joint only where its link is the one body there: a tracer point. A pin
 another link meets at, a grounded pin (the ground is the second body, issue #138) and a slider
-(its slot is) all refuse one, and `model/force-on-joint.ts` is the one rule -- `refuseForceOnJoint`
-for the joint menu's grayed Force row, the anchor drag and the snap in `forceAnchorAt`, and
-`forceOffRefusedJoint` for creation and the rebuild.
+(its slot is) all refuse one, and `model/force-on-joint.ts` is the one rule -- `refuseForceAttachment`
+for Force on the joint menu and in the Joint panel, `refuseForceOnJoint` for the anchor drag and the
+snap in `forceAnchorAt`, and `forceOffRefusedJoint` for creation and the rebuild.
 
 Dragging a force's anchor onto such a joint holds it short along its link (`holdOffJoint`), and
 says so: `forceRefusedJoint` rings the joint in the same red `.snapRefused` circle a refused joint

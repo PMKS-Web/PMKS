@@ -1,9 +1,12 @@
 import './joint';
 import { PrisJoint, RevJoint } from './joint';
+import { Cylinder } from './cylinder';
 import { RealLink } from './link';
 import {
   forceOffRefusedJoint,
   holdOffJoint,
+  linkCarryingForceAt,
+  refuseForceAttachment,
   refuseForceOnJoint,
   refusedJointAt,
 } from './force-on-joint';
@@ -42,13 +45,42 @@ describe('which joints a force may sit on', () => {
     wire('AB', [driven, new RevJoint('B', 4, 0)]);
     expect(refuseForceOnJoint(o)?.code).toBe('grounded');
     expect(refuseForceOnJoint(driven)?.code).toBe('grounded');
-    expect(refuseForceOnJoint(o)?.long).toContain('joint O');
+    expect(refuseForceOnJoint(o)?.long).toBe(
+      'This joint is grounded — select its link to attach a force.'
+    );
   });
 
   it('refuses a slider, whose slot is the second body', () => {
     const c = new PrisJoint('C', 0, 0);
     c.links.push(new RealLink('BC', [new RevJoint('B', 0, 3), c]));
     expect(refuseForceOnJoint(c)?.code).toBe('slider');
+  });
+
+  it('attaches at a free end, on its one link, and says what a loose joint lacks', () => {
+    const t = new RevJoint('T', 4, 0);
+    const link = wire('AT', [new RevJoint('A', 0, 0), t]);
+    expect(refuseForceAttachment(t, { cylinders: [] })).toBeUndefined();
+    expect(linkCarryingForceAt(t)).toBe(link);
+    const loose = new RevJoint('L', 0, 0);
+    expect(refuseForceAttachment(loose, { cylinders: [] })?.long).toBe(
+      'A force must act on a link — attach a link to this joint first.'
+    );
+  });
+
+  it('attaches nothing at a joint inside a cylinder', () => {
+    const [a, n, s, b] = ['A', 'N', 'S', 'B'].map((id, at) => new RevJoint(id, at, 0));
+    const barrel = wire('AN', [a, n]);
+    const cylinder = {
+      seal: s,
+      mountA: a,
+      mountB: b,
+      inner: n,
+      barrel,
+      rod: wire('SB', [s, b]),
+    } as unknown as Cylinder;
+    expect(refuseForceAttachment(s, { cylinders: [cylinder] })?.short).toBe('inside a cylinder');
+    expect(refuseForceAttachment(n, { cylinders: [cylinder] })?.short).toBe('inside a cylinder');
+    expect(refuseForceAttachment(b, { cylinders: [cylinder] })).toBeUndefined();
   });
 
   it('allows the joints of one welded body, which are on one link', () => {

@@ -2,6 +2,10 @@ import { TutorialLessonsService } from '../../services/tutorial-lessons.service'
 import { PartLinkComponent } from '../BLOCKS/part-link/part-link.component';
 import { forceFrameAngle, forceFrameDirection } from '../../model/force-frame';
 import { ForceGuideService } from '../../services/force-guide.service';
+import { ForceAttachService } from '../../services/force-attach.service';
+import { SelectedTabService } from '../../selected-tab.service';
+import { focusForTyping } from '../BLOCKS/focus-for-typing';
+import { Force } from '../../model/force';
 import { NumberDragDirective } from '../../directives/number-drag.directive';
 import {
   DistanceNeighbor,
@@ -27,6 +31,9 @@ import {
   OnDestroy,
   OnInit,
   ChangeDetectionStrategy,
+  ElementRef,
+  Injector,
+  afterNextRender,
   effect,
   inject,
 } from '@angular/core';
@@ -178,14 +185,49 @@ export class EditPanelComponent implements OnInit, AfterContentInit, DoCheck, On
   /** The one place that says whether an edit may happen, and in what words. */
   /** Read from the template too: the CoM frame selector is not a form control. */
   readonly permission = inject(EditPermissionService);
+  private readonly forceAttach = inject(ForceAttachService);
+  private readonly tabs = inject(SelectedTabService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly addTracerAtCOM = () => {
     if (!this.linkAttachDisabled('tracer')) this.mechanismService.addJointAtCOM();
   };
 
   protected readonly addForceAtCOM = () => {
-    if (!this.linkAttachDisabled('force')) this.mechanismService.createForceAtCOM();
+    if (!this.linkAttachDisabled('force')) this.forceAttach.atCenterOfMass();
   };
+
+  protected readonly addForceAtJoint = () => {
+    if (!this.jointForceRefusal()) this.forceAttach.atJoint(this.activeSrv.selectedJoint);
+  };
+
+  /** Why Force under a joint's Attach band is grayed, if it is: the menu row's answer. */
+  protected jointForceRefusal(): string | undefined {
+    const joint = this.activeSrv.selectedJoint;
+    const guide = this.tutorial.editorGuide();
+    return (
+      this.permission.forceAtJointRefusal(joint)?.long ??
+      (guide && !guidedCreation(guide, 'force', joint) ? tutorialRefusal(guide).long : undefined)
+    );
+  }
+
+  /** A new force's magnitude is the number it still needs, so typing goes there next. */
+  private readonly focusNewMagnitude = effect(() => {
+    const force = this.forceAttach.awaitingMagnitude();
+    if (!force) return;
+    afterNextRender(() => this.focusMagnitudeOf(force), { injector: this.injector });
+  });
+
+  private focusMagnitudeOf(force: Force): void {
+    this.forceAttach.awaitingMagnitude.set(undefined);
+    if (this.activeSrv.objType !== 'Force' || this.activeSrv.selectedForce !== force) return;
+    // On touch the keyboard would come up over the sheet and the drawing, and a
+    // collapsed sheet has no field to see.
+    const sheetShut = this.viewport.isPhone() && !this.tabs.sheetExpanded();
+    if (this.viewport.isTouch() || sheetShut) return;
+    focusForTyping(this.host.nativeElement.querySelector('[data-field="force-magnitude"]'));
+  }
 
   /** Why a button under a link's Attach band is grayed, if it is. */
   protected linkAttachRefusal(kind: 'link' | 'cylinder' | 'tracer' | 'force'): string | undefined {

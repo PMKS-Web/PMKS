@@ -35,6 +35,9 @@ export type ShortcutId =
   | 'app.settings'
   | 'app.help';
 
+/** Marks a field the app focused for the reader, until they type in it or leave it. */
+export const UNTOUCHED_FIELD = 'data-untouched';
+
 export interface Shortcut {
   id: ShortcutId;
   /** The heading this falls under wherever the whole set is listed. */
@@ -400,7 +403,7 @@ export class KeyboardShortcutsService {
   private onKeyDown(event: KeyboardEvent): void {
     // A key pressed into a text field belongs to that field: Delete means
     // delete a character there, and Undo means undo the typing.
-    if (this.typingInAField(event)) return;
+    if (this.typingInAField(event) && !this.undoesPastAnUntouchedField(event)) return;
     // And Space or Enter on something that answers them itself belongs to it.
     if (this.targetAnswersKey(event)) return;
     // And a key pressed into an open menu belongs to the menu, which answers
@@ -445,6 +448,18 @@ export class KeyboardShortcutsService {
    */
   private somethingIsOver(): boolean {
     return this.dialog.openDialogs.length > 0;
+  }
+
+  /**
+   * Undo in a field the app focused and the reader has not typed in.
+   *
+   * There is no typing to undo there: what the reader means is the edit that
+   * put them in the field, such as the force just added.
+   */
+  private undoesPastAnUntouchedField(event: KeyboardEvent): boolean {
+    const target = event.target as HTMLElement | null;
+    const undo = event.key.toLowerCase() === 'z' && (event.ctrlKey || event.metaKey);
+    return undo && !event.shiftKey && !!target?.hasAttribute(UNTOUCHED_FIELD);
   }
 
   /** Whether the keystroke was aimed at somewhere text is being entered. */

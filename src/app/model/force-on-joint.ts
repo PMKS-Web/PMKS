@@ -10,18 +10,19 @@
  * link's or the frame's (issue #138). So is the slot a slider rides, whether
  * it is cut in a bar or fixed to the ground.
  *
- * Every door a force comes in by asks this: the anchor drag, the joint menu's
- * Attach Force row, a new force, and the rebuild every edit ends in. The last
- * one is what catches a force that was legal when it was placed and stopped
- * being legal later -- a tracer point merged onto another joint, a link
- * attached to it, Grounded turned on -- and a URL or a library drawing that
- * arrived with a load on a pin. It moves the force a short way along its link
- * rather than refusing the edit, because the edit is what the reader asked for
- * and the force's exact spot is the smaller thing to give up.
+ * Every door a force comes in by asks this: the anchor drag, Attach Force on
+ * the joint menu and the Joint panel, a new force, and the rebuild every edit
+ * ends in. The last one is what catches a force that was legal when it was
+ * placed and stopped being legal later -- a tracer point merged onto another
+ * joint, a link attached to it, Grounded turned on -- and a URL or a library
+ * drawing that arrived with a load on a pin. It moves the force a short way
+ * along its link rather than refusing the edit, because the edit is what the
+ * reader asked for and the force's exact spot is the smaller thing to give up.
  */
 import { Coord } from './coord';
 import { constrainForceAnchor } from './force-anchor';
 import { Joint, PrisJoint, RealJoint } from './joint';
+import { JointOperationContext, refuseAttach } from './joint-operation-permission';
 import { RealLink } from './link';
 
 /** Why a force may not sit on a joint, in the menu's short form and its long one. */
@@ -31,7 +32,7 @@ export interface ForceOnJointRefusal {
   short: string;
   /** Why, as a clause that follows "A force cannot sit on joint O:". */
   because: string;
-  /** The menu's sentence. */
+  /** The sentence a grayed Force control shows, on the menu and the panel alike. */
   long: string;
 }
 
@@ -46,44 +47,60 @@ export function refuseForceOnJoint(joint: Joint): ForceOnJointRefusal | undefine
   if (!(joint instanceof RealJoint)) return undefined;
   const links = joint.links.filter((link) => link instanceof RealLink).length;
   if (links > 1) {
-    return refusal(
-      joint,
-      'shared',
-      `${links} links share it`,
-      `${links} links meet here, so it’s ambiguous which link carries the force`
-    );
+    return {
+      code: 'shared',
+      short: `${links} links share it`,
+      because: `${links} links meet here, so it’s ambiguous which link carries the force`,
+      long: 'Several links meet here — select the link to attach a force.',
+    };
   }
   if (joint instanceof PrisJoint) {
-    return refusal(
-      joint,
-      'slider',
-      'a slider shares it',
-      'this joint slides, so it’s ambiguous whether the link or slider carries the force'
-    );
+    return {
+      code: 'slider',
+      short: 'a slider shares it',
+      because: 'this joint slides, so it’s ambiguous whether the link or slider carries the force',
+      long: 'This joint slides — select its link to attach a force.',
+    };
   }
   if (joint.ground) {
-    return refusal(
-      joint,
-      'grounded',
-      'it is grounded',
-      'this joint is grounded, so it’s ambiguous whether the link or ground carries the force'
-    );
+    return {
+      code: 'grounded',
+      short: 'it is grounded',
+      because:
+        'this joint is grounded, so it’s ambiguous whether the link or ground carries the force',
+      long: 'This joint is grounded — select its link to attach a force.',
+    };
   }
   return undefined;
 }
 
-function refusal(
+/** The one link a force attached at `joint` acts on: the first, where there is only one. */
+export function linkCarryingForceAt(joint: Joint): RealLink | undefined {
+  if (!(joint instanceof RealJoint)) return undefined;
+  return joint.links.find((link): link is RealLink => link instanceof RealLink);
+}
+
+/**
+ * Why Attach Force is grayed on `joint`, or undefined when it may be pressed.
+ *
+ * `refuseForceOnJoint` judges a joint that already has a link; attaching from
+ * the joint also needs a link to act on, and a joint a cylinder hides takes
+ * nothing at all. An input's two-body rule does not apply: a load is not a body
+ * arriving.
+ */
+export function refuseForceAttachment(
   joint: Joint,
-  code: ForceOnJointRefusal['code'],
-  short: string,
-  because: string
-): ForceOnJointRefusal {
-  return {
-    code,
-    short,
-    because,
-    long: `A force cannot sit on joint ${joint.id}: ${because}. Attach it to the link, away from the joint.`,
-  };
+  context: Pick<JointOperationContext, 'cylinders'>
+): { short: string; long: string } | undefined {
+  const attach = refuseAttach(joint, context);
+  if (attach?.code.startsWith('cylinder.')) return attach;
+  if (!linkCarryingForceAt(joint)) {
+    return {
+      short: 'not on a link',
+      long: 'A force must act on a link — attach a link to this joint first.',
+    };
+  }
+  return refuseForceOnJoint(joint);
 }
 
 /**

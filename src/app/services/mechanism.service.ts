@@ -8024,8 +8024,12 @@ export class MechanismService {
     return closest;
   }
 
-  createForceAtCOM() {
-    const com = this.activeObjService.selectedLink.CoM;
+  createForceAtCOM(): Force | undefined {
+    return this.createForceAt(this.activeObjService.selectedLink.CoM);
+  }
+
+  /** A force of the default length and direction at `at`, on `onLink` or the selected link. */
+  createForceAt(at: { x: number; y: number }, onLink?: RealLink): Force | undefined {
     // Pointing where it always did -- up and to the right, 1 across to 3 up --
     // and as long as the drawing is big, which it was not.
     //
@@ -8038,10 +8042,8 @@ export class MechanismService {
     // below is the one the library's own forces are drawn at.
     const reach = 1.5 * this.settingsService.objectScale;
     const away = Math.atan2(3, 1);
-    this.createForce(
-      new Coord(com.x, com.y),
-      new Coord(com.x + Math.cos(away) * reach, com.y + Math.sin(away) * reach)
-    );
+    const head = new Coord(at.x + Math.cos(away) * reach, at.y + Math.sin(away) * reach);
+    return this.createForce(new Coord(at.x, at.y), head, onLink);
   }
 
   /**
