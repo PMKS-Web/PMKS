@@ -332,6 +332,8 @@ try {
   await next();
   await assist();
   await next();
+  await assist();
+  await next();
   assert.ok(await page.locator('.doneCard').isVisible());
   await card.locator('.doors action-card button').first().hover();
   await shot('summary-hover');

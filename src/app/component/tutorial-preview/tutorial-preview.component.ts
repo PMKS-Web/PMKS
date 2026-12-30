@@ -50,6 +50,7 @@ export class TutorialPreviewComponent {
   readonly lesson = input.required<Lesson>();
   /** The step whose additions to draw, from 1. Absent shows the finished build thumbnail. */
   readonly step = input<number>();
+  readonly animateThumbnail = input(false);
   /** What the picture shows, for a screen reader. */
   readonly label = input('');
 
@@ -135,6 +136,12 @@ export class TutorialPreviewComponent {
         const [a, b] = task.on.map(from);
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         return [{ kind: 'mark', d: circle(mid, half * 1.6) }];
+      }
+      case 'draw-disc': {
+        const [pivot, rim] = task.on.map(from);
+        return [
+          { kind: 'ghost', d: circle(pivot, Math.hypot(rim.x - pivot.x, rim.y - pivot.y) + half) },
+        ];
       }
       case 'force': {
         const link = linkBetween(

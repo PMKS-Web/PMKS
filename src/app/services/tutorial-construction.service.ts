@@ -279,6 +279,13 @@ export class TutorialConstructionService {
         if (!joint || joint.input) return;
         this.mechanism.adjustInput();
         return;
+      case 'draw-disc': {
+        const link = linkBetween(this.links, roles[drawing.on[0]], roles[drawing.on[1]]);
+        if (!link?.canBeCircular() || link.isCircle) return;
+        this.selection.updateSelectedObj(link);
+        this.mechanism.toggleLinkCircular(link);
+        return;
+      }
       case 'trace-velocity':
         if (
           joint &&

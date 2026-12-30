@@ -208,15 +208,42 @@ async function walk(id) {
         await play();
         break;
       }
-      case 'scotch-yoke':
+      case 'scotch-yoke': {
         await select('C');
         await type('Prismatic');
         await toggle('Grounded');
         await next();
+        assert.equal(await card.locator('.stepCount').innerText(), 'Step 2 of 3');
+        assert.match(await card.locator('.tipLine').innerText(), /one grounded revolute joint/);
+        const disc = page.getByRole('switch', { name: 'Draw as a Disc', exact: true });
+        await link('A', 'B');
+        assert.equal(await disc.isDisabled(), true);
         await ground('A');
+        assert.equal(await card.locator('.taskList li.done').count(), 1);
+        await link('A', 'B');
+        assert.equal(await disc.isEnabled(), true);
+        await locate('.shapeToggle.tutorial-next').waitFor();
+        const [ax, ay] = await pos('A');
+        const [bx, by] = await pos('B');
+        const menu = filmstrip(page, out + '/scotch-yoke-menu');
+        await menu.during(30, 6, 'draw-disc', () =>
+          page.mouse.click((ax + bx) / 2, (ay + by) / 2, { button: 'right' })
+        );
+        const discRow = locate('.cm-row.cm-tutorial-next').filter({ hasText: 'Drawn as a Disc' });
+        await discRow.waitFor();
+        await page.keyboard.press('Escape');
+        await discRow.waitFor({ state: 'hidden' });
+        await disc.click();
+        await next();
+        assert.equal(await card.locator('.stepCount').innerText(), 'Step 3 of 3');
+        await select('A');
         await toggle('Driven Input');
-        await play();
+        const motion = filmstrip(page, out + '/scotch-yoke-playback');
+        await motion.during(130, 9, 'disc-driving-yoke', play);
+        const rider = locate('path[id="AB__rider"]');
+        assert.doesNotMatch(await rider.getAttribute('d'), /\sL\s/);
         break;
+      }
       case 'cylinder-link': {
         const [x, y] = await pos('B');
         await attach('B', x + 210, y + 170, 'Cylinder');

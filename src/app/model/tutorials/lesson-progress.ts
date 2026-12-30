@@ -312,6 +312,10 @@ function satisfied(task: DrawingTask, roles: Roles, drawing: LessonDrawing): boo
   switch (task.kind) {
     case 'ground':
       return !!roles[task.at]?.ground;
+    case 'draw-disc': {
+      const pivot = roles[task.on[0]];
+      return !!pivot && linkOf(task.on, roles, drawing)?.discCenter() === pivot;
+    }
     case 'input':
       return !!roles[task.at]?.input;
     case 'trace-velocity': {

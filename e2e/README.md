@@ -529,6 +529,8 @@ Not suites — import them from one.
   and Next, with a screenshot of every step in `artifacts/tutorial-lessons/`. Set
   `PMKS_TUTORIAL_LESSON=<id>` to walk one lesson. Use `PMKS_WRITE_TUTORIAL_THUMBNAILS=1` to
   refresh the catalog assets in `src/assets/tutorials/` from the finished lessons' canvas stills.
+  Scotch Yoke also captures a solved cycle in a fixed frame and uses Python with Pillow to encode
+  its one-cycle WebP preview. The same framing supplies its reduced-motion PNG.
 - `background-image.mjs` — placing, moving, resizing, fading and deleting a background image, which
   cannot be clicked or dragged and follows the grid's zoom.
 - `brand.mjs` — the logo, favicons and icons as a browser receives them: every icon the page head
