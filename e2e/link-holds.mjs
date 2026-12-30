@@ -707,6 +707,139 @@ await contactSheet(
   `${OUT}/sheet-both-held-ground-yields.png`,
   4
 );
+
+// PR 442: A is locked and ungrounded, and AB holds just its angle.
+const lockedPivot =
+  '2v.Fe,1E8.A,0.1011.0A,A,0mv,0VU,0.0B,B,0e_,E6,0.0C,C,l1,WW,0.4D,D,qD,0Pk,0..ARAB,AB,0,0,0ix,08i,303e9f,A,B,,.ARBC,BC,0,0,31,NJ,26A69A,B,C,,.ARCD,CD,0,0,nd,3P,0d125a,C,D,,...N_.JA,HaAB,PJA~0~-3.1289999999999996,PLAB~2~-2.8754999999999997,PLAB~3~-0.5559999999999998,PLBC~2~0.19349999999999995,PLBC~3~1.4909999999999999,PLCD~3~0.21700000000000003X*2MXPsm';
+await page.goto(`${BASE}/?${lockedPivot}`);
+await waitForReady(page);
+const lockedA = await jointModel('A');
+const startB = await jointModel('B');
+const lockedBearing = Math.atan2(startB.y - lockedA.y, startB.x - lockedA.x);
+const screenA = await jointOnScreen('A');
+const screenB = await jointOnScreen('B');
+const lockedFilm = filmstrip(page, `${OUT}/locked-pivot`);
+await lockedFilm.shot('before');
+await page.mouse.move(screenB.x, screenB.y);
+await page.mouse.down();
+const passes = [];
+for (const fraction of [0.5, 1, 1.25, 1.5]) {
+  await page.mouse.move(screenB.x, screenB.y + fraction * (screenA.y - screenB.y));
+  await page.waitForTimeout(120);
+  passes.push(await jointModel('B'));
+  await lockedFilm.shot('down');
+}
+await page.mouse.up();
+await lockedFilm.shot('released');
+await page.waitForTimeout(350);
+await lockedFilm.shot('settled');
+passes.push(await jointModel('B'));
+record(
+  'dragging straight down past locked A stops B short without bouncing',
+  (await holdOf('AB')) === 'angle' &&
+    dist(lockedA, await jointModel('A')) < 1e-6 &&
+    dist(lockedA, passes[1]) > 1 &&
+    dist(lockedA, passes[1]) < dist(lockedA, passes[0]) &&
+    passes.slice(1).every((point) => dist(point, passes[1]) < 1) &&
+    passes.every(
+      (point) =>
+        Math.abs(Math.atan2(point.y - lockedA.y, point.x - lockedA.x) - lockedBearing) < 1e-5
+    ),
+  { lockedA, startB, passes }
+);
+await contactSheet(`${OUT}/locked-pivot/*.png`, `${OUT}/locked-pivot/filmstrip.png`, 3, 0.4);
+
+// With only Fixed Angle, A still follows a drag where needed. B can also
+// approach A without collapsing AB. Exercise the start and a posed edit.
+for (const posed of [false, true]) {
+  await page.goto(`${BASE}/?${FOUR_BAR}`);
+  await waitForReady(page);
+  await inAngular(page, () => {
+    const c = ng.getComponent(document.querySelector('app-new-grid'));
+    c.activeObjService.updateSelectedObj(c.mechanismSrv.links.find((l) => l.id === 'AB'));
+  });
+  await page.locator('[data-hold-toggle="angle"]').click();
+  if (posed) {
+    await inAngular(page, () => {
+      const { mechanismSrv: m } = ng.getComponent(document.querySelector('app-new-grid'));
+      m.seekMechanism(0, m.mechanisms[0].cyclePeriod / 6);
+    });
+    await page.getByRole('button', { name: 'Fit to View', exact: true }).click();
+    await page.waitForTimeout(700);
+  }
+
+  const a = await jointModel('A');
+  const b = await jointModel('B');
+  const original = Math.atan2(b.y - a.y, b.x - a.x);
+  const chip = page.locator('[data-hold-chip="AB"][data-hold-value="angle"]');
+  const fixedLabel = posed ? null : await chip.textContent();
+  let aOn = await jointOnScreen('A');
+  const bOn = await jointOnScreen('B');
+  const dir = `${OUT}/fixed-angle-${posed ? 'paused' : 'start'}`;
+  const burst = filmstrip(page, dir);
+  await burst.shot('before');
+  await page.mouse.move(bOn.x, bOn.y);
+  await page.mouse.down();
+  for (const fraction of [0.2, 0.5, 0.8]) {
+    await page.mouse.move(bOn.x + fraction * (aOn.x - bOn.x), bOn.y + fraction * (aOn.y - bOn.y));
+    await page.waitForTimeout(120);
+    await burst.shot('approach');
+  }
+  const pivotAtContact = await jointModel('A');
+  aOn = await jointOnScreen('A');
+  const samples = [];
+  // Going through A in one move can skip the nearby snap target entirely.
+  // Keep the pointer down and go out and back more than once.
+  const offsets = [0, 0.65, -0.8, 0.65, -0.8, 0];
+  for (const offset of offsets) {
+    await page.mouse.move(aOn.x + offset * (aOn.x - bOn.x), aOn.y + offset * (aOn.y - bOn.y));
+    await page.waitForTimeout(120);
+    samples.push({ a: await jointModel('A'), b: await jointModel('B') });
+    await burst.shot(offset === 0 ? 'over-pin' : offset > 0 ? 'past-pin' : 'back-out');
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(350);
+  await burst.shot('released');
+  const bShort = await jointModel('B');
+  const angleAfterDrop = posed ? null : await chip.textContent();
+  const shortOn = await jointOnScreen('B');
+  const aBeforeExtension = await jointModel('A');
+  await dragBy(shortOn, bOn.x - shortOn.x + 80, bOn.y - shortOn.y - 35, () =>
+    burst.shot('extend-off-axis')
+  );
+  const bExtended = await jointModel('B');
+  const aAfter = await jointModel('A');
+  await burst.shot('settled');
+
+  record(
+    `Repeated passes over A keep it still and preserve AB's fixed angle (${dir})`,
+    samples.every(({ a: pivot, b: at }, index) => {
+      const angle = Math.atan2(at.y - pivot.y, at.x - pivot.x);
+      const span = dist(pivot, at);
+      const atStop = offsets[index] >= 0;
+      const shortest = dist(samples[0].a, samples[0].b);
+      return (
+        dist(pivot, pivotAtContact) < 1 &&
+        span > 1 &&
+        Math.abs(angle - original) < 1e-5 &&
+        (atStop ? Math.abs(span - shortest) < 1 : span > shortest + 1)
+      );
+    }) &&
+      dist(aBeforeExtension, pivotAtContact) < 1 &&
+      dist(aBeforeExtension, bShort) < dist(a, b) &&
+      angleAfterDrop === fixedLabel,
+    { pivotAtContact, samples }
+  );
+  record(
+    `B can be grabbed again, and A still follows an off-axis drag (${dir})`,
+    (await holdOf('AB')) === 'angle' &&
+      dist(aAfter, aBeforeExtension) > 1 &&
+      dist(aAfter, bExtended) > dist(aBeforeExtension, bShort) + 1 &&
+      Math.abs(Math.atan2(bExtended.y - aAfter.y, bExtended.x - aAfter.x) - original) < 1e-5 &&
+      (posed || (await chip.textContent()) === fixedLabel)
+  );
+  await contactSheet(`${dir}/*.png`, `${dir}/filmstrip.png`, 3, 0.4);
+}
 await browser.close();
 
 if (errors.length) console.log('page errors:', errors.slice(0, 5));
