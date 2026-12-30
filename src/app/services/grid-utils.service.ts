@@ -12,6 +12,7 @@ import {
   heldBySentence,
   holdJoints,
   holdOf,
+  retainedBarHolds,
 } from '../model/link-holds';
 import { Joint, PrisJoint, RealJoint, RevJoint } from '../model/joint';
 import {
@@ -424,7 +425,7 @@ export class GridUtilsService {
     const moving = new Set(goals.map((goal) => goal.id));
     const angleDrag =
       this.dragState.joint === jointStates.dragging && goals.length === 1 && !body
-        ? angleDragConstraints(goals[0], held, this.mechanismSrv.joints)
+        ? angleDragConstraints(goals[0], held, this.mechanismSrv.joints, frozen)
         : undefined;
     const solveWith = (holdGrounds: boolean) =>
       settleHolds(
@@ -551,7 +552,7 @@ export class GridUtilsService {
     if (moving === 'unheld') return 'unheld';
     // The bar's own hold on the *other* value stays in force: typing an
     // angle into a bar with a locked length turns it at that length.
-    const others = heldBars(links).filter((bar) => !(bar.id === link.id && bar.hold === kind));
+    const others = retainedBarHolds(heldBars(links), new Set([link.id]), kind, value);
     const frozen = this.frozenJointIds();
     const asked: HoldBar = {
       id: link.id,
@@ -604,7 +605,7 @@ export class GridUtilsService {
     const cylinders = this.mechanismSrv.sealedStructures();
     const held = heldBars(this.mechanismSrv.links, cylinders);
     const selected = new Set(links.map((link) => link.id));
-    const constraints = held.filter((bar) => !(selected.has(bar.id) && bar.hold === kind));
+    const constraints = retainedBarHolds(held, selected, kind, value);
     const moving = new Set<string>();
     const anchors = new Set<string>();
     const goals = new Map<string, HoldGoal>();

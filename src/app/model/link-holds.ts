@@ -294,16 +294,35 @@ export function heldBars(links: readonly Link[], cylinders?: readonly Cylinder[]
   return bars;
 }
 
-/** Keep the span correction on the grabbed end, including when it passes its grounded partner. */
+/** Keep the other holds, allowing a positive typed length shorter than the drag stop. */
+export function retainedBarHolds(
+  bars: readonly HoldBar[],
+  selected: ReadonlySet<string>,
+  kind: HeldValue,
+  value: number
+): HoldBar[] {
+  return bars
+    .filter((bar) => !selected.has(bar.id) || bar.hold !== kind)
+    .map((bar) => {
+      if (kind === 'length' && selected.has(bar.id) && bar.minimumSpan && value > 0) {
+        return { ...bar, minimumSpan: Math.min(bar.minimumSpan, value) };
+      }
+      return bar;
+    });
+}
+
+/** Keep the span correction on the grabbed end when it passes a grounded or locked partner. */
 export function angleDragConstraints(
   goal: HoldGoal,
   bars: readonly HoldBar[],
-  joints: readonly Joint[]
+  joints: readonly Joint[],
+  frozen: ReadonlySet<string>
 ): { bars: HoldBar[]; stops: Set<string> } {
   const stops = new Set<string>();
   const constrained = bars.map((bar) => {
     if (!bar.minimumSpan || (bar.a !== goal.id && bar.b !== goal.id)) return bar;
     const partnerId = bar.a === goal.id ? bar.b : bar.a;
+    if (frozen.has(partnerId)) return { ...bar, spanAnchor: partnerId };
     const partner = joints.find((joint) => joint.id === partnerId);
     if (!(partner instanceof RealJoint) || !partner.ground) return bar;
 

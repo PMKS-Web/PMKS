@@ -267,8 +267,8 @@ function project(
   const axialQ = bar.spanAnchor === bar.b ? 0 : wq;
   const axialWeight = axialP + axialQ;
   if (axialWeight === 0) return Math.abs(across);
-  // Reflect a reversed pair as usual. In a direct drag past its grounded
-  // partner, the grabbed pin stops at the minimum span instead.
+  // Reflect a reversed pair as usual. In a direct drag past a grounded or
+  // locked partner, the grabbed pin stops at the minimum span instead.
   const reversed = bar.spanAnchor === undefined ? -2 * along : 0;
   const correction = Math.max(0, reversed, (bar.minimumSpan ?? 0) - along);
   const tp = (axialP / axialWeight) * correction;

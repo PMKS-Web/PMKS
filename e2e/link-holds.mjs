@@ -708,6 +708,47 @@ await contactSheet(
   4
 );
 
+// PR 442: A is locked and ungrounded, and AB holds just its angle.
+const lockedPivot =
+  '2v.Fe,1E8.A,0.1011.0A,A,0mv,0VU,0.0B,B,0e_,E6,0.0C,C,l1,WW,0.4D,D,qD,0Pk,0..ARAB,AB,0,0,0ix,08i,303e9f,A,B,,.ARBC,BC,0,0,31,NJ,26A69A,B,C,,.ARCD,CD,0,0,nd,3P,0d125a,C,D,,...N_.JA,HaAB,PJA~0~-3.1289999999999996,PLAB~2~-2.8754999999999997,PLAB~3~-0.5559999999999998,PLBC~2~0.19349999999999995,PLBC~3~1.4909999999999999,PLCD~3~0.21700000000000003X*2MXPsm';
+await page.goto(`${BASE}/?${lockedPivot}`);
+await waitForReady(page);
+const lockedA = await jointModel('A');
+const startB = await jointModel('B');
+const lockedBearing = Math.atan2(startB.y - lockedA.y, startB.x - lockedA.x);
+const screenA = await jointOnScreen('A');
+const screenB = await jointOnScreen('B');
+const lockedFilm = filmstrip(page, `${OUT}/locked-pivot`);
+await lockedFilm.shot('before');
+await page.mouse.move(screenB.x, screenB.y);
+await page.mouse.down();
+const passes = [];
+for (const fraction of [0.5, 1, 1.25, 1.5]) {
+  await page.mouse.move(screenB.x, screenB.y + fraction * (screenA.y - screenB.y));
+  await page.waitForTimeout(120);
+  passes.push(await jointModel('B'));
+  await lockedFilm.shot('down');
+}
+await page.mouse.up();
+await lockedFilm.shot('released');
+await page.waitForTimeout(350);
+await lockedFilm.shot('settled');
+passes.push(await jointModel('B'));
+record(
+  'dragging straight down past locked A stops B short without bouncing',
+  (await holdOf('AB')) === 'angle' &&
+    dist(lockedA, await jointModel('A')) < 1e-6 &&
+    dist(lockedA, passes[1]) > 1 &&
+    dist(lockedA, passes[1]) < dist(lockedA, passes[0]) &&
+    passes.slice(1).every((point) => dist(point, passes[1]) < 1) &&
+    passes.every(
+      (point) =>
+        Math.abs(Math.atan2(point.y - lockedA.y, point.x - lockedA.x) - lockedBearing) < 1e-5
+    ),
+  { lockedA, startB, passes }
+);
+await contactSheet(`${OUT}/locked-pivot/*.png`, `${OUT}/locked-pivot/filmstrip.png`, 3, 0.4);
+
 // With only Fixed Angle, A still follows a drag where needed. B can also
 // approach A without collapsing AB. Exercise the start and a posed edit.
 for (const posed of [false, true]) {
@@ -794,6 +835,7 @@ for (const posed of [false, true]) {
     (await holdOf('AB')) === 'angle' &&
       dist(aAfter, aBeforeExtension) > 1 &&
       dist(aAfter, bExtended) > dist(aBeforeExtension, bShort) + 1 &&
+      Math.abs(Math.atan2(bExtended.y - aAfter.y, bExtended.x - aAfter.x) - original) < 1e-5 &&
       (posed || (await chip.textContent()) === fixedLabel)
   );
   await contactSheet(`${dir}/*.png`, `${dir}/filmstrip.png`, 3, 0.4);

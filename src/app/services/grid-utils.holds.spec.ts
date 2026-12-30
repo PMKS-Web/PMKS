@@ -3,6 +3,7 @@ import { Coord } from '../model/coord';
 import { Force } from '../model/force';
 import { PrisJoint, RevJoint } from '../model/joint';
 import { RealLink } from '../model/link';
+import { OBJECT_SCALE } from '../model/object-scale';
 import { MODEL_SCALE } from '../model/render-scale';
 import { createMechanismHarness, wireGraph } from '../../test-utils/mechanism-harness';
 import { DragStateService } from './drag-state.service';
@@ -98,6 +99,22 @@ describe('dragging against a held bar', () => {
     // The bar points straight up: B stays on x = 0, at the height asked.
     expect(parts.b.x).toBeCloseTo(0, 3);
     expect(parts.b.y).toBeCloseTo(3 * S, 3);
+  });
+
+  it.each(['A', 'B'])('stops at the minimum span when dragged past locked %s', (pivot) => {
+    const { a, b, ab } = fourBar(service);
+    a.ground = false;
+    ab.hold = 'angle';
+    const [locked, grabbed] = pivot === 'A' ? [a, b] : [b, a];
+    locked.locked = true;
+    const start = { x: locked.x, y: locked.y };
+    const direction = pivot === 'A' ? 1 : -1;
+    for (const overshoot of [1, 3]) {
+      grid.dragJoint(grabbed, new Coord(0, start.y - direction * overshoot * S));
+      expect(locked).toMatchObject(start);
+      expect(grabbed.x).toBeCloseTo(0, 6);
+      expect(grabbed.y).toBeCloseTo(start.y + (direction * OBJECT_SCALE.value) / 2, 6);
+    }
   });
 
   it('tows the far end along when it is free, and leaves the rest alone', () => {
@@ -398,6 +415,28 @@ describe('a typed length or angle near a lock', () => {
     service = harness.service;
     grid = harness.injector.get(GridUtilsService);
   });
+
+  it.each(['single', 'bulk'])(
+    'accepts a short positive length with a fixed angle in a %s edit',
+    (edit) => {
+      const { a, b, c, d, ab, cd } = fourBar(service);
+      ab.hold = cd.hold = 'angle';
+      const angle = ab.angleRad;
+      const otherAngle = cd.angleRad;
+      const length = 0.2 * S;
+      if (edit === 'single') {
+        expect(grid.setBarValue(ab, 'length', length)).toBe('applied');
+      } else {
+        expect(grid.setBarValues([ab, cd], 'length', length)).toBe(true);
+        expect(dist(c, d)).toBeCloseTo(length, 6);
+        expect(Math.atan2(d.y - c.y, d.x - c.x)).toBeCloseTo(otherAngle, 6);
+      }
+      expect(a).toMatchObject({ x: 0, y: 0 });
+      expect(dist(a, b)).toBeCloseTo(length, 6);
+      expect(Math.atan2(b.y - a.y, b.x - a.x)).toBeCloseTo(angle, 6);
+      expect(ab.hold).toBe('angle');
+    }
+  );
 
   it('is solved exactly, moving the neighbors the locks allow', () => {
     // AB and CD locked, both grounded at one end; BC typed longer. Neither

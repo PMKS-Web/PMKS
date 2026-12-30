@@ -523,8 +523,10 @@ canvas drag treats a ground pin as an ordinary joint, so dragging a coupler next
 fixed length swings the crank about a moving A rather than stopping at it, and a crank holding both
 its length and its angle from a ground pin is dragged whole, ground pin and all. If a direct drag
 brings the ends of an angle-only bar together, the bar keeps enough span to define its bearing.
-The grabbed end stops short when the pointer passes the grounded end. The span correction never
+The grabbed end stops short when the pointer passes a grounded or locked end. The span correction never
 pushes the grounded end along the bar, and pulling sideways away still moves it as usual.
+A positive typed length can be shorter than the drag stop. The bar keeps its angle, and the next
+drag uses the shorter span if it is already below the usual minimum.
 A grounded slider is ground in this sense too, and carries its rail with it when it moves.
 `GridUtilsService.byHand` reads `DragStateService` to tell the two apart, so no caller passes a
 flag. A joint the holds have fully

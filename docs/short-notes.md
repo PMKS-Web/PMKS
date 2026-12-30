@@ -3595,3 +3595,8 @@ then reflected the two ends, pushing the grounded end along the bar. For a direc
 minimum span now moves the grabbed end alone. The grounded end still follows a sideways drag
 away from the pin. `e2e/link-holds.mjs` crosses the same pin repeatedly at the start and in a
 paused pose.
+
+The same stop applies to a locked pivot. A Lock already fixes the pivot's position, but without
+the span anchor the angle projection reflected the grabbed end back up the bar. A positive length
+typed into the panel can be shorter than this drag limit. `retainedBarHolds` lowers the minimum for
+the edited bars in that solve alone, including bulk edits and welded-bar distances.
