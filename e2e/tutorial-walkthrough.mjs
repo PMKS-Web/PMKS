@@ -223,6 +223,16 @@ async function walk(id) {
         await link('A', 'B');
         assert.equal(await disc.isEnabled(), true);
         await locate('.shapeToggle.tutorial-next').waitFor();
+        const [ax, ay] = await pos('A');
+        const [bx, by] = await pos('B');
+        const menu = filmstrip(page, out + '/scotch-yoke-menu');
+        await menu.during(30, 6, 'draw-disc', () =>
+          page.mouse.click((ax + bx) / 2, (ay + by) / 2, { button: 'right' })
+        );
+        const discRow = locate('.cm-row.cm-tutorial-next').filter({ hasText: 'Drawn as a Disc' });
+        await discRow.waitFor();
+        await page.keyboard.press('Escape');
+        await discRow.waitFor({ state: 'hidden' });
         await disc.click();
         await next();
         assert.equal(await card.locator('.stepCount').innerText(), 'Step 3 of 3');

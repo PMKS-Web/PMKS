@@ -206,6 +206,8 @@ export class ContextMenuBuilderService {
         return row.label === 'Place in Slot';
       case 'ground':
         return row.label === 'Grounded' && !row.checked;
+      case 'draw-disc':
+        return row.icon === 'make_circular' && !row.checked && part === guide.link;
       case 'trace-velocity':
         return row.label === VECTOR_LABEL.velocity && !row.checked && guidedVelocity(guide, part);
       case 'input':
